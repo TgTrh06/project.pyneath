@@ -33,5 +33,6 @@ export interface RagAccess {
   syncInternalContext(accountId: string): Promise<{ syncedDocuments: number }>;
   listThreads(accountId: string): Promise<ChatThread[]>;
   listMessages(accountId: string, threadId: string): Promise<ChatMessage[]>;
+  retrieve(accountId: string, query: string, limit?: number): Promise<RagCitation[]>;
   chat(accountId: string, input: SendChatMessage): Promise<{ thread: ChatThread; userMessage: ChatMessage; assistantMessage: ChatMessage; citations: RagCitation[] }>;
 }

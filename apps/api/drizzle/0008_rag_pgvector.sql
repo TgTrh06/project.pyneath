@@ -1,4 +1,4 @@
-CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
 --> statement-breakpoint
 CREATE TABLE "rag_documents" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,7 +23,7 @@ CREATE TABLE "rag_chunks" (
   "account_id" uuid NOT NULL REFERENCES "identity_accounts"("id") ON DELETE CASCADE,
   "chunk_index" integer NOT NULL,
   "content" text NOT NULL,
-  "embedding" vector(1536),
+  "embedding" public.vector(1536),
   "tsv" tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce("content", ''))) STORED,
   "metadata" jsonb NOT NULL DEFAULT '{}'::jsonb,
   "created_at" timestamptz NOT NULL DEFAULT now()
@@ -33,7 +33,7 @@ CREATE INDEX "rag_chunks_account_doc_idx" ON "rag_chunks" ("account_id", "docume
 --> statement-breakpoint
 CREATE INDEX "rag_chunks_tsv_gin_idx" ON "rag_chunks" USING gin ("tsv");
 --> statement-breakpoint
-CREATE INDEX "rag_chunks_embedding_hnsw_idx" ON "rag_chunks" USING hnsw ("embedding" vector_cosine_ops);
+CREATE INDEX "rag_chunks_embedding_hnsw_idx" ON "rag_chunks" USING hnsw ("embedding" public.vector_cosine_ops);
 --> statement-breakpoint
 CREATE TABLE "chat_threads" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),

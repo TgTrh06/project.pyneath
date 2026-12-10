@@ -147,7 +147,7 @@ export class DrizzleRagRepository implements RagRepositoryPort {
       FROM rag_chunks c
       JOIN rag_documents d ON d.id = c.document_id
       WHERE c.account_id = ${accountId}::uuid AND c.embedding IS NOT NULL
-      ORDER BY c.embedding <=> ${vectorLiteral}::vector
+      ORDER BY c.embedding OPERATOR(public.<=>) ${vectorLiteral}::public.vector
       LIMIT ${limit}
     `);
     return (result.rows ?? []) as unknown as RankedChunkCandidate[];
