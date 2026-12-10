@@ -66,6 +66,10 @@ jobs:
           python ml/scripts/check_boundaries.py
           python -m unittest discover -s ml/tests -v
           python -m unittest discover -s ml/scripts -p 'test_pyneath_dataset.py' -v
+      - name: Verify Python FastAPI agent-service contracts and tests
+        run: |
+          python -m pip install -r services/agent-service/requirements.txt
+          PYTHONPATH=services/agent-service python -m pytest services/agent-service/tests -v
       - name: Build API container
         run: docker build --tag pyneath-api:ci .
       - name: Apply migrations to disposable CI database

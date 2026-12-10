@@ -19,6 +19,8 @@ __pycache__/
 *.pyc
 *.egg-info/
 services/inference-service/.venv/
+services/agent-service/.venv/
+**/.pytest_cache/
 .idea/
 .vscode/
 

@@ -1,0 +1,299 @@
+from __future__ import annotations
+
+import json
+import os
+import httpx
+from .bayesian_calibrator import EmpiricalBayesCalibrator
+from .contracts import (
+    AgentWorkspaceSnapshot,
+    CognitiveLoad,
+    PlannerPriority,
+    ProposedTaskMutation,
+    TaskCategory,
+)
+from .cpsat_scheduler import parse_utc
+
+VALID_CATEGORIES: set[str] = {"coding", "reading", "writing", "deep_work", "admin"}
+VALID_PRIORITIES: set[str] = {"low", "medium", "high"}
+
+
+def break_task_cycles(tasks: list[ProposedTaskMutation]) -> tuple[list[ProposedTaskMutation], int]:
+    """Deterministically remove invalid references, self-loops, and cycle-forming back edges via DFS."""
+    known_ids = {t.tempId for t in tasks}
+    adjacency: dict[str, list[str]] = {}
+    removed_edges = 0
+
+    for task in tasks:
+        cleaned_deps: list[str] = []
+        seen: set[str] = set()
+        for dep in task.dependsOnTempIds:
+            if dep == task.tempId or dep not in known_ids or dep in seen:
+                removed_edges += 1
+                continue
+            seen.add(dep)
+            cleaned_deps.append(dep)
+        adjacency[task.tempId] = cleaned_deps
+
+    visit_state: dict[str, int] = {}
+    cyclic_edges: set[tuple[str, str]] = set()
+
+    def dfs(node: str) -> None:
+        visit_state[node] = 1
+        for dep in adjacency.get(node, ()):
+            dep_state = visit_state.get(dep, 0)
+            if dep_state == 1:
+                cyclic_edges.add((node, dep))
+            elif dep_state == 0:
+                dfs(dep)
+        visit_state[node] = 2
+
+    for node_id in adjacency:
+        if visit_state.get(node_id, 0) == 0:
+            dfs(node_id)
+
+    repaired: list[ProposedTaskMutation] = []
+    for task in tasks:
+        kept_deps = [
+            dep
+            for dep in adjacency.get(task.tempId, ())
+            if (task.tempId, dep) not in cyclic_edges
+        ]
+        removed_edges += len(adjacency.get(task.tempId, ())) - len(kept_deps)
+        repaired.append(task.model_copy(update={"dependsOnTempIds": kept_deps}))
+
+    return repaired, removed_edges
+
+
+def deterministic_decompose_tasks(
+    snapshot: AgentWorkspaceSnapshot,
+    calibrator: EmpiricalBayesCalibrator,
+    critic_feedback: list[str] | None = None,
+    loop_iteration: int = 1,
+) -> tuple[list[ProposedTaskMutation], dict[str, str | None]]:
+    """Deterministic DAG decomposer used offline or as fallback when no LLM API key is active."""
+    active_tasks = [t for t in snapshot.tasks if t.status != "done"]
+    prev_start_by_task: dict[str, str | None] = {}
+
+    for blk in sorted(snapshot.scheduleBlocks, key=lambda b: b.startAt):
+        if blk.taskId and not blk.locked and blk.taskId not in prev_start_by_task:
+            prev_start_by_task[blk.taskId] = blk.startAt
+
+    mutations: list[ProposedTaskMutation] = []
+    prev_starts: dict[str, str | None] = {}
+
+    if active_tasks:
+        active_ids = {t.id for t in active_tasks}
+        for t in active_tasks:
+            temp_id = f"existing-{t.id}"
+            deps = [f"existing-{d}" for d in t.dependsOnTaskIds if d in active_ids]
+            cal_mins = calibrator.calibrate_minutes(t.estimatedMinutes, t.category)
+            mutations.append(
+                ProposedTaskMutation(
+                    tempId=temp_id,
+                    existingTaskId=t.id,
+                    projectId=t.projectId,
+                    title=t.title,
+                    description=t.description,
+                    category=t.category,
+                    cognitiveLoad=t.cognitiveLoad,
+                    estimatedMinutes=t.estimatedMinutes,
+                    calibratedMinutes=cal_mins,
+                    priority=t.priority,
+                    deadline=t.deadline,
+                    dependsOnTempIds=deps,
+                )
+            )
+            prev_starts[temp_id] = prev_start_by_task.get(t.id)
+    elif snapshot.projectId or snapshot.projects:
+        target_project_id = snapshot.projectId or snapshot.projects[0].id
+        h_start = parse_utc(snapshot.horizonStart)
+        h_end = parse_utc(snapshot.horizonEnd)
+        horizon_mins = max(5, int((h_end - h_start).total_seconds() // 60))
+
+        if snapshot.ragChunks:
+            categories: list[TaskCategory] = ["reading", "deep_work", "writing"]
+            for idx, chunk in enumerate(snapshot.ragChunks[:3]):
+                cat = categories[min(idx, len(categories) - 1)]
+                est = min(30, max(10, horizon_mins // max(1, min(3, len(snapshot.ragChunks)))))
+                cal = calibrator.calibrate_minutes(est, cat)
+                temp_id = f"rag-task-{idx + 1}"
+                mutations.append(
+                    ProposedTaskMutation(
+                        tempId=temp_id,
+                        existingTaskId=None,
+                        projectId=target_project_id,
+                        title=f"Xử lý: {chunk.title[:160]}",
+                        description=chunk.content[:300],
+                        category=cat,
+                        cognitiveLoad=2 if cat != "deep_work" else 3,
+                        estimatedMinutes=est,
+                        calibratedMinutes=cal,
+                        priority="high" if idx == 0 else "medium",
+                        deadline=None,
+                        dependsOnTempIds=[f"rag-task-{idx}"] if idx > 0 else [],
+                    )
+                )
+                prev_starts[temp_id] = None
+        else:
+            short_prompt = snapshot.userPrompt.strip()[:72]
+            est = min(25, horizon_mins)
+            cal = calibrator.calibrate_minutes(est, "deep_work")
+            starter = ProposedTaskMutation(
+                tempId="task-1",
+                existingTaskId=None,
+                projectId=target_project_id,
+                title=f"Bước đầu: {short_prompt}",
+                description="Khởi tạo từ mô tả công việc và hiệu chỉnh theo Bayesian Calibrator.",
+                category="deep_work",
+                cognitiveLoad=2,
+                estimatedMinutes=est,
+                calibratedMinutes=cal,
+                priority="medium",
+                deadline=None,
+                dependsOnTempIds=[],
+            )
+            mutations.append(starter)
+            prev_starts["task-1"] = None
+
+    if loop_iteration > 1 and critic_feedback and any("cycle" in msg.lower() for msg in critic_feedback):
+        mutations, _ = break_task_cycles(mutations)
+
+    return mutations, prev_starts
+
+
+def llm_or_fallback_decompose_tasks(
+    snapshot: AgentWorkspaceSnapshot,
+    calibrator: EmpiricalBayesCalibrator,
+    critic_feedback: list[str] | None = None,
+    loop_iteration: int = 1,
+) -> tuple[list[ProposedTaskMutation], dict[str, str | None]]:
+    """Use OpenRouter/OpenAI structured JSON output when configured; otherwise use deterministic fallback."""
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    target_project_id = snapshot.projectId or (snapshot.projects[0].id if snapshot.projects else None)
+
+    if not (openrouter_key or openai_key) or not target_project_id:
+        return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
+
+    endpoint = (
+        "https://openrouter.ai/api/v1/chat/completions"
+        if openrouter_key
+        else "https://api.openai.com/v1/chat/completions"
+    )
+    api_key = openrouter_key or openai_key
+    default_model = "openai/gpt-4o-mini" if openrouter_key else "gpt-4o-mini"
+    model = os.getenv("AGENT_LLM_MODEL", default_model).strip() or default_model
+
+    rag_summary = "\n".join(
+        f"- [{c.title}] (score={c.score:.2f}): {c.content[:400]}"
+        for c in snapshot.ragChunks[:5]
+    )
+    existing_summary = "\n".join(
+        f"- id={t.id}, title={t.title}, cat={t.category}, est={t.estimatedMinutes}m, deps={t.dependsOnTaskIds}"
+        for t in snapshot.tasks
+        if t.status != "done"
+    )
+    feedback_section = (
+        f"\nPrevious Critic feedback (loop {loop_iteration}, MUST FIX ALL):\n"
+        + "\n".join(f"- {item}" for item in critic_feedback)
+        if critic_feedback and loop_iteration > 1
+        else ""
+    )
+
+    system_prompt = (
+        "You are Pyneath's RAG & Task DAG Decomposer. Return ONLY valid JSON with key `tasks`: a list of 1..6 "
+        "acyclic task nodes. Each item must have: tempId (string), existingTaskId (uuid or null), title (string), "
+        "description (string or null), category (coding|reading|writing|deep_work|admin), cognitiveLoad (1|2|3), "
+        "estimatedMinutes (int 5..240), priority (low|medium|high), dependsOnTempIds (list of tempId strings forming a strict DAG)."
+    )
+    user_message = (
+        f"User prompt: {snapshot.userPrompt}\n"
+        f"Horizon: {snapshot.horizonStart} .. {snapshot.horizonEnd}\n"
+        f"Existing active tasks:\n{existing_summary or '(none)'}\n"
+        f"RAG context:\n{rag_summary or '(none)'}"
+        f"{feedback_section}"
+    )
+
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            resp = client.post(
+                endpoint,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "response_format": {"type": "json_object"},
+                    "temperature": 0.2,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_message},
+                    ],
+                },
+            )
+            resp.raise_for_status()
+            payload = resp.json()
+            raw_content = payload["choices"][0]["message"]["content"]
+            parsed = json.loads(raw_content)
+            raw_tasks = parsed.get("tasks") if isinstance(parsed, dict) else None
+            if not isinstance(raw_tasks, list) or not raw_tasks:
+                return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
+
+            known_existing_ids = {t.id for t in snapshot.tasks}
+            prev_start_by_task: dict[str, str | None] = {}
+            for blk in sorted(snapshot.scheduleBlocks, key=lambda b: b.startAt):
+                if blk.taskId and not blk.locked and blk.taskId not in prev_start_by_task:
+                    prev_start_by_task[blk.taskId] = blk.startAt
+
+            mutations: list[ProposedTaskMutation] = []
+            prev_starts: dict[str, str | None] = {}
+            seen_temp_ids: set[str] = set()
+
+            for idx, item in enumerate(raw_tasks[:12]):
+                if not isinstance(item, dict):
+                    continue
+                temp_id = str(item.get("tempId") or f"llm-task-{idx + 1}")[:64]
+                if temp_id in seen_temp_ids:
+                    temp_id = f"{temp_id[:56]}-{idx + 1}"
+                seen_temp_ids.add(temp_id)
+
+                existing_id_raw = item.get("existingTaskId")
+                existing_id = (
+                    existing_id_raw
+                    if isinstance(existing_id_raw, str) and existing_id_raw in known_existing_ids
+                    else None
+                )
+                cat_raw = str(item.get("category") or "deep_work")
+                cat: TaskCategory = cat_raw if cat_raw in VALID_CATEGORIES else "deep_work"  # type: ignore[assignment]
+                prio_raw = str(item.get("priority") or "medium")
+                prio: PlannerPriority = prio_raw if prio_raw in VALID_PRIORITIES else "medium"  # type: ignore[assignment]
+                load_raw = int(item.get("cognitiveLoad") or 2)
+                load: CognitiveLoad = 1 if load_raw <= 1 else (3 if load_raw >= 3 else 2)
+                est = max(5, min(600, int(item.get("estimatedMinutes") or 25)))
+                cal = calibrator.calibrate_minutes(est, cat)
+                deps = [str(d)[:64] for d in (item.get("dependsOnTempIds") or []) if isinstance(d, str)]
+
+                mutations.append(
+                    ProposedTaskMutation(
+                        tempId=temp_id,
+                        existingTaskId=existing_id,
+                        projectId=target_project_id,
+                        title=str(item.get("title") or f"Bước {idx + 1}")[:200],
+                        description=(str(item["description"])[:2000] if item.get("description") else None),
+                        category=cat,
+                        cognitiveLoad=load,
+                        estimatedMinutes=est,
+                        calibratedMinutes=cal,
+                        priority=prio,
+                        deadline=None,
+                        dependsOnTempIds=deps,
+                    )
+                )
+                prev_starts[temp_id] = prev_start_by_task.get(existing_id) if existing_id else None
+
+            if not mutations:
+                return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
+            return mutations, prev_starts
+    except Exception:
+        return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)

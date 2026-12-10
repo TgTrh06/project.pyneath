@@ -18,6 +18,18 @@ services:
     volumes:
       - pyneath_postgres_local:/var/lib/postgresql/data
 
+  agent-service:
+    build: ./services/agent-service
+    environment:
+      AGENT_INTERNAL_SECRET: ${AGENT_INTERNAL_SECRET:-pyneath-local-agent-secret}
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   pyneath_postgres_local:
     name: ${PYNEATH_POSTGRES_VOLUME:-pyneath-postgres-local}
