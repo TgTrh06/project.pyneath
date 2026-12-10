@@ -209,5 +209,50 @@
     ],
     "kind": "foreign_key",
     "reason": "Account ownership and cascade delete for RAG documents, chunks, and chat history."
+  },
+  {
+    "source": "modules/projects/infrastructure/projects.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "accounts"
+    ],
+    "kind": "foreign_key",
+    "reason": "Account ownership and cascade delete for projects, tasks, schedule blocks, habit slots, and pomodoro telemetry."
+  },
+  {
+    "source": "modules/projects/infrastructure/projects.schema.ts",
+    "target": "modules/habits/infrastructure/habits.schema.ts",
+    "imports": [
+      "habits"
+    ],
+    "kind": "foreign_key",
+    "reason": "Protected habit slot foreign key referencing owned habit."
+  },
+  {
+    "source": "modules/projects/infrastructure/projects.repository.ts",
+    "target": "modules/habits/infrastructure/habits.schema.ts",
+    "imports": [
+      "habits"
+    ],
+    "kind": "read_model",
+    "reason": "Verify habit ownership before upserting a protected habit slot."
+  },
+  {
+    "source": "modules/agent-gateway/infrastructure/agent-gateway.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "accounts"
+    ],
+    "kind": "foreign_key",
+    "reason": "Account ownership and cascade delete for agent changesets."
+  },
+  {
+    "source": "modules/agent-gateway/infrastructure/agent-gateway.schema.ts",
+    "target": "modules/projects/infrastructure/projects.schema.ts",
+    "imports": [
+      "projects"
+    ],
+    "kind": "foreign_key",
+    "reason": "Optional project reference on agent changesets."
   }
 ]

@@ -15,3 +15,5 @@ export * from './memory';
 export * from './planner';
 export * from './habits';
 export * from './rag';
+export * from './projects';
+export * from './agent-orchestration';

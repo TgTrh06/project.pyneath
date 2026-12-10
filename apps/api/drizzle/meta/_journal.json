@@ -64,6 +64,20 @@
       "when": 1795771000000,
       "tag": "0008_rag_pgvector",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0009_projects_dag_and_agent_changesets",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796901000000,
+      "tag": "0010_agent_changeset_receipt",
+      "breakpoints": true
     }
   ]
 }

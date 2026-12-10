@@ -36,6 +36,9 @@ const schema = z.object({
   API_LOCAL_AI_MODEL: z.string().min(1).optional(),
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().min(1).default('gpt-6-luna'),
+  API_AGENT_SERVICE_URL: z.string().url().default('http://127.0.0.1:8090'),
+  API_AGENT_SERVICE_SECRET: z.string().min(16).optional(),
+  API_AGENT_TIMEOUT_MS: integer(500, 60000).default(30000),
 });
 
 export class ConfigError extends Error {

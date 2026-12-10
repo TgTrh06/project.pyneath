@@ -17,6 +17,8 @@ import { PreferencesModule } from './modules/preferences/preferences.module';
 import { PlannerModule } from './modules/planner/planner.module';
 import { HabitsModule } from './modules/habits/habits.module';
 import { RagModule } from './modules/rag/rag.module';
+import { ProjectsModule } from './modules/projects/projects.module';
+import { AgentGatewayModule } from './modules/agent-gateway/agent-gateway.module';
 
 @Module({
   imports: [
@@ -36,6 +38,8 @@ import { RagModule } from './modules/rag/rag.module';
     PlannerModule,
     HabitsModule,
     RagModule,
+    ProjectsModule,
+    AgentGatewayModule,
   ],
 })
 export class AppModule {}
