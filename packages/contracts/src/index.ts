@@ -17,3 +17,4 @@ export * from './habits';
 export * from './rag';
 export * from './projects';
 export * from './agent-orchestration';
+export * from './pilot';

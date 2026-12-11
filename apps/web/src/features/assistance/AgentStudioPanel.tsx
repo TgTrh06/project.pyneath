@@ -206,6 +206,7 @@ export function AgentStudioPanel({
 
       <form onSubmit={handleRun} style={{ display: 'grid', gap: '10px' }}>
         <textarea
+          aria-label="Mục tiêu hoặc yêu cầu lập kế hoạch cho Multi-Agent"
           rows={3}
           maxLength={4000}
           value={prompt}

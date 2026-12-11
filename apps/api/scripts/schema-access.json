@@ -254,5 +254,14 @@
     ],
     "kind": "foreign_key",
     "reason": "Optional project reference on agent changesets."
+  },
+  {
+    "source": "modules/pilot/infrastructure/pilot.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "accounts"
+    ],
+    "kind": "foreign_key",
+    "reason": "Account ownership and cascade delete for pilot usability evaluations."
   }
 ]

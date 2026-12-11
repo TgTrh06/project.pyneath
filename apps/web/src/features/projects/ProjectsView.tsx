@@ -21,6 +21,7 @@ import { createRagNote, deleteRagDocument, listRagDocuments, uploadRagFile } fro
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { Dialog, ErrorMessage } from '../../shared/components/ui';
+import { DemoSeedCard } from '../pilot/public-api';
 import { TaskDagCanvas } from './TaskDagCanvas';
 import './projects.css';
 
@@ -347,8 +348,14 @@ export function ProjectsView({
       ) : !activeProject ? (
         <div className="projects-card">
           <p className="field-hint">
-            Bạn chưa có dự án nào. Hãy bấm <strong>+ Dự án mới</strong> ở góc trên để tạo dự án đầu tiên.
+            Bạn chưa có dự án nào. Hãy bấm <strong>+ Dự án mới</strong> ở góc trên hoặc nạp nhanh kịch bản mẫu bên dưới.
           </p>
+          <DemoSeedCard
+            onSeeded={res => {
+              onNotice(`Đã sẵn sàng dự án "${res.projectTitle}".`);
+              return loadWorkspace(res.projectId);
+            }}
+          />
         </div>
       ) : (
         <div className="projects-layout">

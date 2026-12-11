@@ -391,7 +391,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
           </div>
 
           <div className="chart-svg-wrap">
-            <svg width="100%" viewBox={`0 0 ${ew} ${eh}`} role="img" aria-label="Biểu đồ đường năng lượng sinh học E(h) từ 6h đến 23h">
+            <svg width="100%" viewBox={`0 0 ${ew} ${eh}`} role="group" aria-label="Biểu đồ đường năng lượng sinh học E(h) từ 6h đến 23h">
               <line x1={epadL} y1={thresholdY} x2={ew - epadR} y2={thresholdY} stroke="var(--chestnut)" strokeDasharray="4 4" strokeWidth="1.2" />
               <line x1={epadL} y1={epadT + plotH} x2={ew - epadR} y2={epadT + plotH} stroke="var(--line)" strokeWidth="1" />
               <text x="4" y={thresholdY + 3} fontSize="9" fill="var(--chestnut)">0.75</text>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PomodoroTelemetry } from '@pyneath/contracts';
 import { listTelemetry } from '../../shared/api/clients/projects';
 import { CalibrationCharts } from './CalibrationCharts';
+import { PilotEvaluationSection } from '../pilot/public-api';
 import { StudyDashboard } from './StudyDashboard';
 import './dashboard.css';
 
@@ -18,7 +19,7 @@ export function DashboardView({
     let active = true;
     void listTelemetry(200)
       .then(res => {
-        if (active) setTelemetry(res.telemetry);
+        if (active && Array.isArray(res.telemetry)) setTelemetry(res.telemetry);
       })
       .catch(() => {
         // Cold-start empty curve fallback
@@ -44,6 +45,7 @@ export function DashboardView({
       </div>
 
       <CalibrationCharts telemetry={telemetry} />
+      <PilotEvaluationSection />
       <StudyDashboard onContinue={onContinue} onSession={onSession} />
     </div>
   );
