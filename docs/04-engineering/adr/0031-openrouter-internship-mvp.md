@@ -18,7 +18,7 @@ Keys remain in ignored server configuration. UI names OpenRouter and the provide
 
 ## Verification and rollback
 
-Tests cover all capabilities, one-call cost bounds, selected/invalid context, quota exhaustion, provider/network/schema failures, late completion/deadlines and editable UI state. Local database/browser evidence and real model results belong in the [acceptance record](../../07-testing/internship-mvp-ai-readiness.md). At most 12 paid requests are authorized for this run; track attempts, including failures.
+Tests cover all capabilities, one-call cost bounds, selected/invalid context, quota exhaustion, provider/network/schema failures, late completion/deadlines and editable UI state. Local database/browser evidence and real model results belong in the acceptance record (`../../07-evaluation/internship-mvp-ai-readiness.md`, archived in Git history). At most 12 paid requests are authorized for this run; track attempts, including failures.
 
 Rollback: set `API_ASSISTANCE_PROVIDER=disabled` and `VITE_ASSISTANCE_DEMO=false`, restart local processes. No data rollback is required. Remove only the OpenRouter change if reverting source; preserve the earlier Gemini/Focus work. Adding `openrouter` to the provider enum requires matching API/contracts/web builds.
 

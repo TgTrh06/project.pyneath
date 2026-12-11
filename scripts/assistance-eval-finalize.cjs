@@ -70,7 +70,7 @@ function finalize() {
       pendingCharges: 0 },
     providerOutcomes: Object.fromEntries([...new Set(ledger.attempts.map(a => a.result))].map(x =>
       [x, ledger.attempts.filter(a => a.result === x).length])) };
-  const target = path.resolve(__dirname, '../docs/07-testing/evidence/assistance-quality-v1-2026-11-13.json');
+  const target = path.resolve(__dirname, '../docs/07-evaluation/evidence/assistance-quality-v1-2026-11-13.json');
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, JSON.stringify(artifact, null, 2) + '\n');
   console.log(JSON.stringify({ path: target, paidCalls: artifact.cost.actualCalls, costVND: spend,

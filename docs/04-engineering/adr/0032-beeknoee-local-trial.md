@@ -20,7 +20,7 @@ Compatibility can step down from schema to JSON object to prompt only after an e
 
 ## Selection and rollback
 
-Luna passed 9/9 quality cases versus Haiku 8/9; both produced 9/9 valid suggestions. Luna passed three actual UI flows and was selected locally with `json_schema`. See [acceptance](../../07-testing/beeknoee-trial-readiness.md).
+Luna passed 9/9 quality cases versus Haiku 8/9; both produced 9/9 valid suggestions. Luna passed three actual UI flows and was selected locally with `json_schema`. See acceptance (`../../07-evaluation/beeknoee-trial-readiness.md`, archived in Git history).
 
 Rollback: set provider `openrouter` with its preserved key/model, restart API. Disable AI with provider `disabled` and `VITE_ASSISTANCE_DEMO=false`, restarting API/web. No data rollback. Matching contracts/API/web builds are required for the new enum. No commit/deployment included.
 

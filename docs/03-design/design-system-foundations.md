@@ -28,6 +28,6 @@ Disclosure summaries provide at least a 44px target, a single clear indicator, v
 
 SVN-Engine remains on prominent display headings, Be Vietnam Pro on navigation and body text. Touch targets are at least 44px. Control feedback takes 160ms and panel entry/exit 200ms with a small translation; reduced motion removes translations and animations. Disabled/loading actions do not lift or depress. Focus sessions keep their existing scene behavior without adding looping interface animation, scores, quests, or interaction sounds. Timer, server state, privacy, and data contracts are unchanged.
 
-See [delivery contract](ui-renovation-delivery.md) for state/API boundaries and validation evidence.
+See delivery contract (`ui-renovation-delivery.md`, archived in Git history) for state/API boundaries and validation evidence.
 
 Memory summaries belong in the Memory tab. Return keeps study progress and upcoming appointments; Camp keeps its operational controls. Neither screen renders a personal/shared milestone summary, preview card, or memory-summary loading/error/retry UI. Scene growth, access revalidation, and the existing Focus ending notice retain their behavior.

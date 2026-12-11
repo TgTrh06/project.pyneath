@@ -4,11 +4,11 @@
 
 The approved internship scope includes real AI Assistance using Beeknoee `bee/gpt-6-luna` for the local demo, covering assisted start, stuck recovery and Open Seed drafts. OpenRouter/DeepSeek remains a configured alternative. This supersedes the AI exclusion/conditional-demo restriction below for the local internship milestone only. Historical results remain historical.
 
-Acceptance requires real responses for all three capabilities, editable suggestions, explicitly selected private context, bounded cost and failure recovery, plus a current core regression check. A trained local model is not required. See [MVP scope](../00-foundation/mvp-scope.md), [Luna evidence](../07-testing/beeknoee-trial-readiness.md) and [quality plan](../05-machine-learning/assistance-quality-v1.md). Pilot rollout and real-user effectiveness remain separate gates.
+Acceptance requires real responses for all three capabilities, editable suggestions, explicitly selected private context, bounded cost and failure recovery, plus a current core regression check. A trained local model is not required. See [MVP scope](../00-foundation/mvp-scope.md), Luna evidence (`../07-evaluation/beeknoee-trial-readiness.md`, archived in Git history) and quality plan (`../05-machine-learning/assistance-quality-v1.md`, archived in Git history). Pilot rollout and real-user effectiveness remain separate gates.
 
 ## Current core closeout — 2026-10-24
 
-Stage 1 was estimated at **8–12 engineering days** for C01–C05, including the breaking Circle → Camp migration and browser acceptance. The local core gate is now **met on an isolated PostgreSQL database and one API instance**. Remaining pre-pilot verification is **XS–S**: force a lost start response in a browser, then repeat smoke checks on the chosen pilot environment. This is relative effort, not a calendar promise. Earlier Circle evidence below remains historical; current Camp results are in [C01 baseline](../07-testing/core-c01-baseline.md) and the [demo record](../07-testing/core-closeout-demo.md).
+Stage 1 was estimated at **8–12 engineering days** for C01–C05, including the breaking Circle → Camp migration and browser acceptance. The local core gate is now **met on an isolated PostgreSQL database and one API instance**. Remaining pre-pilot verification is **XS–S**: force a lost start response in a browser, then repeat smoke checks on the chosen pilot environment. This is relative effort, not a calendar promise. Earlier Circle evidence below remains historical; current Camp results are in C01 baseline (`../07-evaluation/core-c01-baseline.md`, archived in Git history) and the demo record (`../07-evaluation/core-closeout-demo.md`, archived in Git history).
 
 | Task | Current status | Exit evidence still required |
 | --- | --- | --- |
@@ -20,11 +20,11 @@ Stage 1 was estimated at **8–12 engineering days** for C01–C05, including th
 
 The **local core gate is met** for the Solo and Camp/Pact demo scripts. This does not open the pilot: hosting, backup, production secrets, real-data migration and deployment still require a separate plan and approval. Keep AI off the main screen until the pilot gate. See [ADR-0021](../04-engineering/adr/0021-camp-contract-and-late-join.md) for compatibility and rollback.
 
-An exception for a **local/preview Pyneath Assistance demo** is approved behind disabled-by-default UI/API flags. It covers only `assisted_start` and `open_seed_draft` with fictional data; it does not open the pilot gate or change the P6 release status. See [ADR-0022](../04-engineering/adr/0022-openai-assistance-demo.md) and the [demo script](../07-testing/pyneath-assistance-demo.md).
+An exception for a **local/preview Pyneath Assistance demo** is approved behind disabled-by-default UI/API flags. It covers only `assisted_start` and `open_seed_draft` with fictional data; it does not open the pilot gate or change the P6 release status. See [ADR-0022](../04-engineering/adr/0022-openai-assistance-demo.md) and the demo script (`../07-evaluation/pyneath-assistance-demo.md`, archived in Git history).
 
 ## Stage 2 — Gentle support for starting and returning (2026-10-25–26)
 
-S06–S07, then S03–S05, then S01–S02 and S08 are implemented locally. The [Stage 2 acceptance record](../07-testing/stage-2-gentle-support-acceptance.md) separates browser/live evidence from checks still open. The estimated remaining verification is **XS–S** for another browser engine and screen-reader review. The current sound recordings were accepted for demo, with better versions left as a later improvement. These are relative engineering estimates; this section does not authorize pilot rollout.
+S06–S07, then S03–S05, then S01–S02 and S08 are implemented locally. The Stage 2 acceptance record (`../07-evaluation/stage-2-gentle-support-acceptance.md`, archived in Git history) separates browser/live evidence from checks still open. The estimated remaining verification is **XS–S** for another browser engine and screen-reader review. The current sound recordings were accepted for demo, with better versions left as a later improvement. These are relative engineering estimates; this section does not authorize pilot rollout.
 
 | Task | Current implementation | Local evidence and remaining gate |
 | --- | --- | --- |

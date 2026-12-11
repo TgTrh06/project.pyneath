@@ -29,4 +29,4 @@ Apply only after a separately authorized database rollout and backup. Schema cha
 
 ## Evidence
 
-See [P2A verification](../../07-testing/personal-forest-p2a.md) for PostgreSQL forward migration, compare-and-save, HTTP authorization, privacy, frontend interaction and geometry evidence. Implementation validation used only disposable databases. The later, separately authorized [dev rollout](../../07-testing/personal-forest-p2a-dev-rollout.md) applied 0005 to `btp_review` after verified backup/restore and passed live integration checks.
+See P2A verification (`../../07-evaluation/personal-forest-p2a.md`, archived in Git history) for PostgreSQL forward migration, compare-and-save, HTTP authorization, privacy, frontend interaction and geometry evidence. Implementation validation used only disposable databases. The later, separately authorized dev rollout (`../../07-evaluation/personal-forest-p2a-dev-rollout.md`, archived in Git history) applied 0005 to `btp_review` after verified backup/restore and passed live integration checks.

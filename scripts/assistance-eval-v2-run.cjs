@@ -20,7 +20,7 @@ const probeIds = new Set(['assisted_start-02', 'assisted_start-04', 'assisted_st
 const markerFile = path.join(root, 'current-case.json');
 const resultFile = path.join(root, 'responses.json');
 const manifestFile = path.join(root, 'manifest.json');
-const reviewFile = path.resolve(__dirname, '../docs/07-testing/evidence/assistance-quality-v1-human-review.md');
+const reviewFile = path.resolve(__dirname, '../docs/07-evaluation/evidence/assistance-quality-v1-human-review.md');
 
 function parseBaselineReview(value) {
   const body = value.replace(/\r\n/g, '\n');

@@ -26,4 +26,4 @@ Rollback reverses only this remediation's changes and restores its manifests/loc
 
 ## Evidence
 
-See [security remediation verification](../../07-testing/security-remediation-2026-11-02.md), `realtime-revocation.test.ts`, `realtime.test.ts`, `privacy-postgres.test.ts`, `scaffold.test.ts` and `useSessionRealtime.test.ts`.
+See security remediation verification (`../../07-evaluation/security-remediation-2026-11-02.md`, archived in Git history), `realtime-revocation.test.ts`, `realtime.test.ts`, `privacy-postgres.test.ts`, `scaffold.test.ts` and `useSessionRealtime.test.ts`.

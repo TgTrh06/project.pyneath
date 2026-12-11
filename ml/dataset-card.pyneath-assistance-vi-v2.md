@@ -18,7 +18,7 @@ Tokenizer check using pinned Qwen revision `989aa7980e4cf806f80c7fef2b1adb7bc71a
 
 The generator refuses overwrites. Human review edits create a new frozen manifest only after both Python and Zod checks pass. No v1 file is modified, and no production/private user work content is used. Source ownership and review remain pending; public redistribution is not authorized.
 
-See [local AI runbook](../docs/05-machine-learning/local-ai-runbook.md) for review, holdout authorship and training gates.
+See local AI runbook (`../docs/05-machine-learning/local-ai-runbook.md`, archived in Git history) for review, holdout authorship and training gates.
 
 ## Review preparation, 2026-11-09
 
@@ -33,4 +33,4 @@ For calibration, 80 original rows have edited requests/answers with content-boun
 - New complete input-text lexical screening reports 37 pairs (one across splits), pending human decisions. Its method differs from the earlier serialized-request screening, so counts are not a measure of semantic deduplication progress.
 - Current groups remain 80/80/60 across assisted-start/Seed/recovery; 140 capability/group buckets exceed five examples. The target diversity and category quotas have not yet been reached. Full development review/rewrites follow calibration feedback.
 
-Read the [reviewer guide](../docs/05-machine-learning/dataset-review.md), [independent holdout brief](../docs/05-machine-learning/holdout-authoring-brief.md) and [verification report](../docs/07-testing/dataset-review-verification.md). No freeze manifest, trained adapter, upload or release was created in this step.
+Read the reviewer guide (`../docs/05-machine-learning/dataset-review.md`, archived in Git history), independent holdout brief (`../docs/05-machine-learning/holdout-authoring-brief.md`, archived in Git history) and verification report (`../docs/07-evaluation/dataset-review-verification.md`, archived in Git history). No freeze manifest, trained adapter, upload or release was created in this step.

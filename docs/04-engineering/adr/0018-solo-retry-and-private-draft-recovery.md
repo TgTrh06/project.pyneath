@@ -15,4 +15,4 @@ Unsaved Return and checkout drafts survive reauthentication in tab memory, scope
 
 ## Validation and rollback
 
-See [solo verification](../../07-testing/solo-core-verification.md) for focused concurrency, privacy, auth and realtime evidence. No schema, dependency or public endpoint was added. Rollback consists of reverting the focused service/gateway and draft-recovery changes together; it requires no data migration but reintroduces the documented retry and recovery defects. Preserve unrelated UI changes when reverting.
+See solo verification (`../../07-evaluation/solo-core-verification.md`, archived in Git history) for focused concurrency, privacy, auth and realtime evidence. No schema, dependency or public endpoint was added. Rollback consists of reverting the focused service/gateway and draft-recovery changes together; it requires no data migration but reintroduces the documented retry and recovery defects. Preserve unrelated UI changes when reverting.

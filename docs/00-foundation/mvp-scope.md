@@ -31,7 +31,7 @@ Mobile native, public rooms, stranger matching, voice/video, DM, task board, hab
 - Cả ba chức năng AI có đầu ra từ model thật, qua kiểm tra schema và dùng được trong giao diện. Mock hoặc luôn fallback không đủ để nghiệm thu AI.
 - Người dùng sửa/dùng/bỏ được gợi ý; preview ngữ cảnh không gọi model, dữ liệu người khác không được gửi. Lỗi/quota/timeout không làm mất bản nháp hoặc tự thay đổi trạng thái Focus/Seed.
 - Ghi rõ model, ngày kiểm chứng, số lượt gọi, usage/chi phí khi provider cung cấp và giới hạn chất lượng. Gợi ý chưa tối ưu có thể tiếp tục cải thiện; không tuyên bố đã chứng minh hiệu quả với người dùng thật.
-- Xem [ADR-0032](../04-engineering/adr/0032-beeknoee-local-trial.md), [biên bản Luna](../07-testing/beeknoee-trial-readiness.md) và [kế hoạch chất lượng](../05-machine-learning/assistance-quality-v1.md). Bộ eval 60 case chưa chạy inference; không tính là bằng chứng nghiệm thu chất lượng mới.
+- Xem [ADR-0032](../04-engineering/adr/0032-beeknoee-local-trial.md), biên bản Luna (`../07-evaluation/beeknoee-trial-readiness.md`, archived in Git history) và kế hoạch chất lượng (`../05-machine-learning/assistance-quality-v1.md`, archived in Git history). Bộ eval 60 case chưa chạy inference; không tính là bằng chứng nghiệm thu chất lượng mới.
 
 ## Product pilot exit evidence (separate from internship demo)
 

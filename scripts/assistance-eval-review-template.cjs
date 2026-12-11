@@ -4,7 +4,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { cases } = require('./assistance-eval-cases.cjs');
 const source = path.resolve(__dirname, '../.openai/assistance-quality-v1/responses.json');
-const target = path.resolve(__dirname, '../docs/07-testing/evidence/assistance-quality-v1-human-review.md');
+const target = path.resolve(__dirname, '../docs/07-evaluation/evidence/assistance-quality-v1-human-review.md');
 const bytes = fs.readFileSync(source);
 const responses = JSON.parse(bytes.toString('utf8'));
 const content = cases.filter(item => ['selected_context', 'clear', 'ambiguous', 'long_input'].includes(item.category));

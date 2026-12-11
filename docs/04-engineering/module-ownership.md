@@ -1,6 +1,6 @@
 # Module ownership and migration ledger
 
-See ADR-0030. The approved refactor is implemented and locally verified as of 2026-11-09; evidence and remaining model-training gates are recorded in the [verification report](../07-testing/architecture-refactor-verification.md).
+See ADR-0030. The approved refactor is implemented and locally verified as of 2026-11-09; evidence and remaining model-training gates are recorded in the verification report (`../07-evaluation/architecture-refactor-verification.md`, archived in Git history).
 
 | Owner | Tables | Application responsibilities |
 | --- | --- | --- |

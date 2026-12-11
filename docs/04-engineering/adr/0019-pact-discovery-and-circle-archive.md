@@ -21,4 +21,4 @@ Invitation DTOs explicitly select safe fields. Only creation returns the raw tok
 
 ## Validation and rollback
 
-See [part 1 verification](../../07-testing/pact-discovery-verification.md). Rollback reverts the focused contracts, endpoints and client together without a database migration. Already archived Circles and revoked invitations remain so; rollback must not revive those links. Do not revert unrelated prior UI work.
+See part 1 verification (`../../07-evaluation/pact-discovery-verification.md`, archived in Git history). Rollback reverts the focused contracts, endpoints and client together without a database migration. Already archived Circles and revoked invitations remain so; rollback must not revive those links. Do not revert unrelated prior UI work.

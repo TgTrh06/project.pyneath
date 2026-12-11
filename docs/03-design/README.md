@@ -1,17 +1,12 @@
 # 03 — Design
 
-- [Camp forest P3B — Shared memories in the Camp scene](camp-forest-p3b.md)
+Thiết kế giao diện và trải nghiệm cho không gian làm việc **Pyneath** (*Calm Botanical Precision*, 5 bảng màu thiên nhiên Light/Dark, linh vật Marten 2D và 6 không gian chức năng).
 
-- [Camp forest P3A — Shared footsteps](camp-forest-p3a.md)
-
-Design turns the product ritual into a low-friction, private and mobile-ready experience.
-
+- [Design System Token & Spec (`/ui-ux-pro-max`)](../../design-system/pyneath/MASTER.md)
 - [Information Architecture](information-architecture.md)
 - [Core User Flows](core-user-flows.md)
 - [UX Blueprint](ui-ux-blueprint.md)
 - [Design System Foundations](design-system-foundations.md)
 - [Wireframe Checklist](wireframe-checklist.md)
 - [Core Screen Specifications](core-screen-specs.md)
-- [Personal Forest P1](personal-forest-p1.md)
-- [Personal Forest P2A — Arrangement](personal-forest-p2a.md)
-- [Personal Forest P2B — Marten responses](personal-forest-p2b.md)
+- [Marten Pose Design](marten-pose-design.md)

@@ -1,6 +1,6 @@
 # ADR-0028 — Camp forest from durable shared presence
 
-- Status: Accepted through `accept plan P3A`; implementation approved; [local dev rollout](../../07-testing/personal-forest-p2b-p3a-dev-rollout.md) subsequently authorized separately and completed.
+- Status: Accepted through `accept plan P3A`; implementation approved; local dev rollout (`../../07-evaluation/personal-forest-p2b-p3a-dev-rollout.md`, archived in Git history) subsequently authorized separately and completed.
 - Date: 2026-11-03
 
 ## Decision and contract
@@ -31,4 +31,4 @@ Revocation takes effect on subsequent server reads; P3A does not add realtime me
 
 Reverting the new client/API code removes the presentation without data loss. There is no schema rollback or destructive action. A later rollout must coordinate API availability before enabling the new client; an older API makes the Camp tab show a retryable error, not cached data. P2B rollout is a separate work item.
 
-See [P3A verification](../../07-testing/camp-forest-p3a.md) for focused PostgreSQL/HTTP and browser evidence and limits. Representative high-volume query performance and production deployment are not established by these checks.
+See P3A verification (`../../07-evaluation/camp-forest-p3a.md`, archived in Git history) for focused PostgreSQL/HTTP and browser evidence and limits. Representative high-volume query performance and production deployment are not established by these checks.
