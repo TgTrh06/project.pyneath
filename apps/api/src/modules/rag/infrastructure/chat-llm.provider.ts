@@ -1,4 +1,5 @@
 import type { ChatSuggestedAction } from '@pyneath/contracts';
+import type { ApiConfig } from '../../../platform/config/api-config';
 import type { ChatLlmPort, ChatSynthesisInput, ChatSynthesisOutput } from '../application/rag.ports';
 
 const SYSTEM_PROMPT = `Bạn là Marten — trợ lý phân tích công việc & tối ưu thời gian của Pyneath.
@@ -10,11 +11,44 @@ Nhiệm vụ của bạn:
    - ### ✅ Kế hoạch hành động từng bước (dùng checklist \`- [ ]\` hoặc bảng Markdown kèm ước lượng thời gian)
 3. Trả về JSON thuần theo đúng schema: { "content": string, "suggestedActions": [{ "kind": "add_to_planner" | "start_focus", "title": string, "durationMinutes": number }] }.`;
 
+function stripJsonCodeFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
 export class EnvChatLlmProvider implements ChatLlmPort {
+  constructor(private readonly config?: Partial<ApiConfig>) {}
+
+  private resolveTarget(): { apiKey: string; endpoint: string; model: string } | null {
+    const read = <K extends keyof ApiConfig>(key: K): ApiConfig[K] | undefined =>
+      this.config ? this.config[key] : (process.env[key] as ApiConfig[K] | undefined);
+
+    const beeknoeeKey = String(read('BEEKNOEE_API_KEY') ?? '').trim();
+    if (beeknoeeKey) {
+      const baseUrl = String(read('BEEKNOEE_BASE_URL') ?? 'https://platform.beeknoee.com/v1').trim().replace(/\/+$/, '');
+      const model = String(read('BEEKNOEE_MODEL') ?? 'bee/gpt-6-luna').trim() || 'bee/gpt-6-luna';
+      return { apiKey: beeknoeeKey, endpoint: `${baseUrl}/chat/completions`, model };
+    }
+
+    const openRouterKey = String(read('OPENROUTER_API_KEY') ?? '').trim();
+    if (openRouterKey) {
+      const model = String(read('OPENROUTER_MODEL') ?? 'openai/gpt-4o-mini').trim() || 'openai/gpt-4o-mini';
+      return { apiKey: openRouterKey, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model };
+    }
+
+    const openAiKey = String(read('OPENAI_API_KEY') ?? '').trim();
+    if (openAiKey) {
+      const model = String(read('OPENAI_MODEL') ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+      return { apiKey: openAiKey, endpoint: 'https://api.openai.com/v1/chat/completions', model };
+    }
+
+    return null;
+  }
+
   async synthesize(input: ChatSynthesisInput): Promise<ChatSynthesisOutput> {
-    const apiKey = process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY || '';
-    const isOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
-    if (!apiKey) {
+    const target = this.resolveTarget();
+    if (!target) {
       return deterministicFallback(input);
     }
 
@@ -25,22 +59,15 @@ export class EnvChatLlmProvider implements ChatLlmPort {
             .join('\n\n')
         : 'Chưa có tài liệu hoặc dữ liệu liên quan được truy xuất.';
 
-    const endpoint = isOpenRouter
-      ? 'https://openrouter.ai/api/v1/chat/completions'
-      : 'https://api.openai.com/v1/chat/completions';
-    const model = isOpenRouter
-      ? process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini'
-      : process.env.OPENAI_MODEL || 'gpt-4o-mini';
-
     try {
-      const response = await fetch(endpoint, {
+      const response = await fetch(target.endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${target.apiKey}`,
         },
         body: JSON.stringify({
-          model,
+          model: target.model,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
@@ -57,7 +84,7 @@ export class EnvChatLlmProvider implements ChatLlmPort {
       const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
       const raw = data.choices?.[0]?.message?.content;
       if (!raw) return deterministicFallback(input);
-      const parsed = JSON.parse(raw) as { content?: string; suggestedActions?: ChatSuggestedAction[] };
+      const parsed = JSON.parse(stripJsonCodeFence(raw)) as { content?: string; suggestedActions?: ChatSuggestedAction[] };
       if (typeof parsed.content === 'string' && parsed.content.trim()) {
         return {
           content: parsed.content.trim(),

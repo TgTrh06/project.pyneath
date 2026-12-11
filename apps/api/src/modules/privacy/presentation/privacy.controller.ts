@@ -22,6 +22,6 @@ export class PrivacyController {
     const actor = principal(req);
     await this.privacy.remove(actor.id, body(deleteAccountSchema, req).password);
     await this.identity.logout(sessionTokensFromCookie(req.headers.cookie));
-    clearSessionCookies(res, this.config.API_WEB_ORIGIN);
+    clearSessionCookies(res, this.config);
   }
 }

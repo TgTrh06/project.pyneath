@@ -7,6 +7,7 @@ import { ApiErrorFilter, safeError } from './api-error.filter';
 
 export function configureHttp(app: NestExpressApplication, config: ApiConfig): void {
   app.disable('x-powered-by');
+  if (config.API_TRUST_PROXY === 'true') app.set('trust proxy', 1);
 
   app.use(helmet());
 

@@ -161,28 +161,57 @@ def deterministic_decompose_tasks(
     return mutations, prev_starts
 
 
+def _strip_json_fence(raw: str) -> str:
+    text = raw.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        return "\n".join(lines).strip()
+    return text
+
+
+def _resolve_llm_target() -> tuple[str, str, str] | None:
+    """Resolve chat-completions endpoint, API key, and model (Beeknoee -> OpenRouter -> OpenAI)."""
+    beeknoee_key = os.getenv("BEEKNOEE_API_KEY", "").strip()
+    if beeknoee_key:
+        base_url = os.getenv("BEEKNOEE_BASE_URL", "https://platform.beeknoee.com/v1").strip().rstrip("/")
+        model = (
+            os.getenv("AGENT_LLM_MODEL", "").strip()
+            or os.getenv("BEEKNOEE_MODEL", "bee/gpt-6-luna").strip()
+            or "bee/gpt-6-luna"
+        )
+        return f"{base_url}/chat/completions", beeknoee_key, model
+
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if openrouter_key:
+        model = os.getenv("AGENT_LLM_MODEL", "openai/gpt-4o-mini").strip() or "openai/gpt-4o-mini"
+        return "https://openrouter.ai/api/v1/chat/completions", openrouter_key, model
+
+    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if openai_key:
+        model = os.getenv("AGENT_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
+        return "https://api.openai.com/v1/chat/completions", openai_key, model
+
+    return None
+
+
 def llm_or_fallback_decompose_tasks(
     snapshot: AgentWorkspaceSnapshot,
     calibrator: EmpiricalBayesCalibrator,
     critic_feedback: list[str] | None = None,
     loop_iteration: int = 1,
 ) -> tuple[list[ProposedTaskMutation], dict[str, str | None]]:
-    """Use OpenRouter/OpenAI structured JSON output when configured; otherwise use deterministic fallback."""
-    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
-    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    """Use Beeknoee/OpenRouter/OpenAI structured JSON output when configured; otherwise deterministic fallback."""
+    target = _resolve_llm_target()
     target_project_id = snapshot.projectId or (snapshot.projects[0].id if snapshot.projects else None)
 
-    if not (openrouter_key or openai_key) or not target_project_id:
+    if target is None or not target_project_id:
         return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
 
-    endpoint = (
-        "https://openrouter.ai/api/v1/chat/completions"
-        if openrouter_key
-        else "https://api.openai.com/v1/chat/completions"
-    )
-    api_key = openrouter_key or openai_key
-    default_model = "openai/gpt-4o-mini" if openrouter_key else "gpt-4o-mini"
-    model = os.getenv("AGENT_LLM_MODEL", default_model).strip() or default_model
+    endpoint, api_key, model = target
 
     rag_summary = "\n".join(
         f"- [{c.title}] (score={c.score:.2f}): {c.content[:400]}"
@@ -235,7 +264,7 @@ def llm_or_fallback_decompose_tasks(
             resp.raise_for_status()
             payload = resp.json()
             raw_content = payload["choices"][0]["message"]["content"]
-            parsed = json.loads(raw_content)
+            parsed = json.loads(_strip_json_fence(raw_content))
             raw_tasks = parsed.get("tasks") if isinstance(parsed, dict) else None
             if not isinstance(raw_tasks, list) or not raw_tasks:
                 return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)

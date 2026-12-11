@@ -5,6 +5,7 @@ Operations remain lightweight while the product is verified locally. AI provider
 - [Infrastructure Plan](infrastructure-plan.md)
 - [CI/CD](ci-cd.md)
 - [Deployment Runbook](deployment-runbook.md)
+- [Docker, Railway, Vercel & Beeknoee Deploy](docker-railway-vercel-deploy.md)
 - [Observability](observability.md)
 - [Backup and Recovery](backup-and-recovery.md)
 - [Incident Response](incident-response.md)

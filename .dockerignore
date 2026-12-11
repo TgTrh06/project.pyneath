@@ -1,5 +1,6 @@
 .git
 .github
+.openai
 node_modules
 **/node_modules
 **/dist
@@ -10,4 +11,7 @@ coverage
 .cache
 ml/data/private
 ml/artifacts
-services/inference-service/.venv
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/*.pyc

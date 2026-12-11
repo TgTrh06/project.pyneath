@@ -17,18 +17,18 @@ export class IdentityHttpAdapter {
     if (cookieValue(request.headers.cookie, legacySessionCookieName) === undefined) return;
     const token = sessionTokenFromCookie(request.headers.cookie);
     if (token && cookieValue(request.headers.cookie, sessionCookieName) === undefined) {
-      response.cookie(sessionCookieName, token, { ...sessionCookieOptions(this.config.API_WEB_ORIGIN), expires: expiresAt });
+      response.cookie(sessionCookieName, token, { ...sessionCookieOptions(this.config), expires: expiresAt });
     }
-    response.clearCookie(legacySessionCookieName, sessionCookieOptions(this.config.API_WEB_ORIGIN));
+    response.clearCookie(legacySessionCookieName, sessionCookieOptions(this.config));
   }
   async issue(request: Request, response: Response, account: AccountIdentity | null) {
     const result = await this.core.issue(sessionTokenFromCookie(request.headers.cookie), account);
-    response.cookie(sessionCookieName, result.token, { ...sessionCookieOptions(this.config.API_WEB_ORIGIN), maxAge: result.maxAge });
-    if (cookieValue(request.headers.cookie, legacySessionCookieName) !== undefined) response.clearCookie(legacySessionCookieName, sessionCookieOptions(this.config.API_WEB_ORIGIN));
+    response.cookie(sessionCookieName, result.token, { ...sessionCookieOptions(this.config), maxAge: result.maxAge });
+    if (cookieValue(request.headers.cookie, legacySessionCookieName) !== undefined) response.clearCookie(legacySessionCookieName, sessionCookieOptions(this.config));
     return result.response;
   }
   async logout(request: Request, response: Response) {
     await this.core.logout(sessionTokensFromCookie(request.headers.cookie));
-    clearSessionCookies(response, this.config.API_WEB_ORIGIN);
+    clearSessionCookies(response, this.config);
   }
 }

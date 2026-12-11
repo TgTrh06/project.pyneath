@@ -1,0 +1,113 @@
+name: pyneath-stack
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pyneath}
+      POSTGRES_USER: ${POSTGRES_USER:-pyneath}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pyneath_stack_password}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - pyneath_stack_postgres:/var/lib/postgresql/data
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["node", "scripts/migrate.cjs"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      API_DATABASE_URL: postgresql://${POSTGRES_USER:-pyneath}:${POSTGRES_PASSWORD:-pyneath_stack_password}@postgres:5432/${POSTGRES_DB:-pyneath}
+
+  agent-service:
+    build:
+      context: ./services/agent-service
+      dockerfile: Dockerfile
+    environment:
+      PORT: 8090
+      AGENT_INTERNAL_SECRET: ${AGENT_INTERNAL_SECRET:-pyneath-docker-agent-secret-16c}
+      BEEKNOEE_API_KEY: ${BEEKNOEE_API_KEY:-}
+      BEEKNOEE_BASE_URL: ${BEEKNOEE_BASE_URL:-https://platform.beeknoee.com/v1}
+      BEEKNOEE_MODEL: ${BEEKNOEE_MODEL:-bee/gpt-6-luna}
+      AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      agent-service:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8081}:8081"
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 8081
+      API_LOG_LEVEL: ${API_LOG_LEVEL:-info}
+      API_WEB_ORIGIN: ${API_WEB_ORIGIN:-http://127.0.0.1:8080}
+      API_TRUST_PROXY: ${API_TRUST_PROXY:-true}
+      API_COOKIE_SAME_SITE: ${API_COOKIE_SAME_SITE:-lax}
+      API_COOKIE_DOMAIN: ${API_COOKIE_DOMAIN:-}
+      API_DATABASE_URL: postgresql://${POSTGRES_USER:-pyneath}:${POSTGRES_PASSWORD:-pyneath_stack_password}@postgres:5432/${POSTGRES_DB:-pyneath}
+      API_AGENT_SERVICE_URL: http://agent-service:8090
+      API_AGENT_SERVICE_SECRET: ${AGENT_INTERNAL_SECRET:-pyneath-docker-agent-secret-16c}
+      API_ASSISTANCE_PROVIDER: ${API_ASSISTANCE_PROVIDER:-disabled}
+      BEEKNOEE_API_KEY: ${BEEKNOEE_API_KEY:-}
+      BEEKNOEE_BASE_URL: ${BEEKNOEE_BASE_URL:-https://platform.beeknoee.com/v1}
+      BEEKNOEE_MODEL: ${BEEKNOEE_MODEL:-bee/gpt-6-luna}
+      BEEKNOEE_RESPONSE_FORMAT: ${BEEKNOEE_RESPONSE_FORMAT:-json_schema}
+      API_EMBEDDING_URL: ${API_EMBEDDING_URL:-}
+      API_EMBEDDING_MODEL: ${API_EMBEDDING_MODEL:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+        VITE_REALTIME_URL: ""
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pyneath_stack_postgres:
+    name: pyneath-stack-postgres

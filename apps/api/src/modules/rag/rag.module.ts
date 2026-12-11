@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { API_CONFIG, type ApiConfig } from '../../platform/config/api-config';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { RAG_ACCESS } from './application/rag.ports';
 import { RagService } from './application/rag.service';
@@ -15,9 +16,9 @@ import { RagController } from './presentation/rag.controller';
     DrizzleRagRepository,
     {
       provide: RAG_ACCESS,
-      inject: [DrizzleRagRepository],
-      useFactory: (repo: DrizzleRagRepository) =>
-        new RagService(repo, new EnvEmbeddingProvider(), new EnvChatLlmProvider(), { extract: extractDocumentText }),
+      inject: [DrizzleRagRepository, API_CONFIG],
+      useFactory: (repo: DrizzleRagRepository, config: ApiConfig) =>
+        new RagService(repo, new EnvEmbeddingProvider(config), new EnvChatLlmProvider(config), { extract: extractDocumentText }),
     },
   ],
   exports: [RAG_ACCESS],

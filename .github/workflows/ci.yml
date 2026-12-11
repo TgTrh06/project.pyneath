@@ -71,7 +71,9 @@ jobs:
           python -m pip install -r services/agent-service/requirements.txt
           PYTHONPATH=services/agent-service python -m pytest services/agent-service/tests -v
       - name: Build API container
-        run: docker build --tag pyneath-api:ci .
+        run: docker build -f apps/api/Dockerfile --tag pyneath-api:ci .
+      - name: Build Agent Compute container
+        run: docker build -f services/agent-service/Dockerfile --tag pyneath-agent:ci services/agent-service
       - name: Apply migrations to disposable CI database
         run: >-
           docker run --rm --network host

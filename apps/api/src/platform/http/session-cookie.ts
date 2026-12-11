@@ -11,10 +11,28 @@ export function sessionTokenFromCookie(cookie?: string) {
 export function sessionTokensFromCookie(cookie?: string) {
   return [cookieValue(cookie, sessionCookieName), cookieValue(cookie, legacySessionCookieName)];
 }
-export function sessionCookieOptions(origin: string) {
-  return { httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax' as const, path: '/' };
+export interface SessionCookieConfig {
+  readonly API_WEB_ORIGIN: string;
+  readonly API_COOKIE_SAME_SITE?: 'lax' | 'none';
+  readonly API_COOKIE_DOMAIN?: string;
 }
-export function clearSessionCookies(response: Response, origin: string) {
-  response.clearCookie(sessionCookieName, sessionCookieOptions(origin));
-  response.clearCookie(legacySessionCookieName, sessionCookieOptions(origin));
+
+export function sessionCookieOptions(originOrConfig: string | SessionCookieConfig) {
+  const origin = typeof originOrConfig === 'string' ? originOrConfig : originOrConfig.API_WEB_ORIGIN;
+  const sameSite = typeof originOrConfig === 'string' ? ('lax' as const) : (originOrConfig.API_COOKIE_SAME_SITE ?? ('lax' as const));
+  const domain = typeof originOrConfig === 'string' ? undefined : originOrConfig.API_COOKIE_DOMAIN;
+  const secure = sameSite === 'none' ? true : origin.startsWith('https:');
+  return {
+    httpOnly: true,
+    secure,
+    sameSite,
+    path: '/',
+    ...(domain ? { domain } : {}),
+  };
+}
+
+export function clearSessionCookies(response: Response, originOrConfig: string | SessionCookieConfig) {
+  const options = sessionCookieOptions(originOrConfig);
+  response.clearCookie(sessionCookieName, options);
+  response.clearCookie(legacySessionCookieName, options);
 }

@@ -1,23 +1,34 @@
 import type { ApiConfig } from '../../../platform/config/api-config';
 import type { EmbeddingProviderPort } from '../application/rag.ports';
 
-/** Optional embedding client supporting OpenAI/OpenRouter-compatible embeddings, with clean FTS fallback when unconfigured. */
+/** Optional embedding client supporting configurable (Beeknoee/custom), OpenAI, or OpenRouter embeddings, with clean FTS fallback. */
 export class EnvEmbeddingProvider implements EmbeddingProviderPort {
   private readonly apiKey: string | null;
   private readonly endpoint: string;
   private readonly model: string;
 
   constructor(config?: Partial<ApiConfig>) {
-    const openAiKey = config?.OPENAI_API_KEY ?? process.env.OPENAI_API_KEY ?? '';
-    const openRouterKey = config?.OPENROUTER_API_KEY ?? process.env.OPENROUTER_API_KEY ?? '';
-    if (openAiKey) {
+    const read = <K extends keyof ApiConfig>(key: K): string =>
+      String(config ? (config[key] ?? '') : (process.env[key] ?? '')).trim();
+
+    const customUrl = read('API_EMBEDDING_URL');
+    const customModel = read('API_EMBEDDING_MODEL');
+    const beeknoeeKey = read('BEEKNOEE_API_KEY');
+    const openAiKey = read('OPENAI_API_KEY');
+    const openRouterKey = read('OPENROUTER_API_KEY');
+
+    if (customUrl && (beeknoeeKey || openAiKey || openRouterKey)) {
+      this.apiKey = beeknoeeKey || openAiKey || openRouterKey;
+      this.endpoint = customUrl;
+      this.model = customModel || 'text-embedding-3-small';
+    } else if (openAiKey) {
       this.apiKey = openAiKey;
       this.endpoint = 'https://api.openai.com/v1/embeddings';
-      this.model = process.env.API_EMBEDDING_MODEL ?? 'text-embedding-3-small';
+      this.model = customModel || 'text-embedding-3-small';
     } else if (openRouterKey) {
       this.apiKey = openRouterKey;
       this.endpoint = 'https://openrouter.ai/api/v1/embeddings';
-      this.model = process.env.API_EMBEDDING_MODEL ?? 'openai/text-embedding-3-small';
+      this.model = customModel || 'openai/text-embedding-3-small';
     } else {
       this.apiKey = null;
       this.endpoint = '';
