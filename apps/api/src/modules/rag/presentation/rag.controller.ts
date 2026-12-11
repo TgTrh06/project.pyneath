@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseInterceptors,
@@ -25,8 +26,9 @@ export class RagController {
   constructor(@Inject(RAG_ACCESS) private readonly rag: RagAccess) {}
 
   @Get('documents')
-  async listDocuments(@Req() req: Request) {
-    return { documents: await this.rag.listDocuments(principal(req).id) };
+  async listDocuments(@Req() req: Request, @Query('projectId') projectId?: string) {
+    const parsedProjectId = projectId ? idSchema.parse(projectId) : undefined;
+    return { documents: await this.rag.listDocuments(principal(req).id, parsedProjectId) };
   }
 
   @Post('notes')
@@ -39,8 +41,10 @@ export class RagController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_RAG_FILE_BYTES } }))
   async uploadFile(@Req() req: Request, @UploadedFile() file?: { originalname: string; buffer: Buffer }) {
     if (!file) throw new BadRequestException('File is required');
+    const rawProjectId = typeof req.body?.projectId === 'string' ? req.body.projectId.trim() : '';
+    const projectId = rawProjectId ? idSchema.parse(rawProjectId) : null;
     try {
-      const document = await this.rag.ingestFile(principal(req).id, file.originalname, file.buffer);
+      const document = await this.rag.ingestFile(principal(req).id, file.originalname, file.buffer, projectId);
       return { document };
     } catch (error) {
       if (error instanceof UnsupportedRagFileError) throw new BadRequestException(error.message);

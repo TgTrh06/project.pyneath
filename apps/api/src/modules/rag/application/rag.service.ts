@@ -11,9 +11,10 @@ export interface RagInternalSourceSnapshot {
 }
 
 export interface RagRepositoryPort {
-  listDocuments(accountId: string): Promise<RagDocument[]>;
+  listDocuments(accountId: string, projectId?: string): Promise<RagDocument[]>;
   upsertDocument(input: {
     accountId: string;
+    projectId?: string | null;
     sourceType: RagSourceType;
     sourceId: string | null;
     title: string;
@@ -22,8 +23,8 @@ export interface RagRepositoryPort {
     chunks: Array<{ content: string; embedding: number[] | null; metadata: Record<string, unknown> }>;
   }): Promise<RagDocument>;
   removeDocument(accountId: string, id: string): Promise<boolean>;
-  searchVector(accountId: string, embedding: number[], limit: number): Promise<RankedChunkCandidate[]>;
-  searchFts(accountId: string, query: string, limit: number): Promise<RankedChunkCandidate[]>;
+  searchVector(accountId: string, embedding: number[], limit: number, projectId?: string | null): Promise<RankedChunkCandidate[]>;
+  searchFts(accountId: string, query: string, limit: number, projectId?: string | null): Promise<RankedChunkCandidate[]>;
   readInternalSources(accountId: string): Promise<RagInternalSourceSnapshot[]>;
   listThreads(accountId: string): Promise<ChatThread[]>;
   createThread(accountId: string, title: string): Promise<ChatThread>;
@@ -53,13 +54,14 @@ export class RagService implements RagAccess {
     private readonly parser: DocumentParserPort,
   ) {}
 
-  listDocuments(accountId: string): Promise<RagDocument[]> {
-    return this.repository.listDocuments(accountId);
+  listDocuments(accountId: string, projectId?: string): Promise<RagDocument[]> {
+    return this.repository.listDocuments(accountId, projectId);
   }
 
   async ingestNote(accountId: string, input: CreateRagNote): Promise<RagDocument> {
     return this.indexTextDocument({
       accountId,
+      projectId: input.projectId ?? null,
       sourceType: 'note',
       sourceId: null,
       title: input.title,
@@ -68,10 +70,11 @@ export class RagService implements RagAccess {
     });
   }
 
-  async ingestFile(accountId: string, filename: string, buffer: Buffer): Promise<RagDocument> {
+  async ingestFile(accountId: string, filename: string, buffer: Buffer, projectId?: string | null): Promise<RagDocument> {
     const parsed = await this.parser.extract(filename, buffer);
     return this.indexTextDocument({
       accountId,
+      projectId: projectId ?? null,
       sourceType: 'file',
       sourceId: null,
       title: filename.slice(0, 200),
@@ -153,11 +156,11 @@ export class RagService implements RagAccess {
     return { thread, userMessage, assistantMessage, citations };
   }
 
-  async retrieve(accountId: string, query: string, limit = 6): Promise<RagCitation[]> {
+  async retrieve(accountId: string, query: string, limit = 6, projectId?: string | null): Promise<RagCitation[]> {
     const [queryVector] = await this.embeddings.embed([query]);
     const [vectorHits, ftsHits] = await Promise.all([
-      queryVector ? this.repository.searchVector(accountId, queryVector, limit * 2) : Promise.resolve([]),
-      this.repository.searchFts(accountId, query, limit * 2),
+      queryVector ? this.repository.searchVector(accountId, queryVector, limit * 2, projectId) : Promise.resolve([]),
+      this.repository.searchFts(accountId, query, limit * 2, projectId),
     ]);
 
     const fused = reciprocalRankFusion(vectorHits, ftsHits).slice(0, limit);
@@ -172,6 +175,7 @@ export class RagService implements RagAccess {
 
   private async indexTextDocument(input: {
     accountId: string;
+    projectId?: string | null;
     sourceType: RagSourceType;
     sourceId: string | null;
     title: string;
@@ -184,6 +188,7 @@ export class RagService implements RagAccess {
 
     return this.repository.upsertDocument({
       accountId: input.accountId,
+      projectId: input.projectId ?? null,
       sourceType: input.sourceType,
       sourceId: input.sourceId,
       title: input.title,

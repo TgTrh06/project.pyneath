@@ -5,6 +5,7 @@ export const ragSourceTypeSchema = z.enum(['note', 'file', 'focus', 'study_step'
 export type RagSourceType = z.infer<typeof ragSourceTypeSchema>;
 
 export const createRagNoteSchema = z.object({
+  projectId: idSchema.nullable().optional(),
   title: z.string().trim().min(1).max(160),
   content: z.string().trim().min(1).max(50000),
 }).strict();
@@ -12,6 +13,7 @@ export type CreateRagNote = z.infer<typeof createRagNoteSchema>;
 
 export const ragDocumentSchema = z.object({
   id: idSchema,
+  projectId: idSchema.nullable().optional(),
   sourceType: ragSourceTypeSchema,
   title: z.string(),
   mimeType: z.string(),

@@ -9,6 +9,7 @@ import { chatMessages, chatThreads, ragChunks, ragDocuments } from './rag.schema
 function toDocumentDto(row: typeof ragDocuments.$inferSelect): RagDocument {
   return {
     id: row.id,
+    projectId: row.projectId ?? null,
     sourceType: row.sourceType as RagSourceType,
     title: row.title,
     mimeType: row.mimeType,
@@ -43,18 +44,21 @@ function toMessageDto(row: typeof chatMessages.$inferSelect): ChatMessage {
 export class DrizzleRagRepository implements RagRepositoryPort {
   constructor(private readonly transactions: PostgresUnitOfWork) {}
 
-  async listDocuments(accountId: string): Promise<RagDocument[]> {
+  async listDocuments(accountId: string, projectId?: string): Promise<RagDocument[]> {
+    const conditions = [eq(ragDocuments.accountId, accountId)];
+    if (projectId) conditions.push(eq(ragDocuments.projectId, projectId));
     const rows = await this.transactions
       .reader()
       .select()
       .from(ragDocuments)
-      .where(eq(ragDocuments.accountId, accountId))
+      .where(and(...conditions))
       .orderBy(desc(ragDocuments.updatedAt));
     return rows.map(toDocumentDto);
   }
 
   async upsertDocument(input: {
     accountId: string;
+    projectId?: string | null;
     sourceType: RagSourceType;
     sourceId: string | null;
     title: string;
@@ -102,6 +106,7 @@ export class DrizzleRagRepository implements RagRepositoryPort {
         .insert(ragDocuments)
         .values({
           accountId: input.accountId,
+          projectId: input.projectId ?? null,
           sourceType: input.sourceType,
           sourceId: input.sourceId,
           title: input.title,
@@ -140,25 +145,38 @@ export class DrizzleRagRepository implements RagRepositoryPort {
     return rows.length > 0;
   }
 
-  async searchVector(accountId: string, embedding: number[], limit: number): Promise<RankedChunkCandidate[]> {
+  async searchVector(
+    accountId: string,
+    embedding: number[],
+    limit: number,
+    projectId?: string | null,
+  ): Promise<RankedChunkCandidate[]> {
     const vectorLiteral = `[${embedding.join(',')}]`;
+    const projectFilter = projectId ? sql`AND d.project_id = ${projectId}::uuid` : sql``;
     const result = await this.transactions.reader().execute(sql`
       SELECT c.id AS "chunkId", c.document_id AS "documentId", d.title, d.source_type AS "sourceType", c.content
       FROM rag_chunks c
       JOIN rag_documents d ON d.id = c.document_id
-      WHERE c.account_id = ${accountId}::uuid AND c.embedding IS NOT NULL
+      WHERE c.account_id = ${accountId}::uuid AND c.embedding IS NOT NULL ${projectFilter}
       ORDER BY c.embedding OPERATOR(public.<=>) ${vectorLiteral}::public.vector
       LIMIT ${limit}
     `);
     return (result.rows ?? []) as unknown as RankedChunkCandidate[];
   }
 
-  async searchFts(accountId: string, query: string, limit: number): Promise<RankedChunkCandidate[]> {
+  async searchFts(
+    accountId: string,
+    query: string,
+    limit: number,
+    projectId?: string | null,
+  ): Promise<RankedChunkCandidate[]> {
+    const projectFilter = projectId ? sql`AND d.project_id = ${projectId}::uuid` : sql``;
     const result = await this.transactions.reader().execute(sql`
       SELECT c.id AS "chunkId", c.document_id AS "documentId", d.title, d.source_type AS "sourceType", c.content
       FROM rag_chunks c
       JOIN rag_documents d ON d.id = c.document_id
       WHERE c.account_id = ${accountId}::uuid
+        ${projectFilter}
         AND c.tsv @@ plainto_tsquery('simple', ${query})
       ORDER BY ts_rank(c.tsv, plainto_tsquery('simple', ${query})) DESC
       LIMIT ${limit}

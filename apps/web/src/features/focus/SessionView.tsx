@@ -1,14 +1,17 @@
 import { MartenNote } from "../../shared/components/marten/MartenNote";
 import "./session.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FocusSession, StudyStepInput } from "@pyneath/contracts";
+import type { FocusSession, StudyStepInput, TaskCategory } from "@pyneath/contracts";
 import { checkOut, getReturnState, getSession, recordStudyStep } from '../../shared/api/clients/focus';
+import { recordTelemetry } from '../../shared/api/clients/projects';
 import { getPact } from '../../shared/api/clients/pacts';
 import { putSeed } from '../../shared/api/clients/seed';
 import { useSessionRealtime } from "../../shared/realtime/useSessionRealtime";
 import { Dialog, ErrorMessage } from "../../shared/components/ui";
 import { ThemeSelect } from "../../shared/theme/ThemeSelect";
+import { AnimatedActionIcon } from "../../shared/components/icons/AnimatedActionIcon";
 import { canCheckOut, outcomes, remainingSeconds, seedPayload, shouldAcceptSnapshot, type Outcome } from "./sessionState";
+import { draftOwner, restoreStoredPrivateDraft } from "../../shared/auth/privateDrafts";
 import { usePrivateDraft } from "../../shared/auth/usePrivateDraft";
 import { AssistanceCoach } from "../assistance/public-api";
 import { StuckRecovery } from './StuckRecovery';
@@ -36,7 +39,46 @@ export function SessionView({ id, accountId, onReturn, onRepeatPact }: { id: str
   const [microstep, setMicrostep, clearMicrostep] = usePrivateDraft(`session:${id}:microstep`, '', { persist:true });
   const [recoverySeed, setRecoverySeed, clearRecoverySeed] = usePrivateDraft(`session:${id}:recovery-seed`, '', { persist:true });
   const [breakUntil, setBreakUntil, clearBreakUntil] = usePrivateDraft<number | null>(`session:${id}:break-until`, null, { persist:true });
-  const finish = (stay = false) => { clearCheckout(); clearOutcome(); clearSeed(); clearMode(); clearMicrostep(); clearRecoverySeed(); clearBreakUntil(); clearStepText(); clearStepStatus(); clearStepNote(); setCheckout(false); if (!stay) onReturn(); };
+  const [interruptions, setInterruptions, clearInterruptions] = usePrivateDraft<number>(`session:${id}:interruptions`, 0, { persist: true });
+  const finish = (stay = false) => { clearCheckout(); clearOutcome(); clearSeed(); clearMode(); clearMicrostep(); clearRecoverySeed(); clearBreakUntil(); clearInterruptions(); clearStepText(); clearStepStatus(); clearStepNote(); setCheckout(false); if (!stay) onReturn(); };
+
+  const submitTelemetrySafe = async (completed: boolean, handoverNote: string | null) => {
+    if (!session) return;
+    let taskId: string | null = null;
+    let category: TaskCategory = 'deep_work';
+    try {
+      const restored = restoreStoredPrivateDraft<{ taskId?: string | null; category?: TaskCategory }>(
+        draftOwner(),
+        `session:${id}:telemetry-meta`,
+      );
+      if (restored.found && restored.value) {
+        taskId = restored.value.taskId ?? null;
+        category = restored.value.category ?? 'deep_work';
+      }
+    } catch {
+      // Fallback to default telemetry metadata
+    }
+    const plannedMinutes = Math.max(
+      5,
+      Math.min(180, Math.round((Date.parse(session.endsAt) - Date.parse(session.startedAt)) / 60000)),
+    );
+    const elapsedSec = Math.max(60, Math.round(plannedMinutes * 60 - remaining));
+    try {
+      await recordTelemetry({
+        sessionId: id,
+        taskId,
+        category,
+        plannedMinutes,
+        actualFocusSeconds: elapsedSec,
+        interruptionCount: interruptions,
+        completed,
+        startedAt: session.startedAt,
+        handoverNote,
+      });
+    } catch {
+      // Non-blocking telemetry capture
+    }
+  };
   const clock = useRef({ received:0, snapshot:null as FocusSession | null }); const reconciled = useRef(false);
   const accept = useCallback((value: FocusSession) => {
     if (value.id !== id || !shouldAcceptSnapshot(clock.current.snapshot, value)) return;
@@ -104,18 +146,19 @@ export function SessionView({ id, accountId, onReturn, onRepeatPact }: { id: str
     {!session ? <>{loading && <p role="status">Đang nối lại phiên…</p>}<button className="secondary" onClick={onReturn}>Về điểm tiếp tục</button></>
     : !realtime.authorized ? <section className="session-ending"><h1>Quyền truy cập phiên đã thay đổi.</h1><p>Hãy quay lại để tiếp tục từ nội dung riêng của bạn.</p><button className="primary" onClick={onReturn}>Về điểm tiếp tục</button></section>
     : <><div className="session-identity"><p className="eyebrow">{session.kind === "solo" ? "PHIÊN RIÊNG" : "FOCUS PACT"}</p><h1 ref={heading} tabIndex={-1}>{active ? session.intention ?? "Có mặt cùng nhau là đủ." : "Chặng này đã khép lại."}</h1></div>
-      {active && <div className="session-workbench"><div className="session-clock"><div className="session-sync"><p role="status" className="field-hint">{({ connecting:"Đang đồng bộ phiên…", live:"Đã đồng bộ với máy chủ.", reconnecting:"Đang nối lại; đồng hồ hiển thị mốc máy chủ gần nhất.", offline:"Realtime mất kết nối; đang thử đồng bộ lại." })[realtime.connection]}</p><p className="field-hint">{realtime.error}{realtime.lastSyncedAt && realtime.connection !== "live" ? ` Trạng thái gần nhất lúc ${new Date(realtime.lastSyncedAt).toLocaleTimeString()}.` : ""}</p>{realtime.connection !== "live" && <button className="text-action" onClick={realtime.retrySync}>Đồng bộ lại</button>}{remaining === 0 && <p role="status">{loadError ? "Chưa xác nhận được kết thúc. Hãy thử tải lại." : "Đang xác nhận kết thúc…"}</p>}</div><div className="focus-room__timer" role="timer" aria-live="off" aria-label="Thời gian còn lại">{String(Math.floor(remaining/60)).padStart(2,"0")}:{String(remaining%60).padStart(2,"0")}</div></div><div className="session-bottom"><div className="button-row session-actions">{<><button className="secondary" aria-haspopup="dialog" onClick={() => setTool("sound")}>Âm thanh</button><button className="secondary" aria-haspopup="dialog" onClick={() => setTool("recovery")}>Đang mắc kẹt?</button></>}<button className="primary" disabled={remaining === 0} onClick={() => setCheckout(true)}>Khép lại chặng này</button>{session.kind === "pact" && <button className="secondary" disabled={realtime.connection !== "live"} onClick={() => realtime.setPresence(mine?.presence === "break" ? "active" : "break")}>{mine?.presence === "break" ? "Trở lại tập trung" : "Báo đang nghỉ"}</button>}</div><p className="field-hint">{solo ? "Rời màn hình hoặc nghỉ ngắn không dừng đồng hồ." : "Rời màn hình hoặc báo đang nghỉ không dừng đồng hồ."}</p>{solo && breakUntil !== null && <p className="solo-break-note" role="status">Bạn đang nghỉ ngắn. Đồng hồ vẫn chạy.</p>}</div></div>}
+      {active && <div className="session-workbench"><div className="session-clock"><div className="session-sync"><p role="status" className="field-hint">{({ connecting:"Đang đồng bộ phiên…", live:"Đã đồng bộ với máy chủ.", reconnecting:"Đang nối lại; đồng hồ hiển thị mốc máy chủ gần nhất.", offline:"Realtime mất kết nối; đang thử đồng bộ lại." })[realtime.connection]}</p><p className="field-hint">{realtime.error}{realtime.lastSyncedAt && realtime.connection !== "live" ? ` Trạng thái gần nhất lúc ${new Date(realtime.lastSyncedAt).toLocaleTimeString()}.` : ""}</p>{realtime.connection !== "live" && <button className="text-action" onClick={realtime.retrySync}>Đồng bộ lại</button>}{remaining === 0 && <p role="status">{loadError ? "Chưa xác nhận được kết thúc. Hãy thử tải lại." : "Đang xác nhận kết thúc…"}</p>}</div><div className="focus-room__timer" role="timer" aria-live="off" aria-label="Thời gian còn lại">{String(Math.floor(remaining/60)).padStart(2,"0")}:{String(remaining%60).padStart(2,"0")}</div></div><div className="session-bottom"><div className="button-row session-actions">{<><button className="secondary" aria-haspopup="dialog" onClick={() => setTool("sound")}>Âm thanh</button><button className="secondary" aria-haspopup="dialog" onClick={() => setTool("recovery")}>Đang mắc kẹt?</button><button type="button" className="secondary" onClick={() => setInterruptions(c => c + 1)}><AnimatedActionIcon name="alertTriangle" size={18} /> <span>+1 Gián đoạn ({interruptions})</span></button></>}<button className="primary" disabled={remaining === 0} onClick={() => setCheckout(true)}>Khép lại chặng này</button>{session.kind === "pact" && <button className="secondary" disabled={realtime.connection !== "live"} onClick={() => realtime.setPresence(mine?.presence === "break" ? "active" : "break")}>{mine?.presence === "break" ? "Trở lại tập trung" : "Báo đang nghỉ"}</button>}</div><p className="field-hint">{solo ? "Rời màn hình hoặc nghỉ ngắn không dừng đồng hồ." : "Rời màn hình hoặc báo đang nghỉ không dừng đồng hồ."}</p>{solo && breakUntil !== null && <p className="solo-break-note" role="status">Bạn đang nghỉ ngắn. Đồng hồ vẫn chạy.</p>}</div></div>}
       {active && <SoloToolPanel enabled={true} open={tool === "sound"} title="Âm thanh" onClose={() => setTool(null)}><Soundscape sessionId={id} active={active} solo={solo}/></SoloToolPanel>}
 
       {session.kind === "pact" && <details className="forest-row-details"><summary>Người cùng chặng · {session.participants.length}</summary><ul className="session-presence">{session.participants.map(person => <li key={person.accountId}>{person.displayName ?? "Wanderer"} · {presence[person.presence]}</li>)}</ul></details>}
       {active ? <><SoloToolPanel enabled={true} open={tool === "recovery"} title="Một bước tiếp theo" onClose={() => setTool(null)}><StuckRecovery embedded={true} microstep={microstep} setMicrostep={setMicrostep} seedDraft={recoverySeed} setSeedDraft={setRecoverySeed} breakUntil={breakUntil} setBreakUntil={setBreakUntil} pact={session.kind === 'pact'} connection={realtime.connection} onPresence={realtime.setPresence} onFinish={() => { setTool(null); setOutcome('stuck'); setCheckout(true); }}/></SoloToolPanel></>
-      : <section className="session-ending session-ending--reflection">{endedWhileEditing && <p role="status">Chặng đã kết thúc. Điểm tiếp tục của bạn vẫn ở đây.</p>}<ErrorMessage message={error}/>{solo && <StudyStepFields step={stepText} setStep={setStepText} status={stepStatus} setStatus={setStepStatus} note={stepNote} setNote={setStepNote}/>}<div className="session-seed-editor"><MartenNote pose="stretch">Lần sau, bạn muốn mở từ đâu?</MartenNote><label>Điểm tiếp tục<textarea disabled={busy} aria-describedby="session-seed-count" maxLength={500} value={seed} onChange={e => setSeed(e.target.value)}/></label><p className="field-hint" id="session-seed-count">{seed.length}/500 ký tự · Chỉ riêng bạn.</p><AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={setSeed}/></div><div className="button-row session-ending-actions"><button className="primary" disabled={busy || (!seed.trim() && !studyStep) || Boolean(studyStep && !studyStep.stepText)} onClick={() => void act(async () => { if (studyStep) await recordStudyStep(id, { ...studyStep, ...(seed.trim() ? { openSeed: seed.trim() } : {}) }); else await putSeed(seed.trim()); finish(); })}>{busy ? "Đang lưu…" : "Lưu ghi nhận"}</button><button className="secondary" disabled={busy} onClick={onReturn}>Quay lại</button>{session.kind === 'pact' && session.pactId && <button className="secondary" disabled={busy} onClick={() => void act(async () => { const source = (await getPact(session.pactId!)).pact; onRepeatPact(source.campId, source.id); })}>Hẹn lại Pact</button>}</div><ForestArrival/></section>}
-      {checkout && active && <Dialog title="Bạn muốn khép lại thế nào?" onClose={() => { if (!busy) setCheckout(false); }}><p>Mỗi cách dừng đều có chỗ ở đây.</p><fieldset className="session-checkout-fields checkout-layout" disabled={busy}><legend>Chặng này thế nào?</legend><div className="checkout-choice"><div className="session-outcomes">{(Object.keys(outcomes) as Outcome[]).map(value => <button className="choice" aria-pressed={outcome === value} key={value} onClick={() => setOutcome(value)}>{outcomes[value]}</button>)}</div><label>Lần sau mở từ đâu?<select value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="keep">Giữ nguyên điểm đã có</option><option value="replace">Viết điểm tiếp tục mới</option><option value="remove">Bỏ điểm đã có</option></select></label>{mode === "replace" && <><label>Lần sau mở từ đâu?<textarea ref={seedInput} value={seed} maxLength={500} onChange={e => setSeed(e.target.value)}/><span className="field-hint">{seed.length}/500 ký tự · Chỉ riêng bạn.</span></label><AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={value => { setSeed(value); requestAnimationFrame(() => seedInput.current?.focus()); }}/></>}</div>{solo && <StudyStepFields step={stepText} setStep={setStepText} status={stepStatus} setStatus={setStepStatus} note={stepNote} setNote={setStepNote}/>}<ErrorMessage message={error}/><button className="primary" disabled={busy || !outcome || (mode === "replace" && !seed.trim()) || Boolean(studyStep && !studyStep.stepText)} onClick={() => void act(async () => { const fresh = (await getSession(id)).session; accept(fresh); if (!canCheckOut(fresh,accountId)) { setCheckout(false); return; } const result = await checkOut(id,{ outcome:outcome!, ...seedPayload(mode,seed), ...(solo && studyStep ? { studyStep } : {}) });
+      : <section className="session-ending session-ending--reflection">{endedWhileEditing && <p role="status">Chặng đã kết thúc. Ghi chú bàn giao của bạn vẫn ở đây.</p>}<ErrorMessage message={error}/>{solo && <StudyStepFields step={stepText} setStep={setStepText} status={stepStatus} setStatus={setStepStatus} note={stepNote} setNote={setStepNote}/>}<div className="session-seed-editor"><MartenNote pose="stretch">Ghi chú bàn giao ngữ cảnh — Lần sau mở từ đâu?</MartenNote><label>Ghi chú bàn giao ngữ cảnh (Context Handover Note)<textarea disabled={busy} aria-describedby="session-seed-count" maxLength={500} value={seed} onChange={e => setSeed(e.target.value)}/></label><p className="field-hint" id="session-seed-count">{seed.length}/500 ký tự · Chỉ riêng bạn.</p><AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={setSeed}/></div><div className="button-row session-ending-actions"><button className="primary" disabled={busy || (!seed.trim() && !studyStep) || Boolean(studyStep && !studyStep.stepText)} onClick={() => void act(async () => { if (studyStep) await recordStudyStep(id, { ...studyStep, ...(seed.trim() ? { openSeed: seed.trim() } : {}) }); else await putSeed(seed.trim()); await submitTelemetrySafe(true, seed.trim() || null); finish(); })}>{busy ? "Đang lưu…" : "Lưu ghi nhận"}</button><button className="secondary" disabled={busy} onClick={onReturn}>Quay lại</button>{session.kind === 'pact' && session.pactId && <button className="secondary" disabled={busy} onClick={() => void act(async () => { const source = (await getPact(session.pactId!)).pact; onRepeatPact(source.campId, source.id); })}>Hẹn lại Pact</button>}</div><ForestArrival/></section>}
+      {checkout && active && <Dialog title="Bạn muốn khép lại thế nào?" onClose={() => { if (!busy) setCheckout(false); }}><p>Mỗi cách dừng đều có chỗ ở đây.</p><fieldset className="session-checkout-fields checkout-layout" disabled={busy}><legend>Chặng này thế nào?</legend><div className="checkout-choice"><div className="session-outcomes">{(Object.keys(outcomes) as Outcome[]).map(value => <button className="choice" aria-pressed={outcome === value} key={value} onClick={() => setOutcome(value)}>{outcomes[value]}</button>)}</div><label>Ghi chú bàn giao ngữ cảnh cho lần sau?<select value={mode} onChange={e => setMode(e.target.value as typeof mode)}><option value="keep">Giữ nguyên điểm đã có</option><option value="replace">Viết ghi chú bàn giao mới</option><option value="remove">Bỏ ghi chú đã có</option></select></label>{mode === "replace" && <><label>Nội dung bàn giao ngữ cảnh<textarea ref={seedInput} value={seed} maxLength={500} onChange={e => setSeed(e.target.value)}/><span className="field-hint">{seed.length}/500 ký tự · Chỉ riêng bạn.</span></label><AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={value => { setSeed(value); requestAnimationFrame(() => seedInput.current?.focus()); }}/></>}</div>{solo && <StudyStepFields step={stepText} setStep={setStepText} status={stepStatus} setStatus={setStepStatus} note={stepNote} setNote={setStepNote}/>}<ErrorMessage message={error}/><button className="primary" disabled={busy || !outcome || (mode === "replace" && !seed.trim()) || Boolean(studyStep && !studyStep.stepText)} onClick={() => void act(async () => { const fresh = (await getSession(id)).session; accept(fresh); if (!canCheckOut(fresh,accountId)) { setCheckout(false); return; } const result = await checkOut(id,{ outcome:outcome!, ...seedPayload(mode,seed), ...(solo && studyStep ? { studyStep } : {}) });
         if (mode !== "keep") {
           const state = await getReturnState();
           const saved = mode === "remove" ? state.openSeed === null : state.openSeed?.text === seed.trim();
-          if (!saved) { accept(result.session); setCheckout(false); setError(mode === "replace" ? "Điểm tiếp tục chưa được lưu. Nội dung vẫn ở bên dưới để bạn lưu lại." : "Điểm tiếp tục chưa thay đổi. Bạn có thể bỏ điểm này tại trang Quay lại."); return; }
+          if (!saved) { accept(result.session); setCheckout(false); setError(mode === "replace" ? "Ghi chú bàn giao chưa được lưu. Nội dung vẫn ở bên dưới để bạn lưu lại." : "Ghi chú chưa thay đổi. Bạn có thể bỏ điểm này tại trang Quay lại."); return; }
         }
+        await submitTelemetrySafe(outcome === 'completed', mode === 'replace' ? seed.trim() : null);
         if (result.session.status === "completed") void refreshForest(id);
         accept(result.session); finish(session.kind === 'pact'); })}>{busy ? "Đang lưu…" : "Xác nhận và quay lại"}</button></fieldset></Dialog>}
     </>}

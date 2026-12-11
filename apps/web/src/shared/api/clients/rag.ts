@@ -3,8 +3,10 @@ import { getCsrfToken } from '../../auth/auth';
 import { apiUrl } from '../config';
 import { ApiRequestError, mutation, request } from '../transport';
 
-export const listRagDocuments = () =>
-  request<{ documents: RagDocument[] }>('/me/rag/documents');
+export const listRagDocuments = (projectId?: string) => {
+  const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : '';
+  return request<{ documents: RagDocument[] }>(`/me/rag/documents${qs}`);
+};
 
 export const createRagNote = (input: CreateRagNote) =>
   mutation<{ document: RagDocument }>('/me/rag/notes', 'POST', input);
@@ -28,10 +30,13 @@ export const sendChatMessage = (input: SendChatMessage) =>
     input,
   );
 
-export async function uploadRagFile(file: File): Promise<{ document: RagDocument }> {
+export async function uploadRagFile(file: File, projectId?: string | null): Promise<{ document: RagDocument }> {
   const csrf = await getCsrfToken();
   const form = new FormData();
   form.append('file', file);
+  if (projectId) {
+    form.append('projectId', projectId);
+  }
   const response = await fetch(`${apiUrl}/me/rag/files`, {
     method: 'POST',
     credentials: 'include',

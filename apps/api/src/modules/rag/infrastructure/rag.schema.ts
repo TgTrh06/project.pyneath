@@ -18,6 +18,7 @@ const vector1536 = customType<{ data: number[] | null; driverData: string | null
 export const ragDocuments = pgTable('rag_documents', {
   id: uuid('id').primaryKey().defaultRandom(),
   accountId: uuid('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id'),
   sourceType: text('source_type').notNull(),
   sourceId: text('source_id'),
   title: text('title').notNull(),

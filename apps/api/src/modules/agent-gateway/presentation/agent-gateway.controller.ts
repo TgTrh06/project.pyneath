@@ -56,7 +56,7 @@ export class AgentGatewayController {
   async proposePlan(@Req() req: Request) {
     const accountId = principal(req).id;
     const input = body(requestAgentPlanSchema, req);
-    const citations = await this.rag.retrieve(accountId, input.userPrompt, 6);
+    const citations = await this.rag.retrieve(accountId, input.userPrompt, 6, input.projectId ?? undefined);
     const ragChunks = citations.map(c => ({
       documentId: c.documentId,
       title: c.title,
@@ -76,7 +76,7 @@ export class AgentGatewayController {
   async streamPlan(@Req() req: Request, @Res() res: Response) {
     const accountId = principal(req).id;
     const input = body(requestAgentPlanSchema, req);
-    const citations = await this.rag.retrieve(accountId, input.userPrompt, 6);
+    const citations = await this.rag.retrieve(accountId, input.userPrompt, 6, input.projectId ?? undefined);
     const ragChunks = citations.map(c => ({
       documentId: c.documentId,
       title: c.title,

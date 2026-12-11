@@ -4,6 +4,7 @@
   --app-sidebar-width: 248px;
   --app-content-gutter: 28px;
   --workspace-max-width: 1440px;
+  --outer-shell-bg: linear-gradient(155deg, #1d3e2e 0%, #142c20 100%);
   --paper: #f3f5f0;
   --surface: #ffffff;
   --surface-raised: #fbfcf9;
@@ -18,11 +19,109 @@
   --chestnut: #79512f;
   --chestnut-hover: #5c3b20;
   --focus-ring: #2c553b;
+  --chart-1: #2c553b;
+  --chart-2: #79512f;
+  --chart-3: #487559;
+  --chart-energy: #1b6b50;
+  --diff-add-bg: #e3f2e8;
+  --diff-add-border: #2c553b;
+  --diff-remove-bg: #f6e7e3;
+  --diff-remove-border: #9f3e34;
   position: relative;
   min-height: 100dvh;
   background: var(--paper);
   color: var(--ink);
 }
+
+/* 5 Named Nature Palettes — Light Mode */
+:root[data-palette="coastal"] .site-shell.forest-shell {
+  --outer-shell-bg: linear-gradient(155deg, #173c46 0%, #0f2931 100%);
+  --paper: #f1f6f8;
+  --surface: #ffffff;
+  --surface-raised: #f8fbfc;
+  --wash: #e4eff2;
+  --ink: #172f36;
+  --muted: #4b656d;
+  --line: #c7dce1;
+  --control-line: #6d8f98;
+  --accent: #165a68;
+  --accent-hover: #0f4450;
+  --on-accent: #f8fdfe;
+  --chestnut: #9a4f1b;
+  --chestnut-hover: #743a11;
+  --focus-ring: #165a68;
+  --chart-1: #165a68;
+  --chart-2: #9a4f1b;
+  --chart-3: #3b8291;
+  --chart-energy: #0f766e;
+}
+
+:root[data-palette="cedar"] .site-shell.forest-shell {
+  --outer-shell-bg: linear-gradient(155deg, #432b1c 0%, #2b1a10 100%);
+  --paper: #f7f3ee;
+  --surface: #ffffff;
+  --surface-raised: #fcf9f5;
+  --wash: #f2eae2;
+  --ink: #2c1e15;
+  --muted: #655246;
+  --line: #dfd2c5;
+  --control-line: #9a806e;
+  --accent: #7c4421;
+  --accent-hover: #5f3216;
+  --on-accent: #fffaf5;
+  --chestnut: #2c553b;
+  --chestnut-hover: #21422d;
+  --focus-ring: #7c4421;
+  --chart-1: #7c4421;
+  --chart-2: #2c553b;
+  --chart-3: #a86538;
+  --chart-energy: #9a5226;
+}
+
+:root[data-palette="slate"] .site-shell.forest-shell {
+  --outer-shell-bg: linear-gradient(155deg, #253344 0%, #16202c 100%);
+  --paper: #f2f5f8;
+  --surface: #ffffff;
+  --surface-raised: #f9fbfd;
+  --wash: #e6ebf2;
+  --ink: #1b2532;
+  --muted: #4d5d70;
+  --line: #cbd4e0;
+  --control-line: #73849b;
+  --accent: #2e4a6b;
+  --accent-hover: #213752;
+  --on-accent: #f7fafd;
+  --chestnut: #8a5022;
+  --chestnut-hover: #693c18;
+  --focus-ring: #2e4a6b;
+  --chart-1: #2e4a6b;
+  --chart-2: #8a5022;
+  --chart-3: #4d7098;
+  --chart-energy: #2f5d8c;
+}
+
+:root[data-palette="berry"] .site-shell.forest-shell {
+  --outer-shell-bg: linear-gradient(155deg, #3c2238 0%, #251323 100%);
+  --paper: #f7f2f6;
+  --surface: #ffffff;
+  --surface-raised: #fcf9fb;
+  --wash: #f1e6ee;
+  --ink: #2b1a29;
+  --muted: #644d61;
+  --line: #decdd9;
+  --control-line: #947690;
+  --accent: #6d335c;
+  --accent-hover: #532445;
+  --on-accent: #fff8fd;
+  --chestnut: #2f6858;
+  --chestnut-hover: #214c40;
+  --focus-ring: #6d335c;
+  --chart-1: #6d335c;
+  --chart-2: #2f6858;
+  --chart-3: #92517d;
+  --chart-energy: #7e3b69;
+}
+
 :root[data-theme="dark"] .site-shell.forest-shell {
   --paper: #111c17;
   --surface: #182720;
@@ -32,12 +131,104 @@
   --muted: #b1c0b3;
   --line: #2e4538;
   --control-line: #5b7565;
-  --accent: #a8c69f;
-  --accent-hover: #bed7b6;
+  --accent: #8ec396;
+  --accent-hover: #a8d4ae;
   --on-accent: #14221b;
   --chestnut: #e1b77b;
   --chestnut-hover: #f1d3a3;
   --focus-ring: #f4d7a5;
+  --chart-1: #8ec396;
+  --chart-2: #e1b77b;
+  --chart-3: #6ca580;
+  --chart-energy: #7ec4a0;
+  --diff-add-bg: #1b3426;
+  --diff-add-border: #8ec396;
+  --diff-remove-bg: #352020;
+  --diff-remove-border: #df8e84;
+}
+
+:root[data-theme="dark"][data-palette="coastal"] .site-shell.forest-shell {
+  --paper: #101b1f;
+  --surface: #16252b;
+  --surface-raised: #1d3037;
+  --wash: #1f343c;
+  --ink: #eaf2f4;
+  --muted: #a7bfc6;
+  --line: #2b454f;
+  --control-line: #587b87;
+  --accent: #6cc2d1;
+  --accent-hover: #89d1dd;
+  --on-accent: #0c1c21;
+  --chestnut: #f0ab72;
+  --chestnut-hover: #f7c79d;
+  --focus-ring: #89d1dd;
+  --chart-1: #6cc2d1;
+  --chart-2: #f0ab72;
+  --chart-3: #5aa3b2;
+  --chart-energy: #5eead4;
+}
+
+:root[data-theme="dark"][data-palette="cedar"] .site-shell.forest-shell {
+  --paper: #1a1410;
+  --surface: #241b16;
+  --surface-raised: #2d221c;
+  --wash: #34271f;
+  --ink: #f4ede6;
+  --muted: #c6b7a9;
+  --line: #49382d;
+  --control-line: #7a6150;
+  --accent: #e4a875;
+  --accent-hover: #eebc91;
+  --on-accent: #22140b;
+  --chestnut: #8ec396;
+  --chestnut-hover: #a8d4ae;
+  --focus-ring: #eebc91;
+  --chart-1: #e4a875;
+  --chart-2: #8ec396;
+  --chart-3: #c78b59;
+  --chart-energy: #f0b27a;
+}
+
+:root[data-theme="dark"][data-palette="slate"] .site-shell.forest-shell {
+  --paper: #11161d;
+  --surface: #19202a;
+  --surface-raised: #212b38;
+  --wash: #24303e;
+  --ink: #ecf0f5;
+  --muted: #abb7c7;
+  --line: #314154;
+  --control-line: #5b718c;
+  --accent: #8cb3df;
+  --accent-hover: #a6c6ea;
+  --on-accent: #101923;
+  --chestnut: #e2b17e;
+  --chestnut-hover: #efc89e;
+  --focus-ring: #a6c6ea;
+  --chart-1: #8cb3df;
+  --chart-2: #e2b17e;
+  --chart-3: #6b93c2;
+  --chart-energy: #93c5fd;
+}
+
+:root[data-theme="dark"][data-palette="berry"] .site-shell.forest-shell {
+  --paper: #181218;
+  --surface: #221922;
+  --surface-raised: #2b202b;
+  --wash: #322432;
+  --ink: #f3ecf3;
+  --muted: #c4b2c4;
+  --line: #473447;
+  --control-line: #785b78;
+  --accent: #df9ac7;
+  --accent-hover: #e9b3d6;
+  --on-accent: #220f1e;
+  --chestnut: #8cd1bc;
+  --chestnut-hover: #ade0d1;
+  --focus-ring: #e9b3d6;
+  --chart-1: #df9ac7;
+  --chart-2: #8cd1bc;
+  --chart-3: #bd7aa7;
+  --chart-energy: #f0abfc;
 }
 
 .forest-shell .site-header.app-topbar {
@@ -163,6 +354,16 @@
 .pm-sidebar-nav .nav-item svg {
   flex-shrink: 0;
 }
+.pm-sidebar-section-label {
+  margin: 10px 0 4px;
+  padding: 0 12px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .pm-sidebar-footer {
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -188,7 +389,23 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(155deg, #1d3e2e 0%, #142c20 100%);
+  background: var(--outer-shell-bg);
+  transition: background 220ms ease;
+}
+
+@keyframes pmPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pm-inner-surface > * {
+  animation: pmPanelEnter 180ms cubic-bezier(.2, .75, .25, 1) both;
 }
 .pm-main-column .content {
   width: 100%;

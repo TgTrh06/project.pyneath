@@ -26,20 +26,25 @@
   list-style: none;
 }
 .habit-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
   padding: 14px 16px;
   border-radius: var(--radius-control);
   border: 1px solid var(--line);
   background: var(--surface-raised);
 }
+.habit-row__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .habit-row__info {
   display: grid;
   gap: 4px;
   min-width: 0;
+  flex: 1 1 240px;
 }
 .habit-row__meta {
   display: flex;
@@ -55,11 +60,49 @@
   border: 1px solid var(--line);
   color: var(--ink);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .habit-row__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.habit-slot-editor {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 10px;
+  background: var(--paper);
+  padding: 12px;
+  border-radius: 10px;
+}
+.habit-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.habit-dow-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.habit-dow-pills button {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.habit-dow-pills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 @media (max-width: 900px) {
   .habits-grid {
