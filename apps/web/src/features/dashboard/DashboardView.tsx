@@ -19,7 +19,7 @@ export function DashboardView({
 
   useEffect(() => {
     let active = true;
-    void listTelemetry(200)
+    void listTelemetry(500)
       .then(res => {
         if (active && Array.isArray(res.telemetry)) setTelemetry(res.telemetry);
       })

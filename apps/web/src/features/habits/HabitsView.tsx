@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { HabitFrequency, HabitRigidity, HabitSlot, HabitWithStats } from '@pyneath/contracts';
 import { createHabit, deleteHabit, listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { listHabitSlots, upsertHabitSlot } from '../../shared/api/clients/projects';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
+import { CalendarHeatmap, type HeatmapDatum, type HeatmapLevel } from '../../shared/components/heatmap/CalendarHeatmap';
 import { Dialog, ErrorMessage } from '../../shared/components/ui';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import './habits.css';
@@ -28,6 +29,7 @@ export function HabitsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [selectedHeatmapHabitId, setSelectedHeatmapHabitId] = useState<string>('all');
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -101,6 +103,21 @@ export function HabitsView() {
     }
   }
 
+  async function handleToggleHeatmapDate(habit: HabitWithStats, logDate: string) {
+    if (busy) return;
+    const wasCompleted = habit.recentDates.includes(logDate);
+    setBusy(true);
+    setError('');
+    try {
+      await toggleHabitLog(habit.id, { logDate, completed: !wasCompleted });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật check-in cho ngày đã chọn.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function openSlotEditor(habitId: string) {
     if (editingHabitId === habitId) {
       setEditingHabitId(null);
@@ -138,6 +155,54 @@ export function HabitsView() {
 
   const completedTodayCount = habits.filter(h => h.completedToday).length;
 
+  const selectedHeatmapHabit = useMemo(
+    () => (selectedHeatmapHabitId === 'all' ? null : habits.find(h => h.id === selectedHeatmapHabitId) ?? null),
+    [habits, selectedHeatmapHabitId],
+  );
+
+  const heatmapData = useMemo<HeatmapDatum[]>(() => {
+    if (selectedHeatmapHabit) {
+      return selectedHeatmapHabit.recentDates.map(date => ({
+        date,
+        value: 1,
+        detail: 'Đã hoàn thành · Nhấn để bỏ đánh dấu',
+      }));
+    }
+    const countsByDate = new Map<string, number>();
+    for (const h of habits) {
+      for (const d of h.recentDates) {
+        countsByDate.set(d, (countsByDate.get(d) ?? 0) + 1);
+      }
+    }
+    const total = Math.max(1, habits.length);
+    return Array.from(countsByDate.entries()).map(([date, count]) => ({
+      date,
+      value: count,
+      detail: `Hoàn thành ${count}/${total} thói quen`,
+    }));
+  }, [habits, selectedHeatmapHabit]);
+
+  const heatmapEmptyDetail = useCallback(
+    () =>
+      selectedHeatmapHabit
+        ? 'Chưa thực hiện · Nhấn để đánh dấu bù'
+        : `Hoàn thành 0/${Math.max(1, habits.length)} thói quen`,
+    [selectedHeatmapHabit, habits.length],
+  );
+
+  const habitLevelForValue = useCallback(
+    (val: number): HeatmapLevel => {
+      if (selectedHeatmapHabit) return val > 0 ? 4 : 0;
+      if (val <= 0) return 0;
+      const ratio = val / Math.max(1, habits.length);
+      if (ratio <= 0.34) return 1;
+      if (ratio <= 0.67) return 2;
+      if (ratio < 1) return 3;
+      return 4;
+    },
+    [selectedHeatmapHabit, habits.length],
+  );
+
   return (
     <section className="habits-page" aria-labelledby="habits-heading">
       <header className="workspace-compact-bar">
@@ -153,6 +218,41 @@ export function HabitsView() {
       </header>
 
       <ErrorMessage message={error} retry={load} />
+
+      {habits.length > 0 && (
+        <CalendarHeatmap
+          title="Nhịp duy trì thói quen"
+          subtitle={
+            selectedHeatmapHabit
+              ? `Đang lọc "${selectedHeatmapHabit.title}" — nhấn ô ngày để đánh dấu bù`
+              : 'Tổng hợp mức độ hoàn thành các thói quen theo từng ngày'
+          }
+          todayKey={today}
+          data={heatmapData}
+          defaultWeeks={16}
+          levelForValue={habitLevelForValue}
+          emptyDetailForDate={heatmapEmptyDetail}
+          interactive={Boolean(selectedHeatmapHabit)}
+          busy={busy}
+          onToggleDate={
+            selectedHeatmapHabit ? date => void handleToggleHeatmapDate(selectedHeatmapHabit, date) : undefined
+          }
+          headerExtra={
+            <select
+              aria-label="Lọc thói quen trên bản đồ nhiệt"
+              value={selectedHeatmapHabit ? selectedHeatmapHabit.id : 'all'}
+              onChange={e => setSelectedHeatmapHabitId(e.target.value)}
+            >
+              <option value="all">Tất cả thói quen ({habits.length})</option>
+              {habits.map(h => (
+                <option key={h.id} value={h.id}>
+                  {h.title}
+                </option>
+              ))}
+            </select>
+          }
+        />
+      )}
 
       <div className="habits-card">
         {loading ? (

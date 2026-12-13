@@ -1,5 +1,6 @@
-import { useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import type { PomodoroTelemetry, TaskCategory } from '@pyneath/contracts';
+import { CalendarHeatmap, type HeatmapDatum, type HeatmapLevel } from '../../shared/components/heatmap/CalendarHeatmap';
 
 const PRIOR_MU_0 = 1.15;
 const PRIOR_TAU_0 = 3.0;
@@ -218,6 +219,33 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
   const hatchId = useId();
   const [hoveredEnergy, setHoveredEnergy] = useState<EnergyPoint | null>(null);
   const summary = useMemo(() => computeCalibrationSummary(telemetry), [telemetry]);
+  const todayKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const focusHeatmapData = useMemo<HeatmapDatum[]>(() => {
+    const byDate = new Map<string, { mins: number; sessions: number }>();
+    for (const row of telemetry) {
+      const date = row.startedAt.slice(0, 10);
+      const prev = byDate.get(date) ?? { mins: 0, sessions: 0 };
+      prev.mins += Math.round(row.actualFocusSeconds / 60);
+      prev.sessions += 1;
+      byDate.set(date, prev);
+    }
+    return Array.from(byDate.entries()).map(([date, stat]) => ({
+      date,
+      value: stat.mins,
+      detail: `${stat.mins} phút tập trung · ${stat.sessions} phiên`,
+    }));
+  }, [telemetry]);
+
+  const focusLevelForMinutes = useCallback((mins: number): HeatmapLevel => {
+    if (mins <= 0) return 0;
+    if (mins <= 25) return 1;
+    if (mins <= 60) return 2;
+    if (mins <= 110) return 3;
+    return 4;
+  }, []);
+
+  const emptyFocusDetail = useCallback(() => 'Chưa có phiên tập trung', []);
 
   const maxBarMinutes = Math.max(
     60,
@@ -282,6 +310,16 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
           <small title="Chỉ số năng lượng E(h)">Chỉ số E(h) = {summary.peakEnergy.toFixed(2)}</small>
         </article>
       </div>
+
+      <CalendarHeatmap
+        title="Cường độ tập trung theo ngày"
+        subtitle="Tổng số phút tập trung ghi nhận qua các phiên Pomodoro"
+        todayKey={todayKey}
+        data={focusHeatmapData}
+        defaultWeeks={16}
+        levelForValue={focusLevelForMinutes}
+        emptyDetailForDate={emptyFocusDetail}
+      />
 
       <div className="calibration-charts-grid">
         {/* Chart 1: Grouped Bar Chart */}

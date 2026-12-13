@@ -1,6 +1,8 @@
 .habits-page {
   display: grid;
   gap: 16px;
+  width: 100%;
+  min-width: 0;
   max-width: 860px;
 }
 .habits-card {

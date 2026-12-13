@@ -155,8 +155,10 @@ export class ProjectsController {
   }
 
   @Get('pomodoro-telemetry')
-  async listTelemetry(@Req() req: Request) {
-    return { telemetry: await this.projects.listTelemetry(principal(req).id) };
+  async listTelemetry(@Req() req: Request, @Query('limit') rawLimit?: string) {
+    const parsed = rawLimit ? Number(rawLimit) : 200;
+    const limit = Number.isFinite(parsed) ? Math.min(500, Math.max(1, Math.floor(parsed))) : 200;
+    return { telemetry: await this.projects.listTelemetry(principal(req).id, limit) };
   }
 
   @Post('pomodoro-telemetry')

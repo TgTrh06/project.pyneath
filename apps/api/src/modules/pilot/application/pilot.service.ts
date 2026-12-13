@@ -29,6 +29,22 @@ const SECOND_PROJECT_RAG_CONTENT = [
 ].join('\n');
 
 const DEMO_TELEMETRY_SAMPLES = [
+  { dayOffset: 68, hourUtc: 2, category: 'reading' as const, planned: 30, actualMin: 35, interruptions: 0, completed: true },
+  { dayOffset: 64, hourUtc: 3, category: 'coding' as const, planned: 45, actualMin: 60, interruptions: 1, completed: true },
+  { dayOffset: 61, hourUtc: 8, category: 'deep_work' as const, planned: 50, actualMin: 62, interruptions: 0, completed: true },
+  { dayOffset: 56, hourUtc: 2, category: 'writing' as const, planned: 30, actualMin: 36, interruptions: 0, completed: true },
+  { dayOffset: 52, hourUtc: 3, category: 'coding' as const, planned: 45, actualMin: 58, interruptions: 1, completed: true },
+  { dayOffset: 48, hourUtc: 9, category: 'deep_work' as const, planned: 60, actualMin: 72, interruptions: 1, completed: true },
+  { dayOffset: 44, hourUtc: 2, category: 'reading' as const, planned: 25, actualMin: 28, interruptions: 0, completed: true },
+  { dayOffset: 39, hourUtc: 3, category: 'coding' as const, planned: 45, actualMin: 55, interruptions: 0, completed: true },
+  { dayOffset: 35, hourUtc: 8, category: 'deep_work' as const, planned: 50, actualMin: 65, interruptions: 1, completed: true },
+  { dayOffset: 31, hourUtc: 14, category: 'writing' as const, planned: 30, actualMin: 20, interruptions: 2, completed: false },
+  { dayOffset: 27, hourUtc: 2, category: 'admin' as const, planned: 25, actualMin: 25, interruptions: 0, completed: true },
+  { dayOffset: 23, hourUtc: 3, category: 'coding' as const, planned: 45, actualMin: 59, interruptions: 1, completed: true },
+  { dayOffset: 19, hourUtc: 7, category: 'reading' as const, planned: 30, actualMin: 34, interruptions: 0, completed: true },
+  { dayOffset: 15, hourUtc: 2, category: 'deep_work' as const, planned: 50, actualMin: 66, interruptions: 0, completed: true },
+  { dayOffset: 12, hourUtc: 3, category: 'coding' as const, planned: 40, actualMin: 52, interruptions: 1, completed: true },
+  { dayOffset: 9, hourUtc: 8, category: 'writing' as const, planned: 35, actualMin: 41, interruptions: 0, completed: true },
   { dayOffset: 6, hourUtc: 2, category: 'reading' as const, planned: 30, actualMin: 34, interruptions: 0, completed: true },
   { dayOffset: 6, hourUtc: 3, category: 'coding' as const, planned: 40, actualMin: 56, interruptions: 1, completed: true },
   { dayOffset: 5, hourUtc: 2, category: 'coding' as const, planned: 45, actualMin: 61, interruptions: 1, completed: true },
@@ -248,6 +264,7 @@ export class PilotService implements PilotAccess {
       { title: 'Đọc sách chuyên môn', time: '21:30', duration: 30, desc: 'Đọc và tóm tắt ý chính 30 phút mỗi tối.' },
     ];
     let createdHabits = 0;
+    const seededHabitIds: string[] = [];
     for (const def of habitDefs) {
       let habit = existingHabits.find(h => h.title === def.title);
       if (!habit) {
@@ -258,6 +275,7 @@ export class PilotService implements PilotAccess {
         );
         createdHabits++;
       }
+      seededHabitIds.push(habit.id);
       await this.projects.upsertHabitSlot(accountId, {
         habitId: habit.id,
         preferredStartTime: def.time,
@@ -266,6 +284,21 @@ export class PilotService implements PilotAccess {
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
       });
     }
+
+    // Seed natural 10-week (70-day) habit check-in history so Activity Heatmap populates realistically
+    const habitLogTasks: Array<Promise<unknown>> = [];
+    for (let offset = 1; offset <= 69; offset++) {
+      const logDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - offset))
+        .toISOString()
+        .slice(0, 10);
+      if (seededHabitIds[0] && (offset <= 3 || (offset % 3 !== 2 && offset % 11 !== 4))) {
+        habitLogTasks.push(this.habits.toggleLog(accountId, seededHabitIds[0], { logDate, completed: true }));
+      }
+      if (seededHabitIds[1] && (offset <= 2 || ((offset % 2 === 0 || offset % 5 === 1) && offset % 9 !== 0))) {
+        habitLogTasks.push(this.habits.toggleLog(accountId, seededHabitIds[1], { logDate, completed: true }));
+      }
+    }
+    await Promise.all(habitLogTasks);
 
     const todayStartMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0);
     const todayEndMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 55, 0);

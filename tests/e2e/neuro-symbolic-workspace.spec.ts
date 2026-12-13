@@ -25,6 +25,77 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   let changeSetStatus: 'pending' | 'applied' | 'undone' = 'pending';
   let hasChangeSet = false;
   let savedEvaluation: Record<string, unknown> | null = null;
+  let habitToggleCount = 0;
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const yesterdayStr = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const habit1Dates = [
+    new Date(Date.now() - 4 * 86_400_000).toISOString().slice(0, 10),
+    new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
+  ];
+  const habit2Dates = [yesterdayStr, todayStr];
+
+  const demoHabits = () => [
+    {
+      id: '00000000-0000-4000-8000-000000000501',
+      title: 'Chạy bộ buổi sáng',
+      description: 'Duy trì thể lực trước giờ làm việc.',
+      frequency: 'daily',
+      targetPerWeek: 7,
+      reminderTime: '07:30',
+      archived: false,
+      currentStreak: habit1Dates.includes(todayStr) ? 1 : 0,
+      bestStreak: 4,
+      completedToday: habit1Dates.includes(todayStr),
+      recentDates: [...habit1Dates],
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000502',
+      title: 'Đọc sách chuyên môn',
+      description: '30 phút mỗi tối.',
+      frequency: 'daily',
+      targetPerWeek: 7,
+      reminderTime: '21:30',
+      archived: false,
+      currentStreak: 2,
+      bestStreak: 6,
+      completedToday: true,
+      recentDates: [...habit2Dates],
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    },
+  ];
+
+  const demoTelemetry = [
+    {
+      id: '00000000-0000-4000-8000-000000000601',
+      sessionId: null,
+      taskId: null,
+      category: 'coding',
+      plannedMinutes: 40,
+      actualFocusSeconds: 2700,
+      interruptionCount: 0,
+      completed: true,
+      startedAt: `${todayStr}T03:00:00.000Z`,
+      handoverNote: null,
+      recordedAt: `${todayStr}T03:45:00.000Z`,
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000602',
+      sessionId: null,
+      taskId: null,
+      category: 'deep_work',
+      plannedMinutes: 50,
+      actualFocusSeconds: 3600,
+      interruptionCount: 1,
+      completed: true,
+      startedAt: `${yesterdayStr}T08:00:00.000Z`,
+      handoverNote: null,
+      recordedAt: `${yesterdayStr}T09:00:00.000Z`,
+    },
+  ];
 
   const demoProjects = [
     {
@@ -152,7 +223,32 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     }
     if (path === '/me/planner') return route.fulfill({ json: { items: [] } });
     if (path === '/me/schedule-blocks') return route.fulfill({ json: { blocks: [] } });
-    if (path === '/me/habits/slots') return route.fulfill({ json: { slots: [] } });
+    if (path === '/me/habits' && method === 'GET') {
+      return route.fulfill({ json: { habits: demoHabits() } });
+    }
+    if (path.match(/^\/me\/habits\/[^/]+\/logs$/) && method === 'PUT') {
+      habitToggleCount += 1;
+      const body = req.postDataJSON() as { logDate: string; completed: boolean };
+      if (body.completed && !habit1Dates.includes(body.logDate)) {
+        habit1Dates.push(body.logDate);
+      } else if (!body.completed) {
+        const idx = habit1Dates.indexOf(body.logDate);
+        if (idx >= 0) habit1Dates.splice(idx, 1);
+      }
+      return route.fulfill({
+        json: {
+          log: {
+            id: '00000000-0000-4000-8000-000000000599',
+            habitId: '00000000-0000-4000-8000-000000000501',
+            logDate: body.logDate,
+            completed: body.completed,
+            note: null,
+            createdAt: '2026-12-10T00:00:00.000Z',
+          },
+        },
+      });
+    }
+    if (path === '/me/habits/slots' || path === '/me/habit-slots') return route.fulfill({ json: { slots: [] } });
     if (path === '/me/projects') {
       return route.fulfill({ json: { projects: seeded ? demoProjects : [] } });
     }
@@ -164,7 +260,7 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     if (path === '/me/rag/documents') return route.fulfill({ json: { documents: [] } });
     if (path === '/me/rag/threads') return route.fulfill({ json: { threads: [] } });
     if (path === '/me/pomodoro-telemetry' || path === '/me/telemetry') {
-      return route.fulfill({ json: { telemetry: [] } });
+      return route.fulfill({ json: { telemetry: demoTelemetry } });
     }
     if (path === '/me/study-steps') return route.fulfill({ json: { steps: [], todayCount: 0 } });
     if (path === '/me/study-dashboard' || path === '/dashboard') {
@@ -286,13 +382,30 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await undoBtn.click();
   await expect(page.getByText('Đã hoàn tác về lịch trước đó.')).toBeVisible();
 
-  // 4. Nhìn lại (clean 2 sub-tabs, ZERO Pilot leakage)
+  // 4. Nhìn lại (clean 2 sub-tabs + Focus Intensity Heatmap, ZERO Pilot leakage)
   await page.goto('/#dashboard');
   await expect(page.getByRole('tab', { name: 'Nhịp tập trung & Ước lượng' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Nhật ký phiên' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Cường độ tập trung theo ngày' })).toBeVisible();
+  await page.getByRole('button', { name: '6 tháng' }).click();
+  await expect(page.getByRole('button', { name: '6 tháng' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Gửi đánh giá Pilot' })).toHaveCount(0);
 
-  // 5. Stealth #survey route for Pilot SUS / NASA-TLX + Axe WCAG AA check
+  const dashboardA11y = await new AxeBuilder({ page }).analyze();
+  expect(dashboardA11y.violations).toEqual([]);
+
+  // 5. Thói quen (Habit Heatmap + single-habit interactive backfill + Axe WCAG AA)
+  await page.goto('/#habits');
+  await expect(page.getByRole('heading', { level: 2, name: 'Nhịp duy trì thói quen' })).toBeVisible();
+  await page.getByLabel('Lọc thói quen trên bản đồ nhiệt').selectOption('00000000-0000-4000-8000-000000000501');
+  const [yY, yM, yD] = yesterdayStr.split('-');
+  await page.getByRole('button', { name: new RegExp(`${yD}/${yM}/${yY}:`) }).click();
+  await expect.poll(() => habitToggleCount).toBe(1);
+
+  const habitsA11y = await new AxeBuilder({ page }).analyze();
+  expect(habitsA11y.violations).toEqual([]);
+
+  // 6. Stealth #survey route for Pilot SUS / NASA-TLX + Axe WCAG AA check
   await page.goto('/#survey');
   await expect(page.getByRole('button', { name: 'Gửi đánh giá Pilot' })).toBeVisible();
   await page.getByRole('button', { name: 'Gửi đánh giá Pilot' }).click();

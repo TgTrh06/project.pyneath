@@ -90,7 +90,7 @@ test(
       assert.equal(firstSeed.createdTasks, 10);
       assert.equal(firstSeed.createdRagDocuments, 2);
       assert.equal(firstSeed.createdHabits, 2);
-      assert.equal(firstSeed.createdTelemetrySessions, 12);
+      assert.equal(firstSeed.createdTelemetrySessions, 28);
 
       const secondSeed = await pilot.seedDemoWorkspace(owner.id);
       assert.equal(secondSeed.alreadySeeded, true);
@@ -100,6 +100,9 @@ test(
       assert.equal((await projects.listTasks(owner.id)).length, 10);
       assert.equal((await projects.listHabitSlots(owner.id)).length, 2);
       assert.equal((await projects.listScheduleBlocks(owner.id)).length, 3);
+      const seededHabits = await habits.list(owner.id, new Date().toISOString().slice(0, 10));
+      assert.equal(seededHabits.length, 2);
+      assert.ok(seededHabits.every(h => h.recentDates.length > 14));
 
       const saved = await pilot.submitEvaluation(owner.id, {
         role: 'student',
@@ -119,7 +122,7 @@ test(
       assert.equal(saved.susScore, 100);
       assert.equal(saved.tlxWorkloadScore, 20);
       assert.match(saved.participantCode, /^P-[A-F0-9]{8}$/);
-      assert.equal(saved.telemetry.completedPomodoros, 10);
+      assert.equal(saved.telemetry.completedPomodoros, 25);
 
       const exported = await pilot.exportAnonymizedDataset();
       assert.equal(exported.count, 1);

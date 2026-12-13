@@ -389,13 +389,13 @@ export class DrizzleProjectsRepository implements ProjectsRepositoryPort {
     return toHabitSlotDto(row);
   }
 
-  async listTelemetry(accountId: string, limit = 100): Promise<PomodoroTelemetry[]> {
+  async listTelemetry(accountId: string, limit = 200): Promise<PomodoroTelemetry[]> {
     const rows = await this.transactions
       .reader()
       .select()
       .from(pomodoroTelemetry)
       .where(eq(pomodoroTelemetry.accountId, accountId))
-      .orderBy(desc(pomodoroTelemetry.recordedAt))
+      .orderBy(desc(pomodoroTelemetry.startedAt))
       .limit(limit);
     return rows.map(toTelemetryDto);
   }

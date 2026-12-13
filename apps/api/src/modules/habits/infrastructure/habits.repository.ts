@@ -8,7 +8,7 @@ import { habitLogs, habits, type HabitRow } from './habits.schema';
 
 function toStatsDto(row: HabitRow, completedDates: string[], today: string): HabitWithStats {
   const streaks = calculateHabitStreaks(completedDates, today);
-  const recentDates = Array.from(new Set(completedDates)).sort().slice(-14);
+  const recentDates = Array.from(new Set(completedDates)).sort().slice(-200);
   return {
     id: row.id,
     title: row.title,
