@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 
 const ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const DEMO_PROJECT_ID = '00000000-0000-4000-8000-000000000101';
+const SECOND_PROJECT_ID = '00000000-0000-4000-8000-000000000102';
+const THIRD_PROJECT_ID = '00000000-0000-4000-8000-000000000103';
 const CHANGESET_ID = '00000000-0000-4000-8000-000000000701';
 
 const traceEvents = [
@@ -14,7 +16,7 @@ const traceEvents = [
   { node: 'critic_verifier', status: 'completed', summary: '0 vi phạm DAG/NoOverlap', loopIteration: 1, durationMs: 2, timestamp: '2026-12-10T08:00:05.000Z' },
 ];
 
-test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/NASA-TLX, and passes Axe WCAG checks', async ({
+test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, and passes Axe WCAG AA checks', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium-desktop', 'Primary desktop workspace E2E suite');
@@ -24,22 +26,42 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
   let hasChangeSet = false;
   let savedEvaluation: Record<string, unknown> | null = null;
 
-  const demoProject = {
-    id: DEMO_PROJECT_ID,
-    title: 'Khóa luận Hệ đa tác tử Neuro-Symbolic',
-    goal: 'Phân rã DAG, hiệu chỉnh Bayes và xếp lịch CP-SAT',
-    deadline: '2026-12-24T08:00:00.000Z',
-    status: 'active',
-    createdAt: '2026-12-10T00:00:00.000Z',
-    updatedAt: '2026-12-10T00:00:00.000Z',
-  };
+  const demoProjects = [
+    {
+      id: DEMO_PROJECT_ID,
+      title: 'Phát triển sản phẩm Q1',
+      goal: 'Hoàn thiện luồng lõi và tối ưu hiệu năng Q1.',
+      deadline: '2026-12-24T08:00:00.000Z',
+      status: 'active',
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    },
+    {
+      id: SECOND_PROJECT_ID,
+      title: 'Nghiên cứu & Báo cáo kỹ thuật',
+      goal: 'Tổng hợp số liệu đo đạc và báo cáo tuần.',
+      deadline: '2026-12-20T08:00:00.000Z',
+      status: 'active',
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    },
+    {
+      id: THIRD_PROJECT_ID,
+      title: 'Học chuyên sâu Kiến trúc hệ thống',
+      goal: 'Ghi chú thiết kế hệ thống chịu lỗi.',
+      deadline: '2026-12-30T08:00:00.000Z',
+      status: 'active',
+      createdAt: '2026-12-10T00:00:00.000Z',
+      updatedAt: '2026-12-10T00:00:00.000Z',
+    },
+  ];
 
   const demoTasks = [
     {
       id: '00000000-0000-4000-8000-000000000201',
       projectId: DEMO_PROJECT_ID,
-      title: 'Tổng hợp tài liệu nền (LangGraph, RRF, CP-SAT)',
-      description: 'Đọc đề cương',
+      title: 'Chốt phạm vi tính năng & kiến trúc dữ liệu',
+      description: 'Rà soát đặc tả',
       category: 'reading',
       cognitiveLoad: 2,
       estimatedMinutes: 30,
@@ -53,17 +75,17 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
     },
     {
       id: '00000000-0000-4000-8000-000000000202',
-      projectId: DEMO_PROJECT_ID,
-      title: 'Cài đặt Empirical Bayes Calibrator & E(h)',
-      description: 'Shrinkage time estimator',
-      category: 'coding',
+      projectId: SECOND_PROJECT_ID,
+      title: 'Tổng hợp số liệu đo lường tuần qua',
+      description: 'Báo cáo hiệu năng',
+      category: 'deep_work',
       cognitiveLoad: 3,
       estimatedMinutes: 45,
-      calibratedMinutes: 58,
+      calibratedMinutes: 54,
       priority: 'high',
       status: 'todo',
-      deadline: '2026-12-24T08:00:00.000Z',
-      dependsOnTaskIds: ['00000000-0000-4000-8000-000000000201'],
+      deadline: '2026-12-20T08:00:00.000Z',
+      dependsOnTaskIds: [],
       createdAt: '2026-12-10T00:00:00.000Z',
       updatedAt: '2026-12-10T00:00:00.000Z',
     },
@@ -75,13 +97,13 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
     userPrompt: 'Tách bước và xếp lịch sáng nay giúp mình',
     status: changeSetStatus,
     plan: {
-      summaryMarkdown: '### Kế hoạch đề xuất\n- Giữ thói quen cứng và xếp 1 khối Deep Work.',
+      summaryMarkdown: '### Kế hoạch đề xuất\n- Giữ thói quen cố định và xếp 1 khối tập trung sâu.',
       tasksToUpsert: [
         {
           tempId: 't-e2e-1',
           existingTaskId: null,
           projectId: DEMO_PROJECT_ID,
-          title: 'Kiểm thử luồng CP-SAT đầu cuối',
+          title: 'Kiểm thử luồng lập lịch đầu cuối',
           description: null,
           category: 'coding',
           cognitiveLoad: 2,
@@ -96,10 +118,10 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
         {
           taskTempId: 't-e2e-1',
           existingTaskId: null,
-          title: 'Kiểm thử luồng CP-SAT đầu cuối',
+          title: 'Kiểm thử luồng lập lịch đầu cuối',
           startAt: '2026-12-10T08:00:00.000Z',
           endAt: '2026-12-10T08:35:00.000Z',
-          rationale: 'Đỉnh năng lượng E(h)',
+          rationale: 'Giờ tập trung cao',
         },
       ],
       pomodoroAdvice: { recommendedWorkMinutes: 35, recommendedBreakMinutes: 5, note: 'Nhịp 35/5 tối ưu' },
@@ -119,11 +141,11 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
 
     if (path === '/auth/session') {
       return route.fulfill({
-        json: { authenticated: true, account: { id: ACCOUNT_ID, email: 'pilot@example.test' }, csrfToken: 'a'.repeat(64) },
+        json: { authenticated: true, account: { id: ACCOUNT_ID, email: 'user@example.test' }, csrfToken: 'a'.repeat(64) },
       });
     }
     if (path === '/profile' || path === '/me/profile') {
-      return route.fulfill({ json: { profile: { displayName: 'Sinh viên Pilot', timezone: 'Asia/Ho_Chi_Minh' } } });
+      return route.fulfill({ json: { profile: { displayName: 'Minh Anh', timezone: 'Asia/Ho_Chi_Minh' } } });
     }
     if (path === '/preferences' || path === '/me/preferences') {
       return route.fulfill({ json: { preferences: { focusPreset: null } } });
@@ -132,10 +154,12 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
     if (path === '/me/schedule-blocks') return route.fulfill({ json: { blocks: [] } });
     if (path === '/me/habits/slots') return route.fulfill({ json: { slots: [] } });
     if (path === '/me/projects') {
-      return route.fulfill({ json: { projects: seeded ? [demoProject] : [] } });
+      return route.fulfill({ json: { projects: seeded ? demoProjects : [] } });
     }
     if (path === '/me/tasks') {
-      return route.fulfill({ json: { tasks: seeded ? demoTasks : [] } });
+      const pid = url.searchParams.get('projectId');
+      const filtered = seeded ? (pid ? demoTasks.filter(t => t.projectId === pid) : demoTasks) : [];
+      return route.fulfill({ json: { tasks: filtered } });
     }
     if (path === '/me/rag/documents') return route.fulfill({ json: { documents: [] } });
     if (path === '/me/rag/threads') return route.fulfill({ json: { threads: [] } });
@@ -154,9 +178,9 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
           result: {
             alreadySeeded: false,
             projectId: DEMO_PROJECT_ID,
-            projectTitle: demoProject.title,
-            createdTasks: 5,
-            createdRagDocuments: 1,
+            projectTitle: 'Phát triển sản phẩm Q1',
+            createdTasks: 10,
+            createdRagDocuments: 2,
             createdHabits: 2,
             createdTelemetrySessions: 12,
           },
@@ -226,30 +250,54 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
     return route.fulfill({ json: {} });
   });
 
-  await page.goto('/#projects');
-  await expect(page.getByRole('button', { name: 'Không gian nhóm' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Cam kết phiên' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Nạp dữ liệu mẫu Khóa luận' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nạp dữ liệu mẫu Khóa luận' }).click();
-  await expect(page.getByText('Tổng hợp tài liệu nền (LangGraph, RRF, CP-SAT)').first()).toBeVisible();
+  // 1. Stealth workspace initializer -> redirects to Botanical Notepad Sổ dự án
+  await page.goto('/#workspace-init');
+  await expect(page.getByRole('button', { name: 'Khởi tạo dữ liệu làm việc' })).toBeVisible();
+  await page.getByRole('button', { name: 'Khởi tạo dữ liệu làm việc' }).click();
 
+  await expect(page.getByRole('heading', { level: 1, name: 'Sổ dự án' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Phát triển sản phẩm Q1' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Nghiên cứu & Báo cáo kỹ thuật' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Học chuyên sâu Kiến trúc hệ thống' })).toBeVisible();
+  await expect(page.getByText('Chốt phạm vi tính năng & kiến trúc dữ liệu').first()).toBeVisible();
+
+  // Verify zero thesis/demo text leakage on Sổ dự án and verify Notepad folder tab switching
+  await expect(page.locator('#main-content')).not.toContainText(/Khóa luận/i);
+  await page.getByRole('tab', { name: 'Nghiên cứu & Báo cáo kỹ thuật' }).click();
+  await expect(page.getByText('Tổng hợp số liệu đo lường tuần qua').first()).toBeVisible();
+
+  // Accessibility check on Sổ dự án Notepad
+  const projectsA11y = await new AxeBuilder({ page }).analyze();
+  expect(projectsA11y.violations).toEqual([]);
+
+  // 2. Lịch ngày
   await page.goto('/#planner');
-  await expect(page.getByRole('button', { name: /Re-plan khi trễ lịch/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Thêm khối lịch' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Sắp xếp lại lịch/ })).toBeVisible();
 
+  // 3. Trợ lý Marten
   await page.goto('/#assistant');
-  await page.getByLabel('Mục tiêu hoặc yêu cầu lập kế hoạch cho Multi-Agent').fill('Tách bước và xếp lịch sáng nay giúp mình');
-  await page.getByRole('button', { name: 'Chạy Multi-Agent (SSE)' }).click();
-  await expect(page.getByRole('button', { name: 'Approve 1 chạm' })).toBeVisible();
-  await page.getByRole('button', { name: 'Approve 1 chạm' }).click();
-  await expect(page.getByRole('button', { name: 'Undo 1 chạm' })).toBeVisible();
-  await page.getByRole('button', { name: 'Undo 1 chạm' }).click();
-  await expect(page.getByText('Đã hoàn tác ChangeSet về trạng thái trước khi duyệt.')).toBeVisible();
+  await page.getByLabel('Bạn muốn Marten lập kế hoạch gì?').fill('Tách bước và xếp lịch sáng nay giúp mình');
+  await page.getByRole('button', { name: 'Tạo đề xuất lịch' }).click();
+  await expect(page.getByRole('button', { name: 'Áp dụng ngay' })).toBeVisible();
+  await page.getByRole('button', { name: 'Áp dụng ngay' }).click();
+  const undoBtn = page.getByRole('article', { name: 'Đề xuất lịch mới' }).getByRole('button', { name: 'Hoàn tác' });
+  await expect(undoBtn).toBeVisible();
+  await undoBtn.click();
+  await expect(page.getByText('Đã hoàn tác về lịch trước đó.')).toBeVisible();
 
+  // 4. Nhìn lại (clean 2 sub-tabs, ZERO Pilot leakage)
   await page.goto('/#dashboard');
+  await expect(page.getByRole('tab', { name: 'Nhịp tập trung & Ước lượng' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Nhật ký phiên' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gửi đánh giá Pilot' })).toHaveCount(0);
+
+  // 5. Stealth #survey route for Pilot SUS / NASA-TLX + Axe WCAG AA check
+  await page.goto('/#survey');
   await expect(page.getByRole('button', { name: 'Gửi đánh giá Pilot' })).toBeVisible();
   await page.getByRole('button', { name: 'Gửi đánh giá Pilot' }).click();
   await expect(page.getByText(/Đã ghi nhận đánh giá Pilot \(P-E2E00001\): SUS 77\.5\/100/)).toBeVisible();
 
-  const a11y = await new AxeBuilder({ page }).analyze();
-  expect(a11y.violations).toEqual([]);
+  const surveyA11y = await new AxeBuilder({ page }).analyze();
+  expect(surveyA11y.violations).toEqual([]);
 });

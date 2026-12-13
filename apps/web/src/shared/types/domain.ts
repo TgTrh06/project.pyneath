@@ -9,6 +9,8 @@ export type View =
   | 'assistant'
   | 'dashboard'
   | 'session'
-  | 'settings';
+  | 'settings'
+  | 'survey'
+  | 'workspace-init';
 
 export type AppRoute = { view: View; id?: string };

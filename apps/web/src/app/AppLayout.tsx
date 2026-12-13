@@ -30,10 +30,16 @@ function toIconName(view: string): StaticIconName {
 
 const mobileLabels: Partial<Record<View, string>> = {
   return: 'Hôm nay',
-  projects: 'Dự án',
-  planner: 'Lịch',
-  assistant: 'Agent',
-  dashboard: 'Phân tích',
+  projects: 'Sổ dự án',
+  planner: 'Lịch ngày',
+  habits: 'Thói quen',
+  assistant: 'Marten',
+  dashboard: 'Nhìn lại',
+};
+
+const unlistedTitles: Partial<Record<View, string>> = {
+  survey: 'Khảo sát trải nghiệm',
+  'workspace-init': 'Khởi tạo không gian',
 };
 
 export function AppLayout({
@@ -93,7 +99,8 @@ export function AppLayout({
     contentRef.current?.focus();
     setMenu(false);
     setSidebarOpen(false);
-    document.title = (navigationItems.find(item => item.view === view)?.label ?? 'Pyneath') + ' — Pyneath';
+    const titlePrefix = navigationItems.find(item => item.view === view)?.label ?? unlistedTitles[view] ?? 'Pyneath';
+    document.title = `${titlePrefix} — Pyneath`;
   }, [view]);
 
   const isNavActive = (itemView: View) => view === itemView;
@@ -218,7 +225,7 @@ export function AppLayout({
             {primaryNavigationItems.map(renderSidebarButton)}
           </nav>
           <div className="pm-sidebar-footer">
-            <p className="field-hint">Calm Botanical Precision</p>
+            <p className="field-hint">Nhịp tập trung cá nhân</p>
           </div>
         </aside>
 

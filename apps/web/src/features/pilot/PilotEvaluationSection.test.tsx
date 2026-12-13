@@ -22,7 +22,7 @@ describe('Pilot UI & scoring contracts', () => {
 
   it('renders accessible DemoSeedCard and PilotEvaluationSection markup', () => {
     const seedHtml = renderToStaticMarkup(<DemoSeedCard />);
-    expect(seedHtml).toContain('Nạp dữ liệu mẫu Khóa luận');
+    expect(seedHtml).toContain('Khởi tạo dữ liệu làm việc');
 
     const evalHtml = renderToStaticMarkup(<PilotEvaluationSection />);
     expect(evalHtml).toContain('Phiếu khảo sát SUS');

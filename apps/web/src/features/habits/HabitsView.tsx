@@ -27,6 +27,7 @@ export function HabitsView() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -46,9 +47,9 @@ export function HabitsView() {
     setError('');
     try {
       const [habRes, slotRes] = await Promise.all([listHabits(today), listHabitSlots()]);
-      setHabits(habRes.habits);
+      setHabits(Array.isArray(habRes.habits) ? habRes.habits : []);
       const map: Record<string, HabitSlot> = {};
-      for (const s of slotRes.slots) map[s.habitId] = s;
+      for (const s of Array.isArray(slotRes.slots) ? slotRes.slots : []) map[s.habitId] = s;
       setSlotsByHabit(map);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa tải được danh sách thói quen.');
@@ -79,6 +80,7 @@ export function HabitsView() {
       setHabits(prev => [...prev, habit]);
       setTitle('');
       setDescription('');
+      setCreateDialogOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tạo thói quen mới.');
     } finally {
@@ -93,7 +95,7 @@ export function HabitsView() {
       await toggleHabitLog(habit.id, { logDate: today, completed: !habit.completedToday });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật check-in.');
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.');
     } finally {
       setBusy(false);
     }
@@ -128,7 +130,7 @@ export function HabitsView() {
       setSlotsByHabit(prev => ({ ...prev, [habitId]: slot }));
       setEditingHabitId(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu khung giờ bảo vệ CP-SAT.');
+      setError(err instanceof Error ? err.message : 'Không thể lưu khung giờ.');
     } finally {
       setBusy(false);
     }
@@ -138,23 +140,165 @@ export function HabitsView() {
 
   return (
     <section className="habits-page" aria-labelledby="habits-heading">
-      <div>
-        <p className="eyebrow">DUY TRÌ NHỊP ĐỘ &amp; KHUNG BẢO VỆ CP-SAT</p>
-        <h1 id="habits-heading">Habit Tracker</h1>
-        <p className="field-hint">
-          Theo dõi thói quen hằng ngày và khóa khung giờ bảo vệ để bộ giải CP-SAT không xếp công việc đè lên · Hôm nay: {completedTodayCount}/{habits.length} hoàn thành.
-        </p>
-      </div>
+      <header className="workspace-compact-bar">
+        <div className="workspace-compact-title">
+          <h1 id="habits-heading">Thói quen</h1>
+          <span className="compact-metric-pill">
+            Đã xong {completedTodayCount}/{habits.length} hôm nay
+          </span>
+        </div>
+        <button type="button" className="primary" onClick={() => setCreateDialogOpen(true)}>
+          + Thói quen mới
+        </button>
+      </header>
 
       <ErrorMessage message={error} retry={load} />
 
-      <div className="habits-grid">
-        <div className="habits-card">
-          <h2>Thêm thói quen</h2>
+      <div className="habits-card">
+        {loading ? (
+          <p role="status">Đang tải thói quen…</p>
+        ) : habits.length === 0 ? (
+          <div className="planner-empty">
+            <MartenMascot size="sm" pose="happy" />
+            <div>
+              <strong>Chưa có thói quen nào được theo dõi.</strong>
+              <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                Bắt đầu với 1–2 thói quen nhỏ và đặt khung giờ cố định để lịch làm việc luôn chừa chỗ cho bạn nghỉ ngơi.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <ul className="habits-list">
+            {habits.map(habit => {
+              const slot = slotsByHabit[habit.id];
+              const isEditingSlot = editingHabitId === habit.id;
+              return (
+                <li key={habit.id} className="habit-row">
+                  <div className="habit-row__top">
+                    <div className="habit-row__info">
+                      <strong>{habit.title}</strong>
+                      {habit.description && <span className="field-hint">{habit.description}</span>}
+                      <div className="habit-row__meta">
+                        <span className="habit-streak-pill">Chuỗi: {habit.currentStreak} ngày</span>
+                        <span className="habit-streak-pill">Kỷ lục: {habit.bestStreak} ngày</span>
+                        <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
+                        {slot?.preferredStartTime && (
+                          <span className="habit-streak-pill">
+                            <StaticIcon name="shield" size={13} />{' '}
+                            {slot.preferredStartTime} ({slot.durationMinutes}p · {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="habit-row__actions">
+                      <button
+                        type="button"
+                        className={habit.completedToday ? 'secondary' : 'primary'}
+                        aria-pressed={habit.completedToday}
+                        disabled={busy}
+                        onClick={() => void handleToggleToday(habit)}
+                      >
+                        <AnimatedActionIcon name="checkBox" size={18} active={habit.completedToday} />
+                        <span>{habit.completedToday ? 'Đã hoàn thành' : 'Đánh dấu xong'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-expanded={isEditingSlot}
+                        onClick={() => openSlotEditor(habit.id)}
+                      >
+                        <StaticIcon name="clock" size={16} />
+                        <span>Khung giờ</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="text-action"
+                        aria-label={`Xóa thói quen ${habit.title}`}
+                        disabled={busy}
+                        onClick={() => setConfirmDelete(habit)}
+                      >
+                        <AnimatedActionIcon name="trash2" size={16} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditingSlot && (
+                    <form className="habit-slot-editor" onSubmit={e => void handleSaveSlot(e, habit.id)}>
+                      <div className="habit-slot-grid">
+                        <label>
+                          Giờ ưu tiên
+                          <input type="time" value={slotStart} onChange={e => setSlotStart(e.target.value)} required />
+                        </label>
+                        <label>
+                          Thời lượng (phút)
+                          <input
+                            type="number"
+                            min={5}
+                            max={240}
+                            step={5}
+                            value={slotDuration}
+                            onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
+                          />
+                        </label>
+                        <label>
+                          Mức ưu tiên khung giờ
+                          <select
+                            value={slotRigidity}
+                            onChange={e => setSlotRigidity(e.target.value as HabitRigidity)}
+                          >
+                            <option value="hard">Khung giờ cố định (không xếp việc đè lên)</option>
+                            <option value="soft">Linh hoạt (ưu tiên giữ nếu đủ chỗ)</option>
+                          </select>
+                        </label>
+                      </div>
+
+                      <div>
+                        <span className="field-hint">Các ngày áp dụng:</span>
+                        <div className="habit-dow-pills" style={{ marginTop: '6px' }}>
+                          {DOW_LABELS.map(({ day, label }) => {
+                            const active = slotDays.includes(day);
+                            return (
+                              <button
+                                key={day}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() =>
+                                  setSlotDays(prev =>
+                                    active ? prev.filter(d => d !== day) : [...prev, day],
+                                  )
+                                }
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button type="submit" className="primary" disabled={busy || slotDays.length === 0}>
+                          Lưu khung giờ
+                        </button>
+                        <button type="button" className="secondary" onClick={() => setEditingHabitId(null)}>
+                          Hủy
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      {createDialogOpen && (
+        <Dialog title="Thêm thói quen mới" onClose={() => !busy && setCreateDialogOpen(false)}>
           <form className="habits-form" onSubmit={handleCreate}>
             <label>
               Tên thói quen
               <input
+                autoFocus
                 required
                 maxLength={120}
                 value={title}
@@ -169,7 +313,7 @@ export function HabitsView() {
                 maxLength={400}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
-                placeholder="Điều kiện hoặc thời điểm thực hiện..."
+                placeholder="Thời điểm hoặc ghi chú nhỏ..."
               />
             </label>
             <label>
@@ -196,155 +340,21 @@ export function HabitsView() {
                 onChange={e => setTargetPerWeek(Math.max(1, Math.min(7, Number(e.target.value) || 1)))}
               />
             </label>
-            <button type="submit" className="primary" disabled={busy || !title.trim()}>
-              {busy ? 'Đang lưu…' : 'Tạo thói quen'}
-            </button>
-          </form>
-        </div>
-
-        <div className="habits-card">
-          <h2>Danh sách thói quen ({today})</h2>
-          {loading ? (
-            <p role="status">Đang tải thói quen…</p>
-          ) : habits.length === 0 ? (
-            <div className="planner-empty">
-              <MartenMascot size="sm" pose="happy" />
-              <div>
-                <strong>Chưa có thói quen nào được theo dõi.</strong>
-                <p className="field-hint" style={{ margin: '4px 0 0' }}>
-                  Bắt đầu với 1–2 thói quen nhỏ và cấu hình khung bảo vệ cho bộ giải lịch.
-                </p>
-              </div>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => setCreateDialogOpen(false)}>
+                Hủy
+              </button>
+              <button type="submit" className="primary" disabled={busy || !title.trim()}>
+                {busy ? 'Đang lưu…' : 'Tạo thói quen'}
+              </button>
             </div>
-          ) : (
-            <ul className="habits-list">
-              {habits.map(habit => {
-                const slot = slotsByHabit[habit.id];
-                const isEditingSlot = editingHabitId === habit.id;
-                return (
-                  <li key={habit.id} className="habit-row">
-                    <div className="habit-row__top">
-                      <div className="habit-row__info">
-                        <strong>{habit.title}</strong>
-                        {habit.description && <span className="field-hint">{habit.description}</span>}
-                        <div className="habit-row__meta">
-                          <span className="habit-streak-pill">Chuỗi: {habit.currentStreak} ngày</span>
-                          <span className="habit-streak-pill">Kỷ lục: {habit.bestStreak} ngày</span>
-                          <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
-                          {slot?.preferredStartTime && (
-                            <span className="habit-streak-pill">
-                              <StaticIcon name="shield" size={13} />{' '}
-                              {slot.preferredStartTime} ({slot.durationMinutes}p · {slot.rigidity === 'hard' ? 'Cứng' : 'Linh hoạt'})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="habit-row__actions">
-                        <button
-                          type="button"
-                          className={habit.completedToday ? 'secondary' : 'primary'}
-                          aria-pressed={habit.completedToday}
-                          disabled={busy}
-                          onClick={() => void handleToggleToday(habit)}
-                        >
-                          <AnimatedActionIcon name="checkBox" size={18} active={habit.completedToday} />
-                          <span>{habit.completedToday ? 'Đã hoàn thành' : 'Check-in hôm nay'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-expanded={isEditingSlot}
-                          onClick={() => openSlotEditor(habit.id)}
-                        >
-                          <StaticIcon name="clock" size={16} />
-                          <span>Khung giờ</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="text-action"
-                          aria-label={`Xóa thói quen ${habit.title}`}
-                          disabled={busy}
-                          onClick={() => setConfirmDelete(habit)}
-                        >
-                          <AnimatedActionIcon name="trash2" size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {isEditingSlot && (
-                      <form className="habit-slot-editor" onSubmit={e => void handleSaveSlot(e, habit.id)}>
-                        <div className="habit-slot-grid">
-                          <label>
-                            Giờ ưu tiên (UTC/Địa phương)
-                            <input type="time" value={slotStart} onChange={e => setSlotStart(e.target.value)} required />
-                          </label>
-                          <label>
-                            Thời lượng (phút)
-                            <input
-                              type="number"
-                              min={5}
-                              max={240}
-                              step={5}
-                              value={slotDuration}
-                              onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
-                            />
-                          </label>
-                          <label>
-                            Độ ưu tiên ràng buộc
-                            <select
-                              value={slotRigidity}
-                              onChange={e => setSlotRigidity(e.target.value as HabitRigidity)}
-                            >
-                              <option value="hard">Cứng (CP-SAT cấm xếp đè)</option>
-                              <option value="soft">Linh hoạt (Ưu tiên giữ nếu đủ chỗ)</option>
-                            </select>
-                          </label>
-                        </div>
-
-                        <div>
-                          <span className="field-hint">Các ngày áp dụng:</span>
-                          <div className="habit-dow-pills" style={{ marginTop: '6px' }}>
-                            {DOW_LABELS.map(({ day, label }) => {
-                              const active = slotDays.includes(day);
-                              return (
-                                <button
-                                  key={day}
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() =>
-                                    setSlotDays(prev =>
-                                      active ? prev.filter(d => d !== day) : [...prev, day],
-                                    )
-                                  }
-                                >
-                                  {label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button type="submit" className="primary" disabled={busy || slotDays.length === 0}>
-                            Lưu khung bảo vệ
-                          </button>
-                          <button type="button" className="secondary" onClick={() => setEditingHabitId(null)}>
-                            Hủy
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </div>
+          </form>
+        </Dialog>
+      )}
 
       {confirmDelete && (
         <Dialog title={`Xóa thói quen "${confirmDelete.title}"?`} onClose={() => !busy && setConfirmDelete(null)}>
-          <p>Toàn bộ lịch sử chuỗi ngày và khung giờ bảo vệ gắn với thói quen này sẽ bị xóa.</p>
+          <p>Toàn bộ lịch sử chuỗi ngày và khung giờ gắn với thói quen này sẽ bị xóa.</p>
           <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
             <button
               type="button"

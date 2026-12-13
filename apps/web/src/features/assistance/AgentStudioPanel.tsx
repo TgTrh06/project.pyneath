@@ -28,7 +28,7 @@ const ORDERED_NODES: Array<{ node: AgentNodeName; label: string }> = [
 ];
 
 const statusText: Record<AgentChangeSet['status'], string> = {
-  pending: 'Chờ duyệt',
+  pending: 'Chờ áp dụng',
   applied: 'Đã áp dụng',
   undone: 'Đã hoàn tác',
 };
@@ -58,6 +58,7 @@ export function AgentStudioPanel({
 }) {
   const [prompt, setPrompt] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [traceOpen, setTraceOpen] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [error, setError] = useState('');
   const [liveTrace, setLiveTrace] = useState<AgentTraceEvent[]>([]);
@@ -72,9 +73,10 @@ export function AgentStudioPanel({
     void listFn()
       .then(res => {
         if (!active) return;
-        setChangesets(res.changesets);
-        if (res.changesets[0]) {
-          setSelectedId(res.changesets[0].id);
+        const rows = Array.isArray(res.changesets) ? res.changesets : [];
+        setChangesets(rows);
+        if (rows[0]) {
+          setSelectedId(rows[0].id);
         }
       })
       .catch(() => {
@@ -134,10 +136,10 @@ export function AgentStudioPanel({
       setChangesets(prev => [created, ...prev.filter(c => c.id !== created.id)]);
       setSelectedId(created.id);
       setPrompt('');
-      onNotice('Multi-Agent đã hoàn tất kiểm chứng và tạo gói Plan Diff chờ duyệt.');
+      onNotice('Marten đã tạo đề xuất lịch mới. Bạn có thể xem trước và áp dụng ngay.');
     } catch (err) {
       if (!controller.signal.aborted) {
-        setError(err instanceof Error ? err.message : 'Chưa thể chạy Multi-Agent lúc này.');
+        setError(err instanceof Error ? err.message : 'Chưa thể lập kế hoạch lúc này.');
       }
     } finally {
       setStreaming(false);
@@ -168,9 +170,9 @@ export function AgentStudioPanel({
       const { changeset } = await approveFn(cs.id);
       setChangesets(prev => prev.map(item => (item.id === changeset.id ? changeset : item)));
       setSelectedId(changeset.id);
-      onNotice('Đã duyệt Plan Diff và ghi Task DAG + lịch CP-SAT vào cơ sở dữ liệu.');
+      onNotice('Đã áp dụng đề xuất vào Sổ dự án và Lịch ngày.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể duyệt ChangeSet.');
+      setError(err instanceof Error ? err.message : 'Không thể áp dụng đề xuất.');
     } finally {
       setMutating(false);
     }
@@ -183,9 +185,9 @@ export function AgentStudioPanel({
       const { changeset } = await undoFn(cs.id);
       setChangesets(prev => prev.map(item => (item.id === changeset.id ? changeset : item)));
       setSelectedId(changeset.id);
-      onNotice('Đã hoàn tác ChangeSet về trạng thái trước khi duyệt.');
+      onNotice('Đã hoàn tác về lịch trước đó.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể hoàn tác ChangeSet.');
+      setError(err instanceof Error ? err.message : 'Không thể hoàn tác.');
     } finally {
       setMutating(false);
     }
@@ -203,19 +205,19 @@ export function AgentStudioPanel({
         <div className="assistant-chat-brand">
           <MartenMascot size="sm" pose={martenPose} />
           <div>
-            <strong>LangGraph Supervisor · Execution Trace &amp; Plan Diff</strong>
+            <strong>Marten · Lập kế hoạch tự động</strong>
             <div role="status" aria-atomic="true" className="field-hint" style={{ margin: 0 }}>
               {streaming
-                ? `Đang chạy: ${latestEvent ? `${latestEvent.node} — ${latestEvent.summary}` : 'Khởi tạo đồ thị trạng thái…'}`
+                ? `Đang xử lý: ${latestEvent ? latestEvent.summary : 'Đang phân tích công việc và khung giờ trống…'}`
                 : activeChangeSet
-                  ? `ChangeSet gần nhất: ${statusText[activeChangeSet.status]} (${displayTrace.length} bước thực thi)`
-                  : 'Nhập mục tiêu để Marten phân rã RAG + Task DAG + CP-SAT'}
+                  ? `Đề xuất gần nhất: ${statusText[activeChangeSet.status]}`
+                  : 'Mô tả việc cần làm để Marten chia nhỏ đầu việc và gợi ý lịch hợp lý.'}
             </div>
           </div>
         </div>
         {onNavigate && (
           <button type="button" className="secondary" onClick={() => onNavigate('planner')}>
-            Xem trên Lịch Time-block
+            Xem Lịch ngày
           </button>
         )}
       </div>
@@ -224,27 +226,31 @@ export function AgentStudioPanel({
 
       <form onSubmit={handleRun} style={{ display: 'grid', gap: '10px' }}>
         <textarea
-          aria-label="Mục tiêu hoặc yêu cầu lập kế hoạch cho Multi-Agent"
+          aria-label="Bạn muốn Marten lập kế hoạch gì?"
           rows={3}
           maxLength={4000}
           value={prompt}
           disabled={streaming}
           onChange={e => setPrompt(e.target.value)}
-          placeholder="Ví dụ: Hãy đọc tài liệu dự án, tách thành các bước phụ thuộc và xếp lịch né giờ habit buổi sáng giúp mình..."
+          placeholder="Ví dụ: Hãy đọc tài liệu dự án, chia nhỏ việc cần làm và xếp lịch giữ nguyên thói quen sáng giúp mình..."
         />
         <div className="assistant-composer-bar">
           <span className="field-hint">
-            Horizon: {horizonStart.slice(0, 10)} → {horizonEnd.slice(0, 10)} · Tự sửa tối đa 3 vòng
+            Khung lịch: {horizonStart.slice(0, 10)} → {horizonEnd.slice(0, 10)}
           </span>
           <button type="submit" className="primary" disabled={streaming || !prompt.trim()}>
             <AnimatedActionIcon name="activity" size={18} autoplay={streaming} />
-            <span>{streaming ? 'Đang chạy Trace SSE…' : 'Chạy Multi-Agent (SSE)'}</span>
+            <span>{streaming ? 'Đang lập kế hoạch…' : 'Tạo đề xuất lịch'}</span>
           </button>
         </div>
       </form>
 
-      <div>
-        <h3 style={{ margin: '0 0 8px', fontSize: '.92rem' }}>Sơ đồ Execution Trace (6 nút LangGraph)</h3>
+      <details
+        className="trace-details"
+        open={streaming || traceOpen}
+        onToggle={e => setTraceOpen(e.currentTarget.open)}
+      >
+        <summary>Chi tiết xử lý AI (6 bước · LangGraph, Empirical Bayes, OR-Tools CP-SAT)</summary>
         <ol className="trace-stepper">
           {ORDERED_NODES.map(item => {
             const ev = traceByNode.get(item.node);
@@ -281,20 +287,20 @@ export function AgentStudioPanel({
             );
           })}
         </ol>
-      </div>
+      </details>
 
       {activeChangeSet && (
-        <article className="changeset-card" aria-label="Gói thay đổi đã kiểm chứng">
+        <article className="changeset-card" aria-label="Đề xuất lịch mới">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
               <span className="chat-citation-pill">
                 Trạng thái: <strong>{statusText[activeChangeSet.status]}</strong>
               </span>
               <span className="chat-citation-pill">
-                Critic: {activeChangeSet.plan.criticPassed ? 'Hợp lệ 100%' : 'Cần chú ý'} (đã sửa {activeChangeSet.plan.criticViolationsFixed})
+                Kiểm tra xung đột: {activeChangeSet.plan.criticPassed ? 'Không trùng thói quen' : 'Có điều chỉnh'}
               </span>
               <span className="chat-citation-pill">
-                Pomodoro {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/{activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
+                Gợi ý nhịp tập trung {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/{activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
               </span>
             </div>
           </div>
@@ -303,7 +309,7 @@ export function AgentStudioPanel({
 
           <div className="changeset-action-bar">
             <span className="field-hint">
-              {activeChangeSet.plan.tasksToUpsert.length} nút DAG · {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch CP-SAT
+              {activeChangeSet.plan.tasksToUpsert.length} đầu việc · {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
             </span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {activeChangeSet.status === 'pending' && (
@@ -314,7 +320,7 @@ export function AgentStudioPanel({
                   onClick={() => void handleApprove(activeChangeSet)}
                 >
                   <StaticIcon name="check" size={16} />
-                  <span>{mutating ? 'Đang ghi DB…' : 'Approve 1 chạm'}</span>
+                  <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
                 </button>
               )}
               {activeChangeSet.status === 'applied' && (
@@ -325,7 +331,7 @@ export function AgentStudioPanel({
                   onClick={() => void handleUndo(activeChangeSet)}
                 >
                   <StaticIcon name="undo" size={16} />
-                  <span>{mutating ? 'Đang hoàn tác…' : 'Undo 1 chạm'}</span>
+                  <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
                 </button>
               )}
             </div>
@@ -335,7 +341,7 @@ export function AgentStudioPanel({
 
       {changesets.length > 0 && (
         <div>
-          <h3 style={{ margin: '0 0 8px', fontSize: '.92rem' }}>Lịch sử ChangeSet ({changesets.length})</h3>
+          <h3 style={{ margin: '0 0 8px', fontSize: '.92rem' }}>Đề xuất gần đây ({changesets.length})</h3>
           <ul className="changeset-history-list">
             {changesets.slice(0, 6).map(cs => (
               <li key={cs.id} className="changeset-history-item">
@@ -353,12 +359,12 @@ export function AgentStudioPanel({
                   <span className="chat-citation-pill">{statusText[cs.status]}</span>
                   {cs.status === 'pending' && (
                     <button type="button" className="secondary" disabled={mutating} onClick={() => void handleApprove(cs)}>
-                      Approve
+                      Áp dụng
                     </button>
                   )}
                   {cs.status === 'applied' && (
                     <button type="button" className="secondary" disabled={mutating} onClick={() => void handleUndo(cs)}>
-                      Undo
+                      Hoàn tác
                     </button>
                   )}
                 </div>

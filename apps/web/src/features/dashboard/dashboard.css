@@ -1,9 +1,9 @@
-.dashboard-page { width: 100%; min-width: 0; display: grid; gap: 20px; }
-.dashboard-page > .workspace-heading { color: var(--ink); }
-.dashboard-page .page-intro { margin: 0; }
-.dashboard-page .page-intro .eyebrow { color: var(--muted); }
-.dashboard-page .page-intro p:last-child { color: var(--muted); }
-.dashboard-page > .workspace-heading .primary { flex-shrink: 0; }
+.dashboard-page { width: 100%; min-width: 0; display: grid; gap: 16px; }
+.dashboard-header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dashboard-header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dashboard-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--wash); border: 1px solid var(--line); }
+.dashboard-mode-tabs button { min-height: 36px; padding: 6px 12px; border-radius: 7px; border: 0; background: transparent; color: var(--muted); font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.dashboard-mode-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px #00000018; }
 
 .calibration-panel {
   padding: clamp(18px, 3vw, 28px);

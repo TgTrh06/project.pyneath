@@ -58,6 +58,7 @@ export function AssistantChatView({
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [horizonPreset, setHorizonPreset] = useState<HorizonPreset>('today');
+  const [docsDialogOpen, setDocsDialogOpen] = useState(false);
 
   const [documents, setDocuments] = useState<RagDocument[]>([]);
   const [threads, setThreads] = useState<ChatThread[]>([]);
@@ -81,17 +82,18 @@ export function AssistantChatView({
         listChatThreads(),
         listProjects(),
       ]);
-      setDocuments(docsRes.documents);
-      setThreads(threadsRes.threads);
-      setProjects(projRes.projects);
-      if (threadsRes.threads[0] && !activeThreadId) {
-        const firstId = threadsRes.threads[0].id;
+      setDocuments(Array.isArray(docsRes.documents) ? docsRes.documents : []);
+      const threadList = Array.isArray(threadsRes.threads) ? threadsRes.threads : [];
+      setThreads(threadList);
+      setProjects(Array.isArray(projRes.projects) ? projRes.projects : []);
+      if (threadList[0] && !activeThreadId) {
+        const firstId = threadList[0].id;
         setActiveThreadId(firstId);
         const msgRes = await listChatMessages(firstId);
-        setMessages(msgRes.messages);
+        setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu Multi-Agent Studio.');
+      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu Trợ lý Marten.');
     }
   }, [activeThreadId, selectedProjectId]);
 
@@ -103,7 +105,7 @@ export function AssistantChatView({
     setActiveThreadId(threadId);
     try {
       const res = await listChatMessages(threadId);
-      setMessages(res.messages);
+      setMessages(Array.isArray(res.messages) ? res.messages : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được lịch sử hội thoại.');
     }
@@ -123,7 +125,7 @@ export function AssistantChatView({
       setMessages(prev => [...prev, res.userMessage, res.assistantMessage]);
     } catch (err) {
       setInput(text);
-      setError(err instanceof Error ? err.message : 'Chưa thể phân tích câu hỏi lúc này.');
+      setError(err instanceof Error ? err.message : 'Chưa thể trả lời câu hỏi lúc này.');
     } finally {
       setSending(false);
     }
@@ -135,8 +137,8 @@ export function AssistantChatView({
     try {
       const res = await syncRagInternal();
       const docs = await listRagDocuments(selectedProjectId || undefined);
-      setDocuments(docs.documents);
-      onNotice(`Đã đồng bộ ${res.syncedDocuments} nguồn dữ liệu Pyneath vào kho RAG.`);
+      setDocuments(Array.isArray(docs.documents) ? docs.documents : []);
+      onNotice(`Đã đồng bộ ${res.syncedDocuments} tài liệu từ không gian làm việc.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đồng bộ dữ liệu nội bộ thất bại.');
     } finally {
@@ -159,7 +161,7 @@ export function AssistantChatView({
       setNoteTitle('');
       setNoteContent('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu ghi chú ngữ cảnh.');
+      setError(err instanceof Error ? err.message : 'Không thể lưu ghi chú.');
     } finally {
       setBusyDoc(false);
     }
@@ -174,7 +176,7 @@ export function AssistantChatView({
     try {
       const { document } = await uploadRagFile(file, selectedProjectId || null);
       setDocuments(prev => [document, ...prev]);
-      onNotice(`Đã phân tích và lưu "${document.title}" (${document.chunkCount} đoạn).`);
+      onNotice(`Đã đính kèm "${document.title}" (${document.chunkCount} đoạn).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
     } finally {
@@ -191,7 +193,7 @@ export function AssistantChatView({
           durationMinutes: action.durationMinutes ?? 25,
           priority: 'medium',
         });
-        onNotice(`Đã thêm "${action.title}" vào Planner hôm nay.`);
+        onNotice(`Đã thêm "${action.title}" vào Lịch ngày hôm nay.`);
         onNavigate('planner');
       } else {
         const mins = action.durationMinutes && action.durationMinutes <= 10 ? 10 : 25;
@@ -205,16 +207,12 @@ export function AssistantChatView({
 
   return (
     <section className="assistant-page" aria-labelledby="assistant-heading">
-      <div className="studio-header-row">
-        <div>
-          <p className="eyebrow">NEURO-SYMBOLIC MULTI-AGENT WORKSPACE</p>
-          <h1 id="assistant-heading">Multi-Agent Studio</h1>
-          <p className="field-hint">
-            Điều phối LangGraph 6 tác tử kèm luồng Execution Trace SSE, bộ giải OR-Tools CP-SAT, Approve/Undo 1 chạm và Hỏi đáp Hybrid RAG.
-          </p>
+      <header className="studio-header-row">
+        <div className="workspace-compact-title">
+          <h1 id="assistant-heading">Trợ lý Marten</h1>
         </div>
 
-        <div className="studio-mode-tabs" role="tablist" aria-label="Chế độ Studio">
+        <div className="studio-mode-tabs" role="tablist" aria-label="Chế độ Trợ lý">
           <button
             type="button"
             role="tab"
@@ -222,7 +220,7 @@ export function AssistantChatView({
             onClick={() => startTransition(() => setMode('studio'))}
           >
             <StaticIcon name="sparkle" size={16} />
-            <span>Lập kế hoạch &amp; Tối ưu CP-SAT</span>
+            <span>Lập kế hoạch tự động</span>
           </button>
           <button
             type="button"
@@ -231,244 +229,255 @@ export function AssistantChatView({
             onClick={() => startTransition(() => setMode('rag_chat'))}
           >
             <StaticIcon name="assistant" size={16} />
-            <span>Hỏi đáp RAG phân tích</span>
+            <span>Hỏi đáp tài liệu</span>
           </button>
         </div>
+      </header>
+
+      <div className="assistant-context-bar">
+        <label className="assistant-context-field">
+          <span>Dự án</span>
+          <select value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)}>
+            <option value="">Toàn bộ sổ dự án</option>
+            {projects.map(proj => (
+              <option key={proj.id} value={proj.id}>
+                {proj.title}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="assistant-context-field">
+          <span>Khung thời gian</span>
+          <select value={horizonPreset} onChange={e => setHorizonPreset(e.target.value as HorizonPreset)}>
+            <option value="today">Hôm nay (08:00–22:00 UTC)</option>
+            <option value="tomorrow">Ngày mai (08:00–22:00 UTC)</option>
+            <option value="3days">3 ngày tới</option>
+          </select>
+        </label>
+
+        <button type="button" className="secondary" onClick={() => setDocsDialogOpen(true)}>
+          <StaticIcon name="upload" size={16} />
+          <span>Tài liệu đính kèm ({documents.length})</span>
+        </button>
       </div>
 
       <ErrorMessage message={error} retry={loadWorkspace} />
 
-      <div className="assistant-layout">
-        <div className="assistant-card">
-          {mode === 'studio' ? (
-            <AgentStudioPanel
-              projectId={selectedProjectId || null}
-              horizonStart={horizon.start}
-              horizonEnd={horizon.end}
-              onNavigate={onNavigate}
-              onNotice={onNotice}
-            />
-          ) : (
-            <>
-              <div className="assistant-chat-header">
-                <div className="assistant-chat-brand">
-                  <MartenMascot size="sm" pose={sending ? 'thinking' : 'idle'} />
+      <div className="assistant-card">
+        {mode === 'studio' ? (
+          <AgentStudioPanel
+            projectId={selectedProjectId || null}
+            horizonStart={horizon.start}
+            horizonEnd={horizon.end}
+            onNavigate={onNavigate}
+            onNotice={onNotice}
+          />
+        ) : (
+          <>
+            <div className="assistant-chat-header">
+              <div className="assistant-chat-brand">
+                <MartenMascot size="sm" pose={sending ? 'thinking' : 'idle'} />
+                <div>
+                  <strong>Marten · Hỏi đáp tài liệu dự án</strong>
+                  <p className="field-hint" style={{ margin: 0 }}>
+                    {sending ? 'Đang tìm thông tin từ tài liệu của bạn…' : 'Trả lời kèm trích dẫn từ tài liệu đính kèm'}
+                  </p>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                {threads.length > 0 && (
+                  <select
+                    aria-label="Chọn hội thoại"
+                    value={activeThreadId ?? ''}
+                    onChange={e => e.target.value && void selectThread(e.target.value)}
+                  >
+                    {threads.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setActiveThreadId(undefined);
+                    setMessages([]);
+                  }}
+                >
+                  + Cuộc trò chuyện mới
+                </button>
+              </div>
+            </div>
+
+            <div className="assistant-messages">
+              {messages.length === 0 ? (
+                <div className="planner-empty">
+                  <MartenMascot size="md" pose="happy" />
                   <div>
-                    <strong>Marten Hybrid RAG Analyst</strong>
-                    <p className="field-hint" style={{ margin: 0 }}>
-                      {sending ? 'Đang truy xuất RAG & tổng hợp…' : 'Sẵn sàng phân tích tài liệu & dữ liệu Pyneath'}
+                    <strong>Hỏi Marten bất cứ điều gì về công việc hoặc tài liệu của bạn.</strong>
+                    <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                      Ví dụ: "Tóm tắt các điểm quan trọng trong tài liệu dự án và đề xuất bước làm tiếp theo."
                     </p>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  {threads.length > 0 && (
-                    <select
-                      aria-label="Chọn hội thoại"
-                      value={activeThreadId ?? ''}
-                      onChange={e => e.target.value && void selectThread(e.target.value)}
-                    >
-                      {threads.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.title}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => {
-                      setActiveThreadId(undefined);
-                      setMessages([]);
-                    }}
-                  >
-                    + Luồng mới
-                  </button>
-                </div>
-              </div>
+              ) : (
+                messages.map(msg => (
+                  <article key={msg.id} className={`chat-bubble chat-bubble--${msg.role}`}>
+                    <span className="chat-bubble__role">{msg.role === 'user' ? 'Bạn' : 'Marten'}</span>
+                    {msg.role === 'assistant' ? (
+                      <MarkdownRenderer content={msg.content} />
+                    ) : (
+                      <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
+                    )}
+                    {msg.citations.length > 0 && (
+                      <div className="chat-citations" aria-label="Tài liệu đã tham khảo">
+                        {msg.citations.map((c, idx) => (
+                          <span key={`${c.documentId}-${idx}`} className="chat-citation-pill">
+                            [{idx + 1}] {c.title}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {msg.suggestedActions.length > 0 && (
+                      <div className="chat-actions">
+                        {msg.suggestedActions.map((act, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            className={act.kind === 'start_focus' ? 'primary' : 'secondary'}
+                            onClick={() => void handleAction(act)}
+                          >
+                            {act.kind === 'add_to_planner' ? (
+                              <span>+ Thêm vào lịch: {act.title}</span>
+                            ) : (
+                              <>
+                                <StaticIcon name="play" size={14} />
+                                <span>Bắt đầu: {act.title}</span>
+                              </>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))
+              )}
+            </div>
 
-              <div className="assistant-messages">
-                {messages.length === 0 ? (
-                  <div className="planner-empty">
-                    <MartenMascot size="md" pose="happy" />
-                    <div>
-                      <strong>Hãy kể cho Marten biết bạn đang vướng mắc ở đâu.</strong>
-                      <p className="field-hint" style={{ margin: '4px 0 0' }}>
-                        Ví dụ: "Mình bị quá tải môn Hệ điều hành tuần này, hãy xem tài liệu và đề xuất bước làm."
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  messages.map(msg => (
-                    <article key={msg.id} className={`chat-bubble chat-bubble--${msg.role}`}>
-                      <span className="chat-bubble__role">{msg.role === 'user' ? 'Bạn' : 'Marten'}</span>
-                      {msg.role === 'assistant' ? (
-                        <MarkdownRenderer content={msg.content} />
-                      ) : (
-                        <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{msg.content}</p>
-                      )}
-                      {msg.citations.length > 0 && (
-                        <div className="chat-citations" aria-label="Nguồn ngữ cảnh đã dùng">
-                          {msg.citations.map((c, idx) => (
-                            <span key={`${c.documentId}-${idx}`} className="chat-citation-pill">
-                              [{idx + 1}] {c.title}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      {msg.suggestedActions.length > 0 && (
-                        <div className="chat-actions">
-                          {msg.suggestedActions.map((act, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              className={act.kind === 'start_focus' ? 'primary' : 'secondary'}
-                              onClick={() => void handleAction(act)}
-                            >
-                              {act.kind === 'add_to_planner' ? (
-                                <span>+ Planner: {act.title}</span>
-                              ) : (
-                                <>
-                                  <StaticIcon name="play" size={14} />
-                                  <span>Focus: {act.title}</span>
-                                </>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </article>
-                  ))
-                )}
-              </div>
-
-              <form className="assistant-composer" onSubmit={handleSend}>
-                <textarea
-                  rows={3}
-                  maxLength={4000}
-                  value={input}
-                  disabled={sending}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder="Mô tả công việc bạn đang vướng mắc để phân tích với RAG..."
-                />
-                <div className="assistant-composer-bar">
-                  <span className="field-hint">{input.length}/4000</span>
-                  <button type="submit" className="primary" disabled={sending || !input.trim()}>
-                    {sending ? 'Đang phân tích…' : 'Gửi phân tích'}
-                  </button>
-                </div>
-              </form>
-            </>
-          )}
-        </div>
-
-        <aside className="assistant-card" aria-label="Ngữ cảnh Dự án & Kho RAG">
-          <h2 style={{ margin: 0 }}>Phạm vi &amp; Kho RAG</h2>
-
-          <label>
-            Dự án liên kết
-            <select value={selectedProjectId} onChange={e => setSelectedProjectId(e.target.value)}>
-              <option value="">Toàn bộ workspace (Không lọc dự án)</option>
-              {projects.map(proj => (
-                <option key={proj.id} value={proj.id}>
-                  {proj.title}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Khung thời gian xếp lịch (Horizon)
-            <select value={horizonPreset} onChange={e => setHorizonPreset(e.target.value as HorizonPreset)}>
-              <option value="today">Hôm nay (08:00–22:00 UTC)</option>
-              <option value="tomorrow">Ngày mai (08:00–22:00 UTC)</option>
-              <option value="3days">3 ngày tới</option>
-            </select>
-          </label>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', borderTop: '1px solid var(--line)', paddingTop: '12px' }}>
-            <h3 style={{ margin: 0, fontSize: '.95rem' }}>Tài liệu RAG ({documents.length})</h3>
-            <button type="button" className="secondary" disabled={busyDoc} onClick={() => void handleSyncInternal()}>
-              <AnimatedActionIcon name="refresh2" size={16} />
-              <span>Đồng bộ</span>
-            </button>
-          </div>
-
-          <label
-            className="secondary"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              padding: '10px',
-              borderRadius: 'var(--radius-control)',
-              cursor: 'pointer',
-            }}
-          >
-            <StaticIcon name="upload" size={16} />
-            <span>{busyDoc ? 'Đang xử lý tệp…' : 'Tải PDF / DOCX / MD lên'}</span>
-            <input
-              type="file"
-              accept=".pdf,.txt,.md,.doc,.docx"
-              disabled={busyDoc}
-              onChange={e => void handleFileUpload(e)}
-              style={{ display: 'none' }}
-            />
-          </label>
-
-          <form onSubmit={handleAddNote} style={{ display: 'grid', gap: '8px' }}>
-            <input
-              maxLength={160}
-              value={noteTitle}
-              onChange={e => setNoteTitle(e.target.value)}
-              placeholder="Tiêu đề ghi chú ngữ cảnh..."
-            />
-            <textarea
-              rows={2}
-              maxLength={50000}
-              value={noteContent}
-              onChange={e => setNoteContent(e.target.value)}
-              placeholder="Dán nội dung bài tập, đề bài hoặc ghi chú..."
-            />
-            <button
-              type="submit"
-              className="secondary"
-              disabled={busyDoc || !noteTitle.trim() || !noteContent.trim()}
-            >
-              Lưu ghi chú vào RAG
-            </button>
-          </form>
-
-          <ul className="rag-doc-list">
-            {documents.map(doc => (
-              <li key={doc.id} className="rag-doc-item">
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {doc.title}
-                  </strong>
-                  <span className="field-hint">
-                    {doc.sourceType} · {doc.chunkCount} đoạn
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="text-action"
-                  aria-label={`Xóa tài liệu ${doc.title}`}
-                  disabled={busyDoc}
-                  onClick={() => setConfirmDeleteDoc(doc)}
-                >
-                  <AnimatedActionIcon name="trash2" size={16} />
+            <form className="assistant-composer" onSubmit={handleSend}>
+              <textarea
+                rows={3}
+                maxLength={4000}
+                value={input}
+                disabled={sending}
+                onChange={e => setInput(e.target.value)}
+                placeholder="Nhập câu hỏi hoặc vướng mắc để Marten tra cứu tài liệu và gợi ý cách xử lý..."
+              />
+              <div className="assistant-composer-bar">
+                <span className="field-hint">{input.length}/4000</span>
+                <button type="submit" className="primary" disabled={sending || !input.trim()}>
+                  {sending ? 'Đang phân tích…' : 'Gửi câu hỏi'}
                 </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
+              </div>
+            </form>
+          </>
+        )}
       </div>
+
+      {docsDialogOpen && (
+        <Dialog title={`Tài liệu đính kèm (${documents.length})`} onClose={() => !busyDoc && setDocsDialogOpen(false)}>
+          <div style={{ display: 'grid', gap: '12px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label
+                className="secondary"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '8px 14px',
+                  borderRadius: 'var(--radius-control)',
+                  cursor: 'pointer',
+                  minHeight: '40px',
+                }}
+              >
+                <StaticIcon name="upload" size={16} />
+                <span>{busyDoc ? 'Đang xử lý tệp…' : 'Tải PDF / DOCX / MD lên'}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.txt,.md,.doc,.docx"
+                  disabled={busyDoc}
+                  onChange={e => void handleFileUpload(e)}
+                  style={{ display: 'none' }}
+                />
+              </label>
+
+              <button type="button" className="secondary" disabled={busyDoc} onClick={() => void handleSyncInternal()}>
+                <AnimatedActionIcon name="refresh2" size={16} />
+                <span>Đồng bộ ghi chú</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleAddNote} style={{ display: 'grid', gap: '8px' }}>
+              <input
+                maxLength={160}
+                value={noteTitle}
+                onChange={e => setNoteTitle(e.target.value)}
+                placeholder="Tiêu đề ghi chú ngữ cảnh..."
+              />
+              <textarea
+                rows={2}
+                maxLength={50000}
+                value={noteContent}
+                onChange={e => setNoteContent(e.target.value)}
+                placeholder="Dán nội dung đặc tả, tài liệu hoặc ghi chú..."
+              />
+              <button
+                type="submit"
+                className="secondary"
+                disabled={busyDoc || !noteTitle.trim() || !noteContent.trim()}
+              >
+                Lưu ghi chú
+              </button>
+            </form>
+
+            {documents.length === 0 ? (
+              <p className="field-hint">Chưa có tài liệu nào được đính kèm.</p>
+            ) : (
+              <ul className="rag-doc-list">
+                {documents.map(doc => (
+                  <li key={doc.id} className="rag-doc-item">
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {doc.title}
+                      </strong>
+                      <span className="field-hint">
+                        {doc.sourceType} · {doc.chunkCount} đoạn
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="text-action"
+                      aria-label={`Xóa tài liệu ${doc.title}`}
+                      disabled={busyDoc}
+                      onClick={() => setConfirmDeleteDoc(doc)}
+                    >
+                      <AnimatedActionIcon name="trash2" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Dialog>
+      )}
 
       {confirmDeleteDoc && (
         <Dialog title={`Xóa "${confirmDeleteDoc.title}"?`} onClose={() => !busyDoc && setConfirmDeleteDoc(null)}>
-          <p>Tài liệu và các đoạn chỉ mục RAG sẽ bị xóa vĩnh viễn.</p>
+          <p>Tài liệu này sẽ bị xóa khỏi kho tri thức của bạn.</p>
           <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
             <button
               type="button"

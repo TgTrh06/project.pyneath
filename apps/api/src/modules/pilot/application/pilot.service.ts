@@ -14,14 +14,18 @@ import type { ProjectsAccess } from '../../projects/public-api';
 import type { RagAccess } from '../../rag/public-api';
 import type { PilotAccess, PilotEvaluationRecord, PilotRepositoryPort } from './pilot.ports';
 
-const DEMO_PROJECT_TITLE = 'Khóa luận Hệ đa tác tử Neuro-Symbolic';
+const PRIMARY_PROJECT_TITLE = 'Phát triển sản phẩm Q1';
 
-const DEMO_RAG_CONTENT = [
-  'Đề cương nghiên cứu: Hệ thống Pyneath kết hợp LangGraph State Graph, Empirical Bayes Shrinkage Calibrator và Google OR-Tools CP-SAT.',
-  'Giai đoạn 1: Khảo sát Planning Fallacy và chuẩn hóa bài toán Task DAG không chu trình.',
-  'Giai đoạn 2: Cài đặt bộ hiệu chỉnh thời lượng theo nhóm tải nhận thức (coding, reading, writing, deep_work, admin) và đường cong năng lượng E(h).',
-  'Giai đoạn 3: Ràng buộc NoOverlap bảo vệ khung giờ thói quen cứng (07:30 và 17:30) và thứ tự phụ thuộc DAG.',
-  'Giai đoạn 4: Vòng lặp Critic tự sửa tối đa 3 lượt, phát luồng SSE Execution Trace và lưu AgentChangeSet hỗ trợ Approve/Undo nguyên tử.',
+const PRIMARY_RAG_CONTENT = [
+  'Đặc tả phát hành Q1: Hoàn thiện luồng quản lý công việc, bộ lọc ưu tiên và đồng bộ lịch làm việc cá nhân.',
+  'Mục tiêu hiệu năng: Độ trễ API trung vị < 80ms, tự động lưu bản nháp khi mất kết nối tạm thời.',
+  'Danh sách kiểm tra trước phát hành: rà soát kiểm thử tích hợp, tối ưu kích thước bundle và viết tài liệu hướng dẫn người dùng.',
+  'Tổng hợp phản hồi thử nghiệm: người dùng cần tách rõ việc phụ thuộc và giữ khung giờ nghỉ ngơi cố định trong ngày.',
+].join('\n');
+
+const SECOND_PROJECT_RAG_CONTENT = [
+  'Ghi chú đo đạc hiệu năng quý hiện tại: truy vấn danh sách lớn giảm 42% thời gian phản hồi sau khi đánh chỉ mục tổ hợp.',
+  'Các điểm cần rà soát tiếp: phân trang danh sách công việc dài, nén tài liệu tải lên và trực quan hóa biểu đồ tuần.',
 ].join('\n');
 
 const DEMO_TELEMETRY_SAMPLES = [
@@ -76,12 +80,12 @@ export class PilotService implements PilotAccess {
 
   async seedDemoWorkspace(accountId: string): Promise<DemoSeedResult> {
     const existingProjects = await this.projects.listProjects(accountId);
-    const existingDemo = existingProjects.find(p => p.title === DEMO_PROJECT_TITLE);
-    if (existingDemo) {
+    const existingPrimary = existingProjects.find(p => p.title === PRIMARY_PROJECT_TITLE);
+    if (existingPrimary) {
       return {
         alreadySeeded: true,
-        projectId: existingDemo.id,
-        projectTitle: existingDemo.title,
+        projectId: existingPrimary.id,
+        projectTitle: existingPrimary.title,
         createdTasks: 0,
         createdRagDocuments: 0,
         createdHabits: 0,
@@ -90,80 +94,158 @@ export class PilotService implements PilotAccess {
     }
 
     const now = new Date();
-    const deadline = new Date(now.getTime() + 14 * 86_400_000).toISOString();
-    const project = await this.projects.createProject(accountId, {
-      title: DEMO_PROJECT_TITLE,
-      goal: 'Phân rã đề cương từ RAG, hiệu chỉnh thời lượng Empirical Bayes và xếp lịch CP-SAT không trùng Habit.',
-      deadline,
+    const deadline1 = new Date(now.getTime() + 14 * 86_400_000).toISOString();
+    const deadline2 = new Date(now.getTime() + 10 * 86_400_000).toISOString();
+    const deadline3 = new Date(now.getTime() + 21 * 86_400_000).toISOString();
+
+    const project1 = await this.projects.createProject(accountId, {
+      title: PRIMARY_PROJECT_TITLE,
+      goal: 'Hoàn thiện luồng lõi, tối ưu hiệu năng và chuẩn bị bản phát hành Q1.',
+      deadline: deadline1,
     });
 
     await this.rag.ingestNote(accountId, {
-      projectId: project.id,
-      title: 'Đặc tả hệ đa tác tử Neuro-Symbolic',
-      content: DEMO_RAG_CONTENT,
+      projectId: project1.id,
+      title: 'Tài liệu đặc tả sản phẩm Q1',
+      content: PRIMARY_RAG_CONTENT,
     });
 
-    const t1 = await this.projects.createTask(accountId, {
-      projectId: project.id,
-      title: 'Tổng hợp tài liệu nền (LangGraph, RRF, CP-SAT)',
-      description: 'Đọc và trích xuất ràng buộc bài toán từ đề cương dự án.',
+    const p1t1 = await this.projects.createTask(accountId, {
+      projectId: project1.id,
+      title: 'Chốt phạm vi tính năng & kiến trúc dữ liệu',
+      description: 'Rà soát tài liệu đặc tả và thống nhất cấu trúc dữ liệu phát hành Q1.',
       category: 'reading',
       cognitiveLoad: 2,
       estimatedMinutes: 30,
       priority: 'high',
-      deadline,
+      deadline: deadline1,
       dependsOnTaskIds: [],
     });
-    const t2 = await this.projects.createTask(accountId, {
-      projectId: project.id,
-      title: 'Cài đặt Empirical Bayes Calibrator & E(h)',
-      description: 'Ước lượng hệ số co rút hậu nghiệm theo dữ liệu Pomodoro 7 ngày.',
+    const p1t2 = await this.projects.createTask(accountId, {
+      projectId: project1.id,
+      title: 'Triển khai API quản lý dự án & lịch trình',
+      description: 'Hoàn thiện các endpoint CRUD, lọc theo ngày và kiểm tra ràng buộc dữ liệu.',
       category: 'coding',
       cognitiveLoad: 3,
       estimatedMinutes: 45,
       priority: 'high',
-      deadline,
-      dependsOnTaskIds: [t1.id],
+      deadline: deadline1,
+      dependsOnTaskIds: [p1t1.id],
     });
-    const t3 = await this.projects.createTask(accountId, {
-      projectId: project.id,
-      title: 'Mô hình hóa Google OR-Tools CP-SAT Scheduler',
-      description: 'Cài đặt ràng buộc NoOverlap, precedence DAG và hàm mục tiêu ổn định lịch.',
+    const p1t3 = await this.projects.createTask(accountId, {
+      projectId: project1.id,
+      title: 'Tối ưu giao diện bảng công việc & tìm kiếm nhanh',
+      description: 'Cải thiện khả năng tập trung, lọc thẻ và phản hồi thao tác người dùng.',
       category: 'coding',
       cognitiveLoad: 3,
       estimatedMinutes: 50,
       priority: 'high',
-      deadline,
-      dependsOnTaskIds: [t1.id],
+      deadline: deadline1,
+      dependsOnTaskIds: [p1t1.id],
     });
-    const t4 = await this.projects.createTask(accountId, {
-      projectId: project.id,
-      title: 'Tích hợp Critic Verifier & SSE Execution Trace',
-      description: 'Kiểm chứng đồ thị DAG không chu trình và đồng bộ Plan Diff Approve/Undo.',
+    const p1t4 = await this.projects.createTask(accountId, {
+      projectId: project1.id,
+      title: 'Kiểm thử tích hợp & rà soát hiệu năng',
+      description: 'Kiểm tra luồng đầu cuối từ tạo việc đến xếp lịch và tập trung.',
       category: 'deep_work',
       cognitiveLoad: 3,
       estimatedMinutes: 60,
       priority: 'medium',
-      deadline,
-      dependsOnTaskIds: [t2.id, t3.id],
+      deadline: deadline1,
+      dependsOnTaskIds: [p1t2.id, p1t3.id],
     });
     await this.projects.createTask(accountId, {
-      projectId: project.id,
-      title: 'Chạy Benchmark Tầng 1-2 và viết Chương 5',
-      description: 'Tổng hợp MAPE, Constraint Violation Rate và biểu đồ đối chứng.',
+      projectId: project1.id,
+      title: 'Viết tài liệu hướng dẫn & kế hoạch triển khai',
+      description: 'Cập nhật ghi chú phát hành và checklist bàn giao.',
       category: 'writing',
       cognitiveLoad: 2,
       estimatedMinutes: 40,
       priority: 'medium',
-      deadline,
-      dependsOnTaskIds: [t4.id],
+      deadline: deadline1,
+      dependsOnTaskIds: [p1t4.id],
+    });
+
+    const project2 = await this.projects.createProject(accountId, {
+      title: 'Nghiên cứu & Báo cáo kỹ thuật',
+      goal: 'Tổng hợp số liệu đo đạc hiệu năng và hoàn thiện báo cáo tuần.',
+      deadline: deadline2,
+    });
+
+    await this.rag.ingestNote(accountId, {
+      projectId: project2.id,
+      title: 'Ghi chú đo đạc hiệu năng & kiến trúc',
+      content: SECOND_PROJECT_RAG_CONTENT,
+    });
+
+    const p2t1 = await this.projects.createTask(accountId, {
+      projectId: project2.id,
+      title: 'Tổng hợp số liệu đo lường tuần qua',
+      description: 'Thu thập nhật ký thời gian xử lý và tỉ lệ hoàn thành công việc.',
+      category: 'reading',
+      cognitiveLoad: 2,
+      estimatedMinutes: 25,
+      priority: 'high',
+      deadline: deadline2,
+      dependsOnTaskIds: [],
+    });
+    const p2t2 = await this.projects.createTask(accountId, {
+      projectId: project2.id,
+      title: 'Phân tích điểm nghẽn truy vấn & đề xuất tối ưu',
+      description: 'Khoanh vùng truy vấn chậm và đánh giá phương án bộ nhớ đệm.',
+      category: 'deep_work',
+      cognitiveLoad: 3,
+      estimatedMinutes: 45,
+      priority: 'high',
+      deadline: deadline2,
+      dependsOnTaskIds: [p2t1.id],
+    });
+    await this.projects.createTask(accountId, {
+      projectId: project2.id,
+      title: 'Hoàn thiện báo cáo & biểu đồ trình bày',
+      description: 'Soạn tóm tắt kết quả và biểu đồ trực quan cho cuộc họp tuần.',
+      category: 'writing',
+      cognitiveLoad: 2,
+      estimatedMinutes: 35,
+      priority: 'medium',
+      deadline: deadline2,
+      dependsOnTaskIds: [p2t2.id],
+    });
+
+    const project3 = await this.projects.createProject(accountId, {
+      title: 'Học chuyên sâu Kiến trúc hệ thống',
+      goal: 'Nắm vững mẫu thiết kế hệ thống phân tán và ghi chú áp dụng thực tế.',
+      deadline: deadline3,
+    });
+
+    const p3t1 = await this.projects.createTask(accountId, {
+      projectId: project3.id,
+      title: 'Đọc chương Thiết kế hệ thống chịu lỗi & nhân bản dữ liệu',
+      description: 'Tóm tắt các cơ chế đồng bộ, đọc-ghi và xử lý phân mảnh mạng.',
+      category: 'reading',
+      cognitiveLoad: 2,
+      estimatedMinutes: 35,
+      priority: 'medium',
+      deadline: deadline3,
+      dependsOnTaskIds: [],
+    });
+    await this.projects.createTask(accountId, {
+      projectId: project3.id,
+      title: 'Ghi chú sơ đồ áp dụng cho hệ thống hiện tại',
+      description: 'Phác thảo phương án sao lưu và phục hồi tự động cho dịch vụ nền.',
+      category: 'writing',
+      cognitiveLoad: 2,
+      estimatedMinutes: 30,
+      priority: 'low',
+      deadline: deadline3,
+      dependsOnTaskIds: [p3t1.id],
     });
 
     const todayKey = now.toISOString().slice(0, 10);
     const existingHabits = await this.habits.list(accountId, todayKey);
     const habitDefs = [
-      { title: 'Đọc tài liệu buổi sáng', time: '07:30', duration: 30, desc: 'Bảo vệ khung giờ đọc tài liệu trước Deep Work.' },
-      { title: 'Vận động & phục hồi', time: '17:30', duration: 45, desc: 'Khung giờ cố định cuối chiều giúp duy trì năng lượng.' },
+      { title: 'Chạy bộ buổi sáng', time: '07:30', duration: 30, desc: 'Duy trì thể lực và sự tỉnh táo trước giờ làm việc.' },
+      { title: 'Đọc sách chuyên môn', time: '21:30', duration: 30, desc: 'Đọc và tóm tắt ý chính 30 phút mỗi tối.' },
     ];
     let createdHabits = 0;
     for (const def of habitDefs) {
@@ -185,10 +267,46 @@ export class PilotService implements PilotAccess {
       });
     }
 
+    const todayStartMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0);
+    const todayEndMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 55, 0);
+    const overdueEndMs = Math.max(todayStartMs + 5 * 60_000, now.getTime() - 30 * 60_000);
+    const overdueStartMs = Math.max(todayStartMs, overdueEndMs - 45 * 60_000);
+    const up2StartMs = Math.min(todayEndMs - 50 * 60_000, now.getTime() + 30 * 60_000);
+    const up2EndMs = up2StartMs + 45 * 60_000;
+    const up3StartMs = Math.min(todayEndMs - 45 * 60_000, now.getTime() + 120 * 60_000);
+    const up3EndMs = up3StartMs + 45 * 60_000;
+
+    await Promise.all([
+      this.projects.createScheduleBlock(accountId, {
+        taskId: p1t1.id,
+        title: p1t1.title,
+        startAt: new Date(overdueStartMs).toISOString(),
+        endAt: new Date(overdueEndMs).toISOString(),
+        source: 'manual',
+        locked: false,
+      }),
+      this.projects.createScheduleBlock(accountId, {
+        taskId: p1t2.id,
+        title: p1t2.title,
+        startAt: new Date(up2StartMs).toISOString(),
+        endAt: new Date(up2EndMs).toISOString(),
+        source: 'cpsat',
+        locked: false,
+      }),
+      this.projects.createScheduleBlock(accountId, {
+        taskId: p2t2.id,
+        title: p2t2.title,
+        startAt: new Date(up3StartMs).toISOString(),
+        endAt: new Date(up3EndMs).toISOString(),
+        source: 'cpsat',
+        locked: false,
+      }),
+    ]);
+
     for (const sample of DEMO_TELEMETRY_SAMPLES) {
       const started = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - sample.dayOffset, sample.hourUtc, 30, 0));
       await this.projects.recordTelemetry(accountId, {
-        taskId: t2.id,
+        taskId: p1t2.id,
         category: sample.category,
         plannedMinutes: sample.planned,
         actualFocusSeconds: sample.actualMin * 60,
@@ -201,10 +319,10 @@ export class PilotService implements PilotAccess {
 
     return {
       alreadySeeded: false,
-      projectId: project.id,
-      projectTitle: project.title,
-      createdTasks: 5,
-      createdRagDocuments: 1,
+      projectId: project1.id,
+      projectTitle: project1.title,
+      createdTasks: 10,
+      createdRagDocuments: 2,
       createdHabits,
       createdTelemetrySessions: DEMO_TELEMETRY_SAMPLES.length,
     };

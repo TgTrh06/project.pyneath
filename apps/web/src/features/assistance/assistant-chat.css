@@ -1,13 +1,39 @@
 .assistant-page {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 .studio-header-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
+}
+.assistant-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+.assistant-context-field {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  min-width: 190px;
+  flex: 1 1 200px;
+}
+.assistant-context-field span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.assistant-context-field select {
+  margin: 0;
+  min-height: 40px;
 }
 .studio-mode-tabs {
   display: inline-flex;
@@ -36,12 +62,6 @@
   color: var(--ink);
   box-shadow: 0 1px 4px #00000018;
 }
-.assistant-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
-  gap: 20px;
-  align-items: start;
-}
 .assistant-card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -65,6 +85,26 @@
   align-items: center;
   gap: 12px;
 }
+.trace-details {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: 10px 14px;
+}
+.trace-details summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  min-height: 36px;
+}
+.trace-details[open] summary {
+  color: var(--ink);
+  margin-bottom: 12px;
+}
 .trace-stepper {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -79,7 +119,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--surface);
   font-size: .8rem;
   transition: border-color 180ms ease, background 180ms ease;
 }
@@ -250,9 +290,3 @@
   text-align: left;
 }
 .md-table th { background: var(--wash); font-weight: 600; }
-
-@media (max-width: 960px) {
-  .assistant-layout {
-    grid-template-columns: 1fr;
-  }
-}

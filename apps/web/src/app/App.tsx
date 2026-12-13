@@ -8,6 +8,7 @@ import { AssistantChatView } from '../features/assistance/public-api';
 import { DashboardView } from '../features/dashboard/public-api';
 import { SessionView } from '../features/focus/public-api';
 import { CoreSettingsView } from '../features/settings/public-api';
+import { DemoSeedCard, PilotEvaluationSection } from '../features/pilot/public-api';
 import { AppLayout } from './AppLayout';
 import { useAppSession } from './useAppSession';
 
@@ -61,6 +62,20 @@ export function App() {
         <AssistantChatView onSession={id => navigate(`session/${id}`)} onNavigate={navigate} onNotice={setNotice} />
       ) : route.view === 'dashboard' ? (
         <DashboardView onContinue={() => navigate('return')} onSession={id => navigate(`session/${id}`)} />
+      ) : route.view === 'survey' ? (
+        <section className="narrow-content" aria-labelledby="survey-heading">
+          <h1 id="survey-heading" style={{ margin: '0 0 16px', fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)' }}>
+            Khảo sát trải nghiệm sử dụng
+          </h1>
+          <PilotEvaluationSection />
+        </section>
+      ) : route.view === 'workspace-init' ? (
+        <section className="narrow-content" aria-labelledby="workspace-init-heading">
+          <h1 id="workspace-init-heading" style={{ margin: '0 0 16px', fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)' }}>
+            Khởi tạo không gian làm việc
+          </h1>
+          <DemoSeedCard onSeeded={() => navigate('projects')} />
+        </section>
       ) : (
         <CoreSettingsView email={session.email} onDeleted={() => navigate('landing')} onNotice={setNotice} />
       )}

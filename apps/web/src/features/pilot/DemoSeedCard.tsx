@@ -22,24 +22,23 @@ export function DemoSeedCard({
       const { result } = await seedDemoWorkspace();
       setStatus(
         result.alreadySeeded
-          ? `Kịch bản mẫu "${result.projectTitle}" đã sẵn sàng trong workspace.`
-          : `Đã nạp "${result.projectTitle}": ${result.createdTasks} việc DAG, ${result.createdRagDocuments} tài liệu RAG, ${result.createdHabits} thói quen cứng và ${result.createdTelemetrySessions} phiên Pomodoro mẫu.`,
+          ? `Không gian "${result.projectTitle}" đã sẵn sàng.`
+          : `Đã tạo bộ khởi đầu "${result.projectTitle}": ${result.createdTasks} đầu việc, ${result.createdRagDocuments} tài liệu đính kèm, ${result.createdHabits} thói quen và ${result.createdTelemetrySessions} phiên tập trung.`,
       );
       await onSeeded?.(result);
     } catch (err) {
-      setError((err as Error).message || 'Không thể nạp kịch bản mẫu.');
+      setError((err as Error).message || 'Không thể khởi tạo dữ liệu làm việc.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section className="pilot-demo-card" aria-label="Kịch bản mẫu Khóa luận">
+    <section className="pilot-demo-card" aria-label="Khởi tạo không gian làm việc">
       <div className="pilot-demo-card__copy">
-        <h3>Kịch bản mẫu Khóa luận (1 chạm)</h3>
+        <h3>Khởi tạo không gian làm việc</h3>
         <p>
-          Khởi tạo sẵn Dự án đồ thị DAG 5 đầu việc, đặc tả RAG tiếng Việt, 2 khung giờ thói quen cứng và 12 phiên
-          Pomodoro 7 ngày để kiểm chứng Empirical Bayes &amp; CP-SAT ngay lập tức.
+          Thiết lập sẵn 3 dự án khởi đầu, tài liệu ngữ cảnh, 2 thói quen hằng ngày, lịch trình hôm nay và lịch sử phiên tập trung để bạn bắt đầu sử dụng ngay.
         </p>
         {status && (
           <p className="notice" role="status">
@@ -49,7 +48,7 @@ export function DemoSeedCard({
         <ErrorMessage message={error} />
       </div>
       <button type="button" className="primary" disabled={busy} onClick={() => void handleSeed()}>
-        {busy ? 'Đang nạp dữ liệu…' : 'Nạp dữ liệu mẫu Khóa luận'}
+        {busy ? 'Đang khởi tạo…' : 'Khởi tạo dữ liệu làm việc'}
       </button>
     </section>
   );

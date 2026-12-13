@@ -86,17 +86,20 @@ test(
 
       const firstSeed = await pilot.seedDemoWorkspace(owner.id);
       assert.equal(firstSeed.alreadySeeded, false);
-      assert.equal(firstSeed.createdTasks, 5);
-      assert.equal(firstSeed.createdRagDocuments, 1);
+      assert.equal(firstSeed.projectTitle, 'Phát triển sản phẩm Q1');
+      assert.equal(firstSeed.createdTasks, 10);
+      assert.equal(firstSeed.createdRagDocuments, 2);
       assert.equal(firstSeed.createdHabits, 2);
       assert.equal(firstSeed.createdTelemetrySessions, 12);
 
       const secondSeed = await pilot.seedDemoWorkspace(owner.id);
       assert.equal(secondSeed.alreadySeeded, true);
       assert.equal(secondSeed.projectId, firstSeed.projectId);
-      assert.equal((await projects.listProjects(owner.id)).length, 1);
+      assert.equal((await projects.listProjects(owner.id)).length, 3);
       assert.equal((await projects.listTasks(owner.id, firstSeed.projectId)).length, 5);
+      assert.equal((await projects.listTasks(owner.id)).length, 10);
       assert.equal((await projects.listHabitSlots(owner.id)).length, 2);
+      assert.equal((await projects.listScheduleBlocks(owner.id)).length, 3);
 
       const saved = await pilot.submitEvaluation(owner.id, {
         role: 'student',

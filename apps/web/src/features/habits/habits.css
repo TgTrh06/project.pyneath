@@ -1,12 +1,7 @@
 .habits-page {
   display: grid;
-  gap: 20px;
-}
-.habits-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
+  gap: 16px;
+  max-width: 860px;
 }
 .habits-card {
   background: var(--surface);
@@ -103,9 +98,4 @@
   background: var(--accent);
   color: var(--on-accent);
   border-color: var(--accent);
-}
-@media (max-width: 900px) {
-  .habits-grid {
-    grid-template-columns: 1fr;
-  }
 }

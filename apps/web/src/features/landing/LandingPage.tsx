@@ -152,26 +152,26 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </div>
           <div className="lp-questions">
             <details>
-              <summary>Bộ chức năng MVP cá nhân gồm những gì?</summary>
+              <summary>Không gian làm việc gồm những gì?</summary>
               <p>
-                6 không gian gắn kết: <strong className="lp-highlight">Hôm nay &amp; Pomodoro</strong> kèm Ghi chú Bàn giao Ngữ cảnh,{' '}
-                <strong className="lp-highlight">Dự án &amp; Task DAG + RAG</strong>,{' '}
-                <strong className="lp-highlight">Lịch Time-block &amp; Dynamic Re-plan</strong>,{' '}
-                <strong className="lp-highlight">Thói quen bảo vệ cứng</strong>,{' '}
-                <strong className="lp-highlight">Multi-Agent Studio (LangGraph + CP-SAT)</strong> và{' '}
-                <strong className="lp-highlight">Phân tích Hiệu chỉnh Empirical Bayes</strong>.
+                6 mục gọn nhẹ: <strong className="lp-highlight">Hôm nay</strong> kèm Ghi chú tiếp nối,{' '}
+                <strong className="lp-highlight">Sổ dự án</strong> dạng sổ tay kèm tài liệu đính kèm,{' '}
+                <strong className="lp-highlight">Lịch ngày</strong> tự sắp xếp khi trễ,{' '}
+                <strong className="lp-highlight">Thói quen</strong> có khung giờ bảo vệ cố định,{' '}
+                <strong className="lp-highlight">Trợ lý Marten</strong> và{' '}
+                <strong className="lp-highlight">Nhìn lại</strong>.
               </p>
             </details>
             <details>
               <summary>AI có tự ý sửa lịch của tôi không?</summary>
               <p>
-                <strong className="lp-highlight">Không.</strong> Tác tử chỉ đề xuất gói ChangeSet ở dạng Plan Diff sau khi qua bước Critic kiểm tra vi phạm; dữ liệu thật chỉ cập nhật khi bạn bấm Approve 1 chạm và luôn có Undo.
+                <strong className="lp-highlight">Không.</strong> Marten chỉ tạo đề xuất sau khi kiểm tra không trùng thói quen; lịch thật chỉ thay đổi khi bạn bấm Áp dụng ngay và luôn có nút Hoàn tác.
               </p>
             </details>
             <details>
               <summary>Khi bị trễ lịch giữa ngày thì xử lý thế nào?</summary>
               <p>
-                Bấm nút <strong className="lp-highlight">Re-plan khi trễ lịch</strong> ngay trên Lịch Time-block hoặc trang Hôm nay để CP-SAT tự động sắp xếp lại các khối việc dang dở mà không đè lên khung giờ Thói quen.
+                Bấm nút <strong className="lp-highlight">Sắp xếp lại lịch</strong> ngay trên Lịch ngày hoặc trang Hôm nay để tự động xếp lại các việc dang dở mà không đè lên khung giờ Thói quen.
               </p>
             </details>
           </div>
@@ -187,7 +187,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           <a className="lp-button" href={entryHref}>
             {cta}
           </a>
-          <p className="lp-caption">Trải nghiệm ngay với bộ dữ liệu mẫu 1 chạm hoặc dự án thật của bạn.</p>
+          <p className="lp-caption">Bắt đầu tổ chức dự án, giữ nhịp thói quen và làm việc tập trung hơn mỗi ngày.</p>
         </section>
       </main>
       <SiteFooter showTheme={false} />

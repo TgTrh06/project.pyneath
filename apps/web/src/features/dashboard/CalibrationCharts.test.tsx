@@ -29,8 +29,8 @@ describe('CalibrationCharts & Empirical Bayes analytics', () => {
     expect(cold.avgMultiplier).toBe(1.15);
 
     const html = renderToStaticMarkup(<CalibrationCharts telemetry={[]} />);
-    expect(html).toContain('Cold-start');
-    expect(html).toContain('Ước lượng vs Hiệu chỉnh Bayes vs Thực tế');
+    expect(html).toContain('Chưa đủ mẫu');
+    expect(html).toContain('Ước lượng thực tế theo nhóm việc');
     expect(html).toContain('Xem bảng số liệu theo nhóm việc');
     expect(html).toContain('Xem bảng hồ sơ năng lượng theo giờ');
   });

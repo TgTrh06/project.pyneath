@@ -1,63 +1,274 @@
 .projects-page {
   display: grid;
-  gap: 20px;
+  gap: 16px;
+  min-width: 0;
 }
 
-.projects-header {
+.workspace-compact-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
-.projects-selector-row {
+.workspace-compact-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.workspace-compact-title h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.compact-metric-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-compact-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.project-pill {
+/* Botanical Paper Notepad — Overlapping Folder Tabs */
+.notepad-workspace {
+  display: grid;
+  min-width: 0;
+}
+
+.notepad-folder-strip {
+  display: flex;
+  align-items: flex-end;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 6px 6px 0 2px;
+  scrollbar-width: thin;
+  position: relative;
+  z-index: 2;
+}
+
+.notepad-folder-tablist {
+  display: flex;
+  align-items: flex-end;
+}
+
+.notepad-folder-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 6px 14px;
-  border-radius: 999px;
+  min-height: 44px;
+  max-width: 240px;
+  padding: 10px 18px 9px;
+  margin-inline-start: -10px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
+  background: var(--wash);
   color: var(--ink);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: -2px -1px 6px #00000010;
+  transition: transform 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  z-index: 1;
 }
 
-.project-pill[aria-pressed="true"] {
+.notepad-folder-tab:first-child {
+  margin-inline-start: 0;
+}
+
+/* Subtle top color accent bar per project folder */
+.notepad-folder-tab::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  border-radius: 999px;
   background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
+  opacity: 0.65;
 }
 
-.projects-layout {
+.notepad-folder-tab[data-accent='1']::before {
+  background: var(--chestnut);
+}
+.notepad-folder-tab[data-accent='2']::before {
+  background: var(--chart-energy);
+}
+.notepad-folder-tab[data-accent='3']::before {
+  background: var(--chart-3);
+}
+.notepad-folder-tab[data-accent='4']::before {
+  background: var(--chart-2);
+}
+
+.notepad-folder-tab:hover:not(.is-active) {
+  background: var(--surface-raised);
+  transform: translateY(-2px);
+  z-index: 5;
+}
+
+.notepad-folder-tab.is-active,
+.notepad-folder-tab[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom-color: var(--surface);
+  transform: translateY(1px);
+  box-shadow: 0 -4px 12px #00000014;
+  z-index: 10;
+}
+
+.notepad-folder-tab.is-active::before,
+.notepad-folder-tab[aria-selected='true']::before {
+  opacity: 1;
+  left: 6px;
+  right: 6px;
+}
+
+.notepad-folder-tab__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notepad-folder-tab__tag {
+  font-size: 0.7rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.notepad-folder-tab--new {
+  margin-inline-start: 4px;
+  background: var(--paper);
+  border-style: dashed;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.notepad-folder-tab--new::before {
+  display: none;
+}
+
+.notepad-sheet {
+  position: relative;
+  z-index: 5;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0 14px 14px 14px;
+  padding: 20px 22px;
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
-  gap: 20px;
-  align-items: start;
+  gap: 16px;
+  min-width: 0;
+  box-shadow: 0 8px 24px #0000000f;
 }
 
-.projects-card {
+.notepad-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notepad-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notepad-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notepad-empty-card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  padding: 20px;
+  padding: 32px 24px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 600px;
+}
+
+.notepad-inline-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.notepad-docs-pane {
   display: grid;
   gap: 14px;
-  min-width: 0;
+}
+
+.notepad-docs-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.notepad-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.notepad-note-form {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--paper);
 }
 
 .projects-view-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 4px;
   border-radius: 10px;
@@ -77,7 +288,7 @@
   cursor: pointer;
 }
 
-.projects-view-tabs button[aria-selected="true"] {
+.projects-view-tabs button[aria-selected='true'] {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px #00000018;
@@ -85,7 +296,7 @@
 
 .task-create-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
 }
 
@@ -109,7 +320,7 @@
   cursor: pointer;
 }
 
-.task-dep-chip[aria-pressed="true"] {
+.task-dep-chip[aria-pressed='true'] {
   background: var(--wash);
   border-color: var(--accent);
   color: var(--ink);
@@ -136,7 +347,7 @@
   background: var(--surface-raised);
 }
 
-.task-row[data-status="done"] {
+.task-row[data-status='done'] {
   opacity: 0.72;
 }
 
@@ -251,12 +462,12 @@
   box-shadow: 0 4px 12px #0000000f;
 }
 
-.dag-node-card[data-status="done"] {
+.dag-node-card[data-status='done'] {
   border-color: var(--accent);
   background: var(--wash);
 }
 
-.dag-node-card[data-status="blocked"] {
+.dag-node-card[data-status='blocked'] {
   border-style: dashed;
   border-color: var(--chestnut);
 }
@@ -286,10 +497,4 @@
   font-size: 0.72rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 1040px) {
-  .projects-layout {
-    grid-template-columns: 1fr;
-  }
 }

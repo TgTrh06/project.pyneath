@@ -21,24 +21,29 @@ import { createRagNote, deleteRagDocument, listRagDocuments, uploadRagFile } fro
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { Dialog, ErrorMessage } from '../../shared/components/ui';
-import { DemoSeedCard } from '../pilot/public-api';
 import { TaskDagCanvas } from './TaskDagCanvas';
 import './projects.css';
 
-type TaskViewMode = 'dag' | 'list' | 'kanban';
+type SheetViewMode = 'list' | 'dag' | 'kanban' | 'docs';
 
 const categoryLabels: Record<TaskCategory, string> = {
   coding: 'Lập trình',
   reading: 'Đọc tài liệu',
   writing: 'Viết lách',
-  deep_work: 'Deep Work',
+  deep_work: 'Tập trung sâu',
   admin: 'Quản trị',
+};
+
+const priorityLabels: Record<PlannerPriority, string> = {
+  low: 'Ưu tiên thấp',
+  medium: 'Ưu tiên vừa',
+  high: 'Ưu tiên cao',
 };
 
 const statusColumns: Array<{ status: TaskDagStatus; label: string }> = [
   { status: 'todo', label: 'Cần làm' },
   { status: 'in_progress', label: 'Đang làm' },
-  { status: 'blocked', label: 'Bị chặn' },
+  { status: 'blocked', label: 'Đang chờ' },
   { status: 'done', label: 'Hoàn thành' },
 ];
 
@@ -53,17 +58,18 @@ export function ProjectsView({
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [tasks, setTasks] = useState<TaskNode[]>([]);
   const [documents, setDocuments] = useState<RagDocument[]>([]);
-  const [viewMode, setViewMode] = useState<TaskViewMode>('dag');
+  const [viewMode, setViewMode] = useState<SheetViewMode>('list');
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Project creation form
-  const [showProjectForm, setShowProjectForm] = useState(false);
+  // Modal dialogs
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [projectTitle, setProjectTitle] = useState('');
   const [projectGoal, setProjectGoal] = useState('');
 
-  // Task creation form
+  const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
   const [category, setCategory] = useState<TaskCategory>('deep_work');
   const [cognitiveLoad, setCognitiveLoad] = useState<CognitiveLoad>(2);
@@ -76,28 +82,36 @@ export function ProjectsView({
   const [noteContent, setNoteContent] = useState('');
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<RagDocument | null>(null);
 
+  const visibleProjects = useMemo(
+    () => (showArchived ? projects : projects.filter(p => p.status !== 'archived')),
+    [projects, showArchived],
+  );
+  const archivedCount = useMemo(() => projects.filter(p => p.status === 'archived').length, [projects]);
+
   const loadWorkspace = useCallback(async (preferProjectId?: string) => {
     setLoading(true);
     setError('');
     try {
       const projRes = await listProjects();
-      setProjects(projRes.projects);
+      const loadedProjects = Array.isArray(projRes.projects) ? projRes.projects : [];
+      setProjects(loadedProjects);
+      const firstActive = loadedProjects.find(p => p.status !== 'archived') ?? loadedProjects[0];
       const targetId =
-        preferProjectId && projRes.projects.some(p => p.id === preferProjectId)
+        preferProjectId && loadedProjects.some(p => p.id === preferProjectId)
           ? preferProjectId
-          : projRes.projects[0]?.id ?? '';
+          : firstActive?.id ?? '';
       setSelectedProjectId(targetId);
 
       if (targetId) {
         const [taskRes, docRes] = await Promise.all([listTasks(targetId), listRagDocuments(targetId)]);
-        setTasks(taskRes.tasks);
-        setDocuments(docRes.documents);
+        setTasks(Array.isArray(taskRes.tasks) ? taskRes.tasks : []);
+        setDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
       } else {
         setTasks([]);
         setDocuments([]);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu Dự án.');
+      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu Sổ dự án.');
     } finally {
       setLoading(false);
     }
@@ -115,16 +129,16 @@ export function ProjectsView({
     setError('');
     try {
       const [taskRes, docRes] = await Promise.all([listTasks(id), listRagDocuments(id)]);
-      setTasks(taskRes.tasks);
-      setDocuments(docRes.documents);
+      setTasks(Array.isArray(taskRes.tasks) ? taskRes.tasks : []);
+      setDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu dự án đã chọn.');
     }
   };
 
   const activeProject = useMemo(
-    () => projects.find(p => p.id === selectedProjectId) ?? null,
-    [projects, selectedProjectId],
+    () => projects.find(p => p.id === selectedProjectId) ?? visibleProjects[0] ?? null,
+    [projects, selectedProjectId, visibleProjects],
   );
 
   async function handleCreateProject(event: FormEvent) {
@@ -140,9 +154,9 @@ export function ProjectsView({
       setProjects(prev => [project, ...prev]);
       setProjectTitle('');
       setProjectGoal('');
-      setShowProjectForm(false);
+      setProjectDialogOpen(false);
       await selectProject(project.id);
-      onNotice(`Đã tạo dự án "${project.title}".`);
+      onNotice(`Đã tạo sổ dự án "${project.title}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tạo dự án mới.');
     } finally {
@@ -156,7 +170,13 @@ export function ProjectsView({
     try {
       const nextStatus = proj.status === 'archived' ? 'active' : 'archived';
       const { project: updated } = await updateProject(proj.id, { status: nextStatus });
-      setProjects(prev => prev.map(item => (item.id === proj.id ? updated : item)));
+      const nextList = projects.map(item => (item.id === proj.id ? updated : item));
+      setProjects(nextList);
+      if (nextStatus === 'archived' && !showArchived) {
+        const nextActive = nextList.find(p => p.status !== 'archived');
+        if (nextActive) await selectProject(nextActive.id);
+      }
+      onNotice(nextStatus === 'archived' ? `Đã lưu trữ "${proj.title}".` : `Đã khôi phục "${proj.title}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không cập nhật được trạng thái dự án.');
     } finally {
@@ -166,12 +186,12 @@ export function ProjectsView({
 
   async function handleCreateTask(event: FormEvent) {
     event.preventDefault();
-    if (!selectedProjectId || !taskTitle.trim() || busy) return;
+    if (!activeProject || !taskTitle.trim() || busy) return;
     setBusy(true);
     setError('');
     try {
       const { task } = await createTask({
-        projectId: selectedProjectId,
+        projectId: activeProject.id,
         title: taskTitle.trim(),
         category,
         cognitiveLoad,
@@ -182,8 +202,10 @@ export function ProjectsView({
       setTasks(prev => [...prev, task]);
       setTaskTitle('');
       setDependsOnIds([]);
+      setTaskDialogOpen(false);
+      onNotice(`Đã thêm việc "${task.title}".`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể thêm công việc (kiểm tra chu trình phụ thuộc DAG).');
+      setError(err instanceof Error ? err.message : 'Không thể thêm công việc (kiểm tra chu trình phụ thuộc).');
     } finally {
       setBusy(false);
     }
@@ -230,13 +252,13 @@ export function ProjectsView({
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !selectedProjectId) return;
+    if (!file || !activeProject) return;
     setBusy(true);
     setError('');
     try {
-      const { document } = await uploadRagFile(file, selectedProjectId);
+      const { document } = await uploadRagFile(file, activeProject.id);
       setDocuments(prev => [document, ...prev]);
-      onNotice(`Đã lập chỉ mục "${document.title}" (${document.chunkCount} đoạn) cho dự án.`);
+      onNotice(`Đã đính kèm "${document.title}" (${document.chunkCount} đoạn).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
     } finally {
@@ -246,12 +268,12 @@ export function ProjectsView({
 
   async function handleAddNote(event: FormEvent) {
     event.preventDefault();
-    if (!noteTitle.trim() || !noteContent.trim() || !selectedProjectId || busy) return;
+    if (!noteTitle.trim() || !noteContent.trim() || !activeProject || busy) return;
     setBusy(true);
     setError('');
     try {
       const { document } = await createRagNote({
-        projectId: selectedProjectId,
+        projectId: activeProject.id,
         title: noteTitle.trim(),
         content: noteContent.trim(),
       });
@@ -259,41 +281,345 @@ export function ProjectsView({
       setNoteTitle('');
       setNoteContent('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không lưu được ghi chú vào RAG.');
+      setError(err instanceof Error ? err.message : 'Không lưu được ghi chú.');
     } finally {
       setBusy(false);
     }
   }
 
+  const doneTaskCount = tasks.filter(t => t.status === 'done').length;
+
   return (
     <section className="projects-page" aria-labelledby="projects-heading">
-      <div className="projects-header">
-        <div>
-          <p className="eyebrow">KHÔNG GIAN DỰ ÁN & TASK DAG</p>
-          <h1 id="projects-heading">Dự án & Đồ thị Công việc</h1>
-          <p className="field-hint">
-            Quản lý đầu việc có thứ tự phụ thuộc không chu trình (DAG), xem thời lượng hiệu chỉnh Bayes và gắn tài liệu RAG theo từng dự án.
-          </p>
+      <header className="workspace-compact-bar">
+        <div className="workspace-compact-title">
+          <h1 id="projects-heading">Sổ dự án</h1>
+          <span className="compact-metric-pill">{projects.length} dự án</span>
         </div>
-        <button type="button" className="primary" onClick={() => setShowProjectForm(v => !v)}>
-          {showProjectForm ? 'Đóng biểu mẫu' : '+ Dự án mới'}
-        </button>
-      </div>
+        <div className="workspace-compact-actions">
+          {archivedCount > 0 && (
+            <button
+              type="button"
+              className="secondary"
+              aria-pressed={showArchived}
+              onClick={() => setShowArchived(v => !v)}
+            >
+              {showArchived ? 'Ẩn lưu trữ' : `Đã lưu trữ (${archivedCount})`}
+            </button>
+          )}
+          <button type="button" className="primary" onClick={() => setProjectDialogOpen(true)}>
+            + Dự án mới
+          </button>
+        </div>
+      </header>
 
       <ErrorMessage message={error} retry={() => loadWorkspace(selectedProjectId)} />
 
-      {showProjectForm && (
-        <form className="projects-card" onSubmit={handleCreateProject}>
-          <h2 style={{ margin: 0 }}>Khởi tạo dự án mới</h2>
-          <div className="task-create-grid">
+      {loading ? (
+        <p role="status">Đang mở sổ dự án…</p>
+      ) : visibleProjects.length === 0 ? (
+        <div className="notepad-empty-card">
+          <h2>Chưa có dự án nào</h2>
+          <p className="field-hint">
+            Tạo sổ dự án đầu tiên để chia nhỏ đầu việc theo thứ tự ưu tiên, lưu tài liệu đính kèm và xếp lịch cùng Marten.
+          </p>
+          <button type="button" className="primary" onClick={() => setProjectDialogOpen(true)}>
+            + Tạo dự án đầu tiên
+          </button>
+        </div>
+      ) : (
+        <div className="notepad-workspace">
+          <div className="notepad-folder-strip">
+            <div className="notepad-folder-tablist" role="tablist" aria-label="Danh sách dự án">
+              {visibleProjects.map((proj, index) => {
+                const selected = proj.id === activeProject?.id;
+                return (
+                  <button
+                    key={proj.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-accent={String(index % 5)}
+                    className={`notepad-folder-tab${selected ? ' is-active' : ''}`}
+                    onClick={() => void selectProject(proj.id)}
+                  >
+                    <span className="notepad-folder-tab__title">{proj.title}</span>
+                    {proj.status === 'archived' && <span className="notepad-folder-tab__tag">Lưu trữ</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="notepad-folder-tab notepad-folder-tab--new"
+              onClick={() => setProjectDialogOpen(true)}
+            >
+              <span>+ Dự án mới</span>
+            </button>
+          </div>
+
+          {activeProject && (
+            <div className="notepad-sheet" role="tabpanel" aria-label={`Nội dung dự án ${activeProject.title}`}>
+              <div className="notepad-sheet-head">
+                <div style={{ minWidth: 0 }}>
+                  <h2 style={{ margin: 0 }}>{activeProject.title}</h2>
+                  {activeProject.goal && (
+                    <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                      {activeProject.goal}
+                    </p>
+                  )}
+                </div>
+                <div className="notepad-sheet-actions">
+                  <button type="button" className="primary" onClick={() => setTaskDialogOpen(true)}>
+                    + Thêm việc
+                  </button>
+                  <button type="button" className="secondary" onClick={() => onNavigate('assistant')}>
+                    <StaticIcon name="sparkle" size={16} />
+                    <span>Lập lịch với Marten</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="text-action"
+                    disabled={busy}
+                    onClick={() => void handleArchiveProject(activeProject)}
+                  >
+                    {activeProject.status === 'archived' ? 'Khôi phục' : 'Lưu trữ'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="notepad-subnav">
+                <div className="projects-view-tabs" role="tablist" aria-label="Góc nhìn dự án">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'list'}
+                    onClick={() => startTransition(() => setViewMode('list'))}
+                  >
+                    Danh sách ({tasks.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'dag'}
+                    onClick={() => startTransition(() => setViewMode('dag'))}
+                  >
+                    Sơ đồ phụ thuộc
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'kanban'}
+                    onClick={() => startTransition(() => setViewMode('kanban'))}
+                  >
+                    Bảng Kanban
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewMode === 'docs'}
+                    onClick={() => startTransition(() => setViewMode('docs'))}
+                  >
+                    Tài liệu đính kèm ({documents.length})
+                  </button>
+                </div>
+                <span className="field-hint">
+                  Hoàn thành {doneTaskCount}/{tasks.length} việc
+                </span>
+              </div>
+
+              {viewMode === 'list' && (
+                tasks.length === 0 ? (
+                  <div className="notepad-inline-empty">
+                    <p className="field-hint" style={{ margin: 0 }}>
+                      Dự án này chưa có công việc nào.
+                    </p>
+                    <button type="button" className="secondary" onClick={() => setTaskDialogOpen(true)}>
+                      + Thêm việc đầu tiên
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="task-list">
+                    {tasks.map(task => (
+                      <li key={task.id} className="task-row" data-status={task.status}>
+                        <div className="task-row__left">
+                          <button
+                            type="button"
+                            className="task-toggle-btn"
+                            aria-label={task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`}
+                            aria-pressed={task.status === 'done'}
+                            onClick={() => void handleToggleDone(task)}
+                          >
+                            <AnimatedActionIcon name="checkBox" size={18} active={task.status === 'done'} />
+                          </button>
+                          <div style={{ minWidth: 0 }}>
+                            <strong>{task.title}</strong>
+                            <div className="task-badges">
+                              <span className="task-badge">{categoryLabels[task.category]}</span>
+                              <span className="task-badge">{priorityLabels[task.priority]}</span>
+                              <span className="task-badge">Dự kiến: {task.estimatedMinutes}p</span>
+                              {task.calibratedMinutes !== null && (
+                                <span
+                                  className="task-badge task-badge--bayes"
+                                  title="Ước lượng hiệu chỉnh theo dữ liệu tập trung thực tế (Empirical Bayes)"
+                                >
+                                  Ước lượng thực tế: {task.calibratedMinutes}p
+                                </span>
+                              )}
+                              {task.dependsOnTaskIds.length > 0 && (
+                                <span className="task-badge">Chờ {task.dependsOnTaskIds.length} việc trước</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="text-action"
+                          aria-label={`Xóa công việc ${task.title}`}
+                          disabled={busy}
+                          onClick={() => void handleDeleteTask(task.id)}
+                        >
+                          <AnimatedActionIcon name="trash2" size={18} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+
+              {viewMode === 'dag' && <TaskDagCanvas tasks={tasks} onToggleDone={t => void handleToggleDone(t)} />}
+
+              {viewMode === 'kanban' && (
+                <div className="kanban-grid">
+                  {statusColumns.map(col => {
+                    const colTasks = tasks.filter(t => t.status === col.status);
+                    return (
+                      <div key={col.status} className="kanban-col">
+                        <div className="kanban-col-head">
+                          <span>{col.label}</span>
+                          <span>{colTasks.length}</span>
+                        </div>
+                        {colTasks.map(t => (
+                          <article key={t.id} className="kanban-card">
+                            <strong>{t.title}</strong>
+                            <span className="field-hint">
+                              {t.calibratedMinutes ?? t.estimatedMinutes}p · Mức tập trung {t.cognitiveLoad}/3
+                            </span>
+                            <select
+                              aria-label={`Đổi trạng thái ${t.title}`}
+                              value={t.status}
+                              disabled={busy}
+                              onChange={e => void handleChangeStatus(t, e.target.value as TaskDagStatus)}
+                            >
+                              {statusColumns.map(opt => (
+                                <option key={opt.status} value={opt.status}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </article>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {viewMode === 'docs' && (
+                <div className="notepad-docs-pane" aria-label="Tài liệu đính kèm của dự án">
+                  <div className="notepad-docs-upload-row">
+                    <div>
+                      <strong>Tài liệu &amp; ghi chú ngữ cảnh cho "{activeProject.title}"</strong>
+                      <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                        Đính kèm tệp PDF, DOCX, TXT, MD hoặc ghi chú nhanh để Marten hiểu bối cảnh khi bạn hỏi đáp hoặc lập lịch.
+                      </p>
+                    </div>
+                    <label
+                      className="secondary notepad-upload-btn"
+                    >
+                      <StaticIcon name="upload" size={18} />
+                      <span>{busy ? 'Đang xử lý…' : 'Tải tệp lên'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.txt,.md,.doc,.docx"
+                        disabled={busy}
+                        onChange={e => void handleFileUpload(e)}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  </div>
+
+                  <form onSubmit={handleAddNote} className="notepad-note-form">
+                    <input
+                      maxLength={160}
+                      value={noteTitle}
+                      onChange={e => setNoteTitle(e.target.value)}
+                      placeholder="Tiêu đề ghi chú..."
+                    />
+                    <textarea
+                      rows={3}
+                      maxLength={50000}
+                      value={noteContent}
+                      onChange={e => setNoteContent(e.target.value)}
+                      placeholder="Dán nội dung đặc tả, yêu cầu hoặc ghi chú cần lưu..."
+                    />
+                    <div>
+                      <button
+                        type="submit"
+                        className="secondary"
+                        disabled={busy || !noteTitle.trim() || !noteContent.trim()}
+                      >
+                        Lưu ghi chú vào dự án
+                      </button>
+                    </div>
+                  </form>
+
+                  {documents.length === 0 ? (
+                    <p className="field-hint">Chưa có tài liệu nào được đính kèm trong dự án này.</p>
+                  ) : (
+                    <ul className="rag-doc-list">
+                      {documents.map(doc => (
+                        <li key={doc.id} className="rag-doc-item">
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {doc.title}
+                            </strong>
+                            <span className="field-hint">
+                              {doc.sourceType} · {doc.chunkCount} đoạn
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="text-action"
+                            aria-label={`Xóa tài liệu ${doc.title}`}
+                            disabled={busy}
+                            onClick={() => setConfirmDeleteDoc(doc)}
+                          >
+                            <AnimatedActionIcon name="trash2" size={16} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {projectDialogOpen && (
+        <Dialog title="Tạo dự án mới" onClose={() => !busy && setProjectDialogOpen(false)}>
+          <form onSubmit={handleCreateProject} style={{ display: 'grid', gap: '12px' }}>
             <label>
-              Tên dự án / Môn học
+              Tên dự án
               <input
+                autoFocus
                 required
                 maxLength={160}
                 value={projectTitle}
                 onChange={e => setProjectTitle(e.target.value)}
-                placeholder="Ví dụ: Khóa luận tốt nghiệp Pyneath"
+                placeholder="Ví dụ: Phát triển tính năng mới Q2"
               />
             </label>
             <label>
@@ -302,358 +628,119 @@ export function ProjectsView({
                 maxLength={600}
                 value={projectGoal}
                 onChange={e => setProjectGoal(e.target.value)}
-                placeholder="Hoàn thành thử nghiệm & báo cáo Tuần 4"
+                placeholder="Mô tả ngắn kết quả bạn muốn đạt được..."
               />
             </label>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="submit" className="primary" disabled={busy || !projectTitle.trim()}>
-              Tạo dự án
-            </button>
-            <button type="button" className="secondary" onClick={() => setShowProjectForm(false)}>
-              Hủy
-            </button>
-          </div>
-        </form>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => setProjectDialogOpen(false)}>
+                Hủy
+              </button>
+              <button type="submit" className="primary" disabled={busy || !projectTitle.trim()}>
+                {busy ? 'Đang tạo…' : 'Tạo dự án'}
+              </button>
+            </div>
+          </form>
+        </Dialog>
       )}
 
-      <div className="projects-selector-row" role="group" aria-label="Chọn dự án">
-        {projects.map(proj => (
-          <button
-            key={proj.id}
-            type="button"
-            className="project-pill"
-            aria-pressed={proj.id === selectedProjectId}
-            onClick={() => void selectProject(proj.id)}
-          >
-            <StaticIcon name="projects" size={16} />
-            <span>{proj.title}</span>
-            {proj.status === 'archived' && <small>(Đã lưu trữ)</small>}
-          </button>
-        ))}
-        {activeProject && (
-          <button
-            type="button"
-            className="text-action"
-            disabled={busy}
-            onClick={() => void handleArchiveProject(activeProject)}
-          >
-            {activeProject.status === 'archived' ? 'Khôi phục dự án' : 'Lưu trữ'}
-          </button>
-        )}
-      </div>
-
-      {loading ? (
-        <p role="status">Đang tải không gian dự án…</p>
-      ) : !activeProject ? (
-        <div className="projects-card">
-          <p className="field-hint">
-            Bạn chưa có dự án nào. Hãy bấm <strong>+ Dự án mới</strong> ở góc trên hoặc nạp nhanh kịch bản mẫu bên dưới.
-          </p>
-          <DemoSeedCard
-            onSeeded={res => {
-              onNotice(`Đã sẵn sàng dự án "${res.projectTitle}".`);
-              return loadWorkspace(res.projectId);
-            }}
-          />
-        </div>
-      ) : (
-        <div className="projects-layout">
-          <div className="projects-card">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <div>
-                <h2 style={{ margin: 0 }}>{activeProject.title}</h2>
-                {activeProject.goal && (
-                  <p className="field-hint" style={{ margin: '4px 0 0' }}>
-                    {activeProject.goal}
-                  </p>
-                )}
-              </div>
-              <div className="projects-view-tabs" role="tablist" aria-label="Chế độ xem công việc">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'dag'}
-                  onClick={() => startTransition(() => setViewMode('dag'))}
-                >
-                  Sơ đồ DAG
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'list'}
-                  onClick={() => startTransition(() => setViewMode('list'))}
-                >
-                  Danh sách
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === 'kanban'}
-                  onClick={() => startTransition(() => setViewMode('kanban'))}
-                >
-                  Kanban
-                </button>
-              </div>
-            </div>
-
-            {viewMode === 'dag' && <TaskDagCanvas tasks={tasks} onToggleDone={t => void handleToggleDone(t)} />}
-
-            {viewMode === 'list' && (
-              <ul className="task-list">
-                {tasks.map(task => (
-                  <li key={task.id} className="task-row" data-status={task.status}>
-                    <div className="task-row__left">
-                      <button
-                        type="button"
-                        className="task-toggle-btn"
-                        aria-label={task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`}
-                        aria-pressed={task.status === 'done'}
-                        onClick={() => void handleToggleDone(task)}
-                      >
-                        <AnimatedActionIcon name="checkBox" size={18} active={task.status === 'done'} />
-                      </button>
-                      <div style={{ minWidth: 0 }}>
-                        <strong>{task.title}</strong>
-                        <div className="task-badges">
-                          <span className="task-badge">{categoryLabels[task.category]}</span>
-                          <span className="task-badge">Ước lượng: {task.estimatedMinutes}p</span>
-                          {task.calibratedMinutes !== null && (
-                            <span className="task-badge task-badge--bayes">Bayes: {task.calibratedMinutes}p</span>
-                          )}
-                          <span className="task-badge">Tải nhận thức: {task.cognitiveLoad}/3</span>
-                          {task.dependsOnTaskIds.length > 0 && (
-                            <span className="task-badge">Phụ thuộc: {task.dependsOnTaskIds.length} việc</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="text-action"
-                      aria-label={`Xóa công việc ${task.title}`}
-                      disabled={busy}
-                      onClick={() => void handleDeleteTask(task.id)}
-                    >
-                      <AnimatedActionIcon name="trash2" size={18} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {viewMode === 'kanban' && (
-              <div className="kanban-grid">
-                {statusColumns.map(col => {
-                  const colTasks = tasks.filter(t => t.status === col.status);
-                  return (
-                    <div key={col.status} className="kanban-col">
-                      <div className="kanban-col-head">
-                        <span>{col.label}</span>
-                        <span>{colTasks.length}</span>
-                      </div>
-                      {colTasks.map(t => (
-                        <article key={t.id} className="kanban-card">
-                          <strong>{t.title}</strong>
-                          <span className="field-hint">
-                            {t.calibratedMinutes ?? t.estimatedMinutes}p · Cog {t.cognitiveLoad}
-                          </span>
-                          <select
-                            aria-label={`Đổi trạng thái ${t.title}`}
-                            value={t.status}
-                            disabled={busy}
-                            onChange={e => void handleChangeStatus(t, e.target.value as TaskDagStatus)}
-                          >
-                            {statusColumns.map(opt => (
-                              <option key={opt.status} value={opt.status}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                        </article>
-                      ))}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateTask} style={{ borderTop: '1px solid var(--line)', paddingTop: '14px', display: 'grid', gap: '10px' }}>
-              <h3 style={{ margin: 0, fontSize: '.98rem' }}>Thêm nút công việc vào DAG</h3>
-              <div className="task-create-grid">
-                <label>
-                  Tên công việc
-                  <input
-                    required
-                    maxLength={200}
-                    value={taskTitle}
-                    onChange={e => setTaskTitle(e.target.value)}
-                    placeholder="Ví dụ: Thiết kế lược đồ DB"
-                  />
-                </label>
-                <label>
-                  Nhóm nhận thức
-                  <select value={category} onChange={e => setCategory(e.target.value as TaskCategory)}>
-                    {Object.entries(categoryLabels).map(([val, label]) => (
-                      <option key={val} value={val}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Ước lượng (phút)
-                  <input
-                    type="number"
-                    min={5}
-                    max={600}
-                    step={5}
-                    value={estimatedMinutes}
-                    onChange={e => setEstimatedMinutes(Math.max(5, Number(e.target.value) || 25))}
-                  />
-                </label>
-                <label>
-                  Tải nhận thức (1–3)
-                  <select
-                    value={cognitiveLoad}
-                    onChange={e => setCognitiveLoad(Number(e.target.value) as CognitiveLoad)}
-                  >
-                    <option value={1}>1 — Nhẹ</option>
-                    <option value={2}>2 — Trung bình</option>
-                    <option value={3}>3 — Sâu (Deep)</option>
-                  </select>
-                </label>
-                <label>
-                  Ưu tiên
-                  <select value={priority} onChange={e => setPriority(e.target.value as PlannerPriority)}>
-                    <option value="low">Thấp</option>
-                    <option value="medium">Vừa</option>
-                    <option value="high">Cao</option>
-                  </select>
-                </label>
-              </div>
-
-              {tasks.length > 0 && (
-                <div>
-                  <span className="field-hint">Phụ thuộc tiên quyết (chọn các việc phải làm trước):</span>
-                  <div className="task-dep-chips" style={{ marginTop: '6px' }}>
-                    {tasks.map(candidate => {
-                      const pressed = dependsOnIds.includes(candidate.id);
-                      return (
-                        <button
-                          key={candidate.id}
-                          type="button"
-                          className="task-dep-chip"
-                          aria-pressed={pressed}
-                          onClick={() =>
-                            setDependsOnIds(prev =>
-                              pressed ? prev.filter(id => id !== candidate.id) : [...prev, candidate.id],
-                            )
-                          }
-                        >
-                          {candidate.title}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <button type="submit" className="primary" disabled={busy || !taskTitle.trim()}>
-                  {busy ? 'Đang thêm…' : 'Thêm công việc'}
-                </button>
-              </div>
-            </form>
-          </div>
-
-          <aside className="projects-card" aria-label="Kho tài liệu RAG của dự án">
-            <h2 style={{ margin: 0 }}>Tài liệu RAG của Dự án</h2>
-            <p className="field-hint" style={{ margin: 0 }}>
-              Tải đề cương, PDF/DOCX hoặc ghi chú kiến trúc gắn riêng cho <strong>{activeProject.title}</strong>.
-            </p>
-
-            <label
-              className="secondary"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '10px',
-                borderRadius: 'var(--radius-control)',
-                cursor: 'pointer',
-              }}
-            >
-              <StaticIcon name="upload" size={18} />
-              <span>{busy ? 'Đang lập chỉ mục…' : 'Tải PDF / DOCX / MD lên dự án'}</span>
+      {taskDialogOpen && activeProject && (
+        <Dialog title="Thêm việc vào dự án" onClose={() => !busy && setTaskDialogOpen(false)}>
+          <form onSubmit={handleCreateTask} style={{ display: 'grid', gap: '12px' }}>
+            <label>
+              Tên công việc
               <input
-                type="file"
-                accept=".pdf,.txt,.md,.doc,.docx"
-                disabled={busy}
-                onChange={e => void handleFileUpload(e)}
-                style={{ display: 'none' }}
+                autoFocus
+                required
+                maxLength={200}
+                value={taskTitle}
+                onChange={e => setTaskTitle(e.target.value)}
+                placeholder="Ví dụ: Thiết kế luồng xác thực người dùng"
               />
             </label>
+            <div className="task-create-grid">
+              <label>
+                Phân loại
+                <select value={category} onChange={e => setCategory(e.target.value as TaskCategory)}>
+                  {Object.entries(categoryLabels).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Thời lượng dự kiến (phút)
+                <input
+                  type="number"
+                  min={5}
+                  max={600}
+                  step={5}
+                  value={estimatedMinutes}
+                  onChange={e => setEstimatedMinutes(Math.max(5, Number(e.target.value) || 25))}
+                />
+              </label>
+              <label>
+                Mức tập trung (1–3)
+                <select
+                  value={cognitiveLoad}
+                  onChange={e => setCognitiveLoad(Number(e.target.value) as CognitiveLoad)}
+                >
+                  <option value={1}>1 — Nhẹ</option>
+                  <option value={2}>2 — Trung bình</option>
+                  <option value={3}>3 — Tập trung sâu</option>
+                </select>
+              </label>
+              <label>
+                Ưu tiên
+                <select value={priority} onChange={e => setPriority(e.target.value as PlannerPriority)}>
+                  <option value="low">Thấp</option>
+                  <option value="medium">Vừa</option>
+                  <option value="high">Cao</option>
+                </select>
+              </label>
+            </div>
 
-            <form onSubmit={handleAddNote} style={{ display: 'grid', gap: '8px' }}>
-              <input
-                maxLength={160}
-                value={noteTitle}
-                onChange={e => setNoteTitle(e.target.value)}
-                placeholder="Tiêu đề đặc tả / ghi chú..."
-              />
-              <textarea
-                rows={3}
-                maxLength={50000}
-                value={noteContent}
-                onChange={e => setNoteContent(e.target.value)}
-                placeholder="Dán mô tả bài toán hoặc yêu cầu đồ án..."
-              />
-              <button
-                type="submit"
-                className="secondary"
-                disabled={busy || !noteTitle.trim() || !noteContent.trim()}
-              >
-                Lưu đặc tả vào dự án
+            {tasks.length > 0 && (
+              <div>
+                <span className="field-hint">Việc cần làm xong trước (tùy chọn):</span>
+                <div className="task-dep-chips" style={{ marginTop: '6px' }}>
+                  {tasks.map(candidate => {
+                    const pressed = dependsOnIds.includes(candidate.id);
+                    return (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        className="task-dep-chip"
+                        aria-pressed={pressed}
+                        onClick={() =>
+                          setDependsOnIds(prev =>
+                            pressed ? prev.filter(id => id !== candidate.id) : [...prev, candidate.id],
+                          )
+                        }
+                      >
+                        {candidate.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => setTaskDialogOpen(false)}>
+                Hủy
               </button>
-            </form>
-
-            <ul className="rag-doc-list">
-              {documents.map(doc => (
-                <li key={doc.id} className="rag-doc-item">
-                  <div style={{ minWidth: 0 }}>
-                    <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {doc.title}
-                    </strong>
-                    <span className="field-hint">
-                      {doc.sourceType} · {doc.chunkCount} đoạn
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="text-action"
-                    aria-label={`Xóa tài liệu ${doc.title}`}
-                    disabled={busy}
-                    onClick={() => setConfirmDeleteDoc(doc)}
-                  >
-                    <AnimatedActionIcon name="trash2" size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <button type="button" className="primary" onClick={() => onNavigate('assistant')}>
-              <StaticIcon name="sparkle" size={18} />
-              <span>Phân rã & Xếp lịch bằng Multi-Agent</span>
-            </button>
-          </aside>
-        </div>
+              <button type="submit" className="primary" disabled={busy || !taskTitle.trim()}>
+                {busy ? 'Đang thêm…' : 'Thêm công việc'}
+              </button>
+            </div>
+          </form>
+        </Dialog>
       )}
 
       {confirmDeleteDoc && (
         <Dialog title={`Xóa "${confirmDeleteDoc.title}"?`} onClose={() => !busy && setConfirmDeleteDoc(null)}>
-          <p>Tài liệu và toàn bộ đoạn chỉ mục RAG thuộc dự án sẽ bị xóa vĩnh viễn.</p>
+          <p>Tài liệu này sẽ bị xóa khỏi dự án.</p>
           <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
             <button
               type="button"

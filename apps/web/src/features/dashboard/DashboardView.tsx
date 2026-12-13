@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import type { PomodoroTelemetry } from '@pyneath/contracts';
 import { listTelemetry } from '../../shared/api/clients/projects';
 import { CalibrationCharts } from './CalibrationCharts';
-import { PilotEvaluationSection } from '../pilot/public-api';
 import { StudyDashboard } from './StudyDashboard';
 import './dashboard.css';
+
+type DashboardTab = 'insights' | 'history';
 
 export function DashboardView({
   onContinue,
@@ -13,6 +14,7 @@ export function DashboardView({
   onContinue: () => void;
   onSession: (id: string) => void;
 }) {
+  const [tab, setTab] = useState<DashboardTab>('insights');
   const [telemetry, setTelemetry] = useState<PomodoroTelemetry[]>([]);
 
   useEffect(() => {
@@ -30,23 +32,43 @@ export function DashboardView({
   }, []);
 
   return (
-    <div className="dashboard-page">
-      <div className="workspace-heading">
-        <div className="page-intro">
-          <p className="eyebrow">PHÂN TÍCH HIỆU CHỈNH &amp; TIẾN ĐỘ</p>
-          <h1>Nhìn rõ sai số &amp; nhịp tập trung của riêng bạn.</h1>
-          <p>
-            Theo dõi hiệu quả hiệu chỉnh Empirical Bayes, hồ sơ năng lượng E(h) và nhật ký các chặng học tập.
-          </p>
+    <section className="dashboard-page" aria-labelledby="dashboard-heading">
+      <header className="dashboard-header-row">
+        <div className="workspace-compact-title">
+          <h1 id="dashboard-heading">Nhìn lại</h1>
+          <span className="compact-metric-pill">{telemetry.length} phiên</span>
         </div>
-        <button type="button" className="primary" onClick={onContinue}>
-          Hôm nay &amp; Pomodoro
-        </button>
-      </div>
 
-      <CalibrationCharts telemetry={telemetry} />
-      <PilotEvaluationSection />
-      <StudyDashboard onContinue={onContinue} onSession={onSession} />
-    </div>
+        <div className="dashboard-header-controls">
+          <div className="dashboard-mode-tabs" role="tablist" aria-label="Góc nhìn tổng kết">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'insights'}
+              onClick={() => startTransition(() => setTab('insights'))}
+            >
+              Nhịp tập trung &amp; Ước lượng
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'history'}
+              onClick={() => startTransition(() => setTab('history'))}
+            >
+              Nhật ký phiên
+            </button>
+          </div>
+          <button type="button" className="primary" onClick={onContinue}>
+            Về Hôm nay
+          </button>
+        </div>
+      </header>
+
+      {tab === 'insights' ? (
+        <CalibrationCharts telemetry={telemetry} />
+      ) : (
+        <StudyDashboard onContinue={onContinue} onSession={onSession} />
+      )}
+    </section>
   );
 }

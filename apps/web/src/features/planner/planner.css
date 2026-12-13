@@ -1,19 +1,26 @@
 .planner-page {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 .planner-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 .planner-header-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+}
+.planner-date-picker {
+  margin: 0;
+}
+.planner-date-picker input {
+  margin: 0;
+  min-height: 40px;
 }
 .planner-mode-tabs {
   display: inline-flex;
@@ -38,12 +45,6 @@
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 1px 3px #00000018;
-}
-.planner-grid {
-  display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
 }
 .planner-card {
   background: var(--surface);
@@ -214,9 +215,4 @@
   border: 1px dashed var(--line);
   border-radius: var(--radius-control);
   background: var(--wash);
-}
-@media (max-width: 960px) {
-  .planner-grid {
-    grid-template-columns: 1fr;
-  }
 }

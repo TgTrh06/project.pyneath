@@ -81,11 +81,11 @@ describe('AgentStudioPanel', () => {
     expect(html).toContain('6. Critic Verifier');
     expect(html).toContain('Phân tuyến xong');
     expect(html).toContain('0 vi phạm DAG/NoOverlap');
-    expect(html).toContain('Approve 1 chạm');
+    expect(html).toContain('Áp dụng ngay');
     expect(html).toContain('Kế hoạch Tuần 4');
   });
 
-  it('switches CTA cleanly to 1-tap Undo when ChangeSet is already applied', () => {
+  it('switches CTA cleanly to Undo when ChangeSet is already applied', () => {
     const applied: AgentChangeSet = { ...sampleChangeSet, status: 'applied' };
     const html = renderToStaticMarkup(
       <AgentStudioPanel
@@ -96,7 +96,7 @@ describe('AgentStudioPanel', () => {
         initialChangeSets={[applied]}
       />,
     );
-    expect(html).toContain('Undo 1 chạm');
-    expect(html).not.toContain('Approve 1 chạm');
+    expect(html).toContain('Hoàn tác');
+    expect(html).not.toContain('Áp dụng ngay');
   });
 });

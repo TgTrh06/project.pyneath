@@ -10,6 +10,8 @@ const appViews = new Set<View>([
   'assistant',
   'dashboard',
   'settings',
+  'survey',
+  'workspace-init',
 ]);
 const landingSections = new Set(['', 'home', 'how-it-works', 'experience', 'before-you-start', 'landing-main']);
 

@@ -253,53 +253,52 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
     <section className="calibration-panel" aria-labelledby="calibration-heading">
       <div className="dashboard-panel-heading">
         <div>
-          <p className="eyebrow">EMPIRICAL BAYES &amp; CIRCADIAN ANALYTICS</p>
-          <h2 id="calibration-heading">Phân tích Hiệu chỉnh Thời gian &amp; Năng lượng</h2>
-          <p className="field-hint">
-            Đo lường từ {telemetry.length} phiên Pomodoro thực tế (áp dụng right-censoring guard trên phiên bỏ dở).
+          <h2 id="calibration-heading">Ước lượng thực tế &amp; Nhịp tập trung theo giờ</h2>
+          <p className="field-hint" title="Hiệu chỉnh tự động bằng mô hình co rút Empirical Bayes & đường cong năng lượng sinh học E(h)">
+            Tổng hợp từ {telemetry.length} phiên tập trung (hiệu chỉnh Empirical Bayes &amp; chỉ số năng lượng E(h)).
           </p>
         </div>
       </div>
 
       <div className="kpi-grid">
         <article className="kpi-card">
-          <span>Sai số ước lượng thô (MAPE)</span>
-          <strong>{summary.rawMape !== null ? `${summary.rawMape}%` : 'Cold-start'}</strong>
-          <small>Trước hiệu chỉnh Empirical Bayes</small>
+          <span>Độ lệch ước lượng ban đầu</span>
+          <strong>{summary.rawMape !== null ? `${summary.rawMape}%` : 'Chưa đủ mẫu'}</strong>
+          <small>So với thời gian bạn tự dự kiến</small>
         </article>
         <article className="kpi-card">
-          <span>Sai số sau Bayes (MAPE)</span>
-          <strong>{summary.bayesMape !== null ? `${summary.bayesMape}%` : `Prior ${PRIOR_MU_0}×`}</strong>
-          <small>Hệ số co rút trung bình: {summary.avgMultiplier}×</small>
+          <span>Độ lệch sau hiệu chỉnh</span>
+          <strong>{summary.bayesMape !== null ? `${summary.bayesMape}%` : `Mức nền ${PRIOR_MU_0}×`}</strong>
+          <small title="Hệ số co rút Empirical Bayes trung bình">Hệ số điều chỉnh: {summary.avgMultiplier}×</small>
         </article>
         <article className="kpi-card">
           <span>Tỉ lệ hoàn thành phiên</span>
           <strong>{summary.completionRate !== null ? `${summary.completionRate}%` : '—'}</strong>
-          <small>Tổng {telemetry.length} bản ghi telemetry</small>
+          <small>{telemetry.length} phiên đã ghi nhận</small>
         </article>
         <article className="kpi-card">
-          <span>Giờ năng lượng đỉnh E(h)</span>
+          <span>Khung giờ tập trung cao nhất</span>
           <strong>{String(summary.peakHour).padStart(2, '0')}:00</strong>
-          <small>Điểm khớp sâu E = {summary.peakEnergy.toFixed(2)}</small>
+          <small title="Chỉ số năng lượng E(h)">Chỉ số E(h) = {summary.peakEnergy.toFixed(2)}</small>
         </article>
       </div>
 
       <div className="calibration-charts-grid">
         {/* Chart 1: Grouped Bar Chart */}
         <article className="chart-card">
-          <h3>Ước lượng vs Hiệu chỉnh Bayes vs Thực tế (phút)</h3>
+          <h3>Ước lượng thực tế theo nhóm việc (phút)</h3>
           <div className="chart-legend" aria-label="Chú giải biểu đồ cột">
             <span className="chart-legend-item">
               <i className="chart-swatch" style={{ background: 'var(--chart-3)' }} />
               <span>Tự ước lượng</span>
             </span>
-            <span className="chart-legend-item">
+            <span className="chart-legend-item" title="Mức gợi ý sau hiệu chỉnh Empirical Bayes">
               <i className="chart-swatch" style={{ background: 'var(--chart-1)' }} />
-              <span>Hiệu chỉnh Bayes (sọc chéo)</span>
+              <span>Gợi ý thực tế (sọc chéo)</span>
             </span>
             <span className="chart-legend-item">
               <i className="chart-swatch" style={{ background: 'var(--chart-2)' }} />
-              <span>Thực tế Pomodoro</span>
+              <span>Thời gian thực tế</span>
             </span>
           </div>
 
@@ -378,15 +377,15 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
 
         {/* Chart 2: Circadian Energy Line + Area Chart */}
         <article className="chart-card">
-          <h3>Hồ sơ năng lượng theo giờ E(h) (06:00–23:00)</h3>
-          <div className="chart-legend" aria-label="Chú giải đường năng lượng">
-            <span className="chart-legend-item">
+          <h3>Nhịp tập trung theo giờ (06:00–23:00)</h3>
+          <div className="chart-legend" aria-label="Chú giải đường nhịp tập trung">
+            <span className="chart-legend-item" title="Đường cong năng lượng E(h)">
               <i className="chart-swatch" style={{ background: 'var(--chart-energy)' }} />
-              <span>Đường cong E(h) (nét liền)</span>
+              <span>Mức độ tập trung (E(h))</span>
             </span>
             <span className="chart-legend-item">
               <i className="chart-swatch" style={{ background: 'transparent', borderStyle: 'dashed' }} />
-              <span>Ngưỡng tập trung sâu E = 0.75</span>
+              <span>Khung giờ vàng (&ge; 0.75)</span>
             </span>
           </div>
 

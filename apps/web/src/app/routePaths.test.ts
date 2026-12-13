@@ -8,8 +8,8 @@ describe('landing and application routes', () => {
     }
   });
 
-  it('supports the 6 core personal productivity spaces and falls back safely for retired routes', () => {
-    for (const view of ['login', 'register', 'return', 'projects', 'planner', 'habits', 'assistant', 'dashboard', 'settings']) {
+  it('supports the 6 core personal productivity spaces plus unlisted evaluation routes and falls back safely for retired routes', () => {
+    for (const view of ['login', 'register', 'return', 'projects', 'planner', 'habits', 'assistant', 'dashboard', 'settings', 'survey', 'workspace-init']) {
       expect(resolveHashView(`#${view}`)).toBe(view);
     }
     expect(resolveHashRoute('#session/f9194eb2-3b02-47da-97fe-9ac81a6095ca')).toEqual({
