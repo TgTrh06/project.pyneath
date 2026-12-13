@@ -6,6 +6,7 @@ output/
 **/target/
 release/
 .wrangler/
+.vercel/
 .env
 .env.*
 !.env.example
@@ -25,3 +26,5 @@ services/agent-service/.venv/
 .idea/
 .vscode/
 
+.vercel
+.env*
