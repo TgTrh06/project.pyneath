@@ -126,10 +126,11 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
       return route.fulfill({ json: { profile: { displayName: 'Sinh viên Pilot', timezone: 'Asia/Ho_Chi_Minh' } } });
     }
     if (path === '/preferences' || path === '/me/preferences') {
-      return route.fulfill({ json: { preferences: { reducedMotion: true, soundEnabled: false, arrangement: null } } });
+      return route.fulfill({ json: { preferences: { focusPreset: null } } });
     }
-    if (path === '/pacts/reminders' || path === '/me/pacts') return route.fulfill({ json: { due: [], pacts: [] } });
-    if (path === '/memory/forest' || path === '/me/memory/personal') return route.fulfill({ json: { milestones: [], arrangement: null } });
+    if (path === '/me/planner') return route.fulfill({ json: { items: [] } });
+    if (path === '/me/schedule-blocks') return route.fulfill({ json: { blocks: [] } });
+    if (path === '/me/habits/slots') return route.fulfill({ json: { slots: [] } });
     if (path === '/me/projects') {
       return route.fulfill({ json: { projects: seeded ? [demoProject] : [] } });
     }
@@ -226,9 +227,14 @@ test('supports 1-click demo seed, Multi-Agent SSE trace Approve/Undo, Pilot SUS/
   });
 
   await page.goto('/#projects');
+  await expect(page.getByRole('button', { name: 'Không gian nhóm' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cam kết phiên' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nạp dữ liệu mẫu Khóa luận' })).toBeVisible();
   await page.getByRole('button', { name: 'Nạp dữ liệu mẫu Khóa luận' }).click();
   await expect(page.getByText('Tổng hợp tài liệu nền (LangGraph, RRF, CP-SAT)').first()).toBeVisible();
+
+  await page.goto('/#planner');
+  await expect(page.getByRole('button', { name: /Re-plan khi trễ lịch/ })).toBeVisible();
 
   await page.goto('/#assistant');
   await page.getByLabel('Mục tiêu hoặc yêu cầu lập kế hoạch cho Multi-Agent').fill('Tách bước và xếp lịch sáng nay giúp mình');

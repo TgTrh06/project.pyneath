@@ -2,7 +2,7 @@
   "name": "@pyneath/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Private Camp, Focus Pact and Solo Return core API.",
+  "description": "Personal Neuro-Symbolic Multi-Agent productivity core API.",
   "scripts": {
     "db:migrate": "node scripts/migrate.cjs",
     "predev": "pnpm --filter @pyneath/contracts build",
@@ -19,8 +19,6 @@
     "@nestjs/common": "11.2.8",
     "@nestjs/core": "11.2.8",
     "@nestjs/platform-express": "11.2.8",
-    "@nestjs/platform-socket.io": "11.2.8",
-    "@nestjs/websockets": "11.2.8",
     "@pyneath/contracts": "workspace:*",
     "dotenv": "^17.2.3",
     "drizzle-orm": "0.45.2",
@@ -31,7 +29,6 @@
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "socket.io": "^4.8.1",
     "word-extractor": "^1.0.4",
     "zod": "4.6.7"
   },
@@ -45,7 +42,6 @@
     "@types/pg": "^8.15.0",
     "@types/supertest": "^6.0.3",
     "drizzle-kit": "0.31.11",
-    "socket.io-client": "^4.8.1",
     "supertest": "^7.1.4",
     "typescript": "^5.9.3"
   }

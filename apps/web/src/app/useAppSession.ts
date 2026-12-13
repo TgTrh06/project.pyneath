@@ -24,7 +24,6 @@ export function useAppSession() {
     if (!session && !['landing', 'login', 'register'].includes(route.view)) pendingRoute.current = route.id ? `${route.view}/${route.id}` : route.view;
     if (route.view === 'landing') pendingRoute.current = null;
   }, [route, session]);
-  useEffect(() => { if (route.view === 'invite') setNotice(''); }, [route.view, route.id]);
   const signOut = () => void logout().then(() => {
     pendingRoute.current = null; navigate('landing');
   }).catch(() => setNotice('Chưa thể đăng xuất.'));

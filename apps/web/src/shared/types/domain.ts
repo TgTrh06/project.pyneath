@@ -8,13 +8,7 @@ export type View =
   | 'habits'
   | 'assistant'
   | 'dashboard'
-  | 'camps'
-  | 'camp'
-  | 'pact'
-  | 'pacts'
   | 'session'
-  | 'memory'
-  | 'settings'
-  | 'invite';
+  | 'settings';
 
 export type AppRoute = { view: View; id?: string };

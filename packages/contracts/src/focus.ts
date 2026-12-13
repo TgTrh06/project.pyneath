@@ -2,8 +2,7 @@ import { z } from "zod";
 import { dateTimeSchema, durationMinutesSchema, idSchema } from "./shared";
 
 export const focusSessionStatusSchema = z.enum(["active", "completed", "cancelled"]);
-// `hidden` is a projection only. It is never persisted or accepted by presence.set.
-export const participantPresenceSchema = z.enum(["active", "break", "disconnected", "checked_out", "hidden"]);
+export const participantPresenceSchema = z.enum(["active", "break", "disconnected", "checked_out"]);
 export const checkoutOutcomeSchema = z.enum(["completed", "progress", "stuck", "stopped"]);
 export const studyStepStatusSchema = z.enum(["completed", "partial", "not_started"]);
 export const studyStepInputSchema = z.object({
@@ -32,7 +31,7 @@ export const studyDashboardSchema = z.object({
     progress: z.object({ periodDays: z.union([z.literal(7), z.literal(30)]), today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
         days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), completed: z.number().int().nonnegative(),
             partial: z.number().int().nonnegative(), notStarted: z.number().int().nonnegative(),
-            soloSessions: z.number().int().nonnegative(), campSessions: z.number().int().nonnegative() }).strict()) }).strict().optional()
+            soloSessions: z.number().int().nonnegative() }).strict()) }).strict().optional()
 });
 
 export const upsertOpenSeedSchema = z.object({
@@ -61,8 +60,7 @@ export const sessionParticipantSchema = z.object({
 
 export const focusSessionSchema = z.object({
     id: idSchema,
-    kind: z.enum(["solo", "pact"]),
-    pactId: idSchema.nullable(),
+    kind: z.literal("solo"),
     status: focusSessionStatusSchema,
     startedAt: dateTimeSchema,
     endsAt: dateTimeSchema,
@@ -74,8 +72,7 @@ export const focusSessionSchema = z.object({
 export const returnStateSchema = z.object({
     profileReady: z.boolean(),
     openSeed: openSeedSchema.nullable(),
-    activeSession: focusSessionSchema.nullable(),
-    upcomingPacts: z.array(z.object({ id: idSchema, campId: idSchema, startsAt: dateTimeSchema, durationMinutes: durationMinutesSchema }))
+    activeSession: focusSessionSchema.nullable()
 });
 
 export type FocusSession = z.infer<typeof focusSessionSchema>;

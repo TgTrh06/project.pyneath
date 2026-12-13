@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import type { FocusPreset, UpdatePreferences } from '@pyneath/contracts';
 import { getPreferences, updatePreferences } from '../../shared/api/clients/preferences';
 import { useResource } from '../../shared/api/useResource';
 import { ErrorMessage } from '../../shared/components/ui';
-import type { UpdatePreferences } from '@pyneath/contracts';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 
 export function PreferencesSettings() {
@@ -14,7 +14,9 @@ export function PreferencesSettings() {
 
   const save = async (patch: UpdatePreferences, success: string) => {
     if (!preferences || busy) return;
-    setBusy(true); setError(''); setMessage('');
+    setBusy(true);
+    setError('');
+    setMessage('');
     try {
       const result = await updatePreferences(patch);
       resource.setData(result);
@@ -27,21 +29,43 @@ export function PreferencesSettings() {
     }
   };
 
-  return <section className="feature-card">
-    <div className="settings-preference-group"><h2>Giao diện</h2><p>Chọn màu nền dễ đọc cho bạn. Cảnh rừng và chuyển động có thể chỉnh riêng ở từng không gian.</p><ThemeSelect/></div>
-    <div className="settings-preference-group">
-    <h2>Hiện diện trong Pact</h2>
-    <p>Luôn hiển thị đã tham gia và đã khép phiên. Bạn chọn chia sẻ thêm trạng thái tập trung, nghỉ và mất kết nối.</p>
-    <ErrorMessage message={resource.error} retry={resource.reload}/>
-    <ErrorMessage message={error}/>
-    {resource.loading && <p role="status">Đang tải lựa chọn riêng tư…</p>}
-    {preferences && <><p role="status">{preferences.sharePresence ? 'Đang chia sẻ trạng thái' : 'Chỉ hiện đã tham gia hoặc đã khép phiên'}</p>
-      <button className="secondary" type="button" disabled={busy} onClick={() => void save({sharePresence:!preferences.sharePresence}, preferences.sharePresence ? 'Đã tắt chia sẻ trạng thái trong Pact.' : 'Đã bật chia sẻ trạng thái trong Pact.')}>{busy ? 'Đang lưu…' : preferences.sharePresence ? 'Tắt chia sẻ' : 'Bật chia sẻ'}</button></>}
-    {message && <p className="notice" role="status">{message}</p>}</div>
-    <div className="settings-preference-group">
-    <h3>Nhắc cuộc hẹn đã nhận</h3>
-    <p>Chỉ nhắc khi bạn đang mở web trong 10 phút trước giờ hẹn, tối đa một lần cho mỗi Pact. Không có email hoặc thông báo khi web đóng.</p>
-    {preferences && <><p role="status">{preferences.remindAcceptedPacts ? 'Đang bật nhắc trong web' : 'Đang tắt nhắc trong web'}</p>
-      <button className="secondary" type="button" disabled={busy} onClick={() => void save({remindAcceptedPacts:!preferences.remindAcceptedPacts}, preferences.remindAcceptedPacts ? 'Đã tắt nhắc Pact.' : 'Đã bật nhắc Pact.')}>{busy ? 'Đang lưu…' : preferences.remindAcceptedPacts ? 'Tắt nhắc' : 'Bật nhắc'}</button></>}</div>
-  </section>;
+  const preset: FocusPreset = preferences?.focusPreset ?? { durationMinutes: 25, soundscapeId: 'rain' };
+
+  return (
+    <section className="feature-card">
+      <div className="settings-preference-group">
+        <h2>Giao diện</h2>
+        <p>Chọn chế độ sáng/tối phù hợp với nhịp làm việc của bạn.</p>
+        <ThemeSelect />
+      </div>
+      <div className="settings-preference-group">
+        <h2>Thiết lập mặc định phiên Pomodoro</h2>
+        <p>Lưu thời lượng và âm thanh nền mặc định khi mở phiên tập trung cá nhân.</p>
+        <ErrorMessage message={resource.error} retry={resource.reload} />
+        <ErrorMessage message={error} />
+        {resource.loading && <p role="status">Đang tải cấu hình cá nhân…</p>}
+        {preferences && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+            <span className="field-hint">
+              Hiện tại: {preferences.focusPreset ? `${preferences.focusPreset.durationMinutes} phút` : 'Chưa đặt mặc định'}
+            </span>
+            <button
+              className="secondary"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void save(
+                  { focusPreset: { durationMinutes: preset.durationMinutes, soundscapeId: preset.soundscapeId } },
+                  'Đã lưu thiết lập phiên tập trung mặc định.',
+                )
+              }
+            >
+              {busy ? 'Đang lưu…' : 'Lưu preset hiện tại'}
+            </button>
+          </div>
+        )}
+        {message && <p className="notice" role="status">{message}</p>}
+      </div>
+    </section>
+  );
 }

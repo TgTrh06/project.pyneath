@@ -14,9 +14,7 @@ COPY packages/contracts packages/contracts
 COPY apps/web apps/web
 
 ARG VITE_API_URL=/api/v1
-ARG VITE_REALTIME_URL=
 ENV VITE_API_URL=$VITE_API_URL
-ENV VITE_REALTIME_URL=$VITE_REALTIME_URL
 
 RUN pnpm --filter @pyneath/contracts build \
     && pnpm --filter @pyneath/web build

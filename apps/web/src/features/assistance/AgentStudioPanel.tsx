@@ -16,6 +16,7 @@ import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { ErrorMessage } from '../../shared/components/ui';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { consumeReplanHandoff } from './replanHandoff';
 
 const ORDERED_NODES: Array<{ node: AgentNodeName; label: string }> = [
   { node: 'supervisor', label: '1. Supervisor Marten' },
@@ -63,6 +64,7 @@ export function AgentStudioPanel({
   const [changesets, setChangesets] = useState<AgentChangeSet[]>(initialChangeSets ?? []);
   const [selectedId, setSelectedId] = useState<string | null>(initialChangeSets?.[0]?.id ?? null);
   const abortRef = useRef<AbortController | null>(null);
+  const handoffAppliedRef = useRef(false);
 
   useEffect(() => {
     if (initialChangeSets !== undefined) return;
@@ -105,9 +107,8 @@ export function AgentStudioPanel({
     return map;
   }, [displayTrace]);
 
-  async function handleRun(event: FormEvent) {
-    event.preventDefault();
-    if (!prompt.trim() || streaming) return;
+  const runPlan = async (promptText: string, overrideProjectId?: string | null) => {
+    if (!promptText.trim() || streaming) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -117,8 +118,8 @@ export function AgentStudioPanel({
     setLiveTrace([]);
 
     const payload: RequestAgentPlan = {
-      projectId,
-      userPrompt: prompt.trim(),
+      projectId: overrideProjectId !== undefined ? overrideProjectId : projectId,
+      userPrompt: promptText.trim(),
       horizonStart,
       horizonEnd,
     };
@@ -141,6 +142,23 @@ export function AgentStudioPanel({
     } finally {
       setStreaming(false);
     }
+  };
+
+  useEffect(() => {
+    if (handoffAppliedRef.current) return;
+    handoffAppliedRef.current = true;
+    const handoff = consumeReplanHandoff();
+    if (!handoff) return;
+    setPrompt(handoff.prompt);
+    if (handoff.autoRun) {
+      void runPlan(handoff.prompt, handoff.projectId ?? projectId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleRun(event: FormEvent) {
+    event.preventDefault();
+    await runPlan(prompt);
   }
 
   async function handleApprove(cs: AgentChangeSet) {

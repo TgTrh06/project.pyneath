@@ -96,7 +96,6 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         VITE_API_URL: /api/v1
-        VITE_REALTIME_URL: ""
     depends_on:
       api:
         condition: service_healthy

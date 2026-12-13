@@ -16,9 +16,9 @@ beforeEach(() => { h.hooks!.reset(); vi.clearAllMocks(); h.route = { view: 'retu
 afterEach(() => h.hooks!.cleanup());
 
 it('returns to a protected route after login and clears that destination when returning to landing', async () => {
-  h.route = { view: 'pact', id: 'fixture-pact' }; render(); await flush();
-  h.route = { view: 'login' }; render().authenticated(); expect(h.navigate).toHaveBeenLastCalledWith('pact/fixture-pact');
-  h.route = { view: 'invite', id: 'fixture-token' }; render();
+  h.route = { view: 'planner' }; render(); await flush();
+  h.route = { view: 'login' }; render().authenticated(); expect(h.navigate).toHaveBeenLastCalledWith('planner');
+  h.route = { view: 'assistant' }; render();
   h.route = { view: 'landing' }; render();
   h.route = { view: 'login' }; render().authenticated(); expect(h.navigate).toHaveBeenLastCalledWith('return');
 });

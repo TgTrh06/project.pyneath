@@ -16,9 +16,9 @@ test.beforeEach(async ({ page }) => {
 
 test('landing supports its primary keyboard and responsive journey', async ({ page }, testInfo) => {
   await page.goto('/#home');
-  await expect(page).toHaveTitle('Pyneath — Một bước nhỏ để bắt đầu');
+  await expect(page).toHaveTitle('Pyneath — Hệ đa tác tử tối ưu hiệu suất cá nhân');
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  await expect(page.getByRole('heading', { level: 1, name: /Không cần làm hết/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Lập kế hoạch chính xác/ })).toBeVisible();
 
   const skipLink = page.getByRole('link', { name: 'Đến nội dung chính' });
   if (testInfo.project.name === 'chromium-desktop') {
@@ -36,7 +36,7 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   const firstChoice = trailChoices.getByRole('button').first();
   await firstChoice.click();
   await expect(firstChoice).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('link', { name: 'Ghé dưới tán thông' }).first()).toHaveAttribute('href', '#register');
+  await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);

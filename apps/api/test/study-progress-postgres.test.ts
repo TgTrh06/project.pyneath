@@ -12,9 +12,7 @@ import { studySteps } from '../src/modules/focus/infrastructure/focus.schema';
 import { FocusService } from '../src/modules/focus/application/focus.service';
 import { DrizzleFocusRepository } from '../src/modules/focus/infrastructure/focus.repository';
 import type { DatabaseService } from '../src/platform/database/database.service';
-import { createCamps, createPacts, createPrivacy, createSeeds, transactionsFor } from './helpers/module-fixtures';
-import { SharedMemoryService } from '../src/modules/memory/application/shared-memory.service';
-import { DrizzleSharedMemoryRepository } from '../src/modules/memory/infrastructure/shared-memory.repository';
+import { createPrivacy, createSeeds, transactionsFor } from './helpers/module-fixtures';
 import type { Analytics } from '../src/modules/analytics/public-api';
 
 test('study steps use private atomic records, retain original date on edit, count beyond 100 and cascade on deletion',
@@ -33,10 +31,9 @@ test('study steps use private atomic records, retain original date on edit, coun
       { email: 'other@fixture.test', passwordHash: 'fixture' }]).returning();
     const analytics = { record: async () => {}, reserveAssistanceRequest: async () => null, ownsAssistanceRequest: async () => false } as unknown as Analytics;
     const transactions = transactionsFor(database), repo = new DrizzleFocusRepository(transactions);
-    const camps = createCamps(database, analytics), pacts = createPacts(database, camps, analytics), seeds = createSeeds(database);
-    const memory = new SharedMemoryService(new DrizzleSharedMemoryRepository(transactions));
+    const seeds = createSeeds(database);
     let now = new Date('2026-11-13T02:00:00Z');
-    const service = new FocusService(repo, transactions, camps, pacts, seeds, memory, analytics, { now: () => now },
+    const service = new FocusService(repo, transactions, seeds, analytics, { now: () => now },
       { changes: new Subject<string>(), presenceChanges: new Subject() });
     const session = await service.startSolo(owner.id, { intention: 'Ôn khóa chính', durationMinutes: 5 }, 'study-first');
     await assert.rejects(service.recordStudyStep(session.id, other.id, { stepText: 'Khác', stepStatus: 'partial' }));
@@ -86,7 +83,7 @@ test('study steps use private atomic records, retain original date on edit, coun
     assert.equal(dashboard.progress.days.at(-1)?.notStarted, 1);
     assert.equal((await service.studyDashboard(owner.id, 'Asia/Ho_Chi_Minh', 0, 30)).progress.days.length, 60);
     const privateDashboard = await service.studyDashboard(other.id, 'Asia/Ho_Chi_Minh', 0, 7);
-    assert.equal(privateDashboard.progress.days.reduce((total, day) => total + day.completed + day.soloSessions + day.campSessions, 0), 0);
+    assert.equal(privateDashboard.progress.days.reduce((total, day) => total + day.completed + day.soloSessions, 0), 0);
     assert.equal((await repo.studySteps(owner.id, 0)).length, 11);
     await client.query('DELETE FROM identity_accounts WHERE id = $1', [owner.id]);
     assert.equal((await db.select().from(studySteps)).length, 0);

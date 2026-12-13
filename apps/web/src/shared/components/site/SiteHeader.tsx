@@ -91,7 +91,7 @@ export function SiteHeader({ signedIn = false, showTheme = true, actions }: { si
         <a href="#how-it-works">Cách hoạt động</a>
         <a href="#experience">Tinh thần của Pyneath</a>
       </nav>
-      <div className="public-tools">{showTheme && <ThemeSelect/>}{actions}<a className="public-cta" href={signedIn ? "#return" : "#register"}>{signedIn ? "Về không gian của bạn" : "Ghé dưới tán thông"}</a></div>
+      <div className="public-tools">{showTheme && <ThemeSelect/>}{actions}<a className="public-cta" href={signedIn ? "#return" : "#register"}>{signedIn ? "Mở không gian làm việc" : "Bắt đầu ngay"}</a></div>
       <button ref={menuButtonRef} className="public-menu-toggle" type="button" aria-label="Mở menu" aria-expanded={menuOpen} aria-controls={menuId} aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
         <span>Menu</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6h14M3 14h14" stroke="currentColor" strokeWidth="2" /></svg>
       </button>
@@ -105,8 +105,8 @@ export function SiteHeader({ signedIn = false, showTheme = true, actions }: { si
       <nav className="public-menu-links" aria-label="Menu trang giới thiệu">
         <a href="#how-it-works" onClick={(event) => { event.preventDefault(); closeMenu("#how-it-works"); }}>Cách hoạt động</a>
         <a href="#experience" onClick={(event) => { event.preventDefault(); closeMenu("#experience"); }}>Tinh thần của Pyneath</a>
-        <a className="public-cta" href={signedIn ? "#return" : "#register"} onClick={(event) => { event.preventDefault(); closeMenu(signedIn ? "#return" : "#register"); }}>{signedIn ? "Về không gian của bạn" : "Ghé dưới tán thông"}</a>
-        {!signedIn && <><p className="field-hint">Tạo tài khoản Wanderer để bắt đầu.</p><a href="#login" onClick={(event) => { event.preventDefault(); closeMenu("#login"); }}>Đăng nhập</a></>}
+        <a className="public-cta" href={signedIn ? "#return" : "#register"} onClick={(event) => { event.preventDefault(); closeMenu(signedIn ? "#return" : "#register"); }}>{signedIn ? "Mở không gian làm việc" : "Bắt đầu ngay"}</a>
+        {!signedIn && <><p className="field-hint">Tạo tài khoản cá nhân để bắt đầu.</p><a href="#login" onClick={(event) => { event.preventDefault(); closeMenu("#login"); }}>Đăng nhập</a></>}
       </nav>
       {showTheme && <ThemeSelect/>}
     </dialog>

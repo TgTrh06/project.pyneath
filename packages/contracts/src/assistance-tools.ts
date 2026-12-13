@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const assistanceToolNameSchema = z.enum(['get_current_focus_context', 'get_my_open_seed']);
 export type AssistanceToolName = z.infer<typeof assistanceToolNameSchema>;
 export const focusContextSchema = z.object({
-  kind: z.enum(['solo', 'pact']), status: z.literal('active'),
+  kind: z.literal('solo'), status: z.literal('active'),
   intention: z.string().max(280).nullable(), durationMinutes: z.number().int().positive(),
   endsAt: z.iso.datetime(), presence: z.enum(['active', 'break', 'disconnected'])
 }).strict().nullable();

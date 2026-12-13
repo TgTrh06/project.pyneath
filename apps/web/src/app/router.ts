@@ -11,14 +11,8 @@ export const primaryNavigationItems: Array<{ view: View; label: string }> = [
   { view: 'dashboard', label: 'Phân tích Hiệu chỉnh' },
 ];
 
-export const coworkingNavigationItems: Array<{ view: View; label: string }> = [
-  { view: 'camps', label: 'Không gian nhóm' },
-  { view: 'pacts', label: 'Cam kết phiên' },
-];
-
 export const navigationItems: Array<{ view: View; label: string }> = [
   ...primaryNavigationItems,
-  ...coworkingNavigationItems,
   { view: 'settings', label: 'Cài đặt' },
 ];
 

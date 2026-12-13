@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
 import {
-  coworkingNavigationItems,
   navigationItems,
   primaryNavigationItems,
 } from './router';
@@ -21,9 +20,6 @@ function toIconName(view: string): StaticIconName {
     view === 'habits' ||
     view === 'assistant' ||
     view === 'dashboard' ||
-    view === 'camps' ||
-    view === 'pacts' ||
-    view === 'memory' ||
     view === 'settings' ||
     view === 'account'
   ) {
@@ -100,10 +96,7 @@ export function AppLayout({
     document.title = (navigationItems.find(item => item.view === view)?.label ?? 'Pyneath') + ' — Pyneath';
   }, [view]);
 
-  const isNavActive = (itemView: View) =>
-    view === itemView ||
-    (itemView === 'pacts' && view === 'pact') ||
-    (itemView === 'camps' && ['camp', 'invite'].includes(view));
+  const isNavActive = (itemView: View) => view === itemView;
 
   const renderSidebarButton = (item: { view: View; label: string }) => {
     const active = isNavActive(item.view);
@@ -223,8 +216,6 @@ export function AppLayout({
           </div>
           <nav className="pm-sidebar-nav" aria-label="Điều hướng chức năng">
             {primaryNavigationItems.map(renderSidebarButton)}
-            <p className="pm-sidebar-section-label">Co-working & Cam kết</p>
-            {coworkingNavigationItems.map(renderSidebarButton)}
           </nav>
           <div className="pm-sidebar-footer">
             <p className="field-hint">Calm Botanical Precision</p>
@@ -232,13 +223,6 @@ export function AppLayout({
         </aside>
 
         <div className="app-main-column pm-main-column">
-          {view === 'camp' && (
-            <div className="camp-context-bar">
-              <button type="button" className="camp-back" onClick={() => onNavigate('camps')}>
-                <span aria-hidden="true">←</span> Các Camp của bạn
-              </button>
-            </div>
-          )}
           <main className="content" id="main-content" ref={contentRef} tabIndex={-1}>
             <div className={`pm-inner-surface ${isReturn ? 'pm-return-content' : 'forest-page-content'}`}>
               {children}

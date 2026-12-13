@@ -2,7 +2,7 @@ import type { ProductEventName } from '@pyneath/contracts';
 export type EventMetadata = Record<string, string | number | boolean | null>;
 
 export function safeProductMetadata(name: ProductEventName, metadata: EventMetadata): EventMetadata {
-    if (name === 'solo_session_started' || name === 'pact_created') {
+    if (name === 'solo_session_started') {
         const duration = metadata?.durationMinutes;
         return typeof duration === 'number' && [5, 10, 25, 50].includes(duration) ? { durationMinutes: duration } : {};
     }

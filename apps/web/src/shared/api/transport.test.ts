@@ -4,8 +4,7 @@ const logging = vi.hoisted(() => ({ logFrontendError: vi.fn() }));
 vi.mock('../auth/auth', () => auth);
 vi.mock('../logging/logger', () => logging);
 import { ApiRequestError, request } from './transport';
-import { startSolo, checkOut } from './clients/focus';
-import { getCampInvitePreview } from './clients/camps';
+import { startSolo, checkOut, getReturnState } from './clients/focus';
 import { requestAssistance } from './clients/assistance';
 import { deleteAccount } from './clients/privacy';
 
@@ -26,8 +25,8 @@ it('retains credentials, CSRF and an explicit idempotency key across group clien
 });
 
 it('does not fetch CSRF for reads, preserves null/omitted checkout seeds, and accepts empty 204', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ invite: {} })); vi.stubGlobal('fetch', fetcher);
-  await getCampInvitePreview('fixture-token'); expect(auth.getCsrfToken).not.toHaveBeenCalled();
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ profileReady: true })); vi.stubGlobal('fetch', fetcher);
+  await getReturnState(); expect(auth.getCsrfToken).not.toHaveBeenCalled();
   await checkOut('session', { outcome: 'stopped' });
   expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ outcome: 'stopped' });
   await checkOut('session', { outcome: 'stopped', openSeed: null });

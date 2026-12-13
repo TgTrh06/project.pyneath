@@ -9,9 +9,6 @@ export type StaticIconName =
   | 'habits'
   | 'assistant'
   | 'dashboard'
-  | 'camps'
-  | 'pacts'
-  | 'memory'
   | 'settings'
   | 'menu'
   | 'account'
@@ -34,9 +31,6 @@ const iconPaths: Record<Exclude<StaticIconName, 'account'>, string> = {
   habits: 'M9 11l3 3L20 6M4 12a8 8 0 1 0 16 0',
   assistant: 'M4 6h16v10H8l-4 4V6Zm5 4h6m-6 3h4',
   dashboard: 'M4 20V4m0 16h16M8 16v-5m4 5V7m4 9v-8',
-  camps: 'm12 3-9 18h18L12 3ZM12 12l-5 9m5-9 5 9',
-  pacts: 'M16 11a4 4 0 1 0-8 0m12 9a6 6 0 0 0-12 0M5 20a5 5 0 0 1 3-4.6',
-  memory: 'M5 3h14v18l-7-4-7 4V3Z',
   settings: 'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',
   menu: 'M4 6h16M4 12h16M4 18h16',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',

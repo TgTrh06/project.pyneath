@@ -68,8 +68,8 @@ export function AuthView({ mode, connectionError, onRetry, onSuccess }: { mode: 
       <main className="auth-shell forest-auth-main" id="auth-main" tabIndex={-1}>
         <section className="feature-card auth-card">
           <p className="eyebrow">PYNEATH WORKSPACE</p>
-          <h1 ref={heading} tabIndex={-1}>{creating ? "Một chỗ dành cho bạn." : "Mừng bạn quay lại."}</h1>
-          <p>{creating ? "Bắt đầu một chặng nhỏ." : "Tiếp tục từ nơi bạn dừng lại."}</p>
+          <h1>{creating ? "Tạo không gian làm việc cá nhân." : "Mừng bạn quay lại."}</h1>
+          <p>{creating ? "Quản lý dự án DAG, lịch CP-SAT và nhịp Pomodoro riêng tư." : "Tiếp tục ngay từ ghi chú bàn giao ngữ cảnh gần nhất."}</p>
           {connectionError && <div className="notice" role="alert">{connectionError} <button className="link-button" onClick={onRetry}>Thử kết nối lại</button></div>}
           <form ref={formRef} onSubmit={submit} aria-busy={busy}>
             <fieldset disabled={busy} className="auth-fields">
@@ -90,7 +90,7 @@ export function AuthView({ mode, connectionError, onRetry, onSuccess }: { mode: 
           <a className="auth-switch-link" href={creating ? "#login" : "#register"}>{creating ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký"}</a>
         </section>
       </main>
-      <footer className="forest-auth-footer"><MartenMascot size="sm" pose="idle" /><span>Một khoảng yên. Một bước nhỏ.</span></footer>
+      <footer className="forest-auth-footer"><MartenMascot size="sm" pose="idle" /><span>Không gian năng suất cá nhân Pyneath.</span></footer>
     </div>
   );
 }

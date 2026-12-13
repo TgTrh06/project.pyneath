@@ -15,7 +15,7 @@ test('study record contract requires a user-confirmed status and rejects oversiz
 test('dashboard response contract accepts only the intended private step projection', () => {
   const item = { sessionId: 'a96f77d6-070b-4425-a095-c8e3009d39eb', stepText: 'Ôn khóa ngoại', stepStatus: 'partial',
     note: null, recordedAt: '2026-11-13T00:00:00.000Z', updatedAt: '2026-11-13T00:00:00.000Z' };
-  const day = { date: '2026-11-13', completed: 0, partial: 1, notStarted: 0, soloSessions: 1, campSessions: 0 };
+  const day = { date: '2026-11-13', completed: 0, partial: 1, notStarted: 0, soloSessions: 1 };
   const dashboard = { completedSteps: 0, recordedSessions: 1, timezone: 'Asia/Ho_Chi_Minh', steps: [item],
     hasMore: false, openSeed: null, unrecordedSessions: [], progress: { periodDays: 7, today: '2026-11-13', days: [day] } };
   assert.equal(studyDashboardSchema.safeParse(dashboard).success, true);
@@ -32,8 +32,8 @@ test('post-session recording checks ownership and lifecycle before writing, and 
   const transactions = { run: async (fn: (tx: unknown) => Promise<unknown>) => fn(context) };
   let seedText = 'Làm bài tập';
   const seeds = { get: async () => ({ text: seedText }), upsert: async (_actor: string, _seed: unknown, tx: unknown) => { assert.equal(tx, context); seedWrites++; }, remove: async () => {} };
-  const service = new FocusService(repo as never, transactions as never, {} as never, {} as never, seeds as never,
-    {} as never, {} as never, { now: () => now }, { changes: new Subject<string>(), presenceChanges: new Subject() });
+  const service = new FocusService(repo as never, transactions as never, seeds as never,
+    {} as never, { now: () => now }, { changes: new Subject<string>(), presenceChanges: new Subject() });
   const input = { stepText: 'Ôn chương hai', stepStatus: 'partial' as const, openSeed: 'Làm bài tập' };
   owner = false; await assert.rejects(service.recordStudyStep('session', 'other', input)); assert.equal(writes, 0);
   owner = true; active = true; await assert.rejects(service.recordStudyStep('session', 'owner', input)); assert.equal(writes, 0);
@@ -53,7 +53,7 @@ test('an expired active session can be recorded without changing the session or 
     participant: async () => ({}), hasStudyStep: async () => false,
     saveStudyStep: async (_id: string, _actor: string, value: unknown) => { saved++; return value; } };
   const service = new FocusService(repo as never, { run: async (fn: (tx: unknown) => Promise<unknown>) => fn(context) } as never,
-    {} as never, {} as never, {} as never, {} as never, {} as never, { now: () => now },
+    {} as never, {} as never, { now: () => now },
     { changes: new Subject<string>(), presenceChanges: new Subject() });
   const recorded = await service.recordStudyStep('session', 'owner', { stepText: 'Ôn khóa ngoại', stepStatus: 'not_started' });
   assert.deepEqual(recorded, { stepText: 'Ôn khóa ngoại', stepStatus: 'not_started' });
@@ -76,7 +76,7 @@ test('checkout records a user-selected study step and seed for both early and ju
       } };
     const seeds = { upsert: async (_account: string, _seed: unknown, tx: unknown) => { assert.equal(tx, context); actions.push('seed'); } };
     const service = new FocusService(repo as never, { run: async (fn: (tx: unknown) => Promise<unknown>) => fn(context) } as never,
-      {} as never, {} as never, seeds as never, {} as never, { record: async () => {} } as never, { now: () => now },
+      seeds as never, { record: async () => {} } as never, { now: () => now },
       { changes: new Subject<string>(), presenceChanges: new Subject() });
     service.snapshot = async () => ({ id: 'session' }) as never;
     await service.checkout('session', 'owner', { outcome: 'progress', openSeed: 'Làm tiếp bài tập',

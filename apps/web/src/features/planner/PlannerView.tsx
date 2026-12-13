@@ -30,6 +30,7 @@ import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedAction
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { ErrorMessage } from '../../shared/components/ui';
+import { setReplanHandoff } from '../assistance/public-api';
 import './planner.css';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -61,9 +62,11 @@ function focusDurationFor(minutes: number): 5 | 10 | 25 | 50 {
 
 export function PlannerView({
   onSession,
+  onNavigate,
   onNotice,
 }: {
   onSession: (id: string) => void;
+  onNavigate?: (view: string) => void;
   onNotice: (text: string) => void;
 }) {
   const [selectedDate, setSelectedDate] = useState(todayKey);
@@ -102,10 +105,10 @@ export function PlannerView({
         listHabitSlots(),
         listAgentChangeSets(),
       ]);
-      setItems(plannerRes.items);
-      setBlocks(blockRes.blocks);
-      setHabitSlots(slotRes.slots);
-      setChangesets(csRes.changesets);
+      setItems(Array.isArray(plannerRes.items) ? plannerRes.items : []);
+      setBlocks(Array.isArray(blockRes.blocks) ? blockRes.blocks : []);
+      setHabitSlots(Array.isArray(slotRes.slots) ? slotRes.slots : []);
+      setChangesets(Array.isArray(csRes.changesets) ? csRes.changesets : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa tải được lịch Time-block.');
     } finally {
@@ -130,6 +133,34 @@ export function PlannerView({
     () => items.filter(item => item.status === 'done').length,
     [items],
   );
+  const unfinishedItems = useMemo(
+    () => items.filter(item => item.status !== 'done'),
+    [items],
+  );
+  const overdueBlocks = useMemo(() => {
+    const nowMs = Date.now();
+    return blocks.filter(blk => Date.parse(blk.endAt) < nowMs);
+  }, [blocks]);
+
+  function handleDynamicReplan() {
+    const nowTime = new Date().toISOString().slice(11, 16);
+    const affected = [
+      ...overdueBlocks.map(b => `${b.title} (trễ khung ${b.startAt.slice(11, 16)}-${b.endAt.slice(11, 16)})`),
+      ...unfinishedItems.map(i => `${i.title} (${i.durationMinutes}p, ưu tiên ${priorityLabel[i.priority]})`),
+    ];
+    const detail = affected.length
+      ? `Các khối/việc cần xếp lại: ${affected.slice(0, 6).join('; ')}.`
+      : 'Sắp xếp lại toàn bộ công việc còn mở trong chân trời hiện tại.';
+    setReplanHandoff({
+      prompt: `Tái lập lịch động (Dynamic Re-plan) từ mốc hiện tại ${selectedDate} ${nowTime} UTC do trễ tiến độ. ${detail} Hãy chạy CP-SAT tìm lịch tối ưu mới và giữ nguyên tuyệt đối các khung giờ Thói quen bảo vệ cứng.`,
+      autoRun: true,
+    });
+    if (onNavigate) {
+      onNavigate('assistant');
+    } else {
+      location.hash = 'assistant';
+    }
+  }
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -291,6 +322,18 @@ export function PlannerView({
             Từ ngày
             <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} />
           </label>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={handleDynamicReplan}
+            title="Chuyển toàn bộ việc dang dở hoặc trễ lịch sang Multi-Agent CP-SAT để tính lại lịch mới"
+          >
+            <StaticIcon name="sparkle" size={16} />
+            <span>
+              Re-plan khi trễ lịch{overdueBlocks.length > 0 ? ` (${overdueBlocks.length})` : ''}
+            </span>
+          </button>
         </div>
       </div>
 
