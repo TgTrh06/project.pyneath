@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScheduleBlock, TaskCategory, TaskNode } from '@pyneath/contracts';
 import { getReturnState, startSolo } from '../../shared/api/clients/focus';
 import { getProfile, updateProfile } from '../../shared/api/clients/profile';
@@ -55,6 +55,16 @@ export function ReturnView({
   const [todayTasks, setTodayTasks] = useState<TaskNode[]>([]);
   const [todayBlocks, setTodayBlocks] = useState<ScheduleBlock[]>([]);
 
+  const todayLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat('vi-VN', {
+        weekday: 'long',
+        day: '2-digit',
+        month: '2-digit',
+      }).format(new Date()),
+    [],
+  );
+
   useEffect(() => {
     let active = true;
     const now = new Date();
@@ -63,8 +73,8 @@ export function ReturnView({
     void Promise.all([listTasks(), listScheduleBlocks(dayStart, dayEnd)])
       .then(([tRes, bRes]) => {
         if (!active) return;
-        setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 6) : []);
-        setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 6) : []);
+        setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 7) : []);
+        setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 7) : []);
       })
       .catch(() => {
         // Optional workspace quick-launch feed; manual focus remains available.
@@ -159,7 +169,7 @@ export function ReturnView({
   if (!state) {
     return (
       <div className="return-page return-loading">
-        <h1 className="return-compact-title">Hôm nay</h1>
+        <h1>Hôm nay</h1>
         <ErrorMessage message={resource.error} retry={resource.reload} />
         {resource.loading && <p role="status">Đang tải không gian làm việc hôm nay…</p>}
       </div>
@@ -167,12 +177,12 @@ export function ReturnView({
   }
 
   return (
-    <div className="return-page return-focus-single">
-      <header className="workspace-compact-bar" style={{ marginBottom: '16px' }}>
+    <div className="return-page">
+      <header className="desk-header-bar">
         <div className="workspace-compact-title">
           <h1>Hôm nay</h1>
-          <span className="compact-metric-pill">
-            {todayBlocks.length > 0 ? `${todayBlocks.length} khối lịch` : `${todayTasks.length} việc mở`}
+          <span className="compact-metric-pill" style={{ textTransform: 'capitalize' }}>
+            {todayLabel}
           </span>
         </div>
         {(todayBlocks.length > 0 || todayTasks.length > 0) && (
@@ -185,266 +195,287 @@ export function ReturnView({
 
       <ErrorMessage message={resource.error} retry={resource.reload} />
 
-      <div className="return-main">
-        {state.activeSession ? (
-          <section className="return-panel return-resume">
-            <h2 style={{ margin: '0 0 8px' }}>Bạn đang có một phiên tập trung chưa hoàn tất.</h2>
-            <p className="field-hint">Bấm tiếp tục để quay lại bộ đếm giờ.</p>
-            <button className="primary" onClick={() => onSession(state.activeSession!.id)}>
-              Tiếp tục phiên
-            </button>
-          </section>
-        ) : !state.profileReady ? (
-          <form
-            className="return-panel return-composer"
-            aria-busy={busy}
-            onSubmit={e => {
-              e.preventDefault();
-              void perform(async () => {
-                await updateProfile({ timezone });
-                await resource.reload();
-              });
-            }}
-          >
-            <h2 style={{ margin: '0 0 6px' }}>Xác nhận múi giờ của bạn</h2>
-            <p className="field-hint" style={{ marginTop: 0 }}>
-              Dùng để tính nhịp tập trung theo giờ và sắp xếp lịch đúng với giờ địa phương.
-            </p>
-            {state.openSeed && (
-              <div className="return-seed">
-                <strong>Ghi chú tiếp nối</strong>
-                <blockquote>{state.openSeed.text}</blockquote>
-              </div>
-            )}
-            <label>
-              Múi giờ
-              <input value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="Asia/Ho_Chi_Minh" required />
-            </label>
-            <ErrorMessage message={error} />
-            <button className="primary" disabled={busy || !validTimezone(timezone)}>
-              {busy ? 'Đang lưu…' : 'Xác nhận múi giờ'}
-            </button>
-          </form>
-        ) : (
-          <>
-            {state.openSeed && (
-              <section className="return-seed">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <strong>Ghi chú tiếp nối từ phiên trước</strong>
-                  <button
-                    type="button"
-                    className="text-action"
-                    disabled={busy}
-                    onClick={() => {
-                      setError('');
-                      setConfirm(true);
-                    }}
-                  >
-                    Xóa
-                  </button>
+      <div className="desk-spread">
+        <div className="desk-page-left">
+          {state.activeSession ? (
+            <section className="return-panel return-resume">
+              <h2 style={{ margin: '0 0 8px' }}>Bạn đang có một phiên tập trung chưa hoàn tất.</h2>
+              <p className="field-hint">Bấm tiếp tục để quay lại bộ đếm giờ.</p>
+              <button className="primary" onClick={() => onSession(state.activeSession!.id)}>
+                Tiếp tục phiên
+              </button>
+            </section>
+          ) : !state.profileReady ? (
+            <form
+              className="return-panel return-composer"
+              aria-busy={busy}
+              onSubmit={e => {
+                e.preventDefault();
+                void perform(async () => {
+                  await updateProfile({ timezone });
+                  await resource.reload();
+                });
+              }}
+            >
+              <h2 style={{ margin: '0 0 6px' }}>Xác nhận múi giờ của bạn</h2>
+              <p className="field-hint" style={{ marginTop: 0 }}>
+                Dùng để tính nhịp tập trung theo giờ và sắp xếp lịch đúng với giờ địa phương.
+              </p>
+              {state.openSeed && (
+                <div className="return-seed">
+                  <strong>Ghi chú tiếp nối</strong>
+                  <blockquote>{state.openSeed.text}</blockquote>
                 </div>
-                {!editingSeed && <blockquote>{state.openSeed.text}</blockquote>}
-                {editingSeed ? (
-                  <form
-                    className="return-seed-editor"
-                    aria-busy={busy}
-                    onSubmit={event => {
-                      event.preventDefault();
-                      void perform(async () => {
-                        const saved = await putSeed(seedDraft.trim());
-                        resource.setData(current => (current ? { ...current, openSeed: saved.openSeed } : current));
-                        closeSeedEditor();
-                      });
-                    }}
-                  >
+              )}
+              <label>
+                Múi giờ
+                <input value={timezone} onChange={e => setTimezone(e.target.value)} placeholder="Asia/Ho_Chi_Minh" required />
+              </label>
+              <ErrorMessage message={error} />
+              <button className="primary" disabled={busy || !validTimezone(timezone)}>
+                {busy ? 'Đang lưu…' : 'Xác nhận múi giờ'}
+              </button>
+            </form>
+          ) : (
+            <>
+              {state.openSeed && (
+                <section className="return-seed">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <strong>Ghi chú tiếp nối từ phiên trước</strong>
+                    <button
+                      type="button"
+                      className="text-action"
+                      disabled={busy}
+                      onClick={() => {
+                        setError('');
+                        setConfirm(true);
+                      }}
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                  {!editingSeed && <blockquote>{state.openSeed.text}</blockquote>}
+                  {editingSeed ? (
+                    <form
+                      className="return-seed-editor"
+                      aria-busy={busy}
+                      onSubmit={event => {
+                        event.preventDefault();
+                        void perform(async () => {
+                          const saved = await putSeed(seedDraft.trim());
+                          resource.setData(current => (current ? { ...current, openSeed: saved.openSeed } : current));
+                          closeSeedEditor();
+                        });
+                      }}
+                    >
+                      <label>
+                        Cập nhật ghi chú tiếp nối
+                        <textarea
+                          autoFocus
+                          value={seedDraft}
+                          maxLength={500}
+                          required
+                          onChange={event => setSeedDraft(event.target.value)}
+                          aria-describedby="return-seed-count"
+                        />
+                      </label>
+                      <p className="field-hint" id="return-seed-count">
+                        {seedDraft.length}/500 ký tự
+                      </p>
+                      <ErrorMessage message={error} />
+                      <div className="button-row">
+                        <button className="primary" disabled={busy || !seedDraft.trim()}>
+                          {busy ? 'Đang lưu…' : 'Lưu ghi chú'}
+                        </button>
+                        <button type="button" className="text-action" disabled={busy} onClick={closeSeedEditor}>
+                          Hủy
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    !editing && (
+                      <div className="button-row">
+                        <button className="primary" onClick={() => beginEditing(true)}>
+                          Tiếp tục từ ghi chú
+                        </button>
+                        <button className="secondary" onClick={() => beginEditing(false)}>
+                          Làm việc khác
+                        </button>
+                        <button ref={seedEditTrigger} className="text-action" onClick={beginSeedEditing}>
+                          Chỉnh sửa
+                        </button>
+                      </div>
+                    )
+                  )}
+                </section>
+              )}
+
+              {(!state.openSeed || editing) && (
+                <form
+                  className="return-panel return-composer"
+                  aria-busy={busy}
+                  onSubmit={e => {
+                    e.preventDefault();
+                    void perform(async () => {
+                      const payload = { intention: intention.trim(), durationMinutes: duration };
+                      const request = stableRequestKey(startRequest, payload, newRequestKey);
+                      if (request !== startRequest) setStartRequest(request);
+                      try {
+                        const value = await startSolo(payload, request.key);
+                        writePrivateDraft(draftOwner(), `session:${value.session.id}:soundscape`, sound, true);
+                        writePrivateDraft(
+                          draftOwner(),
+                          `session:${value.session.id}:telemetry-meta`,
+                          JSON.stringify({ taskId: null, category: 'deep_work' }),
+                          true,
+                        );
+                        clearStartRequest();
+                        clearIntention();
+                        clearDuration();
+                        clearSound();
+                        clearEditing();
+                        onSession(value.session.id);
+                      } catch (failure) {
+                        if (failure instanceof ApiRequestError && failure.status === 409) await resource.reload();
+                        throw failure;
+                      }
+                    });
+                  }}
+                >
+                  <div className="return-marten-note">
+                    <MartenMascot size="sm" pose="idle" />
+                    <p>Chọn một việc nhỏ vừa sức và bắt đầu chặng tập trung ngay.</p>
+                  </div>
+                  <fieldset className="return-fields" disabled={busy}>
                     <label>
-                      Cập nhật ghi chú tiếp nối
+                      Bạn muốn hoàn thành việc gì ngay bây giờ?
                       <textarea
-                        autoFocus
-                        value={seedDraft}
-                        maxLength={500}
+                        ref={input}
+                        placeholder="Ví dụ: viết xong phần mở đầu báo cáo tuần..."
+                        value={intention}
                         required
-                        onChange={event => setSeedDraft(event.target.value)}
-                        aria-describedby="return-seed-count"
+                        maxLength={280}
+                        onChange={e => {
+                          clearStartRequest();
+                          setIntention(e.target.value);
+                        }}
+                        aria-describedby="intention-count"
                       />
                     </label>
-                    <p className="field-hint" id="return-seed-count">
-                      {seedDraft.length}/500 ký tự
+                    <p className="field-hint" id="intention-count">
+                      {intention.length}/280 ký tự
                     </p>
-                    <ErrorMessage message={error} />
-                    <div className="button-row">
-                      <button className="primary" disabled={busy || !seedDraft.trim()}>
-                        {busy ? 'Đang lưu…' : 'Lưu ghi chú'}
-                      </button>
-                      <button type="button" className="text-action" disabled={busy} onClick={closeSeedEditor}>
-                        Hủy
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  !editing && (
-                    <div className="button-row">
-                      <button className="primary" onClick={() => beginEditing(true)}>
-                        Tiếp tục từ ghi chú
-                      </button>
-                      <button className="secondary" onClick={() => beginEditing(false)}>
-                        Làm việc khác
-                      </button>
-                      <button ref={seedEditTrigger} className="text-action" onClick={beginSeedEditing}>
-                        Chỉnh sửa
-                      </button>
-                    </div>
-                  )
-                )}
-              </section>
-            )}
+                    <DurationPicker
+                      value={duration}
+                      onChange={value => {
+                        clearStartRequest();
+                        setDuration(value);
+                      }}
+                    />
+                    <ErrorMessage message={confirm ? '' : error} />
+                    <button className="primary" disabled={busy || !intention.trim()}>
+                      {busy ? 'Đang mở phiên…' : 'Bắt đầu tập trung'}
+                    </button>
 
-            {(!state.openSeed || editing) && (
-              <form
-                className="return-panel return-composer"
-                aria-busy={busy}
-                onSubmit={e => {
-                  e.preventDefault();
-                  void perform(async () => {
-                    const payload = { intention: intention.trim(), durationMinutes: duration };
-                    const request = stableRequestKey(startRequest, payload, newRequestKey);
-                    if (request !== startRequest) setStartRequest(request);
-                    try {
-                      const value = await startSolo(payload, request.key);
-                      writePrivateDraft(draftOwner(), `session:${value.session.id}:soundscape`, sound, true);
-                      writePrivateDraft(
-                        draftOwner(),
-                        `session:${value.session.id}:telemetry-meta`,
-                        JSON.stringify({ taskId: null, category: 'deep_work' }),
-                        true,
-                      );
-                      clearStartRequest();
-                      clearIntention();
-                      clearDuration();
-                      clearSound();
-                      clearEditing();
-                      onSession(value.session.id);
-                    } catch (failure) {
-                      if (failure instanceof ApiRequestError && failure.status === 409) await resource.reload();
-                      throw failure;
+                    <details className="return-options">
+                      <summary>Âm thanh nền, thời lượng mặc định &amp; gợi ý chia nhỏ</summary>
+                      <PresetFocus duration={duration} setDuration={setDuration} sound={sound} setSound={setSound} />
+                      <StartHelp
+                        value={intention}
+                        onChoose={value => {
+                          clearStartRequest();
+                          setIntention(value);
+                          requestAnimationFrame(() => input.current?.focus());
+                        }}
+                      />
+                    </details>
+                  </fieldset>
+                </form>
+              )}
+            </>
+          )}
+        </div>
+
+        <aside className="desk-page-right" aria-label="Việc hôm nay">
+          <div className="return-today-head">
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>
+              {todayBlocks.length > 0 ? 'Khối lịch hôm nay' : 'Việc cần làm từ Sổ dự án'}
+            </h2>
+            <a href="#projects" className="text-action">
+              Mở Sổ dự án <StaticIcon name="arrowRight" size={16} />
+            </a>
+          </div>
+
+          {todayBlocks.length > 0 ? (
+            <ul className="return-today-list">
+              {todayBlocks.map(blk => (
+                <li key={blk.id} className="return-today-item">
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block' }}>{blk.title}</strong>
+                    <span className="field-hint">
+                      {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)} ·{' '}
+                      <span title={blk.source === 'cpsat' ? 'Lịch tối ưu tự động OR-Tools CP-SAT' : undefined}>
+                        {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
+                      </span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      launchTaskFocus(
+                        blk.title,
+                        Math.max(5, Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000)),
+                        blk.taskId ?? null,
+                        'deep_work',
+                      )
                     }
-                  });
-                }}
-              >
-                <div className="return-marten-note" style={{ marginBottom: '12px' }}>
-                  <MartenMascot size="sm" pose="idle" />
-                  <p>Chọn một việc nhỏ vừa sức và bắt đầu chặng tập trung ngay.</p>
-                </div>
-                <fieldset className="return-fields" disabled={busy}>
-                  <label>
-                    Bạn muốn hoàn thành việc gì ngay bây giờ?
-                    <textarea
-                      ref={input}
-                      placeholder="Ví dụ: viết xong phần mở đầu báo cáo tuần..."
-                      value={intention}
-                      required
-                      maxLength={280}
-                      onChange={e => {
-                        clearStartRequest();
-                        setIntention(e.target.value);
-                      }}
-                      aria-describedby="intention-count"
-                    />
-                  </label>
-                  <p className="field-hint" id="intention-count">
-                    {intention.length}/280 ký tự
-                  </p>
-                  <DurationPicker
-                    value={duration}
-                    onChange={value => {
-                      clearStartRequest();
-                      setDuration(value);
-                    }}
-                  />
-                  <ErrorMessage message={confirm ? '' : error} />
-                  <button className="primary" disabled={busy || !intention.trim()}>
-                    {busy ? 'Đang mở phiên…' : 'Bắt đầu tập trung'}
+                  >
+                    <StaticIcon name="play" size={15} />
+                    <span>Bắt đầu</span>
                   </button>
-
-                  <details className="return-options">
-                    <summary>Âm thanh nền, thời lượng mặc định &amp; gợi ý chia nhỏ</summary>
-                    <PresetFocus duration={duration} setDuration={setDuration} sound={sound} setSound={setSound} />
-                    <StartHelp
-                      value={intention}
-                      onChoose={value => {
-                        clearStartRequest();
-                        setIntention(value);
-                        requestAnimationFrame(() => input.current?.focus());
-                      }}
-                    />
-                  </details>
-                </fieldset>
-              </form>
-            )}
-
-            {(todayBlocks.length > 0 || todayTasks.length > 0) && (
-              <section className="return-panel" style={{ marginTop: '16px' }} aria-label="Việc hôm nay">
-                <div className="return-today-head">
-                  <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Việc hôm nay</h2>
-                  <a href="#projects" className="text-action">
-                    Mở Sổ dự án <StaticIcon name="arrowRight" size={16} />
-                  </a>
-                </div>
-                <ul className="return-today-list">
-                  {todayBlocks.map(blk => (
-                    <li key={blk.id} className="return-today-item">
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ display: 'block' }}>{blk.title}</strong>
-                        <span className="field-hint">
-                          {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)} ·{' '}
-                          <span title={blk.source === 'cpsat' ? 'Lịch tối ưu tự động OR-Tools CP-SAT' : undefined}>
-                            {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
-                          </span>
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          launchTaskFocus(
-                            blk.title,
-                            Math.max(5, Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000)),
-                            blk.taskId ?? null,
-                            'deep_work',
-                          )
-                        }
-                      >
-                        <StaticIcon name="play" size={16} />
-                        <span>Bắt đầu</span>
-                      </button>
-                    </li>
-                  ))}
-                  {todayBlocks.length === 0 &&
-                    todayTasks.map(task => (
-                      <li key={task.id} className="return-today-item">
-                        <div style={{ minWidth: 0 }}>
-                          <strong style={{ display: 'block' }}>{task.title}</strong>
-                          <span className="field-hint">
-                            {task.calibratedMinutes ?? task.estimatedMinutes} phút · Mức tập trung {task.cognitiveLoad}/3
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() => launchTaskFocus(task.title, task.calibratedMinutes ?? task.estimatedMinutes, task.id, task.category)}
-                        >
-                          <StaticIcon name="play" size={16} />
-                          <span>Bắt đầu</span>
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
+                </li>
+              ))}
+            </ul>
+          ) : todayTasks.length > 0 ? (
+            <ul className="return-today-list">
+              {todayTasks.map(task => (
+                <li key={task.id} className="return-today-item">
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block' }}>{task.title}</strong>
+                    <span className="field-hint">
+                      {task.calibratedMinutes ?? task.estimatedMinutes} phút · Mức tập trung {task.cognitiveLoad}/3
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => launchTaskFocus(task.title, task.calibratedMinutes ?? task.estimatedMinutes, task.id, task.category)}
+                  >
+                    <StaticIcon name="play" size={15} />
+                    <span>Bắt đầu</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="return-today-empty">
+              <p className="field-hint" style={{ margin: 0 }}>
+                Chưa có lịch hay công việc nào cho hôm nay. Bạn có thể gõ trực tiếp mục tiêu bên trái hoặc thêm việc trong Sổ dự án.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <button type="button" className="secondary" onClick={() => onNavigate('projects')}>
+                  Mở Sổ dự án
+                </button>
+                <button type="button" className="secondary" onClick={() => onNavigate('planner')}>
+                  Mở Lịch ngày
+                </button>
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
 
       {confirm && (

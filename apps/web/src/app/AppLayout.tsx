@@ -1,10 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
-import {
-  navigationItems,
-  primaryNavigationItems,
-} from './router';
+import { navigationItems, primaryNavigationItems } from './router';
 import { ThemeSelect } from '../shared/theme/ThemeSelect';
 import { MartenMascot } from '../shared/components/marten/MartenMascot';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
@@ -57,30 +54,7 @@ export function AppLayout({
   const contentRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const bottomNavRef = useRef<HTMLElement>(null);
-  const accountRef = useRef<HTMLDivElement>(null);
-  const accountButtonRef = useRef<HTMLButtonElement>(null);
-  const accountMenuId = useId();
-  const [menu, setMenu] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  useEffect(() => {
-    if (!menu) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!accountRef.current?.contains(event.target as Node)) setMenu(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setMenu(false);
-      requestAnimationFrame(() => accountButtonRef.current?.focus());
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [menu]);
 
   useEffect(() => {
     const nav = bottomNavRef.current;
@@ -97,11 +71,19 @@ export function AppLayout({
 
   useEffect(() => {
     contentRef.current?.focus();
-    setMenu(false);
     setSidebarOpen(false);
     const titlePrefix = navigationItems.find(item => item.view === view)?.label ?? unlistedTitles[view] ?? 'Pyneath';
     document.title = `${titlePrefix} — Pyneath`;
   }, [view]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [sidebarOpen]);
 
   const isNavActive = (itemView: View) => view === itemView;
 
@@ -115,57 +97,11 @@ export function AppLayout({
         aria-current={active ? 'page' : undefined}
         onClick={() => onNavigate(item.view)}
       >
-        <StaticIcon name={toIconName(item.view)} size={20} />
+        <StaticIcon name={toIconName(item.view)} size={19} />
         <span>{item.label}</span>
       </button>
     );
   };
-
-  const accountControl = (
-    <div ref={accountRef} className="forest-account-control">
-      <button
-        ref={accountButtonRef}
-        type="button"
-        className="secondary forest-account-button"
-        aria-label="Tài khoản"
-        aria-expanded={menu}
-        aria-controls={accountMenuId}
-        aria-current={view === 'settings' ? 'page' : undefined}
-        onClick={() => setMenu(value => !value)}
-      >
-        <StaticIcon name="account" size={18} />
-        <span>Tài khoản</span>
-        <span className="account-chevron" aria-hidden="true" />
-      </button>
-      {menu && (
-        <div id={accountMenuId} className="forest-account-menu" aria-label="Tài khoản">
-          <button
-            type="button"
-            className={view === 'settings' ? 'account-menu-item active' : 'account-menu-item'}
-            aria-current={view === 'settings' ? 'page' : undefined}
-            onClick={() => {
-              setMenu(false);
-              onNavigate('settings');
-            }}
-          >
-            <StaticIcon name="settings" size={18} />
-            <span>Cài đặt</span>
-          </button>
-          <button
-            type="button"
-            className="account-menu-item account-menu-logout"
-            onClick={() => {
-              setMenu(false);
-              onLogout();
-            }}
-          >
-            <StaticIcon name="logout" size={18} />
-            <span>Đăng xuất</span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
 
   const isReturn = ['return', 'login', 'register'].includes(view);
 
@@ -185,47 +121,80 @@ export function AppLayout({
         Đến nội dung chính
       </a>
 
-      <header className="site-header app-topbar">
-        <div className="site-header-inner pm-topbar-inner">
-          <div className="pm-topbar-left">
-            <button
-              type="button"
-              className="secondary pm-sidebar-toggle"
-              aria-label={sidebarOpen ? 'Đóng thanh chức năng' : 'Mở thanh chức năng'}
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(open => !open)}
-            >
-              <StaticIcon name="menu" size={20} />
-            </button>
-            <button className="brand" onClick={() => onNavigate('return')} aria-label="Pyneath, về hôm nay">
-              <svg width="26" height="30" viewBox="0 0 32 36" fill="none" aria-hidden="true">
-                <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2" />
-              </svg>
-              <span>Pyneath.</span>
-            </button>
-          </div>
-          <div className="header-actions pm-system-actions">
-            <ThemeSelect />
-            {accountControl}
-          </div>
+      <header className="pm-mobile-topbar">
+        <div className="pm-topbar-left">
+          <button
+            type="button"
+            className="pm-sidebar-toggle"
+            aria-label={sidebarOpen ? 'Đóng thanh chức năng' : 'Mở thanh chức năng'}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(open => !open)}
+          >
+            <StaticIcon name="menu" size={20} />
+          </button>
+          <button className="brand" onClick={() => onNavigate('return')} aria-label="Pyneath, về hôm nay">
+            <svg width="22" height="26" viewBox="0 0 32 36" fill="none" aria-hidden="true">
+              <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
+            </svg>
+            <span>Pyneath.</span>
+          </button>
         </div>
+        <button
+          type="button"
+          className="pm-mobile-settings-btn"
+          aria-label="Cài đặt"
+          aria-current={view === 'settings' ? 'page' : undefined}
+          onClick={() => onNavigate('settings')}
+        >
+          <StaticIcon name="settings" size={18} />
+        </button>
       </header>
 
       <div className="pm-shell-body">
         {sidebarOpen && <div className="pm-sidebar-backdrop" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
-        <aside className={`pm-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Chức năng ứng dụng">
-          <div className="pm-sidebar-mascot">
-            <MartenMascot size="sm" pose="idle" />
-            <div>
-              <strong>Marten</strong>
-              <span>Không gian làm việc</span>
+        <aside className={`pm-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Điều hướng không gian làm việc">
+          <div className="pm-sidebar-top">
+            <button className="brand pm-sidebar-brand" onClick={() => onNavigate('return')} aria-label="Pyneath, về hôm nay">
+              <svg width="22" height="26" viewBox="0 0 32 36" fill="none" aria-hidden="true">
+                <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
+              </svg>
+              <span>Pyneath.</span>
+            </button>
+
+            <div className="pm-sidebar-mascot">
+              <MartenMascot size="sm" pose="idle" />
+              <div>
+                <strong>Marten</strong>
+                <span>Bàn làm việc</span>
+              </div>
             </div>
           </div>
-          <nav className="pm-sidebar-nav" aria-label="Điều hướng chức năng">
+
+          <nav className="pm-sidebar-nav" aria-label="Chức năng chính">
             {primaryNavigationItems.map(renderSidebarButton)}
           </nav>
+
           <div className="pm-sidebar-footer">
-            <p className="field-hint">Nhịp tập trung cá nhân</p>
+            <ThemeSelect />
+            <div className="pm-sidebar-account-row">
+              <button
+                type="button"
+                className={view === 'settings' ? 'pm-utility-btn active' : 'pm-utility-btn'}
+                aria-current={view === 'settings' ? 'page' : undefined}
+                onClick={() => onNavigate('settings')}
+              >
+                <StaticIcon name="settings" size={17} />
+                <span>Cài đặt</span>
+              </button>
+              <button
+                type="button"
+                className="pm-utility-btn pm-utility-btn--logout"
+                onClick={onLogout}
+              >
+                <StaticIcon name="logout" size={17} />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
           </div>
         </aside>
 

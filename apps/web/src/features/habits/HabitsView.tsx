@@ -203,9 +203,18 @@ export function HabitsView() {
     [selectedHeatmapHabit, habits.length],
   );
 
+  const totalLoggedDays = useMemo(
+    () => habits.reduce((sum, h) => sum + h.recentDates.length, 0),
+    [habits],
+  );
+  const longestStreak = useMemo(
+    () => habits.reduce((max, h) => Math.max(max, h.bestStreak), 0),
+    [habits],
+  );
+
   return (
     <section className="habits-page" aria-labelledby="habits-heading">
-      <header className="workspace-compact-bar">
+      <header className="desk-header-bar">
         <div className="workspace-compact-title">
           <h1 id="habits-heading">Thói quen</h1>
           <span className="compact-metric-pill">
@@ -219,178 +228,192 @@ export function HabitsView() {
 
       <ErrorMessage message={error} retry={load} />
 
-      {habits.length > 0 && (
-        <CalendarHeatmap
-          title="Nhịp duy trì thói quen"
-          subtitle={
-            selectedHeatmapHabit
-              ? `Đang lọc "${selectedHeatmapHabit.title}" — nhấn ô ngày để đánh dấu bù`
-              : 'Tổng hợp mức độ hoàn thành các thói quen theo từng ngày'
-          }
-          todayKey={today}
-          data={heatmapData}
-          defaultWeeks={16}
-          levelForValue={habitLevelForValue}
-          emptyDetailForDate={heatmapEmptyDetail}
-          interactive={Boolean(selectedHeatmapHabit)}
-          busy={busy}
-          onToggleDate={
-            selectedHeatmapHabit ? date => void handleToggleHeatmapDate(selectedHeatmapHabit, date) : undefined
-          }
-          headerExtra={
-            <select
-              aria-label="Lọc thói quen trên bản đồ nhiệt"
-              value={selectedHeatmapHabit ? selectedHeatmapHabit.id : 'all'}
-              onChange={e => setSelectedHeatmapHabitId(e.target.value)}
-            >
-              <option value="all">Tất cả thói quen ({habits.length})</option>
-              {habits.map(h => (
-                <option key={h.id} value={h.id}>
-                  {h.title}
-                </option>
-              ))}
-            </select>
-          }
-        />
-      )}
-
-      <div className="habits-card">
-        {loading ? (
-          <p role="status">Đang tải thói quen…</p>
-        ) : habits.length === 0 ? (
-          <div className="planner-empty">
-            <MartenMascot size="sm" pose="happy" />
-            <div>
-              <strong>Chưa có thói quen nào được theo dõi.</strong>
-              <p className="field-hint" style={{ margin: '4px 0 0' }}>
-                Bắt đầu với 1–2 thói quen nhỏ và đặt khung giờ cố định để lịch làm việc luôn chừa chỗ cho bạn nghỉ ngơi.
-              </p>
-            </div>
+      {loading ? (
+        <p role="status">Đang tải thói quen…</p>
+      ) : habits.length === 0 ? (
+        <div className="planner-empty">
+          <MartenMascot size="sm" pose="happy" />
+          <div>
+            <strong>Chưa có thói quen nào được theo dõi.</strong>
+            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+              Bắt đầu với 1–2 thói quen nhỏ và đặt khung giờ cố định để lịch làm việc luôn chừa chỗ cho bạn nghỉ ngơi.
+            </p>
           </div>
-        ) : (
-          <ul className="habits-list">
-            {habits.map(habit => {
-              const slot = slotsByHabit[habit.id];
-              const isEditingSlot = editingHabitId === habit.id;
-              return (
-                <li key={habit.id} className="habit-row">
-                  <div className="habit-row__top">
-                    <div className="habit-row__info">
-                      <strong>{habit.title}</strong>
-                      {habit.description && <span className="field-hint">{habit.description}</span>}
-                      <div className="habit-row__meta">
-                        <span className="habit-streak-pill">Chuỗi: {habit.currentStreak} ngày</span>
-                        <span className="habit-streak-pill">Kỷ lục: {habit.bestStreak} ngày</span>
-                        <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
-                        {slot?.preferredStartTime && (
-                          <span className="habit-streak-pill">
-                            <StaticIcon name="shield" size={13} />{' '}
-                            {slot.preferredStartTime} ({slot.durationMinutes}p · {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="habit-row__actions">
-                      <button
-                        type="button"
-                        className={habit.completedToday ? 'secondary' : 'primary'}
-                        aria-pressed={habit.completedToday}
-                        disabled={busy}
-                        onClick={() => void handleToggleToday(habit)}
-                      >
-                        <AnimatedActionIcon name="checkBox" size={18} active={habit.completedToday} />
-                        <span>{habit.completedToday ? 'Đã hoàn thành' : 'Đánh dấu xong'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        aria-expanded={isEditingSlot}
-                        onClick={() => openSlotEditor(habit.id)}
-                      >
-                        <StaticIcon name="clock" size={16} />
-                        <span>Khung giờ</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="text-action"
-                        aria-label={`Xóa thói quen ${habit.title}`}
-                        disabled={busy}
-                        onClick={() => setConfirmDelete(habit)}
-                      >
-                        <AnimatedActionIcon name="trash2" size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {isEditingSlot && (
-                    <form className="habit-slot-editor" onSubmit={e => void handleSaveSlot(e, habit.id)}>
-                      <div className="habit-slot-grid">
-                        <label>
-                          Giờ ưu tiên
-                          <input type="time" value={slotStart} onChange={e => setSlotStart(e.target.value)} required />
-                        </label>
-                        <label>
-                          Thời lượng (phút)
-                          <input
-                            type="number"
-                            min={5}
-                            max={240}
-                            step={5}
-                            value={slotDuration}
-                            onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
-                          />
-                        </label>
-                        <label>
-                          Mức ưu tiên khung giờ
-                          <select
-                            value={slotRigidity}
-                            onChange={e => setSlotRigidity(e.target.value as HabitRigidity)}
-                          >
-                            <option value="hard">Khung giờ cố định (không xếp việc đè lên)</option>
-                            <option value="soft">Linh hoạt (ưu tiên giữ nếu đủ chỗ)</option>
-                          </select>
-                        </label>
-                      </div>
-
-                      <div>
-                        <span className="field-hint">Các ngày áp dụng:</span>
-                        <div className="habit-dow-pills" style={{ marginTop: '6px' }}>
-                          {DOW_LABELS.map(({ day, label }) => {
-                            const active = slotDays.includes(day);
-                            return (
-                              <button
-                                key={day}
-                                type="button"
-                                aria-pressed={active}
-                                onClick={() =>
-                                  setSlotDays(prev =>
-                                    active ? prev.filter(d => d !== day) : [...prev, day],
-                                  )
-                                }
-                              >
-                                {label}
-                              </button>
-                            );
-                          })}
+        </div>
+      ) : (
+        <div className="desk-spread desk-spread--equal">
+          <div className="desk-page-left">
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Check-in hôm nay</h2>
+            <ul className="habits-list">
+              {habits.map(habit => {
+                const slot = slotsByHabit[habit.id];
+                const isEditingSlot = editingHabitId === habit.id;
+                return (
+                  <li key={habit.id} className="habit-row">
+                    <div className="habit-row__top">
+                      <div className="habit-row__info">
+                        <strong>{habit.title}</strong>
+                        {habit.description && <span className="field-hint">{habit.description}</span>}
+                        <div className="habit-row__meta">
+                          <span className="habit-streak-pill">Chuỗi: {habit.currentStreak} ngày</span>
+                          <span className="habit-streak-pill">Kỷ lục: {habit.bestStreak} ngày</span>
+                          <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
+                          {slot?.preferredStartTime && (
+                            <span className="habit-streak-pill">
+                              <StaticIcon name="shield" size={13} />{' '}
+                              {slot.preferredStartTime} ({slot.durationMinutes}p · {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
+                            </span>
+                          )}
                         </div>
                       </div>
-
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button type="submit" className="primary" disabled={busy || slotDays.length === 0}>
-                          Lưu khung giờ
+                      <div className="habit-row__actions">
+                        <button
+                          type="button"
+                          className={habit.completedToday ? 'secondary' : 'primary'}
+                          aria-pressed={habit.completedToday}
+                          disabled={busy}
+                          onClick={() => void handleToggleToday(habit)}
+                        >
+                          <AnimatedActionIcon name="checkBox" size={18} active={habit.completedToday} />
+                          <span>{habit.completedToday ? 'Đã hoàn thành' : 'Đánh dấu xong'}</span>
                         </button>
-                        <button type="button" className="secondary" onClick={() => setEditingHabitId(null)}>
-                          Hủy
+                        <button
+                          type="button"
+                          className="secondary"
+                          aria-expanded={isEditingSlot}
+                          onClick={() => openSlotEditor(habit.id)}
+                        >
+                          <StaticIcon name="clock" size={16} />
+                          <span>Khung giờ</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="text-action"
+                          aria-label={`Xóa thói quen ${habit.title}`}
+                          disabled={busy}
+                          onClick={() => setConfirmDelete(habit)}
+                        >
+                          <AnimatedActionIcon name="trash2" size={16} />
                         </button>
                       </div>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                    </div>
+
+                    {isEditingSlot && (
+                      <form className="habit-slot-editor" onSubmit={e => void handleSaveSlot(e, habit.id)}>
+                        <div className="habit-slot-grid">
+                          <label>
+                            Giờ ưu tiên
+                            <input type="time" value={slotStart} onChange={e => setSlotStart(e.target.value)} required />
+                          </label>
+                          <label>
+                            Thời lượng (phút)
+                            <input
+                              type="number"
+                              min={5}
+                              max={240}
+                              step={5}
+                              value={slotDuration}
+                              onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
+                            />
+                          </label>
+                          <label>
+                            Mức ưu tiên khung giờ
+                            <select
+                              value={slotRigidity}
+                              onChange={e => setSlotRigidity(e.target.value as HabitRigidity)}
+                            >
+                              <option value="hard">Khung giờ cố định (không xếp việc đè lên)</option>
+                              <option value="soft">Linh hoạt (ưu tiên giữ nếu đủ chỗ)</option>
+                            </select>
+                          </label>
+                        </div>
+
+                        <div>
+                          <span className="field-hint">Các ngày áp dụng:</span>
+                          <div className="habit-dow-pills" style={{ marginTop: '6px' }}>
+                            {DOW_LABELS.map(({ day, label }) => {
+                              const active = slotDays.includes(day);
+                              return (
+                                <button
+                                  key={day}
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() =>
+                                    setSlotDays(prev =>
+                                      active ? prev.filter(d => d !== day) : [...prev, day],
+                                    )
+                                  }
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                          <button type="submit" className="primary" disabled={busy || slotDays.length === 0}>
+                            Lưu khung giờ
+                          </button>
+                          <button type="button" className="secondary" onClick={() => setEditingHabitId(null)}>
+                            Hủy
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <aside className="desk-page-right" aria-label="Nhịp duy trì thói quen">
+            <CalendarHeatmap
+              title="Nhịp duy trì thói quen"
+              subtitle={
+                selectedHeatmapHabit
+                  ? `Đang lọc "${selectedHeatmapHabit.title}" — nhấn ô ngày để đánh dấu bù`
+                  : 'Chọn 1 thói quen để check-in bù trực tiếp trên từng ngày'
+              }
+              todayKey={today}
+              data={heatmapData}
+              defaultWeeks={16}
+              levelForValue={habitLevelForValue}
+              emptyDetailForDate={heatmapEmptyDetail}
+              interactive={Boolean(selectedHeatmapHabit)}
+              busy={busy}
+              onToggleDate={
+                selectedHeatmapHabit ? date => void handleToggleHeatmapDate(selectedHeatmapHabit, date) : undefined
+              }
+              headerExtra={
+                <select
+                  aria-label="Lọc thói quen trên bản đồ nhiệt"
+                  value={selectedHeatmapHabit ? selectedHeatmapHabit.id : 'all'}
+                  onChange={e => setSelectedHeatmapHabitId(e.target.value)}
+                >
+                  <option value="all">Tất cả thói quen ({habits.length})</option>
+                  {habits.map(h => (
+                    <option key={h.id} value={h.id}>
+                      {h.title}
+                    </option>
+                  ))}
+                </select>
+              }
+            />
+
+            <div className="habits-streak-summary">
+              <div>
+                <span>Kỷ lục dài nhất</span>
+                <strong>{longestStreak} ngày</strong>
+              </div>
+              <div>
+                <span>Tổng lượt duy trì</span>
+                <strong>{totalLoggedDays} lượt</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {createDialogOpen && (
         <Dialog title="Thêm thói quen mới" onClose={() => !busy && setCreateDialogOpen(false)}>

@@ -171,14 +171,14 @@
 .notepad-sheet {
   position: relative;
   z-index: 5;
-  background: var(--surface);
+  background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 0 14px 14px 14px;
   padding: 20px 22px;
   display: grid;
   gap: 16px;
   min-width: 0;
-  box-shadow: 0 8px 24px #0000000f;
+  box-shadow: 0 3px 12px rgba(6, 18, 11, 0.06);
 }
 
 .notepad-sheet-head {
@@ -332,7 +332,6 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
 }
 
 .task-row {
@@ -341,10 +340,64 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--line);
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+  transition: background 140ms ease;
+}
+
+.task-row:hover {
   background: var(--surface-raised);
+}
+
+.task-row:last-child {
+  border-bottom: 0;
+}
+
+.notepad-summary-block {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notepad-summary-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.notepad-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.notepad-mini-docs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.notepad-mini-docs li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  font-size: 0.82rem;
+}
+
+.notepad-mini-docs strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-row[data-status='done'] {

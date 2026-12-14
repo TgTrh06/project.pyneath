@@ -149,3 +149,35 @@
     display: none;
   }
 }
+
+/* Sidebar footer placement: open upward & cleanly match botanical desk sidebar */
+.pm-sidebar .theme-popover-wrap {
+  width: 100%;
+}
+
+.pm-sidebar .theme-popover-trigger {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 38px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--sidebar-ink, #f4f7f1);
+}
+
+.pm-sidebar .theme-popover-trigger:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.pm-sidebar .theme-popover-panel {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: auto;
+}
+
+@media (max-width: 759px) {
+  .pm-sidebar .theme-popover-label {
+    display: inline;
+  }
+}

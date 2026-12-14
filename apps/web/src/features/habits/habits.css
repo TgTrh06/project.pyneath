@@ -3,13 +3,7 @@
   gap: 16px;
   width: 100%;
   min-width: 0;
-  max-width: 860px;
-}
-.habits-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  padding: 20px;
+  max-width: none;
 }
 .habits-form {
   display: grid;
@@ -17,7 +11,6 @@
 }
 .habits-list {
   display: grid;
-  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -25,10 +18,11 @@
 .habit-row {
   display: grid;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--line);
-  background: var(--surface-raised);
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.habit-row:last-child {
+  border-bottom: 0;
 }
 .habit-row__top {
   display: flex;
@@ -41,7 +35,7 @@
   display: grid;
   gap: 4px;
   min-width: 0;
-  flex: 1 1 240px;
+  flex: 1 1 220px;
 }
 .habit-row__meta {
   display: flex;
@@ -66,11 +60,10 @@
   gap: 8px;
 }
 .habit-slot-editor {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
+  border: 1px solid var(--line);
   display: grid;
   gap: 10px;
-  background: var(--paper);
+  background: var(--surface-raised);
   padding: 12px;
   border-radius: 10px;
 }
@@ -90,7 +83,7 @@
   padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--paper);
   color: var(--ink);
   font-size: .78rem;
   font-weight: 600;
@@ -100,4 +93,25 @@
   background: var(--accent);
   color: var(--on-accent);
   border-color: var(--accent);
+}
+.habits-streak-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.habits-streak-summary > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  display: grid;
+  gap: 4px;
+}
+.habits-streak-summary span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.habits-streak-summary strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
 }

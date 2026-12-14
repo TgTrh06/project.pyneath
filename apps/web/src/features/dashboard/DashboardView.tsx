@@ -33,7 +33,7 @@ export function DashboardView({
 
   return (
     <section className="dashboard-page" aria-labelledby="dashboard-heading">
-      <header className="dashboard-header-row">
+      <header className="desk-header-bar">
         <div className="workspace-compact-title">
           <h1 id="dashboard-heading">Nhìn lại</h1>
           <span className="compact-metric-pill">{telemetry.length} phiên</span>

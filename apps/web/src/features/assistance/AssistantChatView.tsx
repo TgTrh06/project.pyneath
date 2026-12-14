@@ -207,7 +207,7 @@ export function AssistantChatView({
 
   return (
     <section className="assistant-page" aria-labelledby="assistant-heading">
-      <header className="studio-header-row">
+      <header className="desk-header-bar">
         <div className="workspace-compact-title">
           <h1 id="assistant-heading">Trợ lý Marten</h1>
         </div>

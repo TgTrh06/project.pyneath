@@ -346,6 +346,14 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     return route.fulfill({ json: {} });
   });
 
+  // 0. Hôm nay (Open Notebook Spread full-width, zero sidebar/topbar clutter, Axe WCAG AA)
+  await page.goto('/#return');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hôm nay' })).toBeVisible();
+  const returnA11y = await new AxeBuilder({ page }).analyze();
+  expect(returnA11y.violations).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(overflow).toBe(false);
+
   // 1. Stealth workspace initializer -> redirects to Botanical Notepad Sổ dự án
   await page.goto('/#workspace-init');
   await expect(page.getByRole('button', { name: 'Khởi tạo dữ liệu làm việc' })).toBeVisible();

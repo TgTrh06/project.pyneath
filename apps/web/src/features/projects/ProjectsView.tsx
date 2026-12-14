@@ -429,62 +429,119 @@ export function ProjectsView({
               </div>
 
               {viewMode === 'list' && (
-                tasks.length === 0 ? (
-                  <div className="notepad-inline-empty">
-                    <p className="field-hint" style={{ margin: 0 }}>
-                      Dự án này chưa có công việc nào.
-                    </p>
-                    <button type="button" className="secondary" onClick={() => setTaskDialogOpen(true)}>
-                      + Thêm việc đầu tiên
-                    </button>
-                  </div>
-                ) : (
-                  <ul className="task-list">
-                    {tasks.map(task => (
-                      <li key={task.id} className="task-row" data-status={task.status}>
-                        <div className="task-row__left">
-                          <button
-                            type="button"
-                            className="task-toggle-btn"
-                            aria-label={task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`}
-                            aria-pressed={task.status === 'done'}
-                            onClick={() => void handleToggleDone(task)}
-                          >
-                            <AnimatedActionIcon name="checkBox" size={18} active={task.status === 'done'} />
-                          </button>
-                          <div style={{ minWidth: 0 }}>
-                            <strong>{task.title}</strong>
-                            <div className="task-badges">
-                              <span className="task-badge">{categoryLabels[task.category]}</span>
-                              <span className="task-badge">{priorityLabels[task.priority]}</span>
-                              <span className="task-badge">Dự kiến: {task.estimatedMinutes}p</span>
-                              {task.calibratedMinutes !== null && (
-                                <span
-                                  className="task-badge task-badge--bayes"
-                                  title="Ước lượng hiệu chỉnh theo dữ liệu tập trung thực tế (Empirical Bayes)"
-                                >
-                                  Ước lượng thực tế: {task.calibratedMinutes}p
-                                </span>
-                              )}
-                              {task.dependsOnTaskIds.length > 0 && (
-                                <span className="task-badge">Chờ {task.dependsOnTaskIds.length} việc trước</span>
-                              )}
+                <div className="desk-spread desk-spread--wide">
+                  <div className="desk-page-left">
+                    {tasks.length === 0 ? (
+                      <div className="notepad-inline-empty">
+                        <p className="field-hint" style={{ margin: 0 }}>
+                          Dự án này chưa có công việc nào.
+                        </p>
+                        <button type="button" className="secondary" onClick={() => setTaskDialogOpen(true)}>
+                          + Thêm việc đầu tiên
+                        </button>
+                      </div>
+                    ) : (
+                      <ul className="task-list">
+                        {tasks.map(task => (
+                          <li key={task.id} className="task-row" data-status={task.status}>
+                            <div className="task-row__left">
+                              <button
+                                type="button"
+                                className="task-toggle-btn"
+                                aria-label={task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`}
+                                aria-pressed={task.status === 'done'}
+                                onClick={() => void handleToggleDone(task)}
+                              >
+                                <AnimatedActionIcon name="checkBox" size={18} active={task.status === 'done'} />
+                              </button>
+                              <div style={{ minWidth: 0 }}>
+                                <strong>{task.title}</strong>
+                                <div className="task-badges">
+                                  <span className="task-badge">{categoryLabels[task.category]}</span>
+                                  <span className="task-badge">{priorityLabels[task.priority]}</span>
+                                  <span className="task-badge">Dự kiến: {task.estimatedMinutes}p</span>
+                                  {task.calibratedMinutes !== null && (
+                                    <span
+                                      className="task-badge task-badge--bayes"
+                                      title="Ước lượng hiệu chỉnh theo dữ liệu tập trung thực tế (Empirical Bayes)"
+                                    >
+                                      Ước lượng thực tế: {task.calibratedMinutes}p
+                                    </span>
+                                  )}
+                                  {task.dependsOnTaskIds.length > 0 && (
+                                    <span className="task-badge">Chờ {task.dependsOnTaskIds.length} việc trước</span>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        </div>
+                            <button
+                              type="button"
+                              className="text-action"
+                              aria-label={`Xóa công việc ${task.title}`}
+                              disabled={busy}
+                              onClick={() => void handleDeleteTask(task.id)}
+                            >
+                              <AnimatedActionIcon name="trash2" size={18} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <aside className="desk-page-right" aria-label="Tổng quan dự án">
+                    <div className="notepad-summary-block">
+                      <span className="notepad-summary-label">Tiến độ công việc</span>
+                      <div className="notepad-progress-row">
+                        <strong>
+                          {doneTaskCount}/{tasks.length} việc xong
+                        </strong>
+                        <span className="field-hint">
+                          {tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0}%
+                        </span>
+                      </div>
+                      <div className="progress-meter" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="notepad-summary-block">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <span className="notepad-summary-label">Tài liệu đính kèm ({documents.length})</span>
                         <button
                           type="button"
                           className="text-action"
-                          aria-label={`Xóa công việc ${task.title}`}
-                          disabled={busy}
-                          onClick={() => void handleDeleteTask(task.id)}
+                          onClick={() => startTransition(() => setViewMode('docs'))}
                         >
-                          <AnimatedActionIcon name="trash2" size={18} />
+                          Quản lý →
                         </button>
-                      </li>
-                    ))}
-                  </ul>
-                )
+                      </div>
+                      {documents.length === 0 ? (
+                        <p className="field-hint" style={{ margin: 0 }}>
+                          Chưa có tài liệu đính kèm nào.
+                        </p>
+                      ) : (
+                        <ul className="notepad-mini-docs">
+                          {documents.slice(0, 4).map(doc => (
+                            <li key={doc.id}>
+                              <strong>{doc.title}</strong>
+                              <span className="field-hint">{doc.chunkCount} đoạn</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    <button type="button" className="secondary" onClick={() => onNavigate('assistant')}>
+                      <StaticIcon name="sparkle" size={16} />
+                      <span>Tạo đề xuất lịch với Marten</span>
+                    </button>
+                  </aside>
+                </div>
               )}
 
               {viewMode === 'dag' && <TaskDagCanvas tasks={tasks} onToggleDone={t => void handleToggleDone(t)} />}
