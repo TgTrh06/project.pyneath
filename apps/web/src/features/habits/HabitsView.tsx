@@ -21,7 +21,7 @@ const DOW_LABELS: Array<{ day: number; label: string }> = [
   { day: 0, label: 'CN' },
 ];
 
-export function HabitsView() {
+export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } = {}) {
   const today = todayKey();
   const [habits, setHabits] = useState<HabitWithStats[]>([]);
   const [slotsByHabit, setSlotsByHabit] = useState<Record<string, HabitSlot>>({});
@@ -83,6 +83,7 @@ export function HabitsView() {
       setTitle('');
       setDescription('');
       setCreateDialogOpen(false);
+      onNotice?.(`Đã tạo thói quen "${habit.title}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tạo thói quen mới.');
     } finally {
@@ -146,6 +147,7 @@ export function HabitsView() {
       });
       setSlotsByHabit(prev => ({ ...prev, [habitId]: slot }));
       setEditingHabitId(null);
+      onNotice?.('Đã lưu khung giờ bảo vệ cho thói quen.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể lưu khung giờ.');
     } finally {
@@ -489,6 +491,7 @@ export function HabitsView() {
                   try {
                     await deleteHabit(confirmDelete.id);
                     setHabits(prev => prev.filter(h => h.id !== confirmDelete.id));
+                    onNotice?.(`Đã xóa thói quen "${confirmDelete.title}".`);
                     setConfirmDelete(null);
                   } catch (err) {
                     setError(err instanceof Error ? err.message : 'Không xóa được thói quen.');

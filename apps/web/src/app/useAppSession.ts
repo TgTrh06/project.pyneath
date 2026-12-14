@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { initializeAuth, subscribeToAuth, logout, type AuthSession } from '../shared/auth/auth';
+import { pushToast } from '../shared/components/toast/toastStore';
 import { useHashRouter } from './router';
 
 /** Owns session initialization, intended destination and account-navigation transitions. */
@@ -26,11 +27,18 @@ export function useAppSession() {
   }, [route, session]);
   const signOut = () => void logout().then(() => {
     pendingRoute.current = null; navigate('landing');
-  }).catch(() => setNotice('Chưa thể đăng xuất.'));
+  }).catch(() => {
+    const msg = 'Chưa thể đăng xuất.';
+    setNotice(msg);
+    pushToast(msg, 'error');
+  });
   const retryConnection = () => setRetry(value => value + 1);
   const authenticated = () => {
     setNotice(''); const destination = pendingRoute.current ?? 'return';
     pendingRoute.current = null; navigate(destination);
   };
-  return { route, navigate, session, checking, notice, setNotice, signOut, retryConnection, authenticated };
+  const notify = (text: string) => {
+    if (text) pushToast(text);
+  };
+  return { route, navigate, session, checking, notice, setNotice, notify, signOut, retryConnection, authenticated };
 }

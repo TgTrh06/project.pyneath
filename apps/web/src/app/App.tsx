@@ -13,7 +13,7 @@ import { AppLayout } from './AppLayout';
 import { useAppSession } from './useAppSession';
 
 export function App() {
-  const { route, navigate, session, checking, notice, setNotice, signOut, retryConnection, authenticated } = useAppSession();
+  const { route, navigate, session, checking, notice, notify, signOut, retryConnection, authenticated } = useAppSession();
   if (route.view === 'landing') {
     return <LandingPage signedIn={Boolean(session)} />;
   }
@@ -35,31 +35,26 @@ export function App() {
         id={route.id}
         accountId={session.subject}
         onReturn={() => navigate('return')}
-        onNotice={setNotice}
+        onNotice={notify}
       />
     );
   }
   return (
     <AppLayout key={session.subject} view={route.view} onNavigate={navigate} session={session} onLogout={signOut}>
-      {notice && (
-        <p className="notice" role="alert">
-          {notice}
-        </p>
-      )}
       {['return', 'login', 'register'].includes(route.view) ? (
         <ReturnView
           onSession={id => navigate(`session/${id}`)}
           onNavigate={navigate}
-          onNotice={setNotice}
+          onNotice={notify}
         />
       ) : route.view === 'projects' ? (
-        <ProjectsView onNavigate={navigate} onNotice={setNotice} />
+        <ProjectsView onNavigate={navigate} onNotice={notify} />
       ) : route.view === 'planner' ? (
-        <PlannerView onSession={id => navigate(`session/${id}`)} onNavigate={navigate} onNotice={setNotice} />
+        <PlannerView onSession={id => navigate(`session/${id}`)} onNavigate={navigate} onNotice={notify} />
       ) : route.view === 'habits' ? (
-        <HabitsView />
+        <HabitsView onNotice={notify} />
       ) : route.view === 'assistant' ? (
-        <AssistantChatView onSession={id => navigate(`session/${id}`)} onNavigate={navigate} onNotice={setNotice} />
+        <AssistantChatView onSession={id => navigate(`session/${id}`)} onNavigate={navigate} onNotice={notify} />
       ) : route.view === 'dashboard' ? (
         <DashboardView onContinue={() => navigate('return')} onSession={id => navigate(`session/${id}`)} />
       ) : route.view === 'survey' ? (
@@ -74,10 +69,15 @@ export function App() {
           <h1 id="workspace-init-heading" style={{ margin: '0 0 16px', fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)' }}>
             Khởi tạo không gian làm việc
           </h1>
-          <DemoSeedCard onSeeded={() => navigate('projects')} />
+          <DemoSeedCard
+            onSeeded={res => {
+              notify(`Đã khởi tạo không gian "${res.projectTitle}".`);
+              navigate('projects');
+            }}
+          />
         </section>
       ) : (
-        <CoreSettingsView email={session.email} onDeleted={() => navigate('landing')} onNotice={setNotice} />
+        <CoreSettingsView email={session.email} onDeleted={() => navigate('landing')} onNotice={notify} />
       )}
     </AppLayout>
   );

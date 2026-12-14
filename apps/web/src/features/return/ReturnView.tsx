@@ -14,7 +14,6 @@ import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Dialog, DurationPicker, ErrorMessage, type Duration } from '../../shared/components/ui';
 import { deviceTimezone, validTimezone } from '../../shared/time';
 import { setReplanHandoff } from '../assistance/public-api';
-import type { SoundId } from '../focus/controls-api';
 import { PresetFocus } from './PresetFocus';
 import './return.css';
 import { StartHelp } from './StartHelp';
@@ -27,6 +26,7 @@ const loadReturn = async () => {
 export function ReturnView({
   onSession,
   onNavigate,
+  onNotice,
 }: {
   onSession: (id: string) => void;
   onNavigate: (view: string) => void;
@@ -36,7 +36,6 @@ export function ReturnView({
   const state = resource.data;
   const [intention, setIntention, clearIntention] = usePrivateDraft('return:intention', '', { persist: true });
   const [duration, setDuration, clearDuration] = usePrivateDraft<Duration>('return:duration', 25, { persist: true });
-  const [sound, setSound, clearSound] = usePrivateDraft<SoundId | null>('return:soundscape', null, { persist: true });
   const [editing, setEditing, clearEditing] = usePrivateDraft('return:editing', false, { persist: true });
   const [startRequest, setStartRequest, clearStartRequest] = usePrivateDraft<{ payload: string; key: string } | null>(
     'return:start-request',
@@ -95,13 +94,13 @@ export function ReturnView({
     void perform(async () => {
       const dur = toFocusDuration(plannedMinutes);
       const value = await startSolo({ intention: title.slice(0, 280), durationMinutes: dur }, newRequestKey());
-      writePrivateDraft(draftOwner(), `session:${value.session.id}:soundscape`, sound, true);
       writePrivateDraft(
         draftOwner(),
         `session:${value.session.id}:telemetry-meta`,
         JSON.stringify({ taskId, category }),
         true,
       );
+      onNotice(`Đã mở phiên tập trung "${title.slice(0, 48)}".`);
       onSession(value.session.id);
     });
   };
@@ -322,7 +321,6 @@ export function ReturnView({
                       if (request !== startRequest) setStartRequest(request);
                       try {
                         const value = await startSolo(payload, request.key);
-                        writePrivateDraft(draftOwner(), `session:${value.session.id}:soundscape`, sound, true);
                         writePrivateDraft(
                           draftOwner(),
                           `session:${value.session.id}:telemetry-meta`,
@@ -332,7 +330,6 @@ export function ReturnView({
                         clearStartRequest();
                         clearIntention();
                         clearDuration();
-                        clearSound();
                         clearEditing();
                         onSession(value.session.id);
                       } catch (failure) {
@@ -378,8 +375,8 @@ export function ReturnView({
                     </button>
 
                     <details className="return-options">
-                      <summary>Âm thanh nền, thời lượng mặc định &amp; gợi ý chia nhỏ</summary>
-                      <PresetFocus duration={duration} setDuration={setDuration} sound={sound} setSound={setSound} />
+                      <summary>Thời lượng mặc định &amp; gợi ý chia nhỏ</summary>
+                      <PresetFocus duration={duration} setDuration={setDuration} onNotice={onNotice} />
                       <StartHelp
                         value={intention}
                         onChoose={value => {

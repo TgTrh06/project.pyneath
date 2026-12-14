@@ -346,9 +346,10 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     return route.fulfill({ json: {} });
   });
 
-  // 0. Hôm nay (Open Notebook Spread full-width, zero sidebar/topbar clutter, Axe WCAG AA)
+  // 0. Hôm nay (Open Notebook Spread full-width, zero sidebar/topbar clutter, no ambient soundscape, Axe WCAG AA)
   await page.goto('/#return');
   await expect(page.getByRole('heading', { level: 1, name: 'Hôm nay' })).toBeVisible();
+  await expect(page.locator('#main-content')).not.toContainText(/Âm thanh nền/i);
   const returnA11y = await new AxeBuilder({ page }).analyze();
   expect(returnA11y.violations).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -388,7 +389,12 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   const undoBtn = page.getByRole('article', { name: 'Đề xuất lịch mới' }).getByRole('button', { name: 'Hoàn tác' });
   await expect(undoBtn).toBeVisible();
   await undoBtn.click();
-  await expect(page.getByText('Đã hoàn tác về lịch trước đó.')).toBeVisible();
+  const toastMessage = page.locator('.toast-viewport').getByText('Đã hoàn tác về lịch trước đó.');
+  await expect(toastMessage).toBeVisible();
+  const toastA11y = await new AxeBuilder({ page }).analyze();
+  expect(toastA11y.violations).toEqual([]);
+  await page.locator('.toast-viewport').getByRole('button', { name: 'Đóng thông báo' }).last().click();
+  await expect(toastMessage).toHaveCount(0);
 
   // 4. Nhìn lại (clean 2 sub-tabs + Focus Intensity Heatmap, ZERO Pilot leakage)
   await page.goto('/#dashboard');

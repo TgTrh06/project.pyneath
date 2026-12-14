@@ -5,6 +5,7 @@ import { navigationItems, primaryNavigationItems } from './router';
 import { ThemeSelect } from '../shared/theme/ThemeSelect';
 import { MartenMascot } from '../shared/components/marten/MartenMascot';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
+import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import '../shared/styles/forest-pages.css';
 import './app-forest.css';
 
@@ -226,6 +227,7 @@ export function AppLayout({
             );
           })}
       </nav>
+      <ToastViewport />
     </div>
   );
 }

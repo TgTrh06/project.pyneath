@@ -8,6 +8,7 @@ import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { MartenNote } from '../../shared/components/marten/MartenNote';
+import { ToastViewport } from '../../shared/components/toast/ToastViewport';
 import { Dialog, ErrorMessage } from '../../shared/components/ui';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 import { AssistanceCoach } from '../assistance/public-api';
@@ -15,7 +16,6 @@ import './session.css';
 import { canCheckOut, outcomes, remainingSeconds, seedPayload, shouldAcceptSnapshot, type Outcome } from './sessionState';
 import './solo.css';
 import { SoloToolPanel } from './SoloToolPanel';
-import { Soundscape } from './Soundscape';
 import { StuckRecovery } from './StuckRecovery';
 import { StudyStepFields } from './StudyStepFields';
 
@@ -192,7 +192,7 @@ export function SessionView({
   }, [session?.intention, setStepText]);
 
   const studyStep = stepStatus ? { stepText: stepText.trim(), stepStatus, note: stepNote.trim() || null } : undefined;
-  const [tool, setTool] = useState<'sound' | 'recovery' | null>(null);
+  const [tool, setTool] = useState<'recovery' | null>(null);
   useEffect(() => {
     if (!active) setTool(null);
   }, [active]);
@@ -250,9 +250,6 @@ export function SessionView({
                 </div>
                 <div className="session-bottom">
                   <div className="button-row session-actions">
-                    <button className="secondary" aria-haspopup="dialog" onClick={() => setTool('sound')}>
-                      Âm thanh
-                    </button>
                     <button className="secondary" aria-haspopup="dialog" onClick={() => setTool('recovery')}>
                       Đang mắc kẹt?
                     </button>
@@ -274,12 +271,6 @@ export function SessionView({
                   )}
                 </div>
               </div>
-            )}
-
-            {active && (
-              <SoloToolPanel enabled={true} open={tool === 'sound'} title="Âm thanh" onClose={() => setTool(null)}>
-                <Soundscape sessionId={id} active={active} solo={true} />
-              </SoloToolPanel>
             )}
 
             {active ? (
@@ -434,6 +425,7 @@ export function SessionView({
           </>
         )}
       </div>
+      <ToastViewport />
     </main>
   );
 }

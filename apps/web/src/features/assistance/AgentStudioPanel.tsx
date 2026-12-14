@@ -206,7 +206,7 @@ export function AgentStudioPanel({
           <div className="assistant-chat-brand">
             <MartenMascot size="sm" pose={martenPose} />
             <div>
-              <strong>Marten · Lập kế hoạch tự động</strong>
+              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Marten · Lập kế hoạch tự động</h2>
               <div role="status" aria-atomic="true" className="field-hint" style={{ margin: 0 }}>
                 {streaming
                   ? `Đang xử lý: ${latestEvent ? latestEvent.summary : 'Đang phân tích công việc và khung giờ trống…'}`
@@ -249,6 +249,7 @@ export function AgentStudioPanel({
         {activeChangeSet && (
           <article className="changeset-card" aria-label="Đề xuất lịch mới">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <h3 style={{ margin: 0, fontSize: '.96rem' }}>Chi tiết đề xuất lịch</h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
                 <span className="chat-citation-pill">
                   Trạng thái: <strong>{statusText[activeChangeSet.status]}</strong>
@@ -343,7 +344,7 @@ export function AgentStudioPanel({
         </details>
 
         <div>
-          <h3 style={{ margin: '0 0 8px', fontSize: '.94rem' }}>Đề xuất gần đây ({changesets.length})</h3>
+          <h2 style={{ margin: '0 0 8px', fontSize: '.94rem' }}>Đề xuất gần đây ({changesets.length})</h2>
           {changesets.length === 0 ? (
             <p className="field-hint" style={{ margin: 0 }}>
               Chưa có đề xuất nào. Hãy nhập mục tiêu bên trái để Marten phân tích tài liệu và sắp xếp lịch giúp bạn.
