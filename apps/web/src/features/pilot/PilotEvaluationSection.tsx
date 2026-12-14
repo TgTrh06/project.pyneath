@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import {
   computeRawTlxScore,
   computeSusScore,
@@ -9,8 +9,20 @@ import {
   type PilotTelemetrySummary,
 } from '@pyneath/contracts';
 import { exportPilotDataset, getPilotSummary, submitPilotEvaluation } from '../../shared/api/clients/pilot';
-import { ErrorMessage } from '../../shared/components/ui';
-import './pilot.css';
+import {
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ErrorMessage,
+  Input,
+  Label,
+  Textarea,
+} from '../../shared/components/ui';
 
 const SUS_QUESTIONS: readonly string[] = [
   '1. Tôi nghĩ rằng mình sẽ muốn sử dụng hệ thống Pyneath thường xuyên.',
@@ -24,6 +36,21 @@ const SUS_QUESTIONS: readonly string[] = [
   '9. Tôi cảm thấy rất tự tin khi sử dụng hệ thống này.',
   '10. Tôi cần phải học rất nhiều thứ trước khi có thể làm việc trôi chảy với hệ thống.',
 ];
+
+const PILOT_ROLE_OPTIONS = [
+  { value: 'student', label: 'Sinh viên / Đồ án' },
+  { value: 'developer', label: 'Lập trình viên / Kỹ sư' },
+  { value: 'researcher', label: 'Nghiên cứu viên' },
+  { value: 'other', label: 'Lao động tri thức khác' },
+] as const;
+
+const SUS_SCALE_OPTIONS = [
+  { value: '1', label: '1 — Rất không đồng ý' },
+  { value: '2', label: '2 — Không đồng ý' },
+  { value: '3', label: '3 — Trung lập' },
+  { value: '4', label: '4 — Đồng ý' },
+  { value: '5', label: '5 — Rất đồng ý' },
+] as const;
 
 const TLX_FIELDS: ReadonlyArray<{ key: keyof NasaTlxRaw; label: string; hint: string }> = [
   { key: 'mentalDemand', label: 'Áp lực trí óc (Mental Demand)', hint: '0 = rất nhẹ, 100 = rất căng thẳng' },
@@ -110,6 +137,10 @@ export function PilotEvaluationSection() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
+  const roleId = useId();
+  const savedMinutesId = useId();
+  const feedbackId = useId();
+
   const loadSummary = useCallback(async () => {
     try {
       const res = await getPilotSummary();
@@ -150,7 +181,9 @@ export function PilotEvaluationSection() {
       });
       setSavedEval(evaluation);
       setTelemetry(evaluation.telemetry);
-      setStatus(`Đã ghi nhận đánh giá Pilot (${evaluation.participantCode}): SUS ${evaluation.susScore}/100, NASA-TLX ${evaluation.tlxWorkloadScore}/100.`);
+      setStatus(
+        `Đã ghi nhận đánh giá Pilot (${evaluation.participantCode}): SUS ${evaluation.susScore}/100, NASA-TLX ${evaluation.tlxWorkloadScore}/100.`,
+      );
     } catch (err) {
       setError((err as Error).message || 'Không thể lưu phiếu đánh giá Pilot.');
     } finally {
@@ -178,142 +211,189 @@ export function PilotEvaluationSection() {
   };
 
   return (
-    <section className="pilot-eval-section" aria-label="Đánh giá thực nghiệm Pilot Tầng 3">
-      <div className="pilot-eval-header">
-        <div>
-          <p className="eyebrow">THỰC NGHIỆM TẦNG 3 (PILOT STUDY)</p>
-          <h2>Phiếu khảo sát SUS &amp; NASA-TLX + Chỉ số hành vi</h2>
+    <Card className="pilot-eval-section" aria-label="Đánh giá thực nghiệm Pilot Tầng 3">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="grid gap-1">
+          <p className="text-[11px] font-semibold tracking-widest text-muted-foreground uppercase">
+            THỰC NGHIỆM TẦNG 3 (PILOT STUDY)
+          </p>
+          <CardTitle className="text-lg">Phiếu khảo sát SUS &amp; NASA-TLX + Chỉ số hành vi</CardTitle>
+          <CardDescription>Đo lường khả dụng hệ thống và tải nhận thức theo phiên làm việc thực tế.</CardDescription>
         </div>
-        <div className="pilot-eval-badges">
-          <span className="pilot-score-pill">SUS dự kiến: {liveSus} / 100</span>
-          <span className="pilot-score-pill">NASA-TLX: {liveTlx} / 100</span>
-          {savedEval && <span className="pilot-score-pill">Mã ẩn danh: {savedEval.participantCode}</span>}
+        <div className="pilot-eval-badges flex flex-wrap gap-2">
+          <Badge variant="secondary" className="tabular-nums">
+            SUS dự kiến: {liveSus} / 100
+          </Badge>
+          <Badge variant="outline" className="tabular-nums">
+            NASA-TLX: {liveTlx} / 100
+          </Badge>
+          {savedEval && <Badge>Mã ẩn danh: {savedEval.participantCode}</Badge>}
         </div>
-      </div>
+      </CardHeader>
 
-      {telemetry && (
-        <div className="pilot-telemetry-grid" aria-label="Chỉ số hành vi tự động từ phiên làm việc">
-          <div className="pilot-telemetry-stat">
-            <span>Tỉ lệ chấp nhận lịch (Plan Accept)</span>
-            <strong>{telemetry.planAcceptanceRatePct}%</strong>
-          </div>
-          <div className="pilot-telemetry-stat">
-            <span>Tỉ lệ hoàn tác (Undo Rate)</span>
-            <strong>{telemetry.undoRatePct}%</strong>
-          </div>
-          <div className="pilot-telemetry-stat">
-            <span>Phiên Pomodoro hoàn thành</span>
-            <strong>{telemetry.completedPomodoros}</strong>
-          </div>
-          <div className="pilot-telemetry-stat">
-            <span>Gián đoạn TB / phiên</span>
-            <strong>{telemetry.meanInterruptionCount}</strong>
-          </div>
-        </div>
-      )}
-
-      {status && (
-        <p className="notice" role="status">
-          {status}
-        </p>
-      )}
-      <ErrorMessage message={error} />
-
-      <form className="pilot-form" onSubmit={e => void handleSubmit(e)}>
-        <div className="pilot-meta-row">
-          <label className="pilot-field">
-            Nhóm người dùng tham gia
-            <select value={role} onChange={e => setRole(e.target.value as PilotRole)}>
-              <option value="student">Sinh viên / Đồ án</option>
-              <option value="developer">Lập trình viên / Kỹ sư</option>
-              <option value="researcher">Nghiên cứu viên</option>
-              <option value="other">Lao động tri thức khác</option>
-            </select>
-          </label>
-          <label className="pilot-field">
-            Thời gian lập kế hoạch tiết kiệm (phút/tuần)
-            <input
-              type="number"
-              min={0}
-              max={600}
-              value={savedMinutes}
-              onChange={e => setSavedMinutes(Number(e.target.value) || 0)}
-            />
-          </label>
-        </div>
-
-        <fieldset className="pilot-sus-grid">
-          <legend>Thang đo khả dụng hệ thống SUS (1 = Rất không đồng ý, 5 = Rất đồng ý)</legend>
-          {SUS_QUESTIONS.map((question, idx) => (
-            <div key={question} className="pilot-sus-item">
-              <label htmlFor={`sus-q-${idx}`}>{question}</label>
-              <select
-                id={`sus-q-${idx}`}
-                value={susAnswers[idx]}
-                onChange={e => {
-                  const val = Number(e.target.value);
-                  setSusAnswers(prev => prev.map((item, i) => (i === idx ? val : item)));
-                }}
-              >
-                <option value={1}>1 — Rất không đồng ý</option>
-                <option value={2}>2 — Không đồng ý</option>
-                <option value={3}>3 — Trung lập</option>
-                <option value={4}>4 — Đồng ý</option>
-                <option value={5}>5 — Rất đồng ý</option>
-              </select>
+      <CardContent className="grid gap-5">
+        {telemetry && (
+          <div
+            className="pilot-telemetry-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            aria-label="Chỉ số hành vi tự động từ phiên làm việc"
+          >
+            <div className="pilot-telemetry-stat grid gap-1 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5">
+              <span className="text-xs text-muted-foreground">Tỉ lệ chấp nhận lịch</span>
+              <strong className="text-lg font-bold text-foreground tabular-nums">
+                {telemetry.planAcceptanceRatePct}%
+              </strong>
             </div>
-          ))}
-        </fieldset>
+            <div className="pilot-telemetry-stat grid gap-1 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5">
+              <span className="text-xs text-muted-foreground">Tỉ lệ hoàn tác (Undo)</span>
+              <strong className="text-lg font-bold text-foreground tabular-nums">{telemetry.undoRatePct}%</strong>
+            </div>
+            <div className="pilot-telemetry-stat grid gap-1 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5">
+              <span className="text-xs text-muted-foreground">Pomodoro hoàn thành</span>
+              <strong className="text-lg font-bold text-foreground tabular-nums">{telemetry.completedPomodoros}</strong>
+            </div>
+            <div className="pilot-telemetry-stat grid gap-1 rounded-xl border border-border bg-muted/30 px-3.5 py-2.5">
+              <span className="text-xs text-muted-foreground">Gián đoạn TB / phiên</span>
+              <strong className="text-lg font-bold text-foreground tabular-nums">
+                {telemetry.meanInterruptionCount}
+              </strong>
+            </div>
+          </div>
+        )}
 
-        <fieldset className="pilot-tlx-grid">
-          <legend>Thang đo tải nhận thức Raw NASA-TLX (0 – 100)</legend>
-          {TLX_FIELDS.map(field => (
-            <div key={field.key} className="pilot-tlx-item">
-              <label htmlFor={`tlx-${field.key}`}>
-                <span>{field.label}</span>
-                <strong>{nasaTlx[field.key]}</strong>
-              </label>
-              <input
-                id={`tlx-${field.key}`}
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={nasaTlx[field.key]}
-                aria-label={field.label}
-                onChange={e => {
-                  const val = Number(e.target.value);
-                  setNasaTlx(prev => ({ ...prev, [field.key]: val }));
-                }}
+        {status && (
+          <p
+            className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground"
+            role="status"
+          >
+            {status}
+          </p>
+        )}
+        <ErrorMessage message={error} />
+
+        <form className="pilot-form grid gap-5" onSubmit={e => void handleSubmit(e)}>
+          <div className="pilot-meta-row grid gap-4 sm:grid-cols-2">
+            <div className="pilot-field grid gap-1.5">
+              <Label htmlFor={roleId}>Nhóm người dùng tham gia</Label>
+              <AppSelect
+                id={roleId}
+                value={role}
+                onValueChange={val => setRole(val as PilotRole)}
+                options={[...PILOT_ROLE_OPTIONS]}
+                ariaLabel="Nhóm người dùng tham gia"
               />
-              <small className="field-hint">{field.hint}</small>
             </div>
-          ))}
-        </fieldset>
+            <div className="pilot-field grid gap-1.5">
+              <Label htmlFor={savedMinutesId}>Thời gian lập kế hoạch tiết kiệm (phút/tuần)</Label>
+              <Input
+                id={savedMinutesId}
+                type="number"
+                min={0}
+                max={600}
+                value={savedMinutes}
+                onChange={e => setSavedMinutes(Number(e.target.value) || 0)}
+              />
+            </div>
+          </div>
 
-        <label className="pilot-field">
-          Góp ý cải thiện trải nghiệm (tùy chọn, không đưa vào file export ẩn danh)
-          <textarea
-            rows={2}
-            maxLength={500}
-            value={feedbackNote}
-            onChange={e => setFeedbackNote(e.target.value)}
-            placeholder="Ví dụ: Trace trực quan, muốn giữ khung giờ tối linh hoạt hơn..."
-          />
-        </label>
+          <fieldset className="pilot-sus-grid grid gap-3 rounded-xl border border-border bg-muted/15 p-4">
+            <legend className="px-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Thang đo khả dụng hệ thống SUS (1 = Rất không đồng ý, 5 = Rất đồng ý)
+            </legend>
+            <div className="grid gap-3 md:grid-cols-2">
+              {SUS_QUESTIONS.map((question, idx) => {
+                const qId = `sus-q-${idx}`;
+                return (
+                  <div
+                    key={question}
+                    className="pilot-sus-item grid gap-1.5 rounded-lg border border-border/70 bg-background/70 p-3"
+                  >
+                    <Label htmlFor={qId} className="text-xs leading-relaxed font-medium text-foreground">
+                      {question}
+                    </Label>
+                    <AppSelect
+                      id={qId}
+                      value={String(susAnswers[idx])}
+                      onValueChange={val => {
+                        const parsed = Number(val);
+                        setSusAnswers(prev => prev.map((item, i) => (i === idx ? parsed : item)));
+                      }}
+                      options={[...SUS_SCALE_OPTIONS]}
+                      ariaLabel={question}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
 
-        <div className="pilot-eval-actions">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? 'Đang gửi…' : savedEval ? 'Cập nhật đánh giá Pilot' : 'Gửi đánh giá Pilot'}
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void handleExport('json')}>
-            Xuất JSON nghiên cứu
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void handleExport('csv')}>
-            Xuất CSV nghiên cứu
-          </button>
-        </div>
-      </form>
-    </section>
+          <fieldset className="pilot-tlx-grid grid gap-3 rounded-xl border border-border bg-muted/15 p-4">
+            <legend className="px-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              Thang đo tải nhận thức Raw NASA-TLX (0 – 100)
+            </legend>
+            <div className="grid gap-3 md:grid-cols-2">
+              {TLX_FIELDS.map(field => {
+                const sliderId = `tlx-${field.key}`;
+                return (
+                  <div
+                    key={field.key}
+                    className="pilot-tlx-item grid gap-1.5 rounded-lg border border-border/70 bg-background/70 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor={sliderId} className="text-xs font-medium text-foreground">
+                        {field.label}
+                      </Label>
+                      <Badge variant="outline" className="tabular-nums">
+                        {nasaTlx[field.key]}
+                      </Badge>
+                    </div>
+                    <input
+                      id={sliderId}
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={nasaTlx[field.key]}
+                      aria-label={field.label}
+                      className="h-2 w-full cursor-pointer accent-primary"
+                      onChange={e => {
+                        const val = Number(e.target.value);
+                        setNasaTlx(prev => ({ ...prev, [field.key]: val }));
+                      }}
+                    />
+                    <small className="text-[11px] text-muted-foreground">{field.hint}</small>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="pilot-field grid gap-1.5">
+            <Label htmlFor={feedbackId}>
+              Góp ý cải thiện trải nghiệm (tùy chọn, không đưa vào file export ẩn danh)
+            </Label>
+            <Textarea
+              id={feedbackId}
+              rows={2}
+              maxLength={500}
+              value={feedbackNote}
+              onChange={e => setFeedbackNote(e.target.value)}
+              placeholder="Ví dụ: Trace trực quan, muốn giữ khung giờ tối linh hoạt hơn..."
+            />
+          </div>
+
+          <div className="pilot-eval-actions flex flex-wrap gap-2.5">
+            <Button type="submit" disabled={busy}>
+              {busy ? 'Đang gửi…' : savedEval ? 'Cập nhật đánh giá Pilot' : 'Gửi đánh giá Pilot'}
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void handleExport('json')}>
+              Xuất JSON nghiên cứu
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void handleExport('csv')}>
+              Xuất CSV nghiên cứu
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

@@ -447,6 +447,15 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.locator('.heatmap-cell').last().hover();
   await expect(page.locator('.heatmap-floating-tooltip')).toBeVisible();
 
+  // Verify sortable shadcn Table column toggles sorting direction on #dashboard
+  await page.getByText('Xem bảng số liệu theo nhóm việc').click();
+  const catSortButton = page.getByRole('button', { name: 'Nhóm việc' });
+  await expect(catSortButton).toBeVisible();
+  const catHeader = catSortButton.locator('xpath=ancestor::th[1]');
+  const initialSort = await catHeader.getAttribute('aria-sort');
+  await catSortButton.click();
+  await expect(catHeader).not.toHaveAttribute('aria-sort', initialSort ?? '');
+
   const dashboardA11y = await new AxeBuilder({ page }).analyze();
   expect(dashboardA11y.violations).toEqual([]);
 
@@ -455,6 +464,40 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await expect(collapseBtn).toBeVisible();
   await collapseBtn.click();
   await expect(page.locator('.forest-shell')).toHaveClass(/is-sidebar-collapsed/);
+
+  // Verify collapsed sidebar icons/controls are horizontally centered within <= 2px and compact ThemeSelect pops to right
+  const themeRailTrigger = page.locator('aside').getByRole('button', { name: /Giao diện và bảng màu/ });
+  const railControls = [
+    page.getByRole('button', { name: 'Mở rộng thanh bên' }),
+    page.getByRole('button', { name: 'Tìm nhanh (Ctrl+K)' }),
+    page.locator('aside nav button').first(),
+    themeRailTrigger,
+    page.locator('aside').getByRole('button', { name: 'Cài đặt' }),
+    page.locator('aside').getByRole('button', { name: 'Đăng xuất' }),
+  ];
+  const centers = await Promise.all(
+    railControls.map(async loc => {
+      await expect(loc).toBeVisible();
+      const box = await loc.boundingBox();
+      if (!box) throw new Error('Missing boundingBox for collapsed rail control');
+      return box.x + box.width / 2;
+    }),
+  );
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
+
+  const triggerBox = await themeRailTrigger.boundingBox();
+  if (!triggerBox) throw new Error('Missing boundingBox for compact ThemeSelect trigger');
+  await themeRailTrigger.click();
+  const themePopover = page.getByRole('dialog', { name: 'Tùy chỉnh giao diện và bảng màu' });
+  await expect(themePopover).toBeVisible();
+  const popoverBox = await themePopover.boundingBox();
+  if (!popoverBox) throw new Error('Missing boundingBox for compact ThemeSelect popover');
+  expect(popoverBox.x).toBeGreaterThanOrEqual(triggerBox.x + triggerBox.width - 2);
+  const collapsedSidebarA11y = await new AxeBuilder({ page }).analyze();
+  expect(collapsedSidebarA11y.violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(themePopover).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Mở rộng thanh bên' }).click();
   await expect(page.locator('.forest-shell')).not.toHaveClass(/is-sidebar-collapsed/);
 
@@ -493,10 +536,13 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   const miniTimerA11y = await new AxeBuilder({ page }).analyze();
   expect(miniTimerA11y.violations).toEqual([]);
 
-  // 5. Thói quen (Habit Heatmap + single-habit interactive backfill + Axe WCAG AA)
+  // 5. Thói quen (Habit Heatmap + single-habit interactive backfill + Radix Select + Axe WCAG AA)
   await page.goto('/#habits');
   await expect(page.getByRole('heading', { level: 2, name: 'Nhịp duy trì thói quen' })).toBeVisible();
-  await page.getByLabel('Lọc thói quen trên bản đồ nhiệt').selectOption('00000000-0000-4000-8000-000000000501');
+  const habitFilter = page.getByRole('combobox', { name: 'Lọc thói quen trên bản đồ nhiệt' });
+  await habitFilter.click();
+  await expect(page.getByRole('option', { name: 'Chạy bộ buổi sáng' })).toBeVisible();
+  await page.getByRole('option', { name: 'Chạy bộ buổi sáng' }).click();
   const [yY, yM, yD] = yesterdayStr.split('-');
   await page.getByRole('button', { name: new RegExp(`${yD}/${yM}/${yY}:`) }).click();
   await expect.poll(() => habitToggleCount).toBe(1);

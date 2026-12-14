@@ -2,9 +2,10 @@ import { startTransition, useEffect, useState } from 'react';
 import { m } from 'motion/react';
 import type { PomodoroTelemetry } from '@pyneath/contracts';
 import { listTelemetry } from '../../shared/api/clients/projects';
+import { Badge, Button } from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 import { CalibrationCharts } from './CalibrationCharts';
 import { StudyDashboard } from './StudyDashboard';
-import './dashboard.css';
 
 type DashboardTab = 'insights' | 'history';
 
@@ -33,15 +34,21 @@ export function DashboardView({
   }, []);
 
   return (
-    <section className="dashboard-page" aria-labelledby="dashboard-heading">
-      <header className="desk-header-bar">
-        <div className="workspace-compact-title">
-          <h1 id="dashboard-heading">Nhìn lại</h1>
-          <span className="compact-metric-pill">{telemetry.length} phiên</span>
+    <section className="grid w-full min-w-0 gap-4" aria-labelledby="dashboard-heading">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <h1 id="dashboard-heading" className="m-0 text-2xl font-bold tracking-tight">
+            Nhìn lại
+          </h1>
+          <Badge variant="secondary">{telemetry.length} phiên</Badge>
         </div>
 
-        <div className="dashboard-header-controls">
-          <div className="dashboard-mode-tabs" role="tablist" aria-label="Góc nhìn tổng kết">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            className="relative inline-flex flex-wrap gap-1 rounded-xl border border-border bg-secondary p-1"
+            role="tablist"
+            aria-label="Góc nhìn tổng kết"
+          >
             {(
               [
                 { id: 'insights', label: 'Nhịp tập trung & Ước lượng' },
@@ -56,23 +63,25 @@ export function DashboardView({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => startTransition(() => setTab(tabItem.id))}
+                  className={cn(
+                    'relative z-10 min-h-8 rounded-lg px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                    selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
                   {selected && (
                     <m.span
                       layoutId="dashboard-tab-pill"
-                      className="dashboard-mode-tabs__pill"
+                      className="absolute inset-0 -z-10 rounded-lg border border-border bg-background shadow-xs"
                       transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                       aria-hidden="true"
                     />
                   )}
-                  <span className="dashboard-mode-tabs__label">{tabItem.label}</span>
+                  <span className="relative z-10">{tabItem.label}</span>
                 </button>
               );
             })}
           </div>
-          <button type="button" className="primary" onClick={onContinue}>
-            Về Hôm nay
-          </button>
+          <Button onClick={onContinue}>Về Hôm nay</Button>
         </div>
       </header>
 

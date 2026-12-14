@@ -1,5 +1,4 @@
 import { MartenMascot, type MartenMascotPose } from './MartenMascot';
-import './marten.css';
 
 export type IllustrationPose = MartenMascotPose | 'peek' | 'loaf' | 'look-right' | 'perch' | 'nap' | 'look-back' | 'side-sleep';
 const aliases: Partial<Record<IllustrationPose, MartenMascotPose>> = {

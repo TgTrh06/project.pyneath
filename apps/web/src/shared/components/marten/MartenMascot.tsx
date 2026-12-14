@@ -1,7 +1,14 @@
-import './marten.css';
+import { cn } from '../../lib/cn';
 
 export type MartenMascotPose = 'idle' | 'focus' | 'thinking' | 'happy' | 'rest' | 'sit' | 'stand' | 'stretch';
 export type MartenMascotSize = 'xs' | 'sm' | 'md' | 'lg';
+
+const sizeClasses: Record<MartenMascotSize, string> = {
+  xs: 'h-7 w-8',
+  sm: 'h-[46px] w-[52px]',
+  md: 'h-16 w-[72px]',
+  lg: 'h-[92px] w-[104px]',
+};
 
 /** Lightweight 2D SVG pine marten mascot with gentle CSS animations. */
 export function MartenMascot({
@@ -17,12 +24,17 @@ export function MartenMascot({
 }) {
   return (
     <span
-      className={`marten-mascot marten-mascot--${size} marten-mascot--${pose} ${className}`.trim()}
+      className={cn(
+        'marten-mascot inline-flex shrink-0 items-center justify-center leading-none',
+        `marten-mascot--${pose}`,
+        sizeClasses[size],
+        className,
+      )}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <svg viewBox="0 0 96 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="marten-mascot__svg">
+      <svg viewBox="0 0 96 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="marten-mascot__svg block h-full w-full">
         {/* Fluffy tail */}
         <path
           className="marten-mascot__tail"

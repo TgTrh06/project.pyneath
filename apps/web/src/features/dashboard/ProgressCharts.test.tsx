@@ -13,6 +13,6 @@ it('separates the selected period from the preceding period and exposes daily va
   const html = renderToStaticMarkup(<ProgressCharts progress={{ periodDays: 7, today: '2026-11-14', days }} timezone="Asia/Ho_Chi_Minh" />);
   expect(html).toContain('Tăng 1 so với kỳ trước');
   expect(html).toContain('Xem số liệu từng ngày');
-  expect(html).toContain('<table>');
+  expect(html).toContain('<table');
   expect(html).toContain('Phiên Pomodoro');
 });

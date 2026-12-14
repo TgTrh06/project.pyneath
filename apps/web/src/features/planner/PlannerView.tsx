@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { startTransition, useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { m } from 'motion/react';
 import type {
   AgentChangeSet,
@@ -30,9 +30,20 @@ import { newRequestKey } from '../../shared/api/requestKey';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
-import { Dialog, ErrorMessage } from '../../shared/components/ui';
+import {
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  ErrorMessage,
+  Input,
+  Label,
+  Textarea,
+} from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 import { setReplanHandoff } from '../assistance/public-api';
-import './planner.css';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -70,6 +81,13 @@ export function PlannerView({
   onNavigate?: (view: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const titleId = useId();
+  const descId = useId();
+  const startId = useId();
+  const durId = useId();
+  const prioId = useId();
+  const lockId = useId();
+
   const [selectedDate, setSelectedDate] = useState(todayKey);
   const [calendarMode, setCalendarMode] = useState<'day' | 'week'>('day');
   const [showDiffPreview, setShowDiffPreview] = useState(true);
@@ -127,18 +145,9 @@ export function PlannerView({
     [changesets],
   );
 
-  const totalMinutes = useMemo(
-    () => items.reduce((sum, item) => sum + item.durationMinutes, 0),
-    [items],
-  );
-  const doneCount = useMemo(
-    () => items.filter(item => item.status === 'done').length,
-    [items],
-  );
-  const unfinishedItems = useMemo(
-    () => items.filter(item => item.status !== 'done'),
-    [items],
-  );
+  const totalMinutes = useMemo(() => items.reduce((sum, item) => sum + item.durationMinutes, 0), [items]);
+  const doneCount = useMemo(() => items.filter(item => item.status === 'done').length, [items]);
+  const unfinishedItems = useMemo(() => items.filter(item => item.status !== 'done'), [items]);
   const overdueBlocks = useMemo(() => {
     const nowMs = Date.now();
     return blocks.filter(blk => Date.parse(blk.endAt) < nowMs);
@@ -157,11 +166,8 @@ export function PlannerView({
       prompt: `Sắp xếp lại lịch từ mốc hiện tại ${selectedDate} ${nowTime} UTC do trễ tiến độ. ${detail} Hãy tối ưu lịch mới và giữ nguyên tuyệt đối các khung giờ thói quen cố định.`,
       autoRun: true,
     });
-    if (onNavigate) {
-      onNavigate('assistant');
-    } else {
-      location.hash = 'assistant';
-    }
+    if (onNavigate) onNavigate('assistant');
+    else location.hash = 'assistant';
   }
 
   async function handleCreate(event: FormEvent) {
@@ -292,16 +298,80 @@ export function PlannerView({
     return Array.from({ length: 7 }, (_, idx) => addDaysIso(selectedDate, idx));
   }, [calendarMode, selectedDate]);
 
+  const renderBlockCard = (blk: ScheduleBlock) => {
+    const willBeReplaced = Boolean(pendingChangeSet && showDiffPreview && !blk.locked);
+    const durMins = Math.max(5, Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000));
+    return (
+      <article
+        key={blk.id}
+        className={cn(
+          'grid gap-2 rounded-xl border p-3.5 text-sm shadow-xs transition-all duration-150 hover:-translate-y-px',
+          willBeReplaced
+            ? 'border-dashed border-[var(--diff-remove-border)] bg-[var(--diff-remove-bg)] opacity-75'
+            : blk.locked
+              ? 'border-border border-l-4 border-l-chestnut bg-card'
+              : blk.source === 'cpsat'
+                ? 'border-border border-l-4 border-l-primary bg-card'
+                : 'border-border bg-card',
+        )}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <strong className={cn('font-semibold', willBeReplaced && 'line-through')}>{blk.title}</strong>
+          <Badge variant="outline" className="shrink-0">
+            {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
+          </Badge>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {blk.locked && (
+            <Badge variant="chestnut">
+              <AnimatedActionIcon name="lock" size={12} active />
+              <span>Cố định</span>
+            </Badge>
+          )}
+          <Badge
+            variant="secondary"
+            title={blk.source === 'cpsat' ? 'Tối ưu tự động bằng OR-Tools CP-SAT' : undefined}
+          >
+            {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
+          </Badge>
+          {willBeReplaced && <Badge variant="destructive">Sẽ cập nhật</Badge>}
+        </div>
+        <div className="flex items-center gap-2 pt-0.5">
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleStartFocus(blk.title, durMins)}>
+            <StaticIcon name="play" size={14} />
+            <span>Bắt đầu</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            aria-label={`Xóa khối ${blk.title}`}
+            disabled={busy}
+            onClick={() => void handleDeleteBlock(blk.id)}
+          >
+            <AnimatedActionIcon name="trash2" size={15} />
+          </Button>
+        </div>
+      </article>
+    );
+  };
+
   return (
-    <section className="planner-page" aria-labelledby="planner-heading">
-      <header className="desk-header-bar">
-        <div className="workspace-compact-title">
-          <h1 id="planner-heading">Lịch ngày</h1>
-          <span className="compact-metric-pill">{blocks.length} khối lịch</span>
+    <section className="grid gap-4" aria-labelledby="planner-heading">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
+        <div className="flex items-center gap-2.5">
+          <h1 id="planner-heading" className="m-0 text-2xl font-bold tracking-tight">
+            Lịch ngày
+          </h1>
+          <Badge variant="secondary">{blocks.length} khối lịch</Badge>
         </div>
 
-        <div className="planner-header-controls">
-          <div className="planner-mode-tabs" role="tablist" aria-label="Chế độ xem lịch">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            className="relative inline-flex gap-1 rounded-xl border border-border bg-secondary p-1"
+            role="tablist"
+            aria-label="Chế độ xem lịch"
+          >
             {(
               [
                 { id: 'day', label: 'Ngày' },
@@ -316,115 +386,103 @@ export function PlannerView({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => startTransition(() => setCalendarMode(modeItem.id))}
+                  className={cn(
+                    'relative z-10 min-h-8 rounded-lg px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
+                    selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
                   {selected && (
                     <m.span
                       layoutId="planner-mode-pill"
-                      className="planner-mode-tabs__pill"
+                      className="absolute inset-0 -z-10 rounded-lg border border-border bg-background shadow-xs"
                       transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                       aria-hidden="true"
                     />
                   )}
-                  <span className="planner-mode-tabs__label">{modeItem.label}</span>
+                  <span className="relative z-10">{modeItem.label}</span>
                 </button>
               );
             })}
           </div>
-          <label className="planner-date-picker">
-            <span className="sr-only">Chọn ngày</span>
-            <input type="date" aria-label="Chọn ngày xem lịch" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} />
-          </label>
-          <button type="button" className="secondary" disabled={busy} onClick={() => setAddDialogOpen(true)}>
+
+          <Input
+            type="date"
+            aria-label="Chọn ngày xem lịch"
+            value={selectedDate}
+            onChange={e => setSelectedDate(e.target.value)}
+            className="w-auto min-w-[148px]"
+          />
+
+          <Button variant="secondary" disabled={busy} onClick={() => setAddDialogOpen(true)}>
             + Thêm khối lịch
-          </button>
-          <button
-            type="button"
-            className="primary"
+          </Button>
+          <Button
             disabled={busy}
             onClick={handleDynamicReplan}
             title="Tự động sắp xếp lại các việc còn lại bằng OR-Tools CP-SAT"
           >
             <StaticIcon name="sparkle" size={16} />
-            <span>
-              Sắp xếp lại lịch{overdueBlocks.length > 0 ? ` (${overdueBlocks.length})` : ''}
-            </span>
-          </button>
+            <span>Sắp xếp lại lịch{overdueBlocks.length > 0 ? ` (${overdueBlocks.length})` : ''}</span>
+          </Button>
         </div>
       </header>
 
       <ErrorMessage message={error} retry={load} />
 
       {lastAppliedId && (
-        <div className="plan-diff-banner" role="status" aria-atomic="true">
-          <span>Đã áp dụng đề xuất lịch mới.</span>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void handleUndoApplied(lastAppliedId)}>
-            <StaticIcon name="undo" size={16} />
+        <div
+          role="status"
+          aria-atomic="true"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-secondary px-4 py-3 text-sm"
+        >
+          <span className="font-medium">Đã áp dụng đề xuất lịch mới.</span>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleUndoApplied(lastAppliedId)}>
+            <StaticIcon name="undo" size={15} />
             <span>Hoàn tác</span>
-          </button>
+          </Button>
         </div>
       )}
 
       {pendingChangeSet && (
-        <div className="plan-diff-banner">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-secondary px-4 py-3">
           <div>
-            <strong>Có đề xuất lịch mới chờ áp dụng: "{pendingChangeSet.userPrompt.slice(0, 80)}"</strong>
-            <p className="field-hint" style={{ margin: '4px 0 0' }}>
+            <strong className="text-sm font-semibold">
+              Có đề xuất lịch mới chờ áp dụng: "{pendingChangeSet.userPrompt.slice(0, 80)}"
+            </strong>
+            <p className="mt-0.5 mb-0 text-xs text-muted-foreground">
               Đề xuất {pendingChangeSet.plan.scheduleBlocksToReplace.length} khối lịch không trùng thói quen.
             </p>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            <button
-              type="button"
-              className="secondary"
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
               aria-pressed={showDiffPreview}
               onClick={() => setShowDiffPreview(v => !v)}
             >
               {showDiffPreview ? 'Ẩn xem trước' : 'Xem trước thay đổi'}
-            </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void handleApprovePending(pendingChangeSet.id)}
-            >
-              <StaticIcon name="check" size={16} />
-              <span>Áp dụng ngay</span>
-            </button>
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => void handleApprovePending(pendingChangeSet.id)}>
+              <StaticIcon name="check" size={15} />
+              <span>Áp dụng đề xuất</span>
+            </Button>
           </div>
         </div>
       )}
 
       {loading ? (
-        <p role="status">Đang tải lịch trình…</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          Đang tải thời gian biểu…
+        </p>
       ) : calendarMode === 'week' ? (
-        <div className="planner-week-surface">
-          <div className="planner-toolbar">
-            <h2 style={{ margin: 0 }}>Tuần {rangeStartDate} → {rangeEndDate}</h2>
-            {items.length > 0 && (
-              <span className="field-hint">
-                Hoàn thành {doneCount}/{items.length} việc ({totalMinutes} phút)
-              </span>
-            )}
+        <div className="grid gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-base font-bold">
+              Tổng quan 7 ngày ({weekDays[0]} → {weekDays[weekDays.length - 1]})
+            </h2>
+            <span className="text-xs text-muted-foreground tabular-nums">{blocks.length} khối thời gian</span>
           </div>
-
-          {habitSlots.length > 0 && (
-            <div className="habit-band-list" aria-label="Khung giờ bảo vệ của thói quen">
-              {habitSlots.map(slot => (
-                <span
-                  key={slot.id}
-                  className={`habit-band-pill${slot.rigidity === 'soft' ? ' habit-band-pill--soft' : ''}`}
-                >
-                  <StaticIcon name="shield" size={14} />
-                  <span>
-                    Thói quen bảo vệ {slot.preferredStartTime ?? '--:--'} ({slot.durationMinutes}p ·{' '}
-                    {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
-                  </span>
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="schedule-week-grid">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             {weekDays.map(dayStr => {
               const dayBlocks = blocks.filter(b => b.startAt.slice(0, 10) === dayStr);
               const diffProposed =
@@ -432,85 +490,27 @@ export function PlannerView({
                   ? pendingChangeSet.plan.scheduleBlocksToReplace.filter(b => b.startAt.slice(0, 10) === dayStr)
                   : [];
               return (
-                <div key={dayStr} className="schedule-day-col">
-                  <div className="schedule-day-head">{dayStr}</div>
+                <div key={dayStr} className="grid content-start gap-2 rounded-2xl border border-border bg-card p-3 shadow-xs">
+                  <div className="border-b border-border pb-1.5 text-xs font-bold text-muted-foreground tabular-nums">
+                    {dayStr}
+                  </div>
                   {dayBlocks.length === 0 && diffProposed.length === 0 ? (
-                    <span className="field-hint">Chưa có khối giờ.</span>
+                    <span className="text-xs text-muted-foreground">Chưa có khối giờ.</span>
                   ) : (
                     <>
-                      {dayBlocks.map(blk => {
-                        const willBeReplaced = Boolean(pendingChangeSet && showDiffPreview && !blk.locked);
-                        const cls = willBeReplaced
-                          ? 'schedule-block-card schedule-block-card--diff-remove'
-                          : blk.locked
-                            ? 'schedule-block-card schedule-block-card--locked'
-                            : blk.source === 'cpsat'
-                              ? 'schedule-block-card schedule-block-card--cpsat'
-                              : 'schedule-block-card';
-                        const durMins = Math.max(
-                          5,
-                          Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000),
-                        );
-                        return (
-                          <article key={blk.id} className={cls}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                              <strong>{blk.title}</strong>
-                              <span className="planner-badge">
-                                {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
-                              </span>
-                            </div>
-                            <div className="planner-badges">
-                              {blk.locked && (
-                                <span className="planner-badge">
-                                  <AnimatedActionIcon name="lock" size={13} active /> Cố định
-                                </span>
-                              )}
-                              <span
-                                className="planner-badge"
-                                title={blk.source === 'cpsat' ? 'Tối ưu tự động bằng OR-Tools CP-SAT' : undefined}
-                              >
-                                {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
-                              </span>
-                              {willBeReplaced && <span className="planner-badge">Sẽ cập nhật</span>}
-                            </div>
-                            <div style={{ display: 'flex', gap: '8px' }}>
-                              <button
-                                type="button"
-                                className="secondary"
-                                disabled={busy}
-                                onClick={() => void handleStartFocus(blk.title, durMins)}
-                              >
-                                <StaticIcon name="play" size={14} />
-                                <span>Bắt đầu</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action"
-                                aria-label={`Xóa khối ${blk.title}`}
-                                disabled={busy}
-                                onClick={() => void handleDeleteBlock(blk.id)}
-                              >
-                                <AnimatedActionIcon name="trash2" size={15} />
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-
+                      {dayBlocks.map(renderBlockCard)}
                       {diffProposed.map((prop, idx) => (
                         <article
                           key={`diff-${prop.taskTempId}-${prop.startAt}-${idx}`}
-                          className="schedule-block-card schedule-block-card--diff-add"
+                          className="grid gap-1 rounded-xl border-2 border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] p-3 text-sm"
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                            <strong>+ {prop.title}</strong>
-                            <span className="planner-badge">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="font-semibold">+ {prop.title}</strong>
+                            <Badge variant="outline">
                               {prop.startAt.slice(11, 16)}–{prop.endAt.slice(11, 16)}
-                            </span>
+                            </Badge>
                           </div>
-                          <p className="field-hint" style={{ margin: 0 }}>
-                            Đề xuất mới: {prop.rationale}
-                          </p>
+                          <p className="m-0 text-xs text-muted-foreground">Đề xuất mới: {prop.rationale}</p>
                         </article>
                       ))}
                     </>
@@ -521,11 +521,11 @@ export function PlannerView({
           </div>
         </div>
       ) : (
-        <div className="desk-spread">
-          <div className="desk-page-left">
-            <div className="planner-toolbar">
-              <h2 style={{ margin: 0 }}>Khối thời gian · {selectedDate}</h2>
-              <span className="field-hint">{blocks.length} khối</span>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:gap-0">
+          <div className="grid min-w-0 gap-3.5 lg:pr-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="m-0 text-lg font-bold">Khối thời gian · {selectedDate}</h2>
+              <span className="text-xs text-muted-foreground tabular-nums">{blocks.length} khối</span>
             </div>
 
             {(() => {
@@ -536,91 +536,32 @@ export function PlannerView({
                   : [];
               if (dayBlocks.length === 0 && diffProposed.length === 0) {
                 return (
-                  <div className="planner-empty">
+                  <Card className="flex items-center gap-3.5 p-5">
                     <MartenMascot size="sm" pose="idle" />
                     <div>
-                      <strong>Lịch trình ngày {selectedDate} đang trống.</strong>
-                      <p className="field-hint" style={{ margin: '4px 0 0' }}>
+                      <strong className="text-sm font-semibold">Lịch trình ngày {selectedDate} đang trống.</strong>
+                      <p className="mt-1 mb-0 text-xs text-muted-foreground">
                         Bấm "+ Thêm khối lịch" hoặc nhờ Marten tự động xếp lịch theo dự án của bạn.
                       </p>
                     </div>
-                  </div>
+                  </Card>
                 );
               }
               return (
-                <div className="schedule-blocks-grid">
-                  {dayBlocks.map(blk => {
-                    const willBeReplaced = Boolean(pendingChangeSet && showDiffPreview && !blk.locked);
-                    const cls = willBeReplaced
-                      ? 'schedule-block-card schedule-block-card--diff-remove'
-                      : blk.locked
-                        ? 'schedule-block-card schedule-block-card--locked'
-                        : blk.source === 'cpsat'
-                          ? 'schedule-block-card schedule-block-card--cpsat'
-                          : 'schedule-block-card';
-                    const durMins = Math.max(
-                      5,
-                      Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000),
-                    );
-                    return (
-                      <article key={blk.id} className={cls}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                          <strong>{blk.title}</strong>
-                          <span className="planner-badge">
-                            {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
-                          </span>
-                        </div>
-                        <div className="planner-badges">
-                          {blk.locked && (
-                            <span className="planner-badge">
-                              <AnimatedActionIcon name="lock" size={13} active /> Cố định
-                            </span>
-                          )}
-                          <span
-                            className="planner-badge"
-                            title={blk.source === 'cpsat' ? 'Tối ưu tự động bằng OR-Tools CP-SAT' : undefined}
-                          >
-                            {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
-                          </span>
-                          {willBeReplaced && <span className="planner-badge">Sẽ cập nhật</span>}
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            className="secondary"
-                            disabled={busy}
-                            onClick={() => void handleStartFocus(blk.title, durMins)}
-                          >
-                            <StaticIcon name="play" size={14} />
-                            <span>Bắt đầu</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="text-action"
-                            aria-label={`Xóa khối ${blk.title}`}
-                            disabled={busy}
-                            onClick={() => void handleDeleteBlock(blk.id)}
-                          >
-                            <AnimatedActionIcon name="trash2" size={15} />
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
+                <div className="grid gap-2.5">
+                  {dayBlocks.map(renderBlockCard)}
                   {diffProposed.map((prop, idx) => (
                     <article
                       key={`diff-${prop.taskTempId}-${prop.startAt}-${idx}`}
-                      className="schedule-block-card schedule-block-card--diff-add"
+                      className="grid gap-1 rounded-xl border-2 border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] p-3.5 text-sm"
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                        <strong>+ {prop.title}</strong>
-                        <span className="planner-badge">
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="font-semibold">+ {prop.title}</strong>
+                        <Badge variant="outline">
                           {prop.startAt.slice(11, 16)}–{prop.endAt.slice(11, 16)}
-                        </span>
+                        </Badge>
                       </div>
-                      <p className="field-hint" style={{ margin: 0 }}>
-                        Đề xuất mới: {prop.rationale}
-                      </p>
+                      <p className="m-0 text-xs text-muted-foreground">Đề xuất mới: {prop.rationale}</p>
                     </article>
                   ))}
                 </div>
@@ -628,89 +569,102 @@ export function PlannerView({
             })()}
           </div>
 
-          <aside className="desk-page-right" aria-label="Thói quen bảo vệ và đầu việc">
+          <aside
+            className="grid min-w-0 gap-4 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
+            aria-label="Thói quen bảo vệ và đầu việc"
+          >
             {habitSlots.length > 0 && (
-              <div className="planner-right-section">
-                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Khung giờ thói quen được giữ chỗ</h2>
-                <div className="habit-band-list" aria-label="Khung giờ bảo vệ của thói quen">
+              <div className="grid gap-2.5 border-b border-border pb-4">
+                <h2 className="m-0 text-base font-bold">Khung giờ thói quen được giữ chỗ</h2>
+                <div className="flex flex-wrap gap-2" aria-label="Khung giờ bảo vệ của thói quen">
                   {habitSlots.map(slot => (
-                    <span
+                    <Badge
                       key={slot.id}
-                      className={`habit-band-pill${slot.rigidity === 'soft' ? ' habit-band-pill--soft' : ''}`}
+                      variant={slot.rigidity === 'hard' ? 'chestnut' : 'secondary'}
+                      className="px-2.5 py-1 text-xs"
                     >
-                      <StaticIcon name="shield" size={14} />
+                      <StaticIcon name="shield" size={13} />
                       <span>
                         {slot.preferredStartTime ?? '--:--'} ({slot.durationMinutes}p ·{' '}
                         {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
                       </span>
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="planner-right-section">
-              <div className="planner-toolbar">
-                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Đầu việc trong ngày ({items.length})</h2>
+            <div className="grid gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="m-0 text-base font-bold">Đầu việc trong ngày ({items.length})</h2>
                 {items.length > 0 && (
-                  <span className="field-hint">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     Xong {doneCount}/{items.length} ({totalMinutes}p)
                   </span>
                 )}
               </div>
               {items.length === 0 ? (
-                <p className="field-hint" style={{ margin: 0 }}>
+                <p className="m-0 text-xs text-muted-foreground">
                   Chưa có đầu việc thủ công nào cho ngày này. Nhấn "+ Thêm khối lịch" để tạo nhanh hoặc mở Trợ lý Marten để lên lịch tự động.
                 </p>
               ) : (
-                <ul className="planner-list">
+                <ul className="m-0 grid gap-2 list-none p-0">
                   {items.map(item => (
-                    <li key={item.id} className="planner-item" data-status={item.status}>
-                      <div className="planner-item__top">
-                        <span className="planner-item__title">{item.title}</span>
-                        <div className="planner-badges">
-                          {item.startTime && <span className="planner-badge">{item.startTime}</span>}
-                          <span className="planner-badge">{item.durationMinutes} phút</span>
-                          <span className={`planner-badge planner-badge--${item.priority}`}>
+                    <li
+                      key={item.id}
+                      data-status={item.status}
+                      className="grid gap-2 rounded-xl border border-border bg-card p-3.5 shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <span
+                          className={cn(
+                            'text-sm font-semibold text-foreground',
+                            item.status === 'done' && 'line-through text-muted-foreground',
+                          )}
+                        >
+                          {item.title}
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {item.startTime && <Badge variant="outline">{item.startTime}</Badge>}
+                          <Badge variant="secondary">{item.durationMinutes} phút</Badge>
+                          <Badge variant={item.priority === 'high' ? 'chestnut' : 'secondary'}>
                             {priorityLabel[item.priority]}
-                          </span>
-                          <span className="planner-badge">{statusLabel[item.status]}</span>
+                          </Badge>
+                          <Badge variant={item.status === 'done' ? 'success' : 'outline'}>
+                            {statusLabel[item.status]}
+                          </Badge>
                         </div>
                       </div>
-                      {item.description && (
-                        <p className="field-hint" style={{ margin: 0 }}>
-                          {item.description}
-                        </p>
-                      )}
-                      <div className="planner-item__actions">
+                      {item.description && <p className="m-0 text-xs text-muted-foreground">{item.description}</p>}
+                      <div className="flex flex-wrap items-center gap-2">
                         {item.status !== 'done' && (
-                          <button
-                            type="button"
-                            className="primary"
+                          <Button
+                            size="sm"
                             disabled={busy}
                             onClick={() => void handleStartFocus(item.title, item.durationMinutes, item)}
                           >
-                            <StaticIcon name="play" size={15} />
+                            <StaticIcon name="play" size={14} />
                             <span>Bắt đầu</span>
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          type="button"
-                          className="secondary"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           disabled={busy}
                           onClick={() => void handleStatus(item, item.status === 'done' ? 'todo' : 'done')}
                         >
                           {item.status === 'done' ? 'Mở lại' : 'Đánh dấu xong'}
-                        </button>
-                        <button
-                          type="button"
-                          className="text-action"
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
                           aria-label={`Xóa ${item.title}`}
                           disabled={busy}
                           onClick={() => void handleDeleteItem(item.id)}
                         >
                           <AnimatedActionIcon name="trash2" size={16} />
-                        </button>
+                        </Button>
                       </div>
                     </li>
                   ))}
@@ -723,10 +677,11 @@ export function PlannerView({
 
       {addDialogOpen && (
         <Dialog title="Thêm khối lịch mới" onClose={() => !busy && setAddDialogOpen(false)}>
-          <form className="planner-form" onSubmit={handleCreate}>
-            <label>
-              Tên việc / Khối lịch
-              <input
+          <form className="grid gap-3.5" onSubmit={handleCreate}>
+            <div className="grid gap-1.5">
+              <Label htmlFor={titleId}>Tên việc / Khối lịch</Label>
+              <Input
+                id={titleId}
                 autoFocus
                 required
                 maxLength={160}
@@ -734,25 +689,27 @@ export function PlannerView({
                 onChange={e => setTitle(e.target.value)}
                 placeholder="Ví dụ: Hoàn thiện bản báo cáo tuần"
               />
-            </label>
-            <label>
-              Ghi chú (tùy chọn)
-              <textarea
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={descId}>Ghi chú (tùy chọn)</Label>
+              <Textarea
+                id={descId}
                 rows={2}
                 maxLength={1000}
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 placeholder="Mục tiêu cụ thể trong khoảng thời gian này..."
               />
-            </label>
-            <div className="planner-form-row">
-              <label>
-                Giờ bắt đầu
-                <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
-              </label>
-              <label>
-                Thời lượng (phút)
-                <input
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor={startId}>Giờ bắt đầu</Label>
+                <Input id={startId} type="time" value={startTime} onChange={e => setStartTime(e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor={durId}>Thời lượng (phút)</Label>
+                <Input
+                  id={durId}
                   type="number"
                   min={5}
                   max={480}
@@ -760,32 +717,38 @@ export function PlannerView({
                   value={durationMinutes}
                   onChange={e => setDurationMinutes(Number(e.target.value) || 25)}
                 />
-              </label>
+              </div>
             </div>
-            <label>
-              Mức ưu tiên
-              <select value={priority} onChange={e => setPriority(e.target.value as PlannerPriority)}>
-                <option value="low">Thấp</option>
-                <option value="medium">Vừa</option>
-                <option value="high">Ưu tiên cao</option>
-              </select>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={lockBlock}
-                onChange={e => setLockBlock(e.target.checked)}
-                style={{ width: '18px', minHeight: '18px', margin: 0 }}
+            <div className="grid gap-1.5">
+              <Label htmlFor={prioId}>Mức ưu tiên</Label>
+              <AppSelect
+                id={prioId}
+                value={priority}
+                onValueChange={val => setPriority(val as PlannerPriority)}
+                options={[
+                  { value: 'low', label: 'Thấp' },
+                  { value: 'medium', label: 'Vừa' },
+                  { value: 'high', label: 'Ưu tiên cao' },
+                ]}
               />
-              <span>Giữ cố định giờ này</span>
-            </label>
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-              <button type="button" className="secondary" disabled={busy} onClick={() => setAddDialogOpen(false)}>
+            </div>
+            <div className="flex items-center gap-2.5 pt-1">
+              <Checkbox
+                id={lockId}
+                checked={lockBlock}
+                onCheckedChange={checked => setLockBlock(checked === true)}
+              />
+              <Label htmlFor={lockId} className="cursor-pointer font-medium">
+                Giữ cố định giờ này
+              </Label>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="secondary" disabled={busy} onClick={() => setAddDialogOpen(false)}>
                 Hủy
-              </button>
-              <button type="submit" className="primary" disabled={busy || !title.trim()}>
-                {busy ? 'Đang lưu…' : 'Thêm vào lịch'}
-              </button>
+              </Button>
+              <Button type="submit" disabled={busy || !title.trim()}>
+                {busy ? 'Đang lưu…' : 'Thêm khối lịch'}
+              </Button>
             </div>
           </form>
         </Dialog>

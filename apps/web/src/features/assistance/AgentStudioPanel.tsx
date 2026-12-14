@@ -14,7 +14,8 @@ import {
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
-import { ErrorMessage } from '../../shared/components/ui';
+import { Badge, Button, Card, ErrorMessage, Textarea } from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { consumeReplanHandoff } from './replanHandoff';
 
@@ -75,12 +76,10 @@ export function AgentStudioPanel({
         if (!active) return;
         const rows = Array.isArray(res.changesets) ? res.changesets : [];
         setChangesets(rows);
-        if (rows[0]) {
-          setSelectedId(rows[0].id);
-        }
+        if (rows[0]) setSelectedId(rows[0].id);
       })
       .catch(() => {
-        // Empty initial list is non-fatal if service is warming up
+        // Empty initial list is non-fatal
       });
     return () => {
       active = false;
@@ -103,9 +102,7 @@ export function AgentStudioPanel({
 
   const traceByNode = useMemo(() => {
     const map = new Map<AgentNodeName, AgentTraceEvent>();
-    for (const ev of displayTrace) {
-      map.set(ev.node, ev);
-    }
+    for (const ev of displayTrace) map.set(ev.node, ev);
     return map;
   }, [displayTrace]);
 
@@ -129,9 +126,7 @@ export function AgentStudioPanel({
     try {
       const created = await streamFn(payload, {
         signal: controller.signal,
-        onTrace: ev => {
-          setLiveTrace(prev => [...prev, ev]);
-        },
+        onTrace: ev => setLiveTrace(prev => [...prev, ev]),
       });
       setChangesets(prev => [created, ...prev.filter(c => c.id !== created.id)]);
       setSelectedId(created.id);
@@ -200,14 +195,14 @@ export function AgentStudioPanel({
       : 'idle';
 
   return (
-    <div className="desk-spread">
-      <div className="desk-page-left">
-        <div className="assistant-chat-header">
-          <div className="assistant-chat-brand">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:gap-0">
+      <div className="grid min-w-0 gap-4 lg:pr-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <div className="flex items-center gap-3">
             <MartenMascot size="sm" pose={martenPose} />
             <div>
-              <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>Marten · Lập kế hoạch tự động</h2>
-              <div role="status" aria-atomic="true" className="field-hint" style={{ margin: 0 }}>
+              <h2 className="m-0 text-base font-bold">Marten · Lập kế hoạch tự động</h2>
+              <div role="status" aria-atomic="true" className="text-xs text-muted-foreground">
                 {streaming
                   ? `Đang xử lý: ${latestEvent ? latestEvent.summary : 'Đang phân tích công việc và khung giờ trống…'}`
                   : activeChangeSet
@@ -217,16 +212,16 @@ export function AgentStudioPanel({
             </div>
           </div>
           {onNavigate && (
-            <button type="button" className="secondary" onClick={() => onNavigate('planner')}>
+            <Button variant="secondary" size="sm" onClick={() => onNavigate('planner')}>
               Xem Lịch ngày
-            </button>
+            </Button>
           )}
         </div>
 
         <ErrorMessage message={error} />
 
-        <form onSubmit={handleRun} style={{ display: 'grid', gap: '10px' }}>
-          <textarea
+        <form onSubmit={handleRun} className="grid gap-2.5">
+          <Textarea
             aria-label="Bạn muốn Marten lập kế hoạch gì?"
             rows={3}
             maxLength={4000}
@@ -235,62 +230,57 @@ export function AgentStudioPanel({
             onChange={e => setPrompt(e.target.value)}
             placeholder="Ví dụ: Hãy đọc tài liệu dự án, chia nhỏ việc cần làm và xếp lịch giữ nguyên thói quen sáng giúp mình..."
           />
-          <div className="assistant-composer-bar">
-            <span className="field-hint">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="text-xs text-muted-foreground tabular-nums">
               Khung lịch: {horizonStart.slice(0, 10)} → {horizonEnd.slice(0, 10)}
             </span>
-            <button type="submit" className="primary" disabled={streaming || !prompt.trim()}>
-              <AnimatedActionIcon name="activity" size={18} autoplay={streaming} />
+            <Button type="submit" disabled={streaming || !prompt.trim()}>
+              <AnimatedActionIcon name="activity" size={16} autoplay={streaming} />
               <span>{streaming ? 'Đang lập kế hoạch…' : 'Tạo đề xuất lịch'}</span>
-            </button>
+            </Button>
           </div>
         </form>
 
         {activeChangeSet && (
-          <article className="changeset-card" aria-label="Đề xuất lịch mới">
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '.96rem' }}>Chi tiết đề xuất lịch</h3>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                <span className="chat-citation-pill">
-                  Trạng thái: <strong>{statusText[activeChangeSet.status]}</strong>
-                </span>
-                <span className="chat-citation-pill">
+          <article
+            aria-label="Đề xuất lịch mới"
+            className="grid gap-3 rounded-2xl border border-border border-l-3 border-l-primary bg-card p-4 shadow-xs sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="m-0 text-base font-bold">Chi tiết đề xuất lịch</h3>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={activeChangeSet.status === 'applied' ? 'success' : 'secondary'}>
+                  Trạng thái: {statusText[activeChangeSet.status]}
+                </Badge>
+                <Badge variant="outline">
                   Kiểm tra xung đột: {activeChangeSet.plan.criticPassed ? 'Không trùng thói quen' : 'Có điều chỉnh'}
-                </span>
-                <span className="chat-citation-pill">
-                  Gợi ý nhịp tập trung {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/{activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
-                </span>
+                </Badge>
+                <Badge variant="chestnut">
+                  Gợi ý nhịp tập trung {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/
+                  {activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
+                </Badge>
               </div>
             </div>
 
             <MarkdownRenderer content={activeChangeSet.plan.summaryMarkdown} />
 
-            <div className="changeset-action-bar">
-              <span className="field-hint">
-                {activeChangeSet.plan.tasksToUpsert.length} đầu việc · {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-3">
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {activeChangeSet.plan.tasksToUpsert.length} đầu việc ·{' '}
+                {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
               </span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <div className="flex flex-wrap gap-2">
                 {activeChangeSet.status === 'pending' && (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={mutating}
-                    onClick={() => void handleApprove(activeChangeSet)}
-                  >
-                    <StaticIcon name="check" size={16} />
+                  <Button disabled={mutating} onClick={() => void handleApprove(activeChangeSet)}>
+                    <StaticIcon name="check" size={15} />
                     <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
-                  </button>
+                  </Button>
                 )}
                 {activeChangeSet.status === 'applied' && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={mutating}
-                    onClick={() => void handleUndo(activeChangeSet)}
-                  >
-                    <StaticIcon name="undo" size={16} />
+                  <Button variant="secondary" disabled={mutating} onClick={() => void handleUndo(activeChangeSet)}>
+                    <StaticIcon name="undo" size={15} />
                     <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -298,42 +288,54 @@ export function AgentStudioPanel({
         )}
       </div>
 
-      <aside className="desk-page-right" aria-label="Tiến trình và lịch sử đề xuất">
+      <aside
+        className="grid min-w-0 gap-4 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
+        aria-label="Tiến trình và lịch sử đề xuất"
+      >
         <details
-          className="trace-details"
           open={streaming || traceOpen}
           onToggle={e => setTraceOpen(e.currentTarget.open)}
+          className="rounded-2xl border border-border bg-card px-4 py-3 shadow-xs"
         >
-          <summary>Chi tiết xử lý AI (6 bước · LangGraph, Empirical Bayes, OR-Tools CP-SAT)</summary>
-          <ol className="trace-stepper">
+          <summary className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground">
+            Chi tiết xử lý AI (6 bước · LangGraph, Empirical Bayes, OR-Tools CP-SAT)
+          </summary>
+          <ol className="mt-3 mb-0 grid gap-2 list-none p-0 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             {ORDERED_NODES.map(item => {
               const ev = traceByNode.get(item.node);
-              const state = ev
-                ? ev.status === 'retry'
-                  ? 'retry'
-                  : 'completed'
-                : streaming
-                  ? 'active'
-                  : 'idle';
+              const state = ev ? (ev.status === 'retry' ? 'retry' : 'completed') : streaming ? 'active' : 'idle';
               return (
-                <li key={item.node} className="trace-node-card" data-state={state}>
-                  <div className="trace-node-head">
+                <li
+                  key={item.node}
+                  data-state={state}
+                  className={cn(
+                    'grid gap-1 rounded-xl border p-3 text-xs transition-colors',
+                    state === 'completed'
+                      ? 'border-primary/45 bg-secondary'
+                      : state === 'retry'
+                        ? 'border-chestnut bg-[var(--diff-remove-bg)]'
+                        : state === 'active'
+                          ? 'border-primary ring-2 ring-primary/20 bg-background'
+                          : 'border-border bg-background',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2 font-bold">
                     <span>{item.label}</span>
                     {state === 'active' ? (
-                      <AnimatedActionIcon name="loading2" size={16} autoplay />
+                      <AnimatedActionIcon name="loading2" size={15} autoplay />
                     ) : state === 'retry' ? (
-                      <AnimatedActionIcon name="alertTriangle" size={16} active />
+                      <AnimatedActionIcon name="alertTriangle" size={15} active />
                     ) : state === 'completed' ? (
-                      <StaticIcon name="check" size={16} />
+                      <StaticIcon name="check" size={15} className="text-primary" />
                     ) : (
-                      <span className="field-hint">Chờ</span>
+                      <span className="font-normal text-muted-foreground">Chờ</span>
                     )}
                   </div>
-                  <p className="trace-node-summary">
+                  <p className="m-0 text-[11px] leading-snug text-muted-foreground">
                     {ev ? ev.summary : 'Chưa kích hoạt trong lượt này.'}
                   </p>
                   {ev && (
-                    <span className="field-hint" style={{ fontSize: '.7rem' }}>
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
                       Vòng {ev.loopIteration} · {ev.durationMs}ms
                     </span>
                   )}
@@ -343,44 +345,48 @@ export function AgentStudioPanel({
           </ol>
         </details>
 
-        <div>
-          <h2 style={{ margin: '0 0 8px', fontSize: '.94rem' }}>Đề xuất gần đây ({changesets.length})</h2>
+        <Card className="grid gap-2.5 p-4">
+          <h2 className="m-0 text-sm font-bold">Đề xuất gần đây ({changesets.length})</h2>
           {changesets.length === 0 ? (
-            <p className="field-hint" style={{ margin: 0 }}>
+            <p className="m-0 text-xs text-muted-foreground">
               Chưa có đề xuất nào. Hãy nhập mục tiêu bên trái để Marten phân tích tài liệu và sắp xếp lịch giúp bạn.
             </p>
           ) : (
-            <ul className="changeset-history-list">
+            <ul className="m-0 grid gap-2 list-none p-0">
               {changesets.slice(0, 6).map(cs => (
-                <li key={cs.id} className="changeset-history-item">
-                  <button
-                    type="button"
-                    className="text-action"
+                <li
+                  key={cs.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs"
+                >
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto min-w-0 justify-start p-0 text-left font-medium text-foreground"
                     onClick={() => {
                       setSelectedId(cs.id);
                       setLiveTrace(cs.trace);
                     }}
                   >
-                    <span>{cs.userPrompt.slice(0, 56)}</span>
-                  </button>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span className="chat-citation-pill">{statusText[cs.status]}</span>
+                    <span className="truncate">{cs.userPrompt.slice(0, 56)}</span>
+                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="outline">{statusText[cs.status]}</Badge>
                     {cs.status === 'pending' && (
-                      <button type="button" className="secondary" disabled={mutating} onClick={() => void handleApprove(cs)}>
+                      <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleApprove(cs)}>
                         Áp dụng
-                      </button>
+                      </Button>
                     )}
                     {cs.status === 'applied' && (
-                      <button type="button" className="secondary" disabled={mutating} onClick={() => void handleUndo(cs)}>
+                      <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(cs)}>
                         Hoàn tác
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </aside>
     </div>
   );

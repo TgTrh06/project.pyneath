@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { m } from 'motion/react';
 import { StaticIcon } from '../shared/components/icons/StaticIcons';
-import './power-shell.css';
+import { Button } from '../shared/components/ui';
 
 const SHORTCUT_ITEMS = [
   { keys: 'Ctrl / Cmd + K', desc: 'Mở bảng lệnh nhanh (tìm tab, bảng màu, thao tác)' },
@@ -32,7 +32,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       role="dialog"
       aria-modal="true"
       aria-label="Phím tắt bàn phím"
-      className="cmd-backdrop"
+      className="fixed inset-0 z-[95] grid place-items-start justify-items-center bg-black/55 px-4 pb-6 pt-[min(11vh,110px)] backdrop-blur-xs"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -44,26 +44,38 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       }}
     >
       <m.div
-        className="cmd-dialog cmd-dialog--shortcuts"
+        className="flex w-[min(490px,100%)] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
         initial={{ opacity: 0, y: -8, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="shortcuts-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="flex items-center justify-between border-b border-border px-4.5 py-3.5">
+          <div className="flex items-center gap-2">
             <StaticIcon name="keyboard" size={18} />
-            <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Phím tắt điều hướng</h2>
+            <h2 className="m-0 text-base font-bold">Phím tắt điều hướng</h2>
           </div>
-          <button ref={closeRef} type="button" className="cmd-close-btn" onClick={onClose} aria-label="Đóng bảng phím tắt">
-            <StaticIcon name="x" size={16} />
-          </button>
+          <Button
+            ref={closeRef}
+            variant="outline"
+            size="icon"
+            className="h-8 w-8"
+            onClick={onClose}
+            aria-label="Đóng bảng phím tắt"
+          >
+            <StaticIcon name="x" size={15} />
+          </Button>
         </div>
 
-        <ul className="shortcuts-list">
+        <ul className="m-0 grid gap-1.5 list-none px-4.5 py-3.5">
           {SHORTCUT_ITEMS.map(item => (
-            <li key={item.keys}>
-              <span>{item.desc}</span>
-              <kbd className="cmd-kbd">{item.keys}</kbd>
+            <li
+              key={item.keys}
+              className="flex items-center justify-between gap-3.5 border-b border-border py-2 text-sm last:border-b-0"
+            >
+              <span className="text-foreground">{item.desc}</span>
+              <kbd className="shrink-0 whitespace-nowrap rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                {item.keys}
+              </kbd>
             </li>
           ))}
         </ul>

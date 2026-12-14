@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { cn } from '../../lib/cn';
 import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toastStore';
-import './toast.css';
 
 function ToneIcon({ tone }: { tone: ToastTone }) {
   if (tone === 'error') {
@@ -27,6 +28,12 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
   );
 }
 
+const toneAccentVar: Record<ToastTone, string> = {
+  success: 'var(--primary)',
+  info: 'var(--chestnut)',
+  error: 'var(--destructive)',
+};
+
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
   const [paused, setPaused] = useState(false);
   const remainingRef = useRef(item.durationMs);
@@ -50,9 +57,13 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
     };
   }, [item.id, paused, onDismiss]);
 
+  const accentColor = toneAccentVar[item.tone];
+
   return (
     <div
-      className="toast-card"
+      className={cn(
+        'toast-card relative pointer-events-auto rounded-2xl bg-background px-3.5 py-3 text-foreground shadow-xl',
+      )}
       data-tone={item.tone}
       role={item.tone === 'error' ? 'alert' : 'status'}
       aria-live={item.tone === 'error' ? 'assertive' : 'polite'}
@@ -66,34 +77,49 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         }
       }}
     >
-      <svg className="toast-border-svg" aria-hidden="true">
-        <rect className="toast-border-track" x="1" y="1" rx="13" ry="13" pathLength="100" />
+      <svg className="toast-border-svg pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+        <rect
+          x="1"
+          y="1"
+          rx="15"
+          ry="15"
+          pathLength="100"
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth={2.25}
+          style={{ width: 'calc(100% - 2px)', height: 'calc(100% - 2px)' }}
+        />
         <rect
           className="toast-border-progress"
           x="1"
           y="1"
-          rx="13"
-          ry="13"
+          rx="15"
+          ry="15"
           pathLength="100"
+          fill="none"
+          stroke={accentColor}
+          strokeWidth={2.25}
           style={{
+            width: 'calc(100% - 2px)',
+            height: 'calc(100% - 2px)',
             animationDuration: `${item.durationMs}ms`,
             animationPlayState: paused ? 'paused' : 'running',
           }}
         />
       </svg>
 
-      <div className="toast-body">
-        <span className="toast-icon" aria-hidden="true">
+      <div className="relative z-10 flex items-start gap-2.5">
+        <span className="mt-0.5 inline-flex shrink-0 items-center justify-center" style={{ color: accentColor }} aria-hidden="true">
           <ToneIcon tone={item.tone} />
         </span>
-        <p className="toast-message">{item.text}</p>
+        <p className="m-0 min-w-0 flex-1 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.text}</p>
         <button
           type="button"
-          className="toast-close-btn"
+          className="-my-1 -mr-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer"
           aria-label="Đóng thông báo"
           onClick={() => onDismiss(item.id)}
         >
-          ×
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -105,7 +131,10 @@ export function ToastViewport() {
   if (items.length === 0) return null;
 
   return (
-    <section className="toast-viewport" aria-label="Thông báo hệ thống">
+    <section
+      className="toast-viewport pointer-events-none fixed right-3 top-3 left-3 z-[90] grid gap-2.5 sm:left-auto sm:right-4 sm:top-4 sm:w-[380px]"
+      aria-label="Thông báo hệ thống"
+    >
       {items.map(item => (
         <ToastCard key={item.id} item={item} onDismiss={dismissToast} />
       ))}

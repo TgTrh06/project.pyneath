@@ -58,15 +58,15 @@ export function App() {
       ) : route.view === 'dashboard' ? (
         <DashboardView onContinue={() => navigate('return')} onSession={id => navigate(`session/${id}`)} />
       ) : route.view === 'survey' ? (
-        <section className="narrow-content" aria-labelledby="survey-heading">
-          <h1 id="survey-heading" style={{ margin: '0 0 16px', fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)' }}>
+        <section className="mx-auto w-full max-w-4xl space-y-5" aria-labelledby="survey-heading">
+          <h1 id="survey-heading" className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Khảo sát trải nghiệm sử dụng
           </h1>
           <PilotEvaluationSection />
         </section>
       ) : route.view === 'workspace-init' ? (
-        <section className="narrow-content" aria-labelledby="workspace-init-heading">
-          <h1 id="workspace-init-heading" style={{ margin: '0 0 16px', fontSize: 'clamp(1.35rem, 2.2vw, 1.75rem)' }}>
+        <section className="mx-auto w-full max-w-4xl space-y-5" aria-labelledby="workspace-init-heading">
+          <h1 id="workspace-init-heading" className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Khởi tạo không gian làm việc
           </h1>
           <DemoSeedCard

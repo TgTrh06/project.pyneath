@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'motion/react';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
+import { Badge, Button, Input } from '../shared/components/ui';
 import { computeActiveRemainingSeconds, useActiveFocusSession } from '../shared/focus/activeSessionStore';
+import { cn } from '../shared/lib/cn';
 import { PALETTES, resolveTheme, setPalette, setTheme, usePalette, useTheme } from '../shared/theme/theme';
 import type { View } from '../shared/types/domain';
 import { primaryNavigationItems } from './router';
-import './power-shell.css';
 
 interface PaletteCommand {
   id: string;
@@ -236,7 +237,7 @@ export function CommandPalette({
       role="dialog"
       aria-modal="true"
       aria-label="Bảng lệnh nhanh"
-      className="cmd-backdrop"
+      className="fixed inset-0 z-[95] grid place-items-start justify-items-center bg-black/55 px-4 pb-6 pt-[min(11vh,110px)] backdrop-blur-xs"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -257,17 +258,17 @@ export function CommandPalette({
       }}
     >
       <m.div
-        className="cmd-dialog"
+        className="flex max-h-[min(74vh,560px)] w-[min(580px,100%)] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
         initial={{ opacity: 0, y: -10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="cmd-search-row">
-          <StaticIcon name="search" size={18} />
-          <input
+        <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-2.5">
+          <Input
             ref={inputRef}
             type="search"
-            className="cmd-search-input"
+            startIcon={<StaticIcon name="search" size={16} />}
+            className="border-0 bg-transparent shadow-none focus-visible:ring-0"
             placeholder="Tìm tab, thao tác nhanh, bảng màu..."
             aria-label="Tìm lệnh nhanh"
             value={query}
@@ -276,18 +277,22 @@ export function CommandPalette({
               setSelectedIndex(0);
             }}
           />
-          <button type="button" className="cmd-close-btn" onClick={onClose} aria-label="Đóng bảng lệnh">
-            <StaticIcon name="x" size={16} />
-          </button>
+          <Button variant="outline" size="icon" onClick={onClose} aria-label="Đóng bảng lệnh" className="h-8 w-8 shrink-0">
+            <StaticIcon name="x" size={15} />
+          </Button>
         </div>
 
-        <div className="cmd-results" role="listbox" aria-label="Danh sách lệnh">
+        <div className="grid gap-2.5 overflow-y-auto p-2.5" role="listbox" aria-label="Danh sách lệnh">
           {filtered.length === 0 ? (
-            <p className="cmd-empty">Không tìm thấy lệnh phù hợp với &ldquo;{query}&rdquo;.</p>
+            <p className="m-0 py-7 text-center text-sm text-muted-foreground">
+              Không tìm thấy lệnh phù hợp với &ldquo;{query}&rdquo;.
+            </p>
           ) : (
             grouped.map(([group, entries]) => (
-              <div key={group} className="cmd-group">
-                <p className="cmd-group-label">{group}</p>
+              <div key={group} className="grid gap-0.5">
+                <p className="mx-2.5 my-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {group}
+                </p>
                 {entries.map(({ cmd, index }) => {
                   const selected = index === selectedIndex;
                   return (
@@ -296,24 +301,33 @@ export function CommandPalette({
                       type="button"
                       role="option"
                       aria-selected={selected}
-                      className={selected ? 'cmd-item is-selected' : 'cmd-item'}
+                      className={cn(
+                        'flex min-h-10 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer',
+                        selected
+                          ? 'border-border bg-secondary text-foreground'
+                          : 'border-transparent bg-transparent text-foreground hover:bg-secondary/60',
+                      )}
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => cmd.run()}
                     >
-                      <span className="cmd-item-left">
+                      <span className="inline-flex min-w-0 items-center gap-2.5">
                         {cmd.swatch ? (
                           <span
-                            className="cmd-swatch"
+                            className="h-4 w-4 shrink-0 rounded-full border-2 border-background ring-1 ring-input"
                             style={{ backgroundColor: cmd.swatch }}
                             aria-hidden="true"
                           />
                         ) : (
                           <StaticIcon name={cmd.icon} size={17} />
                         )}
-                        <span className="cmd-item-label">{cmd.label}</span>
-                        {cmd.active && <span className="cmd-active-badge">Đang dùng</span>}
+                        <span className="truncate">{cmd.label}</span>
+                        {cmd.active && <Badge variant="default">Đang dùng</Badge>}
                       </span>
-                      {cmd.shortcut && <kbd className="cmd-kbd">{cmd.shortcut}</kbd>}
+                      {cmd.shortcut && (
+                        <kbd className="shrink-0 whitespace-nowrap rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                          {cmd.shortcut}
+                        </kbd>
+                      )}
                     </button>
                   );
                 })}
@@ -322,15 +336,16 @@ export function CommandPalette({
           )}
         </div>
 
-        <footer className="cmd-footer">
+        <footer className="flex flex-wrap gap-3.5 border-t border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> Di chuyển
+            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↑</kbd>{' '}
+            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↓</kbd> Di chuyển
           </span>
           <span>
-            <kbd>Enter</kbd> Chọn
+            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Enter</kbd> Chọn
           </span>
           <span>
-            <kbd>Esc</kbd> Đóng
+            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Esc</kbd> Đóng
           </span>
         </footer>
       </m.div>

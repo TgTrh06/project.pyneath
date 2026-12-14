@@ -6,7 +6,6 @@ import {
   computeActiveRemainingSeconds,
   useActiveFocusSession,
 } from '../shared/focus/activeSessionStore';
-import './power-shell.css';
 
 export function ActiveFocusPill({ onOpenSession }: { onOpenSession: (id: string) => void }) {
   const snapshot = useActiveFocusSession();
@@ -39,10 +38,13 @@ export function ActiveFocusPill({ onOpenSession }: { onOpenSession: (id: string)
   const dashOffset = circumference * (1 - progress);
 
   return (
-    <aside className="active-focus-pill-landmark" aria-label="Phiên tập trung đang chạy">
+    <aside
+      className="fixed right-4 bottom-20 z-40 md:bottom-5 md:right-5"
+      aria-label="Phiên tập trung đang chạy"
+    >
       <m.button
         type="button"
-        className="active-focus-pill"
+        className="flex max-w-[min(320px,calc(100vw-32px))] items-center gap-2.5 rounded-full border border-primary bg-background py-2 pl-2.5 pr-3 text-left text-foreground shadow-xl transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
         initial={{ opacity: 0, y: 12, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 8, scale: 0.96 }}
@@ -50,29 +52,33 @@ export function ActiveFocusPill({ onOpenSession }: { onOpenSession: (id: string)
         onClick={() => onOpenSession(snapshot.id)}
       >
         <span className="sr-only">Quay lại phiên tập trung đang chạy: </span>
-        <span className="active-focus-pill__ring" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 28 28">
-            <circle cx="14" cy="14" r={radius} className="active-focus-pill__track" />
+        <span className="relative grid h-7 w-7 shrink-0 place-items-center" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" className="-rotate-90">
+            <circle cx="14" cy="14" r={radius} fill="none" stroke="var(--secondary)" strokeWidth={2.5} />
             <circle
               cx="14"
               cy="14"
               r={radius}
-              className="active-focus-pill__arc"
+              fill="none"
+              stroke="var(--primary)"
+              strokeWidth={2.5}
+              strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
+              style={{ transition: 'stroke-dashoffset 400ms linear' }}
             />
           </svg>
-          <span className="active-focus-pill__dot" />
+          <span className="active-focus-pill__dot absolute h-1.5 w-1.5 rounded-full bg-primary" />
         </span>
 
-        <span className="active-focus-pill__copy">
-          <strong className="active-focus-pill__time tabular-nums">
+        <span className="grid min-w-0 leading-tight">
+          <strong className="text-sm font-bold text-primary tabular-nums">
             {mins}:{secs}
           </strong>
-          <span className="active-focus-pill__title">{snapshot.intention}</span>
+          <span className="truncate text-xs text-muted-foreground">{snapshot.intention}</span>
         </span>
 
-        <span className="active-focus-pill__action" aria-hidden="true">
+        <span className="inline-flex shrink-0 items-center text-muted-foreground" aria-hidden="true">
           <StaticIcon name="chevronRight" size={16} />
         </span>
       </m.button>

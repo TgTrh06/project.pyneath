@@ -2,6 +2,8 @@ import { useId } from 'react';
 import type { TaskNode } from '@pyneath/contracts';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
+import { Badge } from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 
 const NODE_W = 224;
 const NODE_H = 104;
@@ -103,11 +105,11 @@ export function TaskDagCanvas({
 
   if (tasks.length === 0) {
     return (
-      <div className="planner-empty">
+      <div className="flex items-center gap-3.5 rounded-2xl border border-dashed border-border bg-card p-5">
         <MartenMascot size="sm" pose="idle" />
         <div>
-          <strong>Chưa có công việc nào trong đồ thị DAG của dự án này.</strong>
-          <p className="field-hint" style={{ margin: '4px 0 0' }}>
+          <strong className="text-sm font-semibold">Chưa có công việc nào trong đồ thị DAG của dự án này.</strong>
+          <p className="mt-1 mb-0 text-xs text-muted-foreground">
             Tạo đầu việc bên dưới hoặc tải tài liệu lên kho RAG rồi sang Multi-Agent Studio để tự động phân rã.
           </p>
         </div>
@@ -129,12 +131,22 @@ export function TaskDagCanvas({
   }
 
   return (
-    <div className="dag-canvas-scroll" role="region" aria-label="Sơ đồ phụ thuộc công việc Task DAG">
-      <div className="dag-canvas-stage" style={{ width: `${width}px`, height: `${height}px` }}>
-        <svg className="dag-edges-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <div
+      className="w-full overflow-x-auto rounded-2xl border border-border bg-card/75 p-2"
+      role="region"
+      aria-label="Sơ đồ phụ thuộc công việc Task DAG"
+    >
+      <div className="relative" style={{ width: `${width}px`, height: `${height}px` }}>
+        <svg
+          className="pointer-events-none absolute inset-0"
+          width={width}
+          height={height}
+          viewBox={`0 0 ${width} ${height}`}
+          aria-hidden="true"
+        >
           <defs>
             <marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
             </marker>
           </defs>
           {edges.map(edge => {
@@ -149,7 +161,7 @@ export function TaskDagCanvas({
                 key={edge.key}
                 d={d}
                 fill="none"
-                stroke="var(--accent)"
+                stroke="var(--primary)"
                 strokeWidth="2"
                 strokeOpacity="0.68"
                 markerEnd={`url(#${arrowId})`}
@@ -163,35 +175,43 @@ export function TaskDagCanvas({
           return (
             <article
               key={task.id}
-              className="dag-node-card"
               data-status={task.status}
               style={{ left: `${x}px`, top: `${y}px`, width: `${NODE_W}px`, height: `${NODE_H}px` }}
+              className={cn(
+                'absolute flex flex-col justify-between rounded-xl border bg-background p-3 shadow-xs transition-colors',
+                isDone
+                  ? 'border-primary/40 bg-secondary/75 opacity-80'
+                  : task.status === 'blocked'
+                    ? 'border-destructive/50'
+                    : 'border-border hover:border-input',
+              )}
             >
-              <div className="dag-node-card-head">
-                <span className="dag-node-title" title={task.title}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="line-clamp-2 text-xs font-semibold leading-snug text-foreground" title={task.title}>
                   {task.title}
                 </span>
                 {onToggleDone && (
                   <button
                     type="button"
-                    className="task-toggle-btn"
-                    style={{ width: '30px', height: '30px' }}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-secondary cursor-pointer"
                     aria-label={isDone ? `Mở lại ${task.title}` : `Đánh dấu xong ${task.title}`}
                     aria-pressed={isDone}
                     onClick={() => onToggleDone(task)}
                   >
-                    <AnimatedActionIcon name="checkBox" size={18} active={isDone} />
+                    <AnimatedActionIcon name="checkBox" size={16} active={isDone} />
                   </button>
                 )}
               </div>
-              <div className="dag-node-meta">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
                 <span>
                   {task.estimatedMinutes}p
                   {task.calibratedMinutes !== null && task.calibratedMinutes !== task.estimatedMinutes
                     ? ` → ${task.calibratedMinutes}p`
                     : ''}
                 </span>
-                <span>Cog {task.cognitiveLoad} · {statusLabel[task.status]}</span>
+                <Badge variant={isDone ? 'success' : 'secondary'} className="px-1.5 py-0 text-[10px]">
+                  Cog {task.cognitiveLoad} · {statusLabel[task.status]}
+                </Badge>
               </div>
             </article>
           );

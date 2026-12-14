@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { putSeed } from '../../shared/api/clients/seed';
-import { ErrorMessage } from '../../shared/components/ui';
+import { Badge, Button, ErrorMessage, Label, Textarea } from '../../shared/components/ui';
 import { AssistanceCoach } from '../assistance/public-api';
 
 type Props = {
@@ -30,6 +30,8 @@ export function StuckRecovery({
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(Date.now);
   const panelId = useId();
+  const microstepFieldId = useId();
+  const seedFieldId = useId();
   const microstepInput = useRef<HTMLTextAreaElement>(null);
   const returnFromBreak = useRef<HTMLButtonElement>(null);
 
@@ -71,15 +73,26 @@ export function StuckRecovery({
   };
 
   return (
-    <div className="stuck-recovery">
+    <div className="stuck-recovery grid gap-3">
       {!embedded && (
-        <button type="button" className="text-action" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(value => !value)}
+        >
           Mình đang bị kẹt
-        </button>
+        </Button>
       )}
       {(open || embedded) && (
-        <section id={panelId} aria-label="Chọn bước tiếp theo khi bị kẹt">
-          <h2>Một bước tiếp theo là đủ.</h2>
+        <section id={panelId} aria-label="Chọn bước tiếp theo khi bị kẹt" className="grid gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-semibold tracking-tight text-foreground">Một bước tiếp theo là đủ.</h3>
+            <Badge variant="outline">Gỡ kẹt</Badge>
+          </div>
           <AssistanceRecovery
             onChoose={value => {
               setMicrostep(value);
@@ -88,47 +101,76 @@ export function StuckRecovery({
             onTakeBreak={startBreak}
             breakDisabled={breakUntil !== null}
           />
-          <label>
-            Thu nhỏ việc trước mắt thành một hành động
-            <textarea
+          <div className="grid gap-1.5">
+            <Label htmlFor={microstepFieldId}>Thu nhỏ việc trước mắt thành một hành động</Label>
+            <Textarea
+              id={microstepFieldId}
               ref={microstepInput}
+              rows={2}
               value={microstep}
               maxLength={280}
               onChange={event => setMicrostep(event.target.value)}
               placeholder="Ví dụ: mở tài liệu và đọc đoạn đầu"
             />
-          </label>
-          <p className="field-hint">Bản nháp này chỉ nằm trong phiên làm việc cá nhân của bạn.</p>
-          <div className="button-row">
-            <button type="button" className="secondary" onClick={startBreak} disabled={breakUntil !== null}>
-              Nghỉ ngắn 2 phút
-            </button>
-            <button type="button" className="secondary" onClick={onFinish}>
-              Kết thúc và checkout
-            </button>
+            <p className="text-xs text-muted-foreground">Bản nháp này chỉ nằm trong phiên làm việc cá nhân của bạn.</p>
           </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={startBreak} disabled={breakUntil !== null}>
+              Nghỉ ngắn 2 phút
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={onFinish}>
+              Kết thúc và checkout
+            </Button>
+          </div>
+
           {breakUntil !== null && (
-            <div role="status">
-              <p>
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground"
+            >
+              <p className="tabular-nums">
                 {now < breakUntil
                   ? `Còn ${Math.ceil((breakUntil - now) / 1000)} giây nghỉ. Đồng hồ Focus vẫn chạy.`
                   : 'Khoảng nghỉ đã hết. Bạn có thể trở lại khi sẵn sàng.'}
               </p>
-              <button ref={returnFromBreak} type="button" className="text-action" onClick={endBreak}>
+              <Button ref={returnFromBreak} type="button" variant="ghost" size="sm" onClick={endBreak}>
                 Trở lại tập trung
-              </button>
+              </Button>
             </div>
           )}
-          <label>
-            Lưu ghi chú bàn giao ngữ cảnh cho lần sau
-            <textarea value={seedDraft} maxLength={500} onChange={event => setSeedDraft(event.target.value)} />
-          </label>
-          <p className="field-hint">{seedDraft.length}/500 ký tự · Lưu ghi chú không khép phiên.</p>
-          <button type="button" className="secondary" disabled={busy || !seedDraft.trim()} onClick={() => void saveSeed()}>
-            {busy ? 'Đang lưu…' : 'Lưu ghi chú bàn giao'}
-          </button>
+
+          <div className="grid gap-1.5 border-t border-border pt-3">
+            <Label htmlFor={seedFieldId}>Lưu ghi chú bàn giao ngữ cảnh cho lần sau</Label>
+            <Textarea
+              id={seedFieldId}
+              rows={3}
+              value={seedDraft}
+              maxLength={500}
+              onChange={event => setSeedDraft(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {seedDraft.length}/500 ký tự · Lưu ghi chú không khép phiên.
+            </p>
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || !seedDraft.trim()}
+                onClick={() => void saveSeed()}
+              >
+                {busy ? 'Đang lưu…' : 'Lưu ghi chú bàn giao'}
+              </Button>
+            </div>
+          </div>
+
           <ErrorMessage message={error} />
-          {message && <p role="status">{message}</p>}
+          {message && (
+            <p role="status" className="text-xs font-medium text-primary">
+              {message}
+            </p>
+          )}
         </section>
       )}
     </div>

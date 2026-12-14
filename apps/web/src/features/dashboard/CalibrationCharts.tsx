@@ -1,6 +1,16 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { PomodoroTelemetry, TaskCategory } from '@pyneath/contracts';
 import { CalendarHeatmap, type HeatmapDatum, type HeatmapLevel } from '../../shared/components/heatmap/CalendarHeatmap';
+import {
+  Card,
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+  type SortDirection,
+} from '../../shared/components/ui';
 
 const PRIOR_MU_0 = 1.15;
 const PRIOR_TAU_0 = 3.0;
@@ -66,34 +76,10 @@ export interface CalibrationAnalyticsSummary {
 }
 
 export function computeCalibrationSummary(telemetry: PomodoroTelemetry[]): CalibrationAnalyticsSummary {
-  const ratios: Record<TaskCategory, number[]> = {
-    coding: [],
-    reading: [],
-    writing: [],
-    deep_work: [],
-    admin: [],
-  };
-  const plannedMins: Record<TaskCategory, number[]> = {
-    coding: [],
-    reading: [],
-    writing: [],
-    deep_work: [],
-    admin: [],
-  };
-  const actualMins: Record<TaskCategory, number[]> = {
-    coding: [],
-    reading: [],
-    writing: [],
-    deep_work: [],
-    admin: [],
-  };
-  const interruptions: Record<TaskCategory, number[]> = {
-    coding: [],
-    reading: [],
-    writing: [],
-    deep_work: [],
-    admin: [],
-  };
+  const ratios: Record<TaskCategory, number[]> = { coding: [], reading: [], writing: [], deep_work: [], admin: [] };
+  const plannedMins: Record<TaskCategory, number[]> = { coding: [], reading: [], writing: [], deep_work: [], admin: [] };
+  const actualMins: Record<TaskCategory, number[]> = { coding: [], reading: [], writing: [], deep_work: [], admin: [] };
+  const interruptions: Record<TaskCategory, number[]> = { coding: [], reading: [], writing: [], deep_work: [], admin: [] };
 
   const hourlyScores: Record<number, number[]> = {};
   for (let h = 6; h <= 23; h++) hourlyScores[h] = [];
@@ -159,7 +145,6 @@ export function computeCalibrationSummary(telemetry: PomodoroTelemetry[]): Calib
     };
   });
 
-  // Compute raw vs calibrated MAPE across uncensored rows
   const rawErrors: number[] = [];
   const bayesErrors: number[] = [];
   for (const row of telemetry) {
@@ -215,10 +200,20 @@ export function computeCalibrationSummary(telemetry: PomodoroTelemetry[]): Calib
   };
 }
 
+type CatSortKey = 'label' | 'samples' | 'multiplier' | 'estimatedAvg' | 'calibratedAvg' | 'actualAvg';
+type EnergySortKey = 'hour' | 'energy' | 'samples';
+
 export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[] }) {
   const hatchId = useId();
   const [hoveredEnergy, setHoveredEnergy] = useState<EnergyPoint | null>(null);
   const [hoveredCategory, setHoveredCategory] = useState<CategoryAnalyticsRow | null>(null);
+
+  const [catSortKey, setCatSortKey] = useState<CatSortKey>('samples');
+  const [catSortDir, setCatSortDir] = useState<SortDirection>('desc');
+
+  const [energySortKey, setEnergySortKey] = useState<EnergySortKey>('hour');
+  const [energySortDir, setEnergySortDir] = useState<SortDirection>('asc');
+
   const summary = useMemo(() => computeCalibrationSummary(telemetry), [telemetry]);
   const todayKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -248,12 +243,43 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
 
   const emptyFocusDetail = useCallback(() => 'Chưa có phiên tập trung', []);
 
+  const toggleCatSort = (key: CatSortKey) => {
+    if (catSortKey === key) setCatSortDir(d => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setCatSortKey(key);
+      setCatSortDir(key === 'label' ? 'asc' : 'desc');
+    }
+  };
+
+  const toggleEnergySort = (key: EnergySortKey) => {
+    if (energySortKey === key) setEnergySortDir(d => (d === 'asc' ? 'desc' : 'asc'));
+    else {
+      setEnergySortKey(key);
+      setEnergySortDir(key === 'hour' ? 'asc' : 'desc');
+    }
+  };
+
+  const sortedCategories = useMemo(() => {
+    const copy = [...summary.categories];
+    copy.sort((a, b) => {
+      const mul = catSortDir === 'asc' ? 1 : -1;
+      if (catSortKey === 'label') return a.label.localeCompare(b.label) * mul;
+      return (a[catSortKey] - b[catSortKey]) * mul;
+    });
+    return copy;
+  }, [summary.categories, catSortDir, catSortKey]);
+
+  const sortedEnergyCurve = useMemo(() => {
+    const copy = [...summary.energyCurve];
+    copy.sort((a, b) => (a[energySortKey] - b[energySortKey]) * (energySortDir === 'asc' ? 1 : -1));
+    return copy;
+  }, [summary.energyCurve, energySortDir, energySortKey]);
+
   const maxBarMinutes = Math.max(
     60,
     ...summary.categories.flatMap(c => [c.estimatedAvg, c.calibratedAvg, c.actualAvg]),
   );
 
-  // Energy chart SVG geometry
   const ew = 460;
   const eh = 180;
   const epadL = 34;
@@ -269,9 +295,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
     return { ...pt, x, y };
   });
 
-  const linePath = energyCoords
-    .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ');
+  const linePath = energyCoords.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   const areaPath =
     energyCoords.length > 0
       ? `${linePath} L ${energyCoords[energyCoords.length - 1].x.toFixed(1)} ${(epadT + plotH).toFixed(1)} L ${energyCoords[0].x.toFixed(1)} ${(epadT + plotH).toFixed(1)} Z`
@@ -279,37 +303,50 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
   const thresholdY = epadT + (1 - 0.75) * plotH;
 
   return (
-    <section className="calibration-panel" aria-labelledby="calibration-heading">
-      <div className="dashboard-panel-heading">
-        <div>
-          <h2 id="calibration-heading">Ước lượng thực tế &amp; Nhịp tập trung theo giờ</h2>
-          <p className="field-hint" title="Hiệu chỉnh tự động bằng mô hình co rút Empirical Bayes & đường cong năng lượng sinh học E(h)">
-            Tổng hợp từ {telemetry.length} phiên tập trung (hiệu chỉnh Empirical Bayes &amp; chỉ số năng lượng E(h)).
-          </p>
-        </div>
+    <section className="grid gap-5" aria-labelledby="calibration-heading">
+      <div>
+        <h2 id="calibration-heading" className="m-0 text-xl font-bold tracking-tight">
+          Ước lượng thực tế &amp; Nhịp tập trung theo giờ
+        </h2>
+        <p
+          className="mt-1 mb-0 text-sm text-muted-foreground"
+          title="Hiệu chỉnh tự động bằng mô hình co rút Empirical Bayes & đường cong năng lượng sinh học E(h)"
+        >
+          Tổng hợp từ {telemetry.length} phiên tập trung (hiệu chỉnh Empirical Bayes &amp; chỉ số năng lượng E(h)).
+        </p>
       </div>
 
-      <div className="kpi-grid">
-        <article className="kpi-card">
-          <span>Độ lệch ước lượng ban đầu</span>
-          <strong>{summary.rawMape !== null ? `${summary.rawMape}%` : 'Chưa đủ mẫu'}</strong>
-          <small>So với thời gian bạn tự dự kiến</small>
-        </article>
-        <article className="kpi-card">
-          <span>Độ lệch sau hiệu chỉnh</span>
-          <strong>{summary.bayesMape !== null ? `${summary.bayesMape}%` : `Mức nền ${PRIOR_MU_0}×`}</strong>
-          <small title="Hệ số co rút Empirical Bayes trung bình">Hệ số điều chỉnh: {summary.avgMultiplier}×</small>
-        </article>
-        <article className="kpi-card">
-          <span>Tỉ lệ hoàn thành phiên</span>
-          <strong>{summary.completionRate !== null ? `${summary.completionRate}%` : '—'}</strong>
-          <small>{telemetry.length} phiên đã ghi nhận</small>
-        </article>
-        <article className="kpi-card">
-          <span>Khung giờ tập trung cao nhất</span>
-          <strong>{String(summary.peakHour).padStart(2, '0')}:00</strong>
-          <small title="Chỉ số năng lượng E(h)">Chỉ số E(h) = {summary.peakEnergy.toFixed(2)}</small>
-        </article>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="grid gap-1.5 p-4 transition-colors hover:border-input">
+          <span className="text-xs font-semibold text-muted-foreground">Độ lệch ước lượng ban đầu</span>
+          <strong className="text-2xl font-bold tabular-nums">
+            {summary.rawMape !== null ? `${summary.rawMape}%` : 'Chưa đủ mẫu'}
+          </strong>
+          <small className="text-xs text-muted-foreground">So với thời gian bạn tự dự kiến</small>
+        </Card>
+        <Card className="grid gap-1.5 p-4 transition-colors hover:border-input">
+          <span className="text-xs font-semibold text-muted-foreground">Độ lệch sau hiệu chỉnh</span>
+          <strong className="text-2xl font-bold tabular-nums">
+            {summary.bayesMape !== null ? `${summary.bayesMape}%` : `Mức nền ${PRIOR_MU_0}×`}
+          </strong>
+          <small className="text-xs text-muted-foreground" title="Hệ số co rút Empirical Bayes trung bình">
+            Hệ số điều chỉnh: {summary.avgMultiplier}×
+          </small>
+        </Card>
+        <Card className="grid gap-1.5 p-4 transition-colors hover:border-input">
+          <span className="text-xs font-semibold text-muted-foreground">Tỉ lệ hoàn thành phiên</span>
+          <strong className="text-2xl font-bold tabular-nums">
+            {summary.completionRate !== null ? `${summary.completionRate}%` : '—'}
+          </strong>
+          <small className="text-xs text-muted-foreground tabular-nums">{telemetry.length} phiên đã ghi nhận</small>
+        </Card>
+        <Card className="grid gap-1.5 p-4 transition-colors hover:border-input">
+          <span className="text-xs font-semibold text-muted-foreground">Khung giờ tập trung cao nhất</span>
+          <strong className="text-2xl font-bold tabular-nums">{String(summary.peakHour).padStart(2, '0')}:00</strong>
+          <small className="text-xs text-muted-foreground tabular-nums" title="Chỉ số năng lượng E(h)">
+            Chỉ số E(h) = {summary.peakEnergy.toFixed(2)}
+          </small>
+        </Card>
       </div>
 
       <CalendarHeatmap
@@ -322,26 +359,25 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
         emptyDetailForDate={emptyFocusDetail}
       />
 
-      <div className="calibration-charts-grid">
-        {/* Chart 1: Grouped Bar Chart */}
-        <article className="chart-card">
-          <h3>Ước lượng thực tế theo nhóm việc (phút)</h3>
-          <div className="chart-legend" aria-label="Chú giải biểu đồ cột">
-            <span className="chart-legend-item">
-              <i className="chart-swatch" style={{ background: 'var(--chart-3)' }} />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card className="grid min-w-0 gap-3 bg-background p-5">
+          <h3 className="m-0 text-base font-bold">Ước lượng thực tế theo nhóm việc (phút)</h3>
+          <div className="flex flex-wrap gap-3 text-xs text-foreground" aria-label="Chú giải biểu đồ cột">
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-3 w-3 rounded-xs border border-input" style={{ background: 'var(--chart-3)' }} />
               <span>Tự ước lượng</span>
             </span>
-            <span className="chart-legend-item" title="Mức gợi ý sau hiệu chỉnh Empirical Bayes">
-              <i className="chart-swatch" style={{ background: 'var(--chart-1)' }} />
+            <span className="inline-flex items-center gap-1.5" title="Mức gợi ý sau hiệu chỉnh Empirical Bayes">
+              <i className="h-3 w-3 rounded-xs border border-input" style={{ background: 'var(--chart-1)' }} />
               <span>Gợi ý thực tế (sọc chéo)</span>
             </span>
-            <span className="chart-legend-item">
-              <i className="chart-swatch" style={{ background: 'var(--chart-2)' }} />
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-3 w-3 rounded-xs border border-input" style={{ background: 'var(--chart-2)' }} />
               <span>Thời gian thực tế</span>
             </span>
           </div>
 
-          <div className="chart-svg-wrap">
+          <div className="w-full overflow-x-auto">
             <svg
               width="100%"
               viewBox="0 0 460 210"
@@ -352,10 +388,10 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
               <defs>
                 <pattern id={hatchId} width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
                   <rect width="6" height="6" fill="var(--chart-1)" />
-                  <line x1="0" y1="0" x2="0" y2="6" stroke="var(--on-accent)" strokeOpacity="0.32" strokeWidth="2" />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke="var(--primary-foreground)" strokeOpacity="0.32" strokeWidth="2" />
                 </pattern>
               </defs>
-              <line x1="28" y1="175" x2="446" y2="175" stroke="var(--line)" strokeWidth="1" />
+              <line x1="28" y1="175" x2="446" y2="175" stroke="var(--border)" strokeWidth="1" />
               {summary.categories.map((cat, idx) => {
                 const groupX = 40 + idx * 82;
                 const barW = 18;
@@ -373,28 +409,28 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                         width={72}
                         height={180}
                         rx="8"
-                        fill="var(--wash)"
+                        fill="var(--secondary)"
                         fillOpacity="0.7"
-                        stroke="var(--control-line)"
+                        stroke="var(--input)"
                         strokeWidth="1"
                       />
                     )}
                     <rect x={groupX} y={175 - h1} width={barW} height={h1} rx="3" fill="var(--chart-3)" />
-                    <text x={groupX + barW / 2} y={170 - h1} textAnchor="middle" fontSize="9" fill="var(--muted)">
+                    <text x={groupX + barW / 2} y={170 - h1} textAnchor="middle" fontSize="9" fill="var(--muted-foreground)">
                       {cat.estimatedAvg}
                     </text>
 
                     <rect x={groupX + 21} y={175 - h2} width={barW} height={h2} rx="3" fill={`url(#${hatchId})`} stroke="var(--chart-1)" strokeWidth="1" />
-                    <text x={groupX + 21 + barW / 2} y={170 - h2} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--ink)">
+                    <text x={groupX + 21 + barW / 2} y={170 - h2} textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--foreground)">
                       {cat.calibratedAvg}
                     </text>
 
                     <rect x={groupX + 42} y={175 - h3} width={barW} height={h3} rx="3" fill="var(--chart-2)" />
-                    <text x={groupX + 42 + barW / 2} y={170 - h3} textAnchor="middle" fontSize="9" fill="var(--ink)">
+                    <text x={groupX + 42 + barW / 2} y={170 - h3} textAnchor="middle" fontSize="9" fill="var(--foreground)">
                       {cat.actualAvg}
                     </text>
 
-                    <text x={groupX + 30} y="194" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
+                    <text x={groupX + 30} y="194" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--foreground)">
                       {cat.label}
                     </text>
 
@@ -418,64 +454,67 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
             </svg>
           </div>
 
-          <div className="chart-tooltip-bar" role="status" aria-live="polite">
+          <div
+            className="flex min-h-8 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground tabular-nums"
+            role="status"
+            aria-live="polite"
+          >
             {hoveredCategory
               ? `${hoveredCategory.label}: Tự ước lượng ${hoveredCategory.estimatedAvg}p · Bayes ${hoveredCategory.calibratedAvg}p (${hoveredCategory.multiplier}×) · Thực tế ${hoveredCategory.actualAvg}p`
               : 'Di chuột hoặc dùng phím Tab vào từng nhóm cột để so sánh chi tiết.'}
           </div>
 
-          <details className="progress-data">
-            <summary>Xem bảng số liệu theo nhóm việc</summary>
-            <div className="progress-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Nhóm việc</th>
-                    <th>Số mẫu</th>
-                    <th>Hệ số Bayes</th>
-                    <th>Ước lượng</th>
-                    <th>Hiệu chỉnh</th>
-                    <th>Thực tế</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.categories.map(cat => (
-                    <tr key={cat.category}>
-                      <td>{cat.label}</td>
-                      <td>{cat.samples}</td>
-                      <td>{cat.multiplier}×</td>
-                      <td>{cat.estimatedAvg}p</td>
-                      <td>{cat.calibratedAvg}p</td>
-                      <td>{cat.actualAvg}p</td>
-                    </tr>
+          <details className="rounded-xl border border-border bg-card p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-foreground">Xem bảng số liệu theo nhóm việc</summary>
+            <div className="mt-3">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableTableHead label="Nhóm việc" active={catSortKey === 'label'} direction={catSortDir} onSort={() => toggleCatSort('label')} />
+                    <SortableTableHead label="Số mẫu" active={catSortKey === 'samples'} direction={catSortDir} onSort={() => toggleCatSort('samples')} align="right" />
+                    <SortableTableHead label="Hệ số Bayes" active={catSortKey === 'multiplier'} direction={catSortDir} onSort={() => toggleCatSort('multiplier')} align="right" />
+                    <SortableTableHead label="Ước lượng" active={catSortKey === 'estimatedAvg'} direction={catSortDir} onSort={() => toggleCatSort('estimatedAvg')} align="right" />
+                    <SortableTableHead label="Hiệu chỉnh" active={catSortKey === 'calibratedAvg'} direction={catSortDir} onSort={() => toggleCatSort('calibratedAvg')} align="right" />
+                    <SortableTableHead label="Thực tế" active={catSortKey === 'actualAvg'} direction={catSortDir} onSort={() => toggleCatSort('actualAvg')} align="right" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedCategories.map(cat => (
+                    <TableRow key={cat.category}>
+                      <TableCell className="font-semibold">{cat.label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{cat.samples}</TableCell>
+                      <TableCell className="text-right tabular-nums">{cat.multiplier}×</TableCell>
+                      <TableCell className="text-right tabular-nums">{cat.estimatedAvg}p</TableCell>
+                      <TableCell className="text-right font-semibold text-primary tabular-nums">{cat.calibratedAvg}p</TableCell>
+                      <TableCell className="text-right tabular-nums">{cat.actualAvg}p</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </details>
-        </article>
+        </Card>
 
-        {/* Chart 2: Circadian Energy Line + Area Chart */}
-        <article className="chart-card">
-          <h3>Nhịp tập trung theo giờ (06:00–23:00)</h3>
-          <div className="chart-legend" aria-label="Chú giải đường nhịp tập trung">
-            <span className="chart-legend-item" title="Đường cong năng lượng E(h)">
-              <i className="chart-swatch" style={{ background: 'var(--chart-energy)' }} />
+        <Card className="grid min-w-0 gap-3 bg-background p-5">
+          <h3 className="m-0 text-base font-bold">Nhịp tập trung theo giờ (06:00–23:00)</h3>
+          <div className="flex flex-wrap gap-3 text-xs text-foreground" aria-label="Chú giải đường nhịp tập trung">
+            <span className="inline-flex items-center gap-1.5" title="Đường cong năng lượng E(h)">
+              <i className="h-3 w-3 rounded-xs border border-input" style={{ background: 'var(--chart-energy)' }} />
               <span>Mức độ tập trung (E(h))</span>
             </span>
-            <span className="chart-legend-item">
-              <i className="chart-swatch" style={{ background: 'transparent', borderStyle: 'dashed' }} />
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-3 w-3 rounded-xs border border-dashed border-chestnut" />
               <span>Khung giờ vàng (&ge; 0.75)</span>
             </span>
           </div>
 
-          <div className="chart-svg-wrap">
+          <div className="w-full overflow-x-auto">
             <svg width="100%" viewBox={`0 0 ${ew} ${eh}`} role="group" aria-label="Biểu đồ đường năng lượng sinh học E(h) từ 6h đến 23h">
               <line x1={epadL} y1={thresholdY} x2={ew - epadR} y2={thresholdY} stroke="var(--chestnut)" strokeDasharray="4 4" strokeWidth="1.2" />
-              <line x1={epadL} y1={epadT + plotH} x2={ew - epadR} y2={epadT + plotH} stroke="var(--line)" strokeWidth="1" />
+              <line x1={epadL} y1={epadT + plotH} x2={ew - epadR} y2={epadT + plotH} stroke="var(--border)" strokeWidth="1" />
               <text x="4" y={thresholdY + 3} fontSize="9" fill="var(--chestnut)">0.75</text>
-              <text x="4" y={epadT + 8} fontSize="9" fill="var(--muted)">1.00</text>
-              <text x="4" y={epadT + plotH} fontSize="9" fill="var(--muted)">0.00</text>
+              <text x="4" y={epadT + 8} fontSize="9" fill="var(--muted-foreground)">1.00</text>
+              <text x="4" y={epadT + plotH} fontSize="9" fill="var(--muted-foreground)">0.00</text>
 
               {areaPath && <path d={areaPath} fill="var(--chart-energy)" fillOpacity="0.16" />}
               {linePath && <path d={linePath} fill="none" stroke="var(--chart-energy)" strokeWidth="2.4" strokeLinecap="round" />}
@@ -483,7 +522,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
               {energyCoords.map(pt => (
                 <g key={pt.hour}>
                   {pt.hour % 3 === 0 && (
-                    <text x={pt.x} y={eh - 8} textAnchor="middle" fontSize="10" fill="var(--muted)">
+                    <text x={pt.x} y={eh - 8} textAnchor="middle" fontSize="10" fill="var(--muted-foreground)">
                       {String(pt.hour).padStart(2, '0')}h
                     </text>
                   )}
@@ -491,7 +530,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                     cx={pt.x}
                     cy={pt.y}
                     r={hoveredEnergy?.hour === pt.hour ? 6 : 4}
-                    fill="var(--surface)"
+                    fill="var(--background)"
                     stroke="var(--chart-energy)"
                     strokeWidth="2"
                     tabIndex={0}
@@ -506,36 +545,40 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
             </svg>
           </div>
 
-          <div className="chart-tooltip-bar" role="status" aria-live="polite">
+          <div
+            className="flex min-h-8 items-center rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground tabular-nums"
+            role="status"
+            aria-live="polite"
+          >
             {hoveredEnergy
               ? `Khung ${String(hoveredEnergy.hour).padStart(2, '0')}:00 · Năng lượng E = ${hoveredEnergy.energy.toFixed(2)} (${hoveredEnergy.samples} phiên)`
               : 'Di chuột hoặc dùng phím Tab vào các điểm để xem chi tiết E(h) từng giờ.'}
           </div>
 
-          <details className="progress-data">
-            <summary>Xem bảng hồ sơ năng lượng theo giờ</summary>
-            <div className="progress-table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Khung giờ</th>
-                    <th>Chỉ số E(h)</th>
-                    <th>Số phiên quan sát</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.energyCurve.map(pt => (
-                    <tr key={pt.hour}>
-                      <td>{String(pt.hour).padStart(2, '0')}:00</td>
-                      <td>{pt.energy.toFixed(2)}</td>
-                      <td>{pt.samples}</td>
-                    </tr>
+          <details className="rounded-xl border border-border bg-card p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-foreground">Xem bảng hồ sơ năng lượng theo giờ</summary>
+            <div className="mt-3">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <SortableTableHead label="Khung giờ" active={energySortKey === 'hour'} direction={energySortDir} onSort={() => toggleEnergySort('hour')} />
+                    <SortableTableHead label="Chỉ số E(h)" active={energySortKey === 'energy'} direction={energySortDir} onSort={() => toggleEnergySort('energy')} align="right" />
+                    <SortableTableHead label="Số phiên quan sát" active={energySortKey === 'samples'} direction={energySortDir} onSort={() => toggleEnergySort('samples')} align="right" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedEnergyCurve.map(pt => (
+                    <TableRow key={pt.hour}>
+                      <TableCell className="font-semibold tabular-nums">{String(pt.hour).padStart(2, '0')}:00</TableCell>
+                      <TableCell className="text-right tabular-nums">{pt.energy.toFixed(2)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{pt.samples}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </details>
-        </article>
+        </Card>
       </div>
     </section>
   );

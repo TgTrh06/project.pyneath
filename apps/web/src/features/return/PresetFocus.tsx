@@ -2,7 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { FocusPreset } from '@pyneath/contracts';
 import { getPreferences, updatePreferences } from '../../shared/api/clients/preferences';
 import { useResource } from '../../shared/api/useResource';
-import { ErrorMessage, type Duration } from '../../shared/components/ui';
+import { Button, ErrorMessage, type Duration } from '../../shared/components/ui';
 
 export function PresetFocus({
   duration,
@@ -39,16 +39,16 @@ export function PresetFocus({
   };
 
   return (
-    <div className="focus-preset">
+    <div className="my-3 grid justify-items-start gap-2">
       <ErrorMessage message={resource.error} retry={resource.reload} />
       {preset && (
-        <button type="button" className="secondary" onClick={() => usePreset(preset)}>
+        <Button variant="secondary" size="sm" onClick={() => usePreset(preset)}>
           Dùng thời lượng mặc định: {preset.durationMinutes} phút
-        </button>
+        </Button>
       )}
-      <button type="button" className="text-action" disabled={saving} onClick={() => void save()}>
+      <Button variant="link" size="sm" disabled={saving} onClick={() => void save()} className="px-0">
         {saving ? 'Đang lưu…' : `Lưu ${duration} phút làm thời lượng mặc định`}
-      </button>
+      </Button>
       <ErrorMessage message={error} />
     </div>
   );

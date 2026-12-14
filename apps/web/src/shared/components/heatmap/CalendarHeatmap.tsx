@@ -1,6 +1,6 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { m } from 'motion/react';
-import './heatmap.css';
+import { cn } from '../../lib/cn';
 
 export type HeatmapRangeWeeks = 12 | 16 | 26;
 export type HeatmapLevel = 0 | 1 | 2 | 3 | 4;
@@ -55,6 +55,31 @@ export function defaultLevelForValue(value: number, maxLevelValue = 4): HeatmapL
   return 4;
 }
 
+function levelStyle(level: HeatmapLevel): CSSProperties {
+  if (level === 0) {
+    return { backgroundColor: 'var(--secondary)', borderColor: 'var(--border)' };
+  }
+  if (level === 1) {
+    return {
+      backgroundColor: 'color-mix(in srgb, var(--primary) 28%, var(--secondary))',
+      borderColor: 'color-mix(in srgb, var(--primary) 38%, var(--border))',
+    };
+  }
+  if (level === 2) {
+    return {
+      backgroundColor: 'color-mix(in srgb, var(--primary) 52%, var(--secondary))',
+      borderColor: 'color-mix(in srgb, var(--primary) 60%, var(--border))',
+    };
+  }
+  if (level === 3) {
+    return {
+      backgroundColor: 'color-mix(in srgb, var(--primary) 76%, var(--secondary))',
+      borderColor: 'color-mix(in srgb, var(--primary) 82%, var(--border))',
+    };
+  }
+  return { backgroundColor: 'var(--primary)', borderColor: 'var(--primary)' };
+}
+
 export function buildHeatmapGrid(
   todayKey: string,
   weeks: HeatmapRangeWeeks,
@@ -65,7 +90,7 @@ export function buildHeatmapGrid(
 ): HeatmapGrid {
   const todayMs = parseDateUtcMs(todayKey);
   const todayDate = new Date(todayMs);
-  const dowMon = (todayDate.getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  const dowMon = (todayDate.getUTCDay() + 6) % 7;
   const endWeekMondayMs = todayMs - dowMon * DAY_MS;
   const startMondayMs = endWeekMondayMs - (weeks - 1) * 7 * DAY_MS;
 
@@ -160,7 +185,7 @@ export function CalendarHeatmap({
 
   const monthByCol = useMemo(() => {
     const map = new Map<number, string>();
-    for (const m of grid.monthLabels) map.set(m.colIndex, m.label);
+    for (const item of grid.monthLabels) map.set(item.colIndex, item.label);
     return map;
   }, [grid.monthLabels]);
 
@@ -181,35 +206,45 @@ export function CalendarHeatmap({
   }, [grid.columns, activeDate, todayKey, dataByDate, emptyDetailForDate]);
 
   return (
-    <section className="heatmap-card" aria-label={title}>
-      <div className="heatmap-head">
-        <div className="heatmap-head-copy">
-          <h2>{title}</h2>
-          {subtitle && <p className="field-hint" style={{ margin: '2px 0 0' }}>{subtitle}</p>}
+    <section
+      className="min-w-0 grid gap-3.5 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs"
+      aria-label={title}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="m-0 text-base font-bold leading-snug">{title}</h2>
+          {subtitle && <p className="mt-0.5 mb-0 text-xs text-muted-foreground">{subtitle}</p>}
         </div>
 
-        <div className="heatmap-head-controls">
+        <div className="flex flex-wrap items-center gap-2">
           {headerExtra}
-          <div className="heatmap-range-tabs" role="group" aria-label="Khung thời gian bản đồ nhiệt">
+          <div
+            className="relative inline-flex gap-1 rounded-xl border border-border bg-secondary p-1"
+            role="group"
+            aria-label="Khung thời gian bản đồ nhiệt"
+          >
             {RANGE_OPTIONS.map(opt => {
               const selected = weeks === opt.weeks;
               return (
                 <button
                   key={opt.weeks}
                   type="button"
-                  className="heatmap-range-btn"
                   aria-pressed={selected}
                   onClick={() => setWeeks(opt.weeks)}
+                  className={cn(
+                    'relative z-10 min-h-7 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                    selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
                 >
                   {selected && (
                     <m.span
                       layoutId={`heatmap-range-${rangeGroupId}`}
-                      className="heatmap-range-pill"
+                      className="absolute inset-0 -z-10 rounded-lg border border-border bg-background shadow-xs"
                       transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                       aria-hidden="true"
                     />
                   )}
-                  <span className="heatmap-range-label">{opt.label}</span>
+                  <span className="heatmap-range-label relative z-10">{opt.label}</span>
                 </button>
               );
             })}
@@ -217,42 +252,47 @@ export function CalendarHeatmap({
         </div>
       </div>
 
-      <div className="heatmap-scroll">
-        <div className="heatmap-canvas">
-          <div className="heatmap-months-row" aria-hidden="true">
-            <span className="heatmap-dow-spacer" />
-            <div className="heatmap-months-grid">
+      <div className="w-full max-w-full overflow-x-auto pb-1">
+        <div className="inline-grid min-w-max gap-1.5">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="w-5.5 shrink-0" />
+            <div className="flex gap-1">
               {grid.columns.map((_, colIdx) => (
-                <span key={colIdx} className="heatmap-month-cell">
+                <span key={colIdx} className="w-3.5 overflow-visible whitespace-nowrap text-[11px] leading-none text-muted-foreground">
                   {monthByCol.get(colIdx) ?? ''}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="heatmap-body">
-            <div className="heatmap-dow-col" aria-hidden="true">
+          <div className="flex items-start gap-1.5">
+            <div className="grid w-5.5 shrink-0 grid-rows-7 gap-1" aria-hidden="true">
               {DAY_LABELS.map((lbl, idx) => (
-                <span key={idx} className="heatmap-dow-label">
+                <span key={idx} className="pr-0.5 text-right text-[11px] leading-[14px] text-muted-foreground">
                   {lbl}
                 </span>
               ))}
             </div>
 
-            <div className="heatmap-weeks-grid" onMouseLeave={() => setTooltipDate(null)}>
+            <div className="flex gap-1" onMouseLeave={() => setTooltipDate(null)}>
               {grid.columns.map((col, colIdx) => {
-                const horizAlign =
-                  colIdx <= 2 ? 'align-left' : colIdx >= grid.columns.length - 3 ? 'align-right' : 'align-center';
+                const horizClass =
+                  colIdx <= 2 ? 'left-0' : colIdx >= grid.columns.length - 3 ? 'right-0' : 'left-1/2 -translate-x-1/2';
                 return (
-                  <div key={colIdx} className="heatmap-week-col">
+                  <div key={colIdx} className="grid grid-rows-7 gap-1">
                     {col.map((cell, rowIdx) =>
                       cell.isFuture ? (
-                        <span key={cell.date} className="heatmap-cell-spacer" aria-hidden="true" />
+                        <span key={cell.date} className="block h-3.5 w-3.5 rounded-[3px]" aria-hidden="true" />
                       ) : (
-                        <span key={cell.date} className="heatmap-cell-anchor">
+                        <span key={cell.date} className="heatmap-cell-anchor relative block h-3.5 w-3.5">
                           <button
                             type="button"
-                            className={`heatmap-cell${cell.isToday ? ' is-today' : ''}${activeCell.date === cell.date ? ' is-selected' : ''}`}
+                            className={cn(
+                              'heatmap-cell block h-3.5 w-3.5 rounded-[3px] border p-0 m-0 transition-transform duration-100 hover:scale-110 focus-visible:relative focus-visible:z-20 cursor-pointer',
+                              cell.isToday && 'ring-1 ring-inset ring-foreground/60',
+                              activeCell.date === cell.date && 'ring-2 ring-ring',
+                            )}
+                            style={levelStyle(cell.level)}
                             data-level={String(cell.level)}
                             disabled={busy && interactive}
                             aria-label={`${formatDateVn(cell.date)}: ${cell.detail}`}
@@ -274,9 +314,13 @@ export function CalendarHeatmap({
                           {tooltipDate === cell.date && (
                             <span
                               aria-hidden="true"
-                              className={`heatmap-floating-tooltip ${rowIdx <= 2 ? 'pos-below' : 'pos-above'} ${horizAlign}`}
+                              className={cn(
+                                'heatmap-floating-tooltip pointer-events-none absolute z-30 grid w-max max-w-[220px] gap-0.5 rounded-lg bg-foreground px-2.5 py-1.5 text-[11px] leading-snug text-background shadow-lg whitespace-normal',
+                                rowIdx <= 2 ? 'top-[calc(100%+7px)]' : 'bottom-[calc(100%+7px)]',
+                                horizClass,
+                              )}
                             >
-                              <strong>{formatDateVn(cell.date)}</strong>
+                              <strong className="font-bold">{formatDateVn(cell.date)}</strong>
                               <span>{cell.detail}</span>
                             </span>
                           )}
@@ -291,16 +335,22 @@ export function CalendarHeatmap({
         </div>
       </div>
 
-      <div className="heatmap-footer">
-        <div className="heatmap-detail-bar" role="status" aria-live="polite">
-          <strong>{formatDateVn(activeCell.date)}</strong>
-          <span>· {activeCell.detail}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums" role="status" aria-live="polite">
+          <strong className="font-semibold text-foreground">{formatDateVn(activeCell.date)}</strong>
+          <span className="text-muted-foreground">· {activeCell.detail}</span>
         </div>
 
-        <div className="heatmap-legend" aria-label="Mức độ hoạt động">
+        <div className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" aria-label="Mức độ hoạt động">
           <span>Ít</span>
           {([0, 1, 2, 3, 4] as const).map(lvl => (
-            <i key={lvl} className="heatmap-legend-swatch" data-level={String(lvl)} aria-hidden="true" />
+            <i
+              key={lvl}
+              className="inline-block h-2.5 w-2.5 rounded-[3px] border"
+              style={levelStyle(lvl)}
+              data-level={String(lvl)}
+              aria-hidden="true"
+            />
           ))}
           <span>Nhiều</span>
         </div>
