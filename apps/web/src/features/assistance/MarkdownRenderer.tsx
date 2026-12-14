@@ -21,7 +21,13 @@ function renderInline(text: string): ReactNode[] {
 }
 
 /** Safe, dependency-free Markdown renderer for structured analytical chatbot output. */
-export function MarkdownRenderer({ content }: { content: string }) {
+export function MarkdownRenderer({
+  content,
+  promoteH3 = false,
+}: {
+  content: string;
+  promoteH3?: boolean;
+}) {
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -76,7 +82,7 @@ export function MarkdownRenderer({ content }: { content: string }) {
     if (headingMatch) {
       const level = headingMatch[1].length;
       const text = headingMatch[2];
-      if (level <= 2) {
+      if (level <= (promoteH3 ? 3 : 2)) {
         blocks.push(
           <h3 key={blocks.length} className="md-h">
             {renderInline(text)}

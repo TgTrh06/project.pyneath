@@ -409,9 +409,16 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.getByRole('tab', { name: 'Nghiên cứu & Báo cáo kỹ thuật' }).click();
   await expect(page.getByText('Tổng hợp số liệu đo lường tuần qua').first()).toBeVisible();
 
-  // Accessibility check on Sổ dự án Notepad
+  // Accessibility check on Sổ dự án + Right Side-Drawer Task Inspector
   const projectsA11y = await new AxeBuilder({ page }).analyze();
   expect(projectsA11y.violations).toEqual([]);
+  await page.getByRole('button', { name: 'Tổng hợp số liệu đo lường tuần qua', exact: true }).first().click();
+  const taskSheet = page.getByRole('dialog', { name: 'Tổng hợp số liệu đo lường tuần qua' });
+  await expect(taskSheet).toBeVisible();
+  const sheetA11y = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(sheetA11y.violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(taskSheet).toHaveCount(0);
 
   // 2. Lịch ngày
   await page.goto('/#planner');
@@ -447,9 +454,9 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.locator('.heatmap-cell').last().hover();
   await expect(page.locator('.heatmap-floating-tooltip')).toBeVisible();
 
-  // Verify sortable shadcn Table column toggles sorting direction on #dashboard
-  await page.getByText('Xem bảng số liệu theo nhóm việc').click();
-  const catSortButton = page.getByRole('button', { name: 'Nhóm việc' });
+  // Verify sortable shadcn Table column toggles sorting direction on #dashboard (inline toggle)
+  await page.getByRole('button', { name: /Xem bảng số liệu theo nhóm việc/ }).click();
+  const catSortButton = page.getByRole('button', { name: 'Nhóm việc', exact: true });
   await expect(catSortButton).toBeVisible();
   const catHeader = catSortButton.locator('xpath=ancestor::th[1]');
   const initialSort = await catHeader.getAttribute('aria-sort');
@@ -459,21 +466,19 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   const dashboardA11y = await new AxeBuilder({ page }).analyze();
   expect(dashboardA11y.violations).toEqual([]);
 
-  // 4b. Power-User Shell: Collapsible Sidebar Rail & Command Palette (Ctrl+K)
+  // 4b. Power-User Shell: Collapsible 52px Sidebar Rail, Unified UserMenuPopover & Command Palette (Ctrl+K)
   const collapseBtn = page.getByRole('button', { name: 'Thu gọn thanh bên' });
   await expect(collapseBtn).toBeVisible();
   await collapseBtn.click();
   await expect(page.locator('.forest-shell')).toHaveClass(/is-sidebar-collapsed/);
 
-  // Verify collapsed sidebar icons/controls are horizontally centered within <= 2px and compact ThemeSelect pops to right
-  const themeRailTrigger = page.locator('aside').getByRole('button', { name: /Giao diện và bảng màu/ });
+  // Verify collapsed 52px rail controls are horizontally centered within <= 2px and UserMenuPopover opens to right
+  const userRailTrigger = page.locator('aside').getByRole('button', { name: 'Tài khoản và giao diện' });
   const railControls = [
     page.getByRole('button', { name: 'Mở rộng thanh bên' }),
     page.getByRole('button', { name: 'Tìm nhanh (Ctrl+K)' }),
     page.locator('aside nav button').first(),
-    themeRailTrigger,
-    page.locator('aside').getByRole('button', { name: 'Cài đặt' }),
-    page.locator('aside').getByRole('button', { name: 'Đăng xuất' }),
+    userRailTrigger,
   ];
   const centers = await Promise.all(
     railControls.map(async loc => {
@@ -485,18 +490,18 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   );
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
 
-  const triggerBox = await themeRailTrigger.boundingBox();
-  if (!triggerBox) throw new Error('Missing boundingBox for compact ThemeSelect trigger');
-  await themeRailTrigger.click();
-  const themePopover = page.getByRole('dialog', { name: 'Tùy chỉnh giao diện và bảng màu' });
-  await expect(themePopover).toBeVisible();
-  const popoverBox = await themePopover.boundingBox();
-  if (!popoverBox) throw new Error('Missing boundingBox for compact ThemeSelect popover');
+  const triggerBox = await userRailTrigger.boundingBox();
+  if (!triggerBox) throw new Error('Missing boundingBox for UserMenuPopover trigger');
+  await userRailTrigger.click();
+  const userPopover = page.getByRole('dialog', { name: 'Menu tài khoản và giao diện' });
+  await expect(userPopover).toBeVisible();
+  const popoverBox = await userPopover.boundingBox();
+  if (!popoverBox) throw new Error('Missing boundingBox for UserMenuPopover dialog');
   expect(popoverBox.x).toBeGreaterThanOrEqual(triggerBox.x + triggerBox.width - 2);
   const collapsedSidebarA11y = await new AxeBuilder({ page }).analyze();
   expect(collapsedSidebarA11y.violations).toEqual([]);
   await page.keyboard.press('Escape');
-  await expect(themePopover).toHaveCount(0);
+  await expect(userPopover).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Mở rộng thanh bên' }).click();
   await expect(page.locator('.forest-shell')).not.toHaveClass(/is-sidebar-collapsed/);

@@ -1,5 +1,4 @@
-import { startTransition, useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { m } from 'motion/react';
+import { startTransition, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { ChatMessage, ChatSuggestedAction, ChatThread, Project, RagDocument } from '@pyneath/contracts';
 import {
   createRagNote,
@@ -18,15 +17,15 @@ import { newRequestKey } from '../../shared/api/requestKey';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
   AppSelect,
   Badge,
   Button,
-  Card,
   Dialog,
   ErrorMessage,
   Input,
-  Label,
+  Sheet,
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
@@ -53,14 +52,11 @@ export function AssistantChatView({
   onNavigate?: (view: string) => void;
   onNotice: (text: string) => void;
 }) {
-  const projectSelectId = useId();
-  const horizonSelectId = useId();
-
   const [mode, setMode] = useState<AssistantMode>('studio');
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [horizonPreset, setHorizonPreset] = useState<HorizonPreset>('today');
-  const [docsDialogOpen, setDocsDialogOpen] = useState(false);
+  const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
 
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | undefined>(undefined);
@@ -212,135 +208,114 @@ export function AssistantChatView({
           priority: 'high',
         });
         onNotice(`Đã thêm "${action.title}" vào Lịch ngày.`);
-      } else {
-        const dur = (action.durationMinutes ?? 25) <= 10 ? 10 : (action.durationMinutes ?? 25) <= 25 ? 25 : 50;
-        const { session } = await startSolo({ intention: action.title, durationMinutes: dur }, newRequestKey());
-        onNotice(`Đang mở phiên tập trung cho "${action.title}".`);
+        return;
+      }
+      if (action.kind === 'start_focus') {
+        const mins = action.durationMinutes ?? 25;
+        const snapped: 5 | 10 | 25 | 50 = mins <= 7 ? 5 : mins <= 17 ? 10 : mins <= 37 ? 25 : 50;
+        const { session } = await startSolo(
+          { intention: action.title, durationMinutes: snapped },
+          newRequestKey(),
+        );
+        onNotice(`Đã mở phiên tập trung "${action.title}".`);
         onSession(session.id);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể thực thi thao tác gợi ý.');
+      setError(err instanceof Error ? err.message : 'Không thể thực hiện hành động.');
     }
   }
 
+  const contextChips = (
+    <>
+      <AppSelect
+        ariaLabel="Chọn dự án ngữ cảnh"
+        value={selectedProjectId}
+        onValueChange={setSelectedProjectId}
+        className="h-7 w-auto min-w-[140px] max-w-[200px] border-border/70 bg-muted/40 px-2 text-xs"
+        options={[
+          { value: '', label: 'Toàn bộ sổ dự án' },
+          ...projects.map(proj => ({ value: proj.id, label: proj.title })),
+        ]}
+      />
+      {mode === 'studio' && (
+        <AppSelect
+          ariaLabel="Chọn khung thời gian lập lịch"
+          value={horizonPreset}
+          onValueChange={val => setHorizonPreset(val as HorizonPreset)}
+          className="h-7 w-auto min-w-[130px] border-border/70 bg-muted/40 px-2 text-xs"
+          options={[
+            { value: 'today', label: 'Hôm nay' },
+            { value: 'tomorrow', label: 'Ngày mai' },
+            { value: '3days', label: '3 ngày tới' },
+          ]}
+        />
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-7 px-2 text-xs text-muted-foreground"
+        onClick={() => setDocsDrawerOpen(true)}
+      >
+        <StaticIcon name="upload" size={12} />
+        <span>Tài liệu ({documents.length})</span>
+      </Button>
+    </>
+  );
+
   return (
-    <section className="grid gap-4" aria-labelledby="assistant-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
-        <h1 id="assistant-heading" className="m-0 text-2xl font-bold tracking-tight">
-          Trợ lý Marten
-        </h1>
-
-        <div
-          className="relative inline-flex gap-1 rounded-xl border border-border bg-secondary p-1"
-          role="tablist"
-          aria-label="Chế độ Trợ lý"
-        >
-          {(
-            [
-              { id: 'studio', label: 'Lập kế hoạch tự động', icon: 'sparkle' as const },
-              { id: 'rag_chat', label: 'Hỏi đáp tài liệu', icon: 'assistant' as const },
-            ] as const
-          ).map(tabItem => {
-            const selected = mode === tabItem.id;
-            return (
-              <button
-                key={tabItem.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => startTransition(() => setMode(tabItem.id))}
-                className={cn(
-                  'relative z-10 inline-flex min-h-9 items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                  selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {selected && (
-                  <m.span
-                    layoutId="studio-mode-pill"
-                    className="absolute inset-0 -z-10 rounded-lg border border-border bg-background shadow-xs"
-                    transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="relative z-10 inline-flex items-center gap-2">
-                  <StaticIcon name={tabItem.icon} size={15} />
-                  <span>{tabItem.label}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      <div className="flex flex-wrap items-end gap-3 border-b border-border pb-3.5">
-        <div className="grid min-w-[190px] flex-1 gap-1.5">
-          <Label htmlFor={projectSelectId} className="text-xs text-muted-foreground">
-            Dự án
-          </Label>
-          <AppSelect
-            id={projectSelectId}
-            value={selectedProjectId}
-            onValueChange={setSelectedProjectId}
-            options={[
-              { value: '', label: 'Toàn bộ sổ dự án' },
-              ...projects.map(proj => ({ value: proj.id, label: proj.title })),
-            ]}
-          />
-        </div>
-
-        <div className="grid min-w-[190px] flex-1 gap-1.5">
-          <Label htmlFor={horizonSelectId} className="text-xs text-muted-foreground">
-            Khung thời gian
-          </Label>
-          <AppSelect
-            id={horizonSelectId}
-            value={horizonPreset}
-            onValueChange={val => setHorizonPreset(val as HorizonPreset)}
-            options={[
-              { value: 'today', label: 'Hôm nay (08:00–22:00 UTC)' },
-              { value: 'tomorrow', label: 'Ngày mai (08:00–22:00 UTC)' },
-              { value: '3days', label: '3 ngày tới' },
-            ]}
-          />
-        </div>
-
-        <Button variant="secondary" onClick={() => setDocsDialogOpen(true)}>
-          <StaticIcon name="upload" size={16} />
-          <span>Tài liệu đính kèm ({documents.length})</span>
-        </Button>
-      </div>
-
-      <ErrorMessage message={error} retry={loadWorkspace} />
-
-      <div className="grid min-w-0 gap-3.5">
-        {mode === 'studio' ? (
-          <AgentStudioPanel
-            projectId={selectedProjectId || null}
-            horizonStart={horizon.start}
-            horizonEnd={horizon.end}
-            onNavigate={onNavigate}
-            onNotice={onNotice}
-          />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-              <div className="flex items-center gap-3">
-                <MartenMascot size="sm" pose={sending ? 'thinking' : 'idle'} />
-                <div>
-                  <strong className="text-sm font-bold">Marten · Hỏi đáp tài liệu dự án</strong>
-                  <p className="m-0 text-xs text-muted-foreground">
-                    {sending ? 'Đang tìm thông tin từ tài liệu của bạn…' : 'Trả lời kèm trích dẫn từ tài liệu đính kèm'}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+    <section
+      className="flex h-[calc(100dvh-64px)] min-h-[540px] flex-col min-w-0 lg:h-[calc(100dvh-16px)]"
+      aria-labelledby="assistant-heading"
+    >
+      <WorkspaceHeader
+        icon="assistant"
+        title="Trợ lý Marten"
+        headingId="assistant-heading"
+        center={
+          <div
+            className="inline-flex gap-0.5 rounded-md border border-border bg-muted/60 p-0.5"
+            role="tablist"
+            aria-label="Chế độ Trợ lý"
+          >
+            {(
+              [
+                { id: 'studio', label: 'Lập kế hoạch tự động' },
+                { id: 'rag_chat', label: 'Hỏi đáp tài liệu' },
+              ] as const
+            ).map(tabItem => {
+              const selected = mode === tabItem.id;
+              return (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => startTransition(() => setMode(tabItem.id))}
+                  className={cn(
+                    'inline-flex h-7 items-center rounded-[5px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                    selected
+                      ? 'border border-border bg-background text-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {tabItem.label}
+                </button>
+              );
+            })}
+          </div>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === 'rag_chat' && (
+              <>
                 {threads.length > 0 && (
                   <AppSelect
                     ariaLabel="Chọn hội thoại"
                     value={activeThreadId ?? ''}
                     onValueChange={val => val && void selectThread(val)}
                     placeholder="Chọn hội thoại"
-                    className="min-w-[180px]"
+                    className="h-8 w-auto min-w-[150px] text-xs"
                     options={threads.map(t => ({ value: t.id, label: t.title }))}
                   />
                 )}
@@ -354,179 +329,215 @@ export function AssistantChatView({
                 >
                   + Cuộc trò chuyện mới
                 </Button>
-              </div>
-            </div>
+              </>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setDocsDrawerOpen(true)}>
+              <StaticIcon name="upload" size={13} />
+              <span>Kho tài liệu ({documents.length})</span>
+            </Button>
+          </div>
+        }
+      />
 
-            <div className="grid max-h-[540px] gap-3.5 overflow-y-auto pr-1">
+      {error && (
+        <div className="border-b border-border px-5 py-2">
+          <ErrorMessage message={error} retry={loadWorkspace} />
+        </div>
+      )}
+
+      {mode === 'studio' ? (
+        <AgentStudioPanel
+          projectId={selectedProjectId || null}
+          horizonStart={horizon.start}
+          horizonEnd={horizon.end}
+          onNavigate={onNavigate}
+          onNotice={onNotice}
+          composerChips={contextChips}
+        />
+      ) : (
+        <div className="flex flex-1 flex-col min-h-0">
+          {/* Borderless Chat Stream */}
+          <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+            <div className="mx-auto grid w-full max-w-3xl gap-5">
               {messages.length === 0 ? (
-                <Card className="flex items-center gap-3.5 p-5">
-                  <MartenMascot size="md" pose="happy" />
-                  <div>
-                    <strong className="text-sm font-semibold">
+                <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/20 p-5">
+                  <MartenMascot size="sm" pose="happy" />
+                  <div className="grid gap-1">
+                    <strong className="text-[13px] font-semibold text-foreground">
                       Hỏi Marten bất cứ điều gì về công việc hoặc tài liệu của bạn.
                     </strong>
-                    <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                      Ví dụ: "Tóm tắt các điểm quan trọng trong tài liệu dự án và đề xuất bước làm tiếp theo."
+                    <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                      Ví dụ: &ldquo;Tóm tắt các điểm quan trọng trong tài liệu dự án và đề xuất bước làm tiếp theo.&rdquo;
                     </p>
                   </div>
-                </Card>
+                </div>
               ) : (
-                messages.map(msg => (
-                  <article
-                    key={msg.id}
-                    className={cn(
-                      'grid gap-2.5 rounded-2xl border p-4',
-                      msg.role === 'user'
-                        ? 'border-input bg-secondary'
-                        : 'border-border bg-card',
-                    )}
-                  >
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      {msg.role === 'user' ? 'Bạn' : 'Marten'}
-                    </span>
-                    {msg.role === 'assistant' ? (
-                      <MarkdownRenderer content={msg.content} />
-                    ) : (
-                      <p className="m-0 whitespace-pre-wrap text-sm">{msg.content}</p>
-                    )}
-                    {msg.citations.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5" aria-label="Tài liệu đã tham khảo">
-                        {msg.citations.map((c, idx) => (
-                          <Badge key={`${c.documentId}-${idx}`} variant="outline">
-                            [{idx + 1}] {c.title}
-                          </Badge>
-                        ))}
+                messages.map(msg =>
+                  msg.role === 'user' ? (
+                    <article key={msg.id} className="ml-auto max-w-[78%] rounded-lg bg-muted px-3.5 py-2 text-[13px] text-foreground">
+                      <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
+                    </article>
+                  ) : (
+                    <article key={msg.id} className="flex items-start gap-3">
+                      <MartenMascot size="xs" pose="idle" className="mt-0.5 shrink-0" />
+                      <div className="grid min-w-0 flex-1 gap-2.5">
+                        <MarkdownRenderer content={msg.content} />
+                        {msg.citations.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5" aria-label="Tài liệu đã tham khảo">
+                            {msg.citations.map((c, idx) => (
+                              <Badge key={`${c.documentId}-${idx}`} variant="outline">
+                                [{idx + 1}] {c.title}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {msg.suggestedActions.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {msg.suggestedActions.map((act, idx) => (
+                              <Button
+                                key={idx}
+                                variant={act.kind === 'start_focus' ? 'default' : 'secondary'}
+                                size="sm"
+                                onClick={() => void handleAction(act)}
+                              >
+                                {act.kind === 'add_to_planner' ? (
+                                  <span>+ Thêm vào lịch: {act.title}</span>
+                                ) : (
+                                  <>
+                                    <StaticIcon name="play" size={12} />
+                                    <span>Bắt đầu: {act.title}</span>
+                                  </>
+                                )}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {msg.suggestedActions.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {msg.suggestedActions.map((act, idx) => (
-                          <Button
-                            key={idx}
-                            variant={act.kind === 'start_focus' ? 'default' : 'secondary'}
-                            size="sm"
-                            onClick={() => void handleAction(act)}
-                          >
-                            {act.kind === 'add_to_planner' ? (
-                              <span>+ Thêm vào lịch: {act.title}</span>
-                            ) : (
-                              <>
-                                <StaticIcon name="play" size={14} />
-                                <span>Bắt đầu: {act.title}</span>
-                              </>
-                            )}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))
+                    </article>
+                  ),
+                )
               )}
             </div>
+          </div>
 
-            <form className="grid gap-2.5 border-t border-border pt-3" onSubmit={handleSend}>
+          {/* Bottom Sticky Composer Dock */}
+          <div className="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-6">
+            <form
+              onSubmit={handleSend}
+              className="mx-auto w-full max-w-3xl rounded-lg border border-input bg-background p-2 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/15"
+            >
               <Textarea
-                rows={3}
+                rows={2}
                 maxLength={4000}
                 value={input}
                 disabled={sending}
+                aria-label="Nhập câu hỏi cho Marten"
                 onChange={e => setInput(e.target.value)}
                 placeholder="Nhập câu hỏi hoặc vướng mắc để Marten tra cứu tài liệu và gợi ý cách xử lý..."
+                className="min-h-[56px] resize-none border-0 bg-transparent px-2 py-1 text-[13px] focus-visible:ring-0"
               />
-              <div className="flex items-center justify-between gap-2.5">
-                <span className="text-xs text-muted-foreground tabular-nums">{input.length}/4000</span>
-                <Button type="submit" disabled={sending || !input.trim()}>
-                  {sending ? 'Đang phân tích…' : 'Gửi câu hỏi'}
-                </Button>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                <div className="flex flex-wrap items-center gap-1.5">{contextChips}</div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {input.length}/4000
+                  </span>
+                  <Button type="submit" size="sm" disabled={sending || !input.trim()}>
+                    {sending ? 'Đang phân tích…' : 'Gửi câu hỏi'}
+                  </Button>
+                </div>
               </div>
             </form>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
 
-      {docsDialogOpen && (
-        <Dialog title={`Tài liệu đính kèm (${documents.length})`} onClose={() => !busyDoc && setDocsDialogOpen(false)}>
-          <div className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground shadow-xs hover:bg-secondary">
-                <StaticIcon name="upload" size={16} />
-                <span>{busyDoc ? 'Đang xử lý tệp…' : 'Tải PDF / DOCX / MD lên'}</span>
-                <input
-                  type="file"
-                  accept=".pdf,.txt,.md,.doc,.docx"
-                  disabled={busyDoc}
-                  onChange={e => void handleFileUpload(e)}
-                  className="sr-only"
-                />
-              </label>
+      {/* Right Side-Drawer: RAG Knowledge Base */}
+      <Sheet
+        open={docsDrawerOpen}
+        onClose={() => !busyDoc && setDocsDrawerOpen(false)}
+        title={`Kho tài liệu ngữ cảnh (${documents.length})`}
+        description="Quản lý tệp PDF/DOCX/MD và ghi chú nội bộ cho Trợ lý Marten"
+      >
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70">
+              <StaticIcon name="upload" size={13} />
+              <span>{busyDoc ? 'Đang xử lý…' : 'Tải PDF / DOCX / MD'}</span>
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,.doc,.docx"
+                disabled={busyDoc}
+                onChange={e => void handleFileUpload(e)}
+                className="sr-only"
+              />
+            </label>
 
-              <Button variant="secondary" size="sm" disabled={busyDoc} onClick={() => void handleSyncInternal()}>
-                <AnimatedActionIcon name="refresh2" size={15} />
-                <span>Đồng bộ ghi chú</span>
+            <Button variant="secondary" size="sm" disabled={busyDoc} onClick={() => void handleSyncInternal()}>
+              <AnimatedActionIcon name="refresh2" size={13} />
+              <span>Đồng bộ ghi chú</span>
+            </Button>
+          </div>
+
+          <form onSubmit={handleAddNote} className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3">
+            <Input
+              maxLength={160}
+              value={noteTitle}
+              onChange={e => setNoteTitle(e.target.value)}
+              placeholder="Tiêu đề ghi chú ngữ cảnh..."
+              aria-label="Tiêu đề ghi chú"
+            />
+            <Textarea
+              rows={3}
+              maxLength={50000}
+              value={noteContent}
+              onChange={e => setNoteContent(e.target.value)}
+              placeholder="Dán nội dung đặc tả, tài liệu hoặc ghi chú..."
+              aria-label="Nội dung ghi chú"
+            />
+            <div>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={busyDoc || !noteTitle.trim() || !noteContent.trim()}
+              >
+                Lưu ghi chú
               </Button>
             </div>
+          </form>
 
-            <form onSubmit={handleAddNote} className="grid gap-2">
-              <Input
-                maxLength={160}
-                value={noteTitle}
-                onChange={e => setNoteTitle(e.target.value)}
-                placeholder="Tiêu đề ghi chú ngữ cảnh..."
-              />
-              <Textarea
-                rows={2}
-                maxLength={50000}
-                value={noteContent}
-                onChange={e => setNoteContent(e.target.value)}
-                placeholder="Dán nội dung đặc tả, tài liệu hoặc ghi chú..."
-              />
-              <div>
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  size="sm"
-                  disabled={busyDoc || !noteTitle.trim() || !noteContent.trim()}
-                >
-                  Lưu ghi chú
-                </Button>
-              </div>
-            </form>
-
-            {documents.length === 0 ? (
-              <p className="m-0 text-sm text-muted-foreground">Chưa có tài liệu nào được đính kèm.</p>
-            ) : (
-              <ul className="m-0 grid max-h-64 gap-2 overflow-y-auto list-none p-0">
-                {documents.map(doc => (
-                  <li
-                    key={doc.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs"
+          {documents.length === 0 ? (
+            <p className="m-0 text-xs text-muted-foreground">Chưa có tài liệu nào được đính kèm.</p>
+          ) : (
+            <ul className="m-0 list-none divide-y divide-border/60 rounded-lg border border-border p-0">
+              {documents.map(doc => (
+                <li key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <strong className="block truncate font-medium text-foreground">{doc.title}</strong>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {doc.sourceType} · {doc.chunkCount} đoạn
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Xóa tài liệu ${doc.title}`}
+                    disabled={busyDoc}
+                    onClick={() => setConfirmDeleteDoc(doc)}
                   >
-                    <div className="min-w-0">
-                      <strong className="block truncate text-sm font-semibold">{doc.title}</strong>
-                      <span className="text-muted-foreground">
-                        {doc.sourceType} · {doc.chunkCount} đoạn
-                      </span>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Xóa tài liệu ${doc.title}`}
-                      disabled={busyDoc}
-                      onClick={() => setConfirmDeleteDoc(doc)}
-                    >
-                      <AnimatedActionIcon name="trash2" size={15} />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Dialog>
-      )}
+                    <AnimatedActionIcon name="trash2" size={14} />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Sheet>
 
       {confirmDeleteDoc && (
         <Dialog title={`Xóa "${confirmDeleteDoc.title}"?`} onClose={() => !busyDoc && setConfirmDeleteDoc(null)}>
-          <p className="m-0 text-sm text-muted-foreground">Tài liệu này sẽ bị xóa khỏi kho tri thức của bạn.</p>
+          <p className="m-0 text-xs text-muted-foreground">Tài liệu này sẽ bị xóa khỏi kho tri thức của bạn.</p>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="secondary" disabled={busyDoc} onClick={() => setConfirmDeleteDoc(null)}>
               Giữ lại

@@ -3,7 +3,7 @@ import { deleteAccount, exportData } from '../../shared/api/clients/privacy';
 import { getProfile, updateProfile } from '../../shared/api/clients/profile';
 import { useResource } from '../../shared/api/useResource';
 import { expireSession } from '../../shared/auth/auth';
-import { ForestSection } from '../../shared/components/ForestSection';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
 import { PaletteSettingsSection } from '../../shared/theme/ThemeSelect';
 import { deviceTimezone, validTimezone } from '../../shared/time';
@@ -51,127 +51,168 @@ export function CoreSettingsView({
   };
 
   return (
-    <div className="narrow-content forest-settings mx-auto grid w-full max-w-4xl gap-5">
-      <header className="desk-header-bar flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <div className="workspace-compact-title flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Cài đặt</h1>
-          <Badge variant="secondary">{email}</Badge>
+    <section className="flex flex-1 flex-col min-w-0" aria-labelledby="settings-heading">
+      <WorkspaceHeader
+        icon="settings"
+        title="Cài đặt"
+        headingId="settings-heading"
+        badge={<Badge variant="secondary">{email}</Badge>}
+      />
+
+      <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+        {error && (
+          <div className="mb-4">
+            <ErrorMessage message={error} />
+          </div>
+        )}
+
+        <div className="divide-y divide-border">
+          {/* 1. Profile Row */}
+          <section className="grid gap-4 pb-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-profile">
+            <div>
+              <h2 id="settings-profile" className="m-0 text-[13px] font-semibold text-foreground">
+                Hồ sơ cá nhân
+              </h2>
+              <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                Tên hiển thị và múi giờ chuẩn để tính lịch hằng ngày.
+              </p>
+            </div>
+            <div>
+              <ErrorMessage message={profile.error} retry={profile.reload} />
+              {profile.loading ? (
+                <p role="status" className="m-0 text-xs text-muted-foreground">
+                  Đang mở hồ sơ…
+                </p>
+              ) : (
+                profile.data && (
+                  <form
+                    className="grid gap-3"
+                    onSubmit={e => {
+                      e.preventDefault();
+                      void act(async () => {
+                        await updateProfile({ displayName: name.trim() || null, timezone });
+                        onNotice('Đã lưu hồ sơ.');
+                      });
+                    }}
+                  >
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={displayNameId}>Tên hiển thị</Label>
+                      <Input
+                        id={displayNameId}
+                        value={name}
+                        maxLength={80}
+                        onChange={e => setName(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={timezoneId}>Múi giờ IANA</Label>
+                      <Input
+                        id={timezoneId}
+                        value={timezone}
+                        required
+                        maxLength={64}
+                        onChange={e => setTimezone(e.target.value)}
+                      />
+                      <p className="m-0 text-[11px] text-muted-foreground">Ví dụ: Asia/Ho_Chi_Minh.</p>
+                    </div>
+                    <div>
+                      <Button type="submit" size="sm" disabled={busy || !validTimezone(timezone)}>
+                        {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
+                      </Button>
+                    </div>
+                  </form>
+                )
+              )}
+            </div>
+          </section>
+
+          {/* 2. Appearance & Accent Row (Single non-duplicated section) */}
+          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-theme">
+            <div>
+              <h2 id="settings-theme" className="m-0 text-[13px] font-semibold text-foreground">
+                Giao diện &amp; Màu nhấn
+              </h2>
+              <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                Chế độ sáng/tối và màu nhấn hiển thị trên nền trung tính sạch.
+              </p>
+            </div>
+            <PaletteSettingsSection />
+          </section>
+
+          {/* 3. Focus Duration Preferences Row */}
+          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-focus">
+            <div>
+              <h2 id="settings-focus" className="m-0 text-[13px] font-semibold text-foreground">
+                Phiên tập trung
+              </h2>
+              <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                Thời lượng Pomodoro mặc định khi khởi chạy chặng mới.
+              </p>
+            </div>
+            <PreferencesSettings onNotice={onNotice} />
+          </section>
+
+          {/* 4. Data Export Row */}
+          <section className="flex flex-col justify-between gap-3 py-6 sm:flex-row sm:items-center" aria-labelledby="settings-data">
+            <div>
+              <h2 id="settings-data" className="m-0 text-[13px] font-semibold text-foreground">
+                Xuất dữ liệu cá nhân
+              </h2>
+              <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                Tải bản sao toàn bộ hồ sơ, lịch sử tập trung và điểm tiếp tục dưới dạng JSON.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  const data = await exportData();
+                  const url = URL.createObjectURL(
+                    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+                  );
+                  const anchor = document.createElement('a');
+                  anchor.href = url;
+                  anchor.download = 'pyneath-export.json';
+                  document.body.append(anchor);
+                  anchor.click();
+                  anchor.remove();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  onNotice('Đã chuẩn bị bản xuất dữ liệu.');
+                })
+              }
+            >
+              Tải bản JSON
+            </Button>
+          </section>
+
+          {/* 5. Danger Zone Row */}
+          <section className="flex flex-col justify-between gap-3 pt-6 sm:flex-row sm:items-center" aria-labelledby="settings-danger">
+            <div>
+              <h2 id="settings-danger" className="m-0 text-[13px] font-semibold text-destructive">
+                Xóa tài khoản
+              </h2>
+              <p className="mt-1 mb-0 text-xs text-muted-foreground">
+                Xóa vĩnh viễn toàn bộ dự án, thói quen, lịch trình và nhật ký phiên. Không thể hoàn tác.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                setPassword('');
+                setError('');
+                setConfirm(true);
+              }}
+            >
+              Yêu cầu xóa tài khoản
+            </Button>
+          </section>
         </div>
-      </header>
-
-      <ErrorMessage message={error} />
-
-      <div className="settings-grid grid gap-4">
-        <ForestSection title="Hồ sơ" open>
-          <ErrorMessage message={profile.error} retry={profile.reload} />
-          {profile.loading ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Đang mở hồ sơ…
-            </p>
-          ) : (
-            profile.data && (
-              <form
-                className="grid gap-3.5"
-                onSubmit={e => {
-                  e.preventDefault();
-                  void act(async () => {
-                    await updateProfile({ displayName: name.trim() || null, timezone });
-                    onNotice('Đã lưu hồ sơ.');
-                  });
-                }}
-              >
-                <div className="grid gap-1.5">
-                  <Label htmlFor={displayNameId}>Tên hiển thị</Label>
-                  <Input
-                    id={displayNameId}
-                    value={name}
-                    maxLength={80}
-                    onChange={e => setName(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={timezoneId}>Múi giờ IANA</Label>
-                  <Input
-                    id={timezoneId}
-                    value={timezone}
-                    required
-                    maxLength={64}
-                    onChange={e => setTimezone(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Ví dụ: Asia/Ho_Chi_Minh. Tên hiển thị có thể để trống.
-                  </p>
-                </div>
-                <div>
-                  <Button type="submit" disabled={busy || !validTimezone(timezone)}>
-                    {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
-                  </Button>
-                </div>
-              </form>
-            )
-          )}
-        </ForestSection>
-
-        <ForestSection title="Giao diện & Bảng màu" open>
-          <PaletteSettingsSection />
-        </ForestSection>
-
-        <ForestSection title="Trải nghiệm và riêng tư" open>
-          <PreferencesSettings onNotice={onNotice} />
-        </ForestSection>
-
-        <ForestSection title="Dữ liệu của bạn">
-          <div className="grid gap-3">
-            <p className="text-sm text-muted-foreground">Tải bản sao hồ sơ, điểm tiếp tục và lịch sử của bạn.</p>
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    const data = await exportData();
-                    const url = URL.createObjectURL(
-                      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-                    );
-                    const anchor = document.createElement('a');
-                    anchor.href = url;
-                    anchor.download = 'pyneath-export.json';
-                    document.body.append(anchor);
-                    anchor.click();
-                    anchor.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    onNotice('Đã chuẩn bị bản xuất dữ liệu.');
-                  })
-                }
-              >
-                Tải bản JSON
-              </Button>
-            </div>
-          </div>
-        </ForestSection>
-
-        <ForestSection title="Tài khoản">
-          <div className="grid gap-3">
-            <p className="text-sm text-muted-foreground">
-              Toàn bộ dữ liệu cá nhân (hồ sơ, dự án, thói quen, lịch trình và nhật ký phiên) sẽ bị xóa vĩnh viễn. Thao tác không thể hoàn tác.
-            </p>
-            <div>
-              <Button
-                type="button"
-                variant="destructive"
-                disabled={busy}
-                onClick={() => {
-                  setPassword('');
-                  setError('');
-                  setConfirm(true);
-                }}
-              >
-                Yêu cầu xóa tài khoản
-              </Button>
-            </div>
-          </div>
-        </ForestSection>
       </div>
 
       {confirm && (
@@ -186,7 +227,7 @@ export function CoreSettingsView({
           }}
         >
           <form
-            className="grid gap-3.5"
+            className="grid gap-3"
             onSubmit={e => {
               e.preventDefault();
               void act(async () => {
@@ -212,12 +253,12 @@ export function CoreSettingsView({
               />
             </div>
             <ErrorMessage message={error} />
-            <Button type="submit" variant="destructive" disabled={busy || password.length < 12}>
+            <Button type="submit" variant="destructive" size="sm" disabled={busy || password.length < 12}>
               {busy ? 'Đang xóa…' : 'Xóa tài khoản vĩnh viễn'}
             </Button>
           </form>
         </Dialog>
       )}
-    </div>
+    </section>
   );
 }

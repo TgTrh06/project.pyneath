@@ -4,8 +4,6 @@ import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
 import { computeActiveRemainingSeconds, getActiveFocusSession } from '../shared/focus/activeSessionStore';
 import { navigationItems, primaryNavigationItems } from './router';
-import { ThemeSelect } from '../shared/theme/ThemeSelect';
-import { MartenMascot } from '../shared/components/marten/MartenMascot';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../shared/components/ui';
@@ -13,6 +11,7 @@ import { cn } from '../shared/lib/cn';
 import { ActiveFocusPill } from './ActiveFocusPill';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
+import { UserMenuPopover } from './UserMenuPopover';
 
 const SIDEBAR_COLLAPSE_KEY = 'pyneath:sidebar-collapsed';
 
@@ -47,6 +46,9 @@ const unlistedTitles: Partial<Record<View, string>> = {
   'workspace-init': 'Khởi tạo không gian',
 };
 
+const WORKSPACE_VIEWS = new Set<View>(['return', 'planner', 'projects', 'habits']);
+const INSIGHT_VIEWS = new Set<View>(['assistant', 'dashboard']);
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName.toLowerCase();
@@ -55,6 +57,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function AppLayout({
   view,
+  session,
   onNavigate,
   onLogout,
   onNotice,
@@ -102,7 +105,9 @@ export function AppLayout({
     }
     onNavigate('return');
     requestAnimationFrame(() => {
-      const box = document.querySelector<HTMLTextAreaElement>('textarea[name="intention"], form textarea');
+      const box = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        '[data-quick-focus-input], input[name="intention"], textarea[name="intention"], form input, form textarea',
+      );
       box?.focus();
     });
   }, [onNavigate]);
@@ -187,37 +192,35 @@ export function AppLayout({
     };
   }, [handleQuickFocus, onNavigate, paletteOpen, shortcutsOpen, toggleSidebarCollapsed]);
 
-  const isNavActive = (itemView: View) => view === itemView;
+  const workspaceItems = primaryNavigationItems.filter(item => WORKSPACE_VIEWS.has(item.view));
+  const insightItems = primaryNavigationItems.filter(item => INSIGHT_VIEWS.has(item.view));
+  const otherItems = primaryNavigationItems.filter(
+    item => !WORKSPACE_VIEWS.has(item.view) && !INSIGHT_VIEWS.has(item.view),
+  );
 
   const renderNavButton = (item: { view: View; label: string }, rail: boolean) => {
-    const active = isNavActive(item.view);
+    const active = view === item.view;
     const btn = (
       <button
         key={item.view}
         type="button"
         className={cn(
-          'relative flex items-center overflow-hidden rounded-xl text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-          rail ? 'h-10 w-10 justify-center p-0' : 'min-h-10 w-full gap-2.5 px-3 py-2 text-left',
+          'relative flex items-center rounded-md text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+          rail ? 'h-8 w-8 justify-center p-0' : 'h-8 w-full gap-2.5 px-2.5 text-left',
           active
-            ? 'text-[var(--sidebar-active-fg)] font-semibold'
+            ? 'bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]'
             : 'text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-fg)]',
         )}
         aria-current={active ? 'page' : undefined}
         aria-label={rail ? item.label : undefined}
         onClick={() => onNavigate(item.view)}
       >
-        {active && (
-          <m.span
-            layoutId={rail ? 'sidebar-active-pill' : 'sidebar-active-pill'}
-            className="absolute inset-0 z-0 rounded-xl bg-[var(--sidebar-active-bg)] shadow-md"
-            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-            aria-hidden="true"
-          />
-        )}
-        <span className={cn('relative z-10 flex items-center', rail ? 'justify-center' : 'w-full min-w-0 gap-2.5')}>
-          <StaticIcon name={toIconName(item.view)} size={18} />
-          {!rail && <span className="truncate">{item.label}</span>}
-        </span>
+        <StaticIcon
+          name={toIconName(item.view)}
+          size={16}
+          className={cn('shrink-0', active ? 'text-primary' : 'text-current')}
+        />
+        {!rail && <span className="truncate">{item.label}</span>}
       </button>
     );
 
@@ -234,13 +237,13 @@ export function AppLayout({
   return (
     <div
       className={cn(
-        'forest-shell flex min-h-dvh w-full flex-col bg-[image:var(--outer-shell-bg)] text-foreground',
+        'forest-shell flex min-h-dvh w-full flex-col bg-[var(--sidebar-bg)] text-foreground',
         sidebarCollapsed && 'is-sidebar-collapsed',
       )}
     >
       <a
         href="#main-content"
-        className="fixed -top-28 left-4 z-50 rounded-lg bg-background px-3 py-2 text-sm font-semibold text-foreground shadow-lg focus:top-3"
+        className="fixed -top-28 left-4 z-50 rounded-md border border-border bg-background px-3 py-1.5 text-[13px] font-medium text-foreground shadow-lg focus:top-3"
         onClick={event => {
           event.preventDefault();
           contentRef.current?.focus();
@@ -249,103 +252,87 @@ export function AppLayout({
         Đến nội dung chính
       </a>
 
-      {/* Mobile Topbar */}
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 bg-[var(--sidebar-bg)] px-3.5 py-2 text-[var(--sidebar-fg)] lg:hidden">
-        <div className="flex items-center gap-2.5">
+      {/* Mobile Header */}
+      <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-border bg-[var(--sidebar-bg)] px-3 text-[var(--sidebar-fg)] lg:hidden">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-fg)] cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-[var(--sidebar-hover)] cursor-pointer"
             aria-label={sidebarOpen ? 'Đóng thanh chức năng' : 'Mở thanh chức năng'}
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(open => !open)}
           >
-            <StaticIcon name="menu" size={19} />
+            <StaticIcon name="menu" size={18} />
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-[var(--sidebar-fg)] cursor-pointer"
+            className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground cursor-pointer"
             onClick={() => onNavigate('return')}
             aria-label="Pyneath, về hôm nay"
           >
-            <svg width="20" height="24" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-[#e4ba82]">
-              <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
+            <svg width="16" height="18" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-primary">
+              <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.4" />
             </svg>
             <span>Pyneath.</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-fg)] cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
             aria-label="Mở bảng lệnh nhanh"
             onClick={() => setPaletteOpen(true)}
           >
-            <StaticIcon name="search" size={18} />
+            <StaticIcon name="search" size={16} />
           </button>
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-fg)] cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
             aria-label="Cài đặt"
             aria-current={view === 'settings' ? 'page' : undefined}
             onClick={() => onNavigate('settings')}
           >
-            <StaticIcon name="settings" size={18} />
+            <StaticIcon name="settings" size={16} />
           </button>
         </div>
       </header>
 
-      <div className="flex min-h-[calc(100dvh-56px)] w-full flex-1 lg:min-h-dvh">
+      <div className="flex min-h-[calc(100dvh-48px)] w-full flex-1 lg:min-h-dvh">
         {sidebarOpen && (
           <div
-            className="fixed inset-x-0 top-14 bottom-0 z-34 bg-black/45 lg:hidden"
+            className="fixed inset-x-0 top-12 bottom-0 z-34 bg-black/35 lg:hidden"
             aria-hidden="true"
             onClick={() => setSidebarOpen(false)}
           />
         )}
 
-        {/* Desktop Sticky Rail / Mobile Slide-over Sidebar */}
+        {/* Linear Minimalist Sidebar: 228px expanded / 52px collapsed rail */}
         <aside
           aria-label="Điều hướng không gian làm việc"
           className={cn(
-            'fixed top-14 bottom-0 left-0 z-35 flex w-[236px] flex-col justify-between gap-4 bg-[var(--sidebar-bg)] px-3.5 py-4 text-[var(--sidebar-fg)] shadow-2xl transition-all duration-200 lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:bg-transparent lg:shadow-none',
+            'fixed top-12 bottom-0 left-0 z-35 flex w-[228px] flex-col justify-between gap-3 border-r border-border bg-[var(--sidebar-bg)] px-2.5 py-2.5 text-[var(--sidebar-fg)] shadow-xl transition-all duration-150 lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:border-r-0 lg:shadow-none',
             sidebarOpen ? 'translate-x-0' : '-translate-x-full',
-            sidebarCollapsed ? 'lg:w-[72px] lg:items-center lg:px-2' : 'lg:w-[236px]',
+            sidebarCollapsed ? 'lg:w-[52px] lg:items-center lg:px-1.5' : 'lg:w-[228px]',
           )}
         >
-          {/* Top Zone */}
-          <div className={cn('grid gap-2.5', sidebarCollapsed && 'lg:w-full lg:justify-items-center')}>
+          {/* Top Brand + Quick Search */}
+          <div className={cn('grid gap-2', sidebarCollapsed && 'lg:w-full lg:justify-items-center')}>
             <div
               className={cn(
-                'flex items-center justify-between gap-2',
-                sidebarCollapsed && 'lg:flex-col lg:gap-2.5',
+                'flex items-center',
+                sidebarCollapsed ? 'justify-center' : 'justify-between gap-2 pl-1',
               )}
             >
-              {sidebarCollapsed ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--sidebar-fg)] transition-colors hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                      onClick={() => onNavigate('return')}
-                      aria-label="Pyneath, về hôm nay"
-                    >
-                      <svg width="20" height="24" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-[#e4ba82]">
-                        <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
-                      </svg>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">Pyneath — Về Hôm nay</TooltipContent>
-                </Tooltip>
-              ) : (
+              {!sidebarCollapsed && (
                 <button
                   type="button"
-                  className="inline-flex h-10 items-center gap-2 rounded-xl px-1.5 text-lg font-bold tracking-tight text-[var(--sidebar-fg)] transition-colors hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                   onClick={() => onNavigate('return')}
                   aria-label="Pyneath, về hôm nay"
+                  className="inline-flex h-8 items-center gap-2 rounded-md px-1.5 text-sm font-semibold tracking-tight text-foreground transition-colors hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 >
-                  <svg width="21" height="25" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-[#e4ba82]">
-                    <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
+                  <svg width="16" height="18" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-primary">
+                    <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.4" />
                   </svg>
                   <span>Pyneath.</span>
                 </button>
@@ -356,12 +343,12 @@ export function AppLayout({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-muted)] transition-colors hover:bg-white/15 hover:text-[var(--sidebar-fg)] lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                      className="hidden h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                       aria-label="Mở rộng thanh bên"
                       aria-pressed={sidebarCollapsed}
                       onClick={toggleSidebarCollapsed}
                     >
-                      <StaticIcon name="panelLeftOpen" size={17} />
+                      <StaticIcon name="panelLeftOpen" size={16} />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="right">Mở rộng thanh bên ([)</TooltipContent>
@@ -369,13 +356,13 @@ export function AppLayout({
               ) : (
                 <button
                   type="button"
-                  className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-muted)] transition-colors hover:bg-white/15 hover:text-[var(--sidebar-fg)] lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                  className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                   aria-label="Thu gọn thanh bên"
                   aria-pressed={sidebarCollapsed}
                   title="Thu gọn thanh bên ([)"
                   onClick={toggleSidebarCollapsed}
                 >
-                  <StaticIcon name="panelLeftClose" size={17} />
+                  <StaticIcon name="panelLeftClose" size={16} />
                 </button>
               )}
             </div>
@@ -385,7 +372,7 @@ export function AppLayout({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--sidebar-border)] bg-white/8 text-[var(--sidebar-muted)] transition-colors hover:bg-white/15 hover:text-[var(--sidebar-fg)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                     aria-label="Tìm nhanh (Ctrl+K)"
                     onClick={() => setPaletteOpen(true)}
                   >
@@ -397,138 +384,75 @@ export function AppLayout({
             ) : (
               <button
                 type="button"
-                className="flex h-9 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sidebar-border)] bg-white/8 px-2.5 text-xs font-medium text-[var(--sidebar-muted)] transition-colors hover:border-white/25 hover:bg-white/14 hover:text-[var(--sidebar-fg)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="flex h-8 w-full items-center justify-between gap-2 rounded-md border border-border/80 bg-background/70 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 onClick={() => setPaletteOpen(true)}
               >
                 <span className="inline-flex min-w-0 items-center gap-2">
-                  <StaticIcon name="search" size={15} />
+                  <StaticIcon name="search" size={14} />
                   <span className="truncate">Tìm nhanh…</span>
                 </span>
                 <kbd
                   aria-hidden="true"
-                  className="rounded-md bg-white/12 px-1.5 py-0.5 text-[11px] font-semibold text-[var(--sidebar-fg)]"
+                  className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"
                 >
-                  Ctrl+K
+                  Ctrl K
                 </kbd>
               </button>
             )}
-
-            {!sidebarCollapsed && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-[var(--sidebar-border)] bg-white/8 px-2.5 py-2">
-                <MartenMascot size="sm" pose="idle" />
-                <div className="min-w-0">
-                  <strong className="block text-sm font-semibold text-[var(--sidebar-fg)]">Marten</strong>
-                  <span className="block text-xs text-[var(--sidebar-muted)]">Bàn làm việc</span>
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Primary Navigation */}
+          {/* 2 Semantic Navigation Groups */}
           <nav
             className={cn(
-              'flex flex-1 flex-col gap-1 overflow-y-auto py-1',
-              sidebarCollapsed && 'lg:w-full lg:items-center',
+              'flex flex-1 flex-col gap-3 overflow-y-auto py-1',
+              sidebarCollapsed && 'lg:w-full lg:items-center lg:gap-1',
             )}
             aria-label="Chức năng chính"
           >
-            {primaryNavigationItems.map(item => renderNavButton(item, sidebarCollapsed))}
+            <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
+              {!sidebarCollapsed && (
+                <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Không gian</span>
+              )}
+              {workspaceItems.map(item => renderNavButton(item, sidebarCollapsed))}
+            </div>
+
+            <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
+              {!sidebarCollapsed && (
+                <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Trí tuệ &amp; Tổng kết</span>
+              )}
+              {insightItems.map(item => renderNavButton(item, sidebarCollapsed))}
+              {otherItems.map(item => renderNavButton(item, sidebarCollapsed))}
+            </div>
           </nav>
 
-          {/* Footer Controls */}
+          {/* Single Unified User Menu Footer */}
           <div
             className={cn(
-              'grid gap-2 border-t border-[var(--sidebar-border)] pt-3',
-              sidebarCollapsed && 'lg:w-full lg:justify-items-center',
+              'border-t border-border pt-2',
+              sidebarCollapsed && 'lg:flex lg:w-full lg:justify-center',
             )}
           >
-            <ThemeSelect compact={sidebarCollapsed} className={!sidebarCollapsed ? 'w-full justify-start' : undefined} />
-
-            <div
-              className={cn(
-                sidebarCollapsed ? 'grid w-full justify-items-center gap-1.5' : 'grid grid-cols-2 gap-1.5',
-              )}
-            >
-              {sidebarCollapsed ? (
-                <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="Cài đặt"
-                        aria-current={view === 'settings' ? 'page' : undefined}
-                        onClick={() => onNavigate('settings')}
-                        className={cn(
-                          'inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                          view === 'settings'
-                            ? 'bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]'
-                            : 'border border-transparent bg-white/8 text-[var(--sidebar-fg)] hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-hover)]',
-                        )}
-                      >
-                        <StaticIcon name="settings" size={17} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">Cài đặt</TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="Đăng xuất"
-                        onClick={onLogout}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-transparent bg-white/8 text-[#f3d2b3] transition-colors hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                      >
-                        <StaticIcon name="logout" size={17} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">Đăng xuất</TooltipContent>
-                  </Tooltip>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    aria-current={view === 'settings' ? 'page' : undefined}
-                    onClick={() => onNavigate('settings')}
-                    className={cn(
-                      'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
-                      view === 'settings'
-                        ? 'bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]'
-                        : 'border border-transparent bg-white/8 text-[var(--sidebar-fg)] hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-hover)]',
-                    )}
-                  >
-                    <StaticIcon name="settings" size={16} />
-                    <span>Cài đặt</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-transparent bg-white/8 px-2 text-xs font-semibold text-[#f3d2b3] transition-colors hover:border-[var(--sidebar-border)] hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                  >
-                    <StaticIcon name="logout" size={16} />
-                    <span>Đăng xuất</span>
-                  </button>
-                </>
-              )}
-            </div>
+            <UserMenuPopover
+              session={session}
+              collapsed={sidebarCollapsed}
+              activeView={view}
+              onNavigate={v => onNavigate(v)}
+              onOpenShortcuts={() => setShortcutsOpen(true)}
+              onLogout={onLogout}
+            />
           </div>
         </aside>
 
-        {/* Main Warm Paper Desk Sheet */}
-        <div className="flex min-w-0 flex-1 flex-col p-2 pb-20 md:pb-2.5 lg:p-2.5 lg:pl-0">
-          <main className="flex flex-1 flex-col min-w-0" id="main-content" ref={contentRef} tabIndex={-1}>
-            <div className="relative flex-1 min-w-0 overflow-x-clip rounded-[20px] border border-border/80 bg-background px-4 py-5 text-foreground shadow-2xl sm:px-7 sm:py-7 lg:px-9 lg:py-8">
-              <div
-                aria-hidden="true"
-                className="bg-paper-grain pointer-events-none absolute inset-0 rounded-[inherit] opacity-[0.025] dark:opacity-[0.032]"
-              />
+        {/* Linear Subtle Inset Workspace Panel */}
+        <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 lg:py-1.5 lg:pr-1.5">
+          <main className="flex min-w-0 flex-1 flex-col" id="main-content" ref={contentRef} tabIndex={-1}>
+            <div className="flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-lg lg:border lg:border-border">
               <m.div
                 key={view}
-                className="relative z-10 min-w-0"
-                initial={{ opacity: 0, y: 6 }}
+                className="flex min-w-0 flex-1 flex-col"
+                initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
               >
                 {children}
               </m.div>
@@ -540,13 +464,13 @@ export function AppLayout({
       {/* Mobile Bottom Nav */}
       <nav
         ref={bottomNavRef}
-        className="fixed inset-x-0 bottom-0 z-25 grid grid-cols-5 border-t border-border bg-background px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] text-muted-foreground md:hidden"
+        className="fixed inset-x-0 bottom-0 z-25 grid grid-cols-5 border-t border-border bg-background px-1.5 pt-1 pb-[calc(6px+env(safe-area-inset-bottom))] text-muted-foreground md:hidden"
         aria-label="Điều hướng nhanh"
       >
         {primaryNavigationItems
           .filter(item => ['return', 'projects', 'planner', 'assistant', 'dashboard'].includes(item.view))
           .map(item => {
-            const active = isNavActive(item.view);
+            const active = view === item.view;
             return (
               <button
                 type="button"
@@ -555,11 +479,11 @@ export function AppLayout({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(item.view)}
                 className={cn(
-                  'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors cursor-pointer',
-                  active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                  active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <StaticIcon name={toIconName(item.view)} size={19} />
+                <StaticIcon name={toIconName(item.view)} size={18} />
                 <span className="truncate">{mobileLabels[item.view] ?? item.label}</span>
               </button>
             );

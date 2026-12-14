@@ -1,5 +1,4 @@
 import { startTransition, useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { m } from 'motion/react';
 import type {
   CognitiveLoad,
   PlannerPriority,
@@ -21,21 +20,22 @@ import {
 import { createRagNote, deleteRagDocument, listRagDocuments, uploadRagFile } from '../../shared/api/clients/rag';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
   AppSelect,
   Badge,
   Button,
-  Card,
   Dialog,
   ErrorMessage,
   Input,
   Label,
+  Sheet,
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { TaskDagCanvas } from './TaskDagCanvas';
 
-type SheetViewMode = 'list' | 'dag' | 'kanban' | 'docs';
+type SheetViewMode = 'list' | 'kanban' | 'dag' | 'docs';
 
 const categoryLabels: Record<TaskCategory, string> = {
   coding: 'Lập trình',
@@ -46,19 +46,19 @@ const categoryLabels: Record<TaskCategory, string> = {
 };
 
 const priorityLabels: Record<PlannerPriority, string> = {
-  low: 'Ưu tiên thấp',
-  medium: 'Ưu tiên vừa',
-  high: 'Ưu tiên cao',
+  low: 'Thấp',
+  medium: 'Vừa',
+  high: 'Cao',
 };
 
-const statusColumns: Array<{ status: TaskDagStatus; label: string }> = [
-  { status: 'todo', label: 'Cần làm' },
-  { status: 'in_progress', label: 'Đang làm' },
-  { status: 'blocked', label: 'Đang chờ' },
-  { status: 'done', label: 'Hoàn thành' },
+const statusColumns: Array<{ status: TaskDagStatus; label: string; dotClass: string }> = [
+  { status: 'in_progress', label: 'Đang làm', dotClass: 'bg-primary' },
+  { status: 'todo', label: 'Cần làm', dotClass: 'bg-muted-foreground/60' },
+  { status: 'blocked', label: 'Đang chờ', dotClass: 'bg-chestnut' },
+  { status: 'done', label: 'Hoàn thành', dotClass: 'bg-emerald-500' },
 ];
 
-const folderStripColors = [
+const projectDotColors = [
   'bg-primary',
   'bg-chestnut',
   'bg-[var(--chart-energy)]',
@@ -103,6 +103,17 @@ export function ProjectsView({
   const [priority, setPriority] = useState<PlannerPriority>('medium');
   const [dependsOnIds, setDependsOnIds] = useState<string[]>([]);
 
+  // Right Side-Drawer state for inspecting & editing an existing task
+  const [inspectTask, setInspectTask] = useState<TaskNode | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editStatus, setEditStatus] = useState<TaskDagStatus>('todo');
+  const [editCategory, setEditCategory] = useState<TaskCategory>('deep_work');
+  const [editMinutes, setEditMinutes] = useState(25);
+  const [editPriority, setEditPriority] = useState<PlannerPriority>('medium');
+  const [editLoad, setEditLoad] = useState<CognitiveLoad>(2);
+  const [editDeps, setEditDeps] = useState<string[]>([]);
+
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<RagDocument | null>(null);
@@ -150,6 +161,7 @@ export function ProjectsView({
     startTransition(() => {
       setSelectedProjectId(id);
       setDependsOnIds([]);
+      setInspectTask(null);
     });
     setError('');
     try {
@@ -165,6 +177,17 @@ export function ProjectsView({
     () => projects.find(p => p.id === selectedProjectId) ?? visibleProjects[0] ?? null,
     [projects, selectedProjectId, visibleProjects],
   );
+
+  const openTaskSheet = (task: TaskNode) => {
+    setInspectTask(task);
+    setEditTitle(task.title);
+    setEditStatus(task.status);
+    setEditCategory(task.category);
+    setEditMinutes(task.estimatedMinutes);
+    setEditPriority(task.priority);
+    setEditLoad(task.cognitiveLoad);
+    setEditDeps(task.dependsOnTaskIds);
+  };
 
   async function handleCreateProject(event: FormEvent) {
     event.preventDefault();
@@ -236,6 +259,31 @@ export function ProjectsView({
     }
   }
 
+  async function handleSaveInspectedTask(event: FormEvent) {
+    event.preventDefault();
+    if (!inspectTask || !editTitle.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { task: updated } = await updateTask(inspectTask.id, {
+        title: editTitle.trim(),
+        status: editStatus,
+        category: editCategory,
+        estimatedMinutes: editMinutes,
+        priority: editPriority,
+        cognitiveLoad: editLoad,
+        dependsOnTaskIds: editDeps,
+      });
+      setTasks(prev => prev.map(item => (item.id === inspectTask.id ? updated : item)));
+      setInspectTask(null);
+      onNotice(`Đã cập nhật "${updated.title}".`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể lưu thay đổi công việc.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleToggleDone(task: TaskNode) {
     const nextStatus: TaskDagStatus = task.status === 'done' ? 'todo' : 'done';
     setBusy(true);
@@ -267,6 +315,7 @@ export function ProjectsView({
     try {
       await deleteTask(taskId);
       setTasks(prev => prev.filter(item => item.id !== taskId));
+      if (inspectTask?.id === taskId) setInspectTask(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không xóa được công việc.');
     } finally {
@@ -305,6 +354,8 @@ export function ProjectsView({
       setDocuments(prev => [document, ...prev]);
       setNoteTitle('');
       setNoteContent('');
+      setNoteDialogOpen(false);
+      onNotice(`Đã lưu ghi chú "${document.title}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không lưu được ghi chú.');
     } finally {
@@ -316,76 +367,72 @@ export function ProjectsView({
   const pct = tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0;
 
   return (
-    <section className="grid min-w-0 gap-4" aria-labelledby="projects-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 id="projects-heading" className="m-0 text-2xl font-bold tracking-tight">
-            Sổ dự án
-          </h1>
-          <Badge variant="secondary">{projects.length} dự án</Badge>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {archivedCount > 0 && (
-            <Button
-              variant="secondary"
-              aria-pressed={showArchived}
-              onClick={() => setShowArchived(v => !v)}
-            >
-              {showArchived ? 'Ẩn lưu trữ' : `Đã lưu trữ (${archivedCount})`}
+    <section className="flex flex-1 flex-col min-w-0" aria-labelledby="projects-heading">
+      <WorkspaceHeader
+        icon="projects"
+        title="Sổ dự án"
+        headingId="projects-heading"
+        badge={<Badge variant="secondary">{projects.length} dự án</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            {archivedCount > 0 && (
+              <Button variant="ghost" size="sm" aria-pressed={showArchived} onClick={() => setShowArchived(v => !v)}>
+                {showArchived ? 'Ẩn lưu trữ' : `Lưu trữ (${archivedCount})`}
+              </Button>
+            )}
+            <Button size="sm" onClick={() => setProjectDialogOpen(true)}>
+              + Dự án mới
             </Button>
-          )}
-          <Button onClick={() => setProjectDialogOpen(true)}>+ Dự án mới</Button>
-        </div>
-      </header>
+          </div>
+        }
+      />
 
-      <ErrorMessage message={error} retry={() => loadWorkspace(selectedProjectId)} />
+      {error && (
+        <div className="border-b border-border px-5 py-2.5">
+          <ErrorMessage message={error} retry={() => loadWorkspace(selectedProjectId)} />
+        </div>
+      )}
 
       {loading ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="p-5 text-[13px] text-muted-foreground">
           Đang mở sổ dự án…
         </p>
       ) : visibleProjects.length === 0 ? (
-        <Card className="grid max-w-xl justify-items-start gap-3 p-7">
-          <h2 className="m-0 text-lg font-bold">Chưa có dự án nào</h2>
-          <p className="m-0 text-sm text-muted-foreground">
+        <div className="m-5 grid max-w-lg justify-items-start gap-3 rounded-lg border border-dashed border-border p-6">
+          <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
+          <p className="m-0 text-xs text-muted-foreground">
             Tạo sổ dự án đầu tiên để chia nhỏ đầu việc theo thứ tự ưu tiên, lưu tài liệu đính kèm và xếp lịch cùng Marten.
           </p>
-          <Button onClick={() => setProjectDialogOpen(true)}>+ Tạo dự án đầu tiên</Button>
-        </Card>
+          <Button size="sm" onClick={() => setProjectDialogOpen(true)}>
+            + Tạo dự án đầu tiên
+          </Button>
+        </div>
       ) : (
-        <div className="grid min-w-0">
-          {/* Botanical Paper Notepad — Overlapping Folder Tabs */}
-          <div className="relative z-2 flex max-w-full items-end overflow-x-auto px-0.5 pt-1.5">
-            <div className="flex items-end" role="tablist" aria-label="Danh sách dự án">
+        <div className="flex flex-1 flex-col min-w-0">
+          {/* Flat 34px Figma / Obsidian Style Horizontal Project Tab Strip */}
+          <div className="flex items-end gap-1 overflow-x-auto border-b border-border bg-muted/35 px-3 pt-1.5 sm:px-5">
+            <div className="flex items-end gap-0.5" role="tablist" aria-label="Danh sách dự án">
               {visibleProjects.map((proj, index) => {
                 const selected = proj.id === activeProject?.id;
-                const stripColor = folderStripColors[index % folderStripColors.length];
+                const dotColor = projectDotColors[index % projectDotColors.length];
                 return (
                   <button
                     key={proj.id}
                     type="button"
                     role="tab"
                     aria-selected={selected}
-                    data-accent={String(index % 5)}
                     onClick={() => void selectProject(proj.id)}
                     className={cn(
-                      'relative -ms-2.5 first:ms-0 inline-flex min-h-11 max-w-[240px] shrink-0 items-center gap-2 rounded-t-xl border px-4 pt-2.5 pb-2 text-sm font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer',
+                      'relative inline-flex h-8 max-w-[220px] shrink-0 items-center gap-2 rounded-t-md border-x border-t px-3 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                       selected
-                        ? 'z-10 translate-y-px border-border border-b-background bg-background text-foreground shadow-[0_-4px_12px_rgba(0,0,0,0.06)]'
-                        : 'z-1 border-border bg-secondary text-foreground shadow-[-2px_-1px_6px_rgba(0,0,0,0.05)] hover:z-5 hover:-translate-y-0.5 hover:bg-card',
+                        ? '-mb-px z-10 border-border border-b-background bg-background text-foreground'
+                        : 'border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                     )}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'absolute top-0 h-[3px] rounded-full transition-opacity',
-                        stripColor,
-                        selected ? 'inset-x-1.5 opacity-100' : 'inset-x-2.5 opacity-65',
-                      )}
-                    />
+                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotColor)} aria-hidden="true" />
                     <span className="truncate">{proj.title}</span>
                     {proj.status === 'archived' && (
-                      <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                      <Badge variant="outline" className="h-4 px-1 text-[10px]">
                         Lưu trữ
                       </Badge>
                     )}
@@ -396,9 +443,11 @@ export function ProjectsView({
             <button
               type="button"
               onClick={() => setProjectDialogOpen(true)}
-              className="ms-1 inline-flex min-h-10 shrink-0 items-center rounded-t-xl border border-dashed border-border bg-background px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-card cursor-pointer"
+              aria-label="Tạo dự án nhanh"
+              title="Tạo dự án mới"
+              className="mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
             >
-              <span>+ Dự án mới</span>
+              <StaticIcon name="plus" size={14} />
             </button>
           </div>
 
@@ -406,20 +455,65 @@ export function ProjectsView({
             <div
               role="tabpanel"
               aria-label={`Nội dung dự án ${activeProject.title}`}
-              className="relative z-5 grid min-w-0 gap-4 rounded-b-2xl rounded-tr-2xl border border-border bg-background p-5 shadow-xs sm:p-6"
+              className="flex flex-1 flex-col min-w-0"
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="m-0 text-xl font-bold tracking-tight">{activeProject.title}</h2>
-                  {activeProject.goal && <p className="mt-1 mb-0 text-sm text-muted-foreground">{activeProject.goal}</p>}
+              {/* Single Unified 40px Project Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5 sm:px-5">
+                <div className="flex items-center gap-1" role="tablist" aria-label="Góc nhìn dự án">
+                  {(
+                    [
+                      { id: 'list', label: `Danh sách (${tasks.length})` },
+                      { id: 'kanban', label: 'Bảng Kanban' },
+                      { id: 'dag', label: 'Sơ đồ phụ thuộc' },
+                      { id: 'docs', label: `Tài liệu (${documents.length})` },
+                    ] as const
+                  ).map(tabItem => {
+                    const selected = viewMode === tabItem.id;
+                    return (
+                      <button
+                        key={tabItem.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => startTransition(() => setViewMode(tabItem.id))}
+                        className={cn(
+                          'relative inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                          selected
+                            ? 'bg-muted text-foreground'
+                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                        )}
+                      >
+                        {tabItem.label}
+                      </button>
+                    );
+                  })}
                 </div>
+
                 <div className="flex flex-wrap items-center gap-2">
+                  {tasks.length > 0 && (
+                    <div className="hidden items-center gap-2 sm:inline-flex" title={activeProject.goal ?? undefined}>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {doneTaskCount}/{tasks.length}
+                      </span>
+                      <div
+                        className="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        aria-label="Tiến độ hoàn thành dự án"
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <span className="block h-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  )}
+
+                  <Button variant="secondary" size="sm" onClick={() => onNavigate('assistant')}>
+                    <StaticIcon name="sparkle" size={13} />
+                    <span>Lập lịch với Marten</span>
+                  </Button>
                   <Button size="sm" onClick={() => setTaskDialogOpen(true)}>
                     + Thêm việc
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => onNavigate('assistant')}>
-                    <StaticIcon name="sparkle" size={15} />
-                    <span>Lập lịch với Marten</span>
                   </Button>
                   <Button
                     variant="ghost"
@@ -432,215 +526,149 @@ export function ProjectsView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-                <div
-                  className="relative inline-flex flex-wrap gap-1 rounded-xl border border-border bg-secondary p-1"
-                  role="tablist"
-                  aria-label="Góc nhìn dự án"
-                >
-                  {(
-                    [
-                      { id: 'list', label: `Danh sách (${tasks.length})` },
-                      { id: 'dag', label: 'Sơ đồ phụ thuộc' },
-                      { id: 'kanban', label: 'Bảng Kanban' },
-                      { id: 'docs', label: `Tài liệu đính kèm (${documents.length})` },
-                    ] as const
-                  ).map(tabItem => {
-                    const selected = viewMode === tabItem.id;
-                    return (
-                      <button
-                        key={tabItem.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => startTransition(() => setViewMode(tabItem.id))}
-                        className={cn(
-                          'relative z-10 min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
-                          selected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {selected && (
-                          <m.span
-                            layoutId="projects-view-mode-pill"
-                            className="absolute inset-0 -z-10 rounded-lg border border-border bg-background shadow-xs"
-                            transition={{ type: 'spring', stiffness: 480, damping: 36 }}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="relative z-10">{tabItem.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="inline-flex items-center gap-2.5">
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    Hoàn thành {doneTaskCount}/{tasks.length} việc
-                  </span>
-                  {tasks.length > 0 && (
-                    <div
-                      className="h-2 w-24 overflow-hidden rounded-full border border-border bg-secondary"
-                      role="progressbar"
-                      aria-label="Tiến độ hoàn thành dự án"
-                      aria-valuenow={pct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                    >
-                      <span
-                        className="block h-full rounded-full bg-primary transition-[width] duration-300"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {viewMode === 'list' && (
-                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(260px,0.85fr)] lg:gap-0">
-                  <div className="grid min-w-0 gap-3 lg:pr-8">
-                    {tasks.length === 0 ? (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4">
-                        <p className="m-0 text-sm text-muted-foreground">Dự án này chưa có công việc nào.</p>
-                        <Button variant="secondary" size="sm" onClick={() => setTaskDialogOpen(true)}>
-                          + Thêm việc đầu tiên
-                        </Button>
-                      </div>
-                    ) : (
-                      <ul className="m-0 grid list-none gap-2 p-0">
-                        {tasks.map(task => (
-                          <li
-                            key={task.id}
-                            data-status={task.status}
-                            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3 transition-colors hover:bg-card"
-                          >
-                            <div className="flex min-w-0 items-start gap-3">
-                              <button
-                                type="button"
-                                className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-foreground transition-colors hover:bg-secondary cursor-pointer"
-                                aria-label={task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`}
-                                aria-pressed={task.status === 'done'}
-                                onClick={() => void handleToggleDone(task)}
-                              >
-                                <AnimatedActionIcon name="checkBox" size={17} active={task.status === 'done'} />
-                              </button>
-                              <div className="min-w-0">
-                                <strong
-                                  className={cn(
-                                    'block text-sm font-semibold text-foreground',
-                                    task.status === 'done' && 'line-through text-muted-foreground',
-                                  )}
-                                >
-                                  {task.title}
-                                </strong>
-                                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                  <Badge variant="outline">{categoryLabels[task.category]}</Badge>
-                                  <Badge variant="secondary">{priorityLabels[task.priority]}</Badge>
-                                  <Badge variant="secondary">Dự kiến: {task.estimatedMinutes}p</Badge>
-                                  {task.calibratedMinutes !== null && (
-                                    <Badge
-                                      variant="chestnut"
-                                      title="Ước lượng hiệu chỉnh theo dữ liệu tập trung thực tế (Empirical Bayes)"
-                                    >
-                                      Ước lượng thực tế: {task.calibratedMinutes}p
-                                    </Badge>
-                                  )}
-                                  {task.dependsOnTaskIds.length > 0 && (
-                                    <Badge variant="outline">Chờ {task.dependsOnTaskIds.length} việc trước</Badge>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Xóa công việc ${task.title}`}
-                              disabled={busy}
-                              onClick={() => void handleDeleteTask(task.id)}
-                            >
-                              <AnimatedActionIcon name="trash2" size={17} />
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  <aside
-                    className="grid min-w-0 gap-4 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
-                    aria-label="Tổng quan dự án"
-                  >
-                    <Card className="grid gap-2 p-4">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Tiến độ công việc
-                      </span>
-                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
-                        <strong className="text-lg font-bold">
-                          {doneTaskCount}/{tasks.length} việc xong
-                        </strong>
-                        <span className="text-xs font-semibold text-muted-foreground">{pct}%</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-background border border-border" aria-hidden="true">
-                        <span className="block h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${pct}%` }} />
-                      </div>
-                    </Card>
-
-                    <Card className="grid gap-2.5 p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Tài liệu đính kèm ({documents.length})
-                        </span>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          className="h-auto p-0 text-xs"
-                          onClick={() => startTransition(() => setViewMode('docs'))}
-                        >
-                          Quản lý →
-                        </Button>
-                      </div>
-                      {documents.length === 0 ? (
-                        <p className="m-0 text-xs text-muted-foreground">Chưa có tài liệu đính kèm nào.</p>
-                      ) : (
-                        <ul className="m-0 grid gap-2 list-none p-0">
-                          {documents.slice(0, 4).map(doc => (
-                            <li
-                              key={doc.id}
-                              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-2.5 py-2 text-xs"
-                            >
-                              <strong className="truncate font-medium">{doc.title}</strong>
-                              <span className="shrink-0 text-muted-foreground tabular-nums">{doc.chunkCount} đoạn</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </Card>
-
-                    <Button variant="secondary" onClick={() => onNavigate('assistant')}>
-                      <StaticIcon name="sparkle" size={16} />
-                      <span>Tạo đề xuất lịch với Marten</span>
-                    </Button>
-                  </aside>
+              {activeProject.goal && (
+                <div className="border-b border-border/60 bg-muted/15 px-5 py-1.5 text-xs text-muted-foreground">
+                  {activeProject.goal}
                 </div>
               )}
 
-              {viewMode === 'dag' && <TaskDagCanvas tasks={tasks} onToggleDone={t => void handleToggleDone(t)} />}
+              {/* View 1: Grouped Linear Issue Rows + Side-Drawer */}
+              {viewMode === 'list' && (
+                <div className="flex-1 min-w-0">
+                  {tasks.length === 0 ? (
+                    <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-5">
+                      <p className="m-0 text-[13px] text-muted-foreground">Dự án này chưa có công việc nào.</p>
+                      <Button variant="secondary" size="sm" onClick={() => setTaskDialogOpen(true)}>
+                        + Thêm việc đầu tiên
+                      </Button>
+                    </div>
+                  ) : (
+                    <div>
+                      {statusColumns.map(group => {
+                        const groupTasks = tasks.filter(t => t.status === group.status);
+                        if (groupTasks.length === 0) return null;
+                        return (
+                          <div key={group.status}>
+                            <div className="flex h-7 items-center gap-2 border-b border-border bg-muted/25 px-5">
+                              <span className={cn('h-1.5 w-1.5 rounded-full', group.dotClass)} aria-hidden="true" />
+                              <h2 className="m-0 text-xs font-medium text-muted-foreground">{group.label}</h2>
+                              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                                {groupTasks.length}
+                              </span>
+                            </div>
+                            <ul className="m-0 list-none p-0">
+                              {groupTasks.map(task => (
+                                <li
+                                  key={task.id}
+                                  data-status={task.status}
+                                  className="group flex min-h-10 items-center justify-between gap-3 border-b border-border/60 px-5 py-1.5 transition-colors hover:bg-muted/40"
+                                >
+                                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                    <button
+                                      type="button"
+                                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                                      aria-label={
+                                        task.status === 'done' ? `Mở lại ${task.title}` : `Hoàn thành ${task.title}`
+                                      }
+                                      aria-pressed={task.status === 'done'}
+                                      onClick={() => void handleToggleDone(task)}
+                                    >
+                                      <AnimatedActionIcon name="checkBox" size={16} active={task.status === 'done'} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openTaskSheet(task)}
+                                      className={cn(
+                                        'min-w-0 flex-1 truncate text-left text-[13px] font-medium transition-colors cursor-pointer hover:text-primary',
+                                        task.status === 'done'
+                                          ? 'line-through text-muted-foreground'
+                                          : 'text-foreground',
+                                      )}
+                                    >
+                                      {task.title}
+                                    </button>
+                                  </div>
 
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    {task.dependsOnTaskIds.length > 0 && (
+                                      <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                                        Chờ {task.dependsOnTaskIds.length}
+                                      </span>
+                                    )}
+                                    <Badge variant="outline" dot>
+                                      {categoryLabels[task.category]}
+                                    </Badge>
+                                    <Badge variant="secondary" className="hidden sm:inline-flex">
+                                      {priorityLabels[task.priority]}
+                                    </Badge>
+                                    <span
+                                      className="w-12 text-right font-mono text-xs text-muted-foreground tabular-nums"
+                                      title={
+                                        task.calibratedMinutes !== null
+                                          ? `Dự kiến ${task.estimatedMinutes}p · Hiệu chỉnh Bayes ${task.calibratedMinutes}p`
+                                          : undefined
+                                      }
+                                    >
+                                      {task.calibratedMinutes ?? task.estimatedMinutes}p
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDeleteTask(task.id)}
+                                      aria-label={`Xóa công việc ${task.title}`}
+                                      disabled={busy}
+                                      className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground opacity-60 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 cursor-pointer"
+                                    >
+                                      <AnimatedActionIcon name="trash2" size={14} />
+                                    </button>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* View 2: Dependency DAG */}
+              {viewMode === 'dag' && (
+                <div className="p-4 sm:p-5">
+                  <TaskDagCanvas tasks={tasks} onToggleDone={t => void handleToggleDone(t)} />
+                </div>
+              )}
+
+              {/* View 3: Minimal 4-Column Kanban */}
               {viewMode === 'kanban' && (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid flex-1 divide-y divide-border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
                   {statusColumns.map(col => {
                     const colTasks = tasks.filter(t => t.status === col.status);
                     return (
-                      <div key={col.status} className="grid content-start gap-2.5 rounded-xl border border-border bg-card p-3">
-                        <div className="flex items-center justify-between border-b border-border pb-2 text-xs font-bold text-foreground">
-                          <span>{col.label}</span>
-                          <Badge variant="secondary">{colTasks.length}</Badge>
+                      <div key={col.status} className="flex flex-col gap-2 p-3">
+                        <div className="flex items-center justify-between px-1 pb-1">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                            <span className={cn('h-1.5 w-1.5 rounded-full', col.dotClass)} aria-hidden="true" />
+                            {col.label}
+                          </span>
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">{colTasks.length}</span>
                         </div>
                         {colTasks.map(t => (
-                          <article key={t.id} className="grid gap-2 rounded-xl border border-border bg-background p-3 shadow-xs">
-                            <strong className="text-sm font-semibold leading-snug">{t.title}</strong>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {t.calibratedMinutes ?? t.estimatedMinutes}p · Mức tập trung {t.cognitiveLoad}/3
-                            </span>
+                          <article
+                            key={t.id}
+                            className="grid gap-2 rounded-md border border-border bg-card p-3 transition-colors hover:border-foreground/20"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openTaskSheet(t)}
+                              className="text-left text-[13px] font-medium leading-snug text-foreground hover:text-primary cursor-pointer"
+                            >
+                              {t.title}
+                            </button>
+                            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                              <span className="font-mono">{t.calibratedMinutes ?? t.estimatedMinutes}p</span>
+                              <span>Tập trung {t.cognitiveLoad}/3</span>
+                            </div>
                             <AppSelect
                               ariaLabel={`Đổi trạng thái ${t.title}`}
                               value={t.status}
@@ -656,83 +684,60 @@ export function ProjectsView({
                 </div>
               )}
 
+              {/* View 4: Flat Document List + Dialog Note Composer */}
               {viewMode === 'docs' && (
-                <div className="grid gap-4" aria-label="Tài liệu đính kèm của dự án">
-                  <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div className="min-w-0 flex-1">
-                      <strong className="text-sm font-semibold">
-                        Tài liệu &amp; ghi chú ngữ cảnh cho "{activeProject.title}"
-                      </strong>
-                      <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                        Đính kèm tệp PDF, DOCX, TXT, MD hoặc ghi chú nhanh để Marten hiểu bối cảnh khi bạn hỏi đáp hoặc lập lịch.
-                      </p>
+                <div className="flex flex-1 flex-col min-w-0" aria-label="Tài liệu đính kèm của dự án">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-5 py-3">
+                    <p className="m-0 text-xs text-muted-foreground">
+                      Đính kèm PDF, DOCX, TXT, MD hoặc ghi chú để Marten tham chiếu khi lập lịch và hỏi đáp.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/70">
+                        <StaticIcon name="upload" size={14} />
+                        <span>{busy ? 'Đang xử lý…' : 'Tải tệp lên'}</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.txt,.md,.doc,.docx"
+                          disabled={busy}
+                          onChange={e => void handleFileUpload(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      <Button size="sm" variant="secondary" onClick={() => setNoteDialogOpen(true)}>
+                        + Viết ghi chú
+                      </Button>
                     </div>
-                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3.5 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-secondary">
-                      <StaticIcon name="upload" size={16} />
-                      <span>{busy ? 'Đang xử lý…' : 'Tải tệp lên'}</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.txt,.md,.doc,.docx"
-                        disabled={busy}
-                        onChange={e => void handleFileUpload(e)}
-                        className="sr-only"
-                      />
-                    </label>
-                  </Card>
-
-                  <Card className="p-4">
-                    <form onSubmit={handleAddNote} className="grid gap-2.5">
-                      <Input
-                        maxLength={160}
-                        value={noteTitle}
-                        onChange={e => setNoteTitle(e.target.value)}
-                        placeholder="Tiêu đề ghi chú..."
-                        aria-label="Tiêu đề ghi chú"
-                      />
-                      <Textarea
-                        rows={3}
-                        maxLength={50000}
-                        value={noteContent}
-                        onChange={e => setNoteContent(e.target.value)}
-                        placeholder="Dán nội dung đặc tả, yêu cầu hoặc ghi chú cần lưu..."
-                        aria-label="Nội dung ghi chú"
-                      />
-                      <div>
-                        <Button
-                          type="submit"
-                          variant="secondary"
-                          disabled={busy || !noteTitle.trim() || !noteContent.trim()}
-                        >
-                          Lưu ghi chú vào dự án
-                        </Button>
-                      </div>
-                    </form>
-                  </Card>
+                  </div>
 
                   {documents.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Chưa có tài liệu nào được đính kèm trong dự án này.</p>
+                    <p className="p-5 text-[13px] text-muted-foreground">
+                      Chưa có tài liệu nào được đính kèm trong dự án này.
+                    </p>
                   ) : (
-                    <ul className="m-0 grid max-h-64 gap-2 overflow-y-auto list-none p-0">
+                    <ul className="m-0 list-none p-0">
                       {documents.map(doc => (
                         <li
                           key={doc.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm"
+                          className="flex h-11 items-center justify-between gap-3 border-b border-border/60 px-5 text-[13px] transition-colors hover:bg-muted/40"
                         >
-                          <div className="min-w-0">
-                            <strong className="block truncate font-semibold">{doc.title}</strong>
-                            <span className="text-xs text-muted-foreground">
-                              {doc.sourceType} · {doc.chunkCount} đoạn
-                            </span>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="truncate font-medium text-foreground">{doc.title}</span>
+                            <Badge variant="outline">{doc.sourceType}</Badge>
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Xóa tài liệu ${doc.title}`}
-                            disabled={busy}
-                            onClick={() => setConfirmDeleteDoc(doc)}
-                          >
-                            <AnimatedActionIcon name="trash2" size={16} />
-                          </Button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                              {doc.chunkCount} đoạn
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Xóa tài liệu ${doc.title}`}
+                              disabled={busy}
+                              onClick={() => setConfirmDeleteDoc(doc)}
+                            >
+                              <AnimatedActionIcon name="trash2" size={14} />
+                            </Button>
+                          </div>
                         </li>
                       ))}
                     </ul>
@@ -743,6 +748,142 @@ export function ProjectsView({
           )}
         </div>
       )}
+
+      {/* Right Side-Drawer: Task Inspector & Editor */}
+      <Sheet
+        open={Boolean(inspectTask)}
+        onClose={() => !busy && setInspectTask(null)}
+        title={inspectTask ? inspectTask.title : 'Chi tiết công việc'}
+        description="Chỉnh sửa thông số ước lượng và phụ thuộc công việc"
+      >
+        {inspectTask && (
+          <form onSubmit={handleSaveInspectedTask} className="grid gap-3.5">
+            <div className="grid gap-1.5">
+              <Label htmlFor="sheet-task-title">Tên công việc</Label>
+              <Input
+                id="sheet-task-title"
+                required
+                maxLength={200}
+                value={editTitle}
+                onChange={e => setEditTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-task-status">Trạng thái</Label>
+                <AppSelect
+                  id="sheet-task-status"
+                  value={editStatus}
+                  onValueChange={val => setEditStatus(val as TaskDagStatus)}
+                  options={statusColumns.map(opt => ({ value: opt.status, label: opt.label }))}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-task-category">Phân loại</Label>
+                <AppSelect
+                  id="sheet-task-category"
+                  value={editCategory}
+                  onValueChange={val => setEditCategory(val as TaskCategory)}
+                  options={Object.entries(categoryLabels).map(([val, label]) => ({ value: val, label }))}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-task-minutes">Thời lượng (phút)</Label>
+                <Input
+                  id="sheet-task-minutes"
+                  type="number"
+                  min={5}
+                  max={600}
+                  step={5}
+                  value={editMinutes}
+                  onChange={e => setEditMinutes(Math.max(5, Number(e.target.value) || 25))}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-task-priority">Ưu tiên</Label>
+                <AppSelect
+                  id="sheet-task-priority"
+                  value={editPriority}
+                  onValueChange={val => setEditPriority(val as PlannerPriority)}
+                  options={[
+                    { value: 'low', label: 'Thấp' },
+                    { value: 'medium', label: 'Vừa' },
+                    { value: 'high', label: 'Cao' },
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="sheet-task-load">Mức tập trung (1–3)</Label>
+              <AppSelect
+                id="sheet-task-load"
+                value={String(editLoad)}
+                onValueChange={val => setEditLoad(Number(val) as CognitiveLoad)}
+                options={[
+                  { value: '1', label: '1 — Nhẹ' },
+                  { value: '2', label: '2 — Trung bình' },
+                  { value: '3', label: '3 — Tập trung sâu' },
+                ]}
+              />
+            </div>
+
+            {tasks.filter(t => t.id !== inspectTask.id).length > 0 && (
+              <div className="grid gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Phụ thuộc việc làm trước:</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {tasks
+                    .filter(t => t.id !== inspectTask.id)
+                    .map(candidate => {
+                      const pressed = editDeps.includes(candidate.id);
+                      return (
+                        <button
+                          key={candidate.id}
+                          type="button"
+                          aria-pressed={pressed}
+                          onClick={() =>
+                            setEditDeps(prev =>
+                              pressed ? prev.filter(id => id !== candidate.id) : [...prev, candidate.id],
+                            )
+                          }
+                          className={cn(
+                            'inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                            pressed
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted',
+                          )}
+                        >
+                          {candidate.title}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleDeleteTask(inspectTask.id)}
+              >
+                Xóa việc
+              </Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setInspectTask(null)}>
+                  Hủy
+                </Button>
+                <Button type="submit" size="sm" disabled={busy || !editTitle.trim()}>
+                  {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Sheet>
 
       {projectDialogOpen && (
         <Dialog title="Tạo dự án mới" onClose={() => !busy && setProjectDialogOpen(false)}>
@@ -863,10 +1004,10 @@ export function ProjectsView({
                           )
                         }
                         className={cn(
-                          'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                          'inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer',
                           pressed
-                            ? 'border-primary bg-primary/12 text-foreground font-semibold'
-                            : 'border-border bg-background text-muted-foreground hover:bg-secondary',
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background text-muted-foreground hover:bg-muted',
                         )}
                       >
                         {candidate.title}
@@ -889,9 +1030,48 @@ export function ProjectsView({
         </Dialog>
       )}
 
+      {noteDialogOpen && activeProject && (
+        <Dialog title="Viết ghi chú vào dự án" onClose={() => !busy && setNoteDialogOpen(false)}>
+          <form onSubmit={handleAddNote} className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="project-note-title">Tiêu đề ghi chú</Label>
+              <Input
+                id="project-note-title"
+                autoFocus
+                required
+                maxLength={160}
+                value={noteTitle}
+                onChange={e => setNoteTitle(e.target.value)}
+                placeholder="Tiêu đề ghi chú..."
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="project-note-content">Nội dung ghi chú</Label>
+              <Textarea
+                id="project-note-content"
+                rows={4}
+                required
+                maxLength={50000}
+                value={noteContent}
+                onChange={e => setNoteContent(e.target.value)}
+                placeholder="Dán nội dung đặc tả, yêu cầu hoặc ghi chú cần lưu..."
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={busy} onClick={() => setNoteDialogOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={busy || !noteTitle.trim() || !noteContent.trim()}>
+                {busy ? 'Đang lưu…' : 'Lưu ghi chú'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
       {confirmDeleteDoc && (
         <Dialog title={`Xóa "${confirmDeleteDoc.title}"?`} onClose={() => !busy && setConfirmDeleteDoc(null)}>
-          <p className="m-0 text-sm text-muted-foreground">Tài liệu này sẽ bị xóa khỏi dự án.</p>
+          <p className="m-0 text-xs text-muted-foreground">Tài liệu này sẽ bị xóa khỏi dự án.</p>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="secondary" disabled={busy} onClick={() => setConfirmDeleteDoc(null)}>
               Giữ lại

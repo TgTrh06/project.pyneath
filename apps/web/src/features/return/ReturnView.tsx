@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import type { ScheduleBlock, TaskCategory, TaskNode } from '@pyneath/contracts';
+import { SlidersHorizontal } from 'lucide-react';
+import type { HabitWithStats, ScheduleBlock, TaskCategory, TaskNode } from '@pyneath/contracts';
 import { getReturnState, startSolo } from '../../shared/api/clients/focus';
+import { listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { getProfile, updateProfile } from '../../shared/api/clients/profile';
 import { listScheduleBlocks, listTasks } from '../../shared/api/clients/projects';
 import { deleteSeed, putSeed } from '../../shared/api/clients/seed';
@@ -11,24 +12,30 @@ import { useResource } from '../../shared/api/useResource';
 import { draftOwner, writePrivateDraft } from '../../shared/auth/privateDrafts';
 import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
-import { MartenMascot } from '../../shared/components/marten/MartenMascot';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
   Badge,
   Button,
-  Card,
+  Checkbox,
   Dialog,
   DurationPicker,
   ErrorMessage,
   Input,
   Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Textarea,
   type Duration,
 } from '../../shared/components/ui';
 import { clearActiveFocusSession, setActiveFocusSession } from '../../shared/focus/activeSessionStore';
+import { cn } from '../../shared/lib/cn';
 import { deviceTimezone, validTimezone } from '../../shared/time';
 import { setReplanHandoff } from '../assistance/public-api';
 import { PresetFocus } from './PresetFocus';
 import { StartHelp } from './StartHelp';
+
+const todayKey = () => new Date().toISOString().slice(0, 10);
 
 const loadReturn = async () => {
   const [state, profile] = await Promise.all([getReturnState(), getProfile()]);
@@ -52,7 +59,7 @@ export function ReturnView({
 
   const [intention, setIntention, clearIntention] = usePrivateDraft('return:intention', '', { persist: true });
   const [duration, setDuration, clearDuration] = usePrivateDraft<Duration>('return:duration', 25, { persist: true });
-  const [editing, setEditing, clearEditing] = usePrivateDraft('return:editing', false, { persist: true });
+  const [, setEditing, clearEditing] = usePrivateDraft('return:editing', false, { persist: true });
   const [startRequest, setStartRequest, clearStartRequest] = usePrivateDraft<{ payload: string; key: string } | null>(
     'return:start-request',
     null,
@@ -64,16 +71,18 @@ export function ReturnView({
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [timezone, setTimezone] = useState(deviceTimezone);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const seedEditTrigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
   const [todayTasks, setTodayTasks] = useState<TaskNode[]>([]);
   const [todayBlocks, setTodayBlocks] = useState<ScheduleBlock[]>([]);
+  const [todayHabits, setTodayHabits] = useState<HabitWithStats[]>([]);
 
+  const today = todayKey();
   const todayLabel = useMemo(
     () =>
       new Intl.DateTimeFormat('vi-VN', {
-        weekday: 'long',
+        weekday: 'short',
         day: '2-digit',
         month: '2-digit',
       }).format(new Date()),
@@ -85,11 +94,16 @@ export function ReturnView({
     const now = new Date();
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)).toISOString();
     const dayEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59)).toISOString();
-    void Promise.all([listTasks(), listScheduleBlocks(dayStart, dayEnd)])
-      .then(([tRes, bRes]) => {
+    void Promise.all([
+      listTasks(),
+      listScheduleBlocks(dayStart, dayEnd),
+      listHabits(today).catch(() => ({ habits: [] as HabitWithStats[] })),
+    ])
+      .then(([tRes, bRes, hRes]) => {
         if (!active) return;
-        setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 7) : []);
-        setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 7) : []);
+        setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 8) : []);
+        setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 8) : []);
+        setTodayHabits(Array.isArray(hRes.habits) ? hRes.habits.filter(h => !h.archived) : []);
       })
       .catch(() => {
         // Optional workspace quick-launch feed; manual focus remains available.
@@ -97,7 +111,7 @@ export function ReturnView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [today]);
 
   useEffect(() => {
     if (!state) return;
@@ -131,6 +145,27 @@ export function ReturnView({
     });
   };
 
+  const handleToggleHabit = async (habit: HabitWithStats) => {
+    const next = !habit.completedToday;
+    setTodayHabits(prev =>
+      prev.map(h =>
+        h.id === habit.id
+          ? {
+              ...h,
+              completedToday: next,
+              currentStreak: Math.max(0, h.currentStreak + (next ? 1 : -1)),
+            }
+          : h,
+      ),
+    );
+    try {
+      await toggleHabitLog(habit.id, { logDate: today, completed: next });
+      onNotice(next ? `Đã đánh dấu "${habit.title}".` : `Đã bỏ đánh dấu "${habit.title}".`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không cập nhật được thói quen.');
+    }
+  };
+
   const triggerDynamicReplan = () => {
     const nowTime = new Date().toISOString().slice(11, 16);
     const pendingTitles = [
@@ -146,18 +181,6 @@ export function ReturnView({
       autoRun: true,
     });
     onNavigate('assistant');
-  };
-
-  const beginEditing = (fromSeed: boolean) => {
-    setEditingSeed(false);
-    clearEditingSeed();
-    setEditing(true);
-    setError('');
-    clearStartRequest();
-    const text = fromSeed ? state?.openSeed?.text ?? '' : '';
-    setIntention(text.length <= 280 ? text : '');
-    if (text.length > 280) setError('Ghi chú tiếp nối dài hơn 280 ký tự. Hãy tóm gọn việc bạn muốn làm bên dưới.');
-    requestAnimationFrame(() => input.current?.focus());
   };
 
   const beginSeedEditing = () => {
@@ -193,359 +216,462 @@ export function ReturnView({
 
   if (!state) {
     return (
-      <div className="grid gap-4 py-2">
-        <h1 className="m-0 text-2xl font-bold tracking-tight">Hôm nay</h1>
-        <ErrorMessage message={resource.error} retry={resource.reload} />
-        {resource.loading && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Đang tải không gian làm việc hôm nay…
-          </p>
-        )}
+      <div className="flex flex-1 flex-col">
+        <WorkspaceHeader icon="return" title="Hôm nay" badge={<Badge variant="outline">{todayLabel}</Badge>} />
+        <div className="p-5 grid gap-3">
+          <ErrorMessage message={resource.error} retry={resource.reload} />
+          {resource.loading && (
+            <p role="status" className="text-[13px] text-muted-foreground">
+              Đang tải không gian làm việc hôm nay…
+            </p>
+          )}
+        </div>
       </div>
     );
   }
 
+  const completedHabits = todayHabits.filter(h => h.completedToday).length;
+
   return (
-    <div className="grid w-full gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="m-0 text-2xl font-bold tracking-tight">Hôm nay</h1>
+    <div className="flex flex-1 flex-col min-w-0">
+      <WorkspaceHeader
+        icon="return"
+        title="Hôm nay"
+        badge={
           <Badge variant="secondary" className="capitalize">
             {todayLabel}
           </Badge>
+        }
+        actions={
+          (todayBlocks.length > 0 || todayTasks.length > 0) && (
+            <Button variant="outline" size="sm" onClick={triggerDynamicReplan}>
+              <StaticIcon name="sparkle" size={14} />
+              <span>Sắp xếp lại lịch</span>
+            </Button>
+          )
+        }
+      />
+
+      {error && (
+        <div className="border-b border-border px-5 py-2.5">
+          <ErrorMessage message={resource.error || error} retry={resource.reload} />
         </div>
-        {(todayBlocks.length > 0 || todayTasks.length > 0) && (
-          <Button variant="secondary" onClick={triggerDynamicReplan}>
-            <StaticIcon name="sparkle" size={16} />
-            <span>Sắp xếp lại lịch</span>
-          </Button>
-        )}
-      </header>
+      )}
 
-      <ErrorMessage message={resource.error} retry={resource.reload} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-0">
-        {/* Left Page */}
-        <div className="grid min-w-0 gap-4 lg:pr-8">
-          {state.activeSession ? (
-            <Card className="grid gap-3 border-primary/40 bg-secondary/75 p-5 sm:p-6">
-              <h2 className="m-0 text-lg font-bold">Bạn đang có một phiên tập trung chưa hoàn tất.</h2>
-              <p className="m-0 text-sm text-muted-foreground">Bấm tiếp tục để quay lại bộ đếm giờ.</p>
-              <div>
-                <Button onClick={() => onSession(state.activeSession!.id)}>Tiếp tục phiên</Button>
-              </div>
-            </Card>
-          ) : !state.profileReady ? (
-            <Card className="p-5 sm:p-6">
-              <form
-                aria-busy={busy}
-                className="grid gap-4"
-                onSubmit={e => {
-                  e.preventDefault();
-                  void perform(async () => {
-                    await updateProfile({ timezone });
-                    await resource.reload();
-                  });
-                }}
-              >
-                <div className="grid gap-1">
-                  <h2 className="m-0 text-lg font-bold">Xác nhận múi giờ của bạn</h2>
-                  <p className="m-0 text-sm text-muted-foreground">
-                    Dùng để tính nhịp tập trung theo giờ và sắp xếp lịch đúng với giờ địa phương.
-                  </p>
-                </div>
-                {state.openSeed && (
-                  <div className="rounded-r-xl border border-border border-l-3 border-l-chestnut bg-background p-3.5">
-                    <strong className="text-sm font-semibold">Ghi chú tiếp nối</strong>
-                    <blockquote className="mt-1.5 mb-0 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-                      {state.openSeed.text}
-                    </blockquote>
-                  </div>
-                )}
-                <div className="grid gap-1.5">
-                  <Label htmlFor={timezoneId}>Múi giờ</Label>
-                  <Input
-                    id={timezoneId}
-                    value={timezone}
-                    onChange={e => setTimezone(e.target.value)}
-                    placeholder="Asia/Ho_Chi_Minh"
-                    required
-                  />
-                </div>
-                <ErrorMessage message={error} />
-                <Button type="submit" disabled={busy || !validTimezone(timezone)}>
-                  {busy ? 'Đang lưu…' : 'Xác nhận múi giờ'}
-                </Button>
-              </form>
-            </Card>
-          ) : (
-            <>
-              {state.openSeed && (
-                <section className="rounded-r-2xl border border-border border-l-3 border-l-chestnut bg-card p-4 shadow-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="text-sm font-semibold">Ghi chú tiếp nối từ phiên trước</strong>
-                    <Button
-                      variant="link"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        setError('');
-                        setConfirm(true);
-                      }}
-                    >
-                      Xóa
-                    </Button>
-                  </div>
-                  {!editingSeed && (
-                    <blockquote className="my-2.5 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
-                      {state.openSeed.text}
-                    </blockquote>
-                  )}
-                  {editingSeed ? (
-                    <form
-                      className="mt-2 grid max-w-2xl gap-2.5"
-                      aria-busy={busy}
-                      onSubmit={event => {
-                        event.preventDefault();
-                        void perform(async () => {
-                          const saved = await putSeed(seedDraft.trim());
-                          resource.setData(current => (current ? { ...current, openSeed: saved.openSeed } : current));
-                          closeSeedEditor();
-                        });
-                      }}
-                    >
-                      <Label htmlFor={seedEditId}>Cập nhật ghi chú tiếp nối</Label>
-                      <Textarea
-                        id={seedEditId}
-                        autoFocus
-                        value={seedDraft}
-                        maxLength={500}
-                        required
-                        onChange={event => setSeedDraft(event.target.value)}
-                        aria-describedby="return-seed-count"
-                      />
-                      <p className="m-0 text-xs text-muted-foreground tabular-nums" id="return-seed-count">
-                        {seedDraft.length}/500 ký tự
-                      </p>
-                      <ErrorMessage message={error} />
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="submit" disabled={busy || !seedDraft.trim()}>
-                          {busy ? 'Đang lưu…' : 'Lưu ghi chú'}
-                        </Button>
-                        <Button variant="ghost" disabled={busy} onClick={closeSeedEditor}>
-                          Hủy
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    !editing && (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <Button onClick={() => beginEditing(true)}>Tiếp tục từ ghi chú</Button>
-                        <Button variant="secondary" onClick={() => beginEditing(false)}>
-                          Làm việc khác
-                        </Button>
-                        <Button ref={seedEditTrigger} variant="ghost" onClick={beginSeedEditing}>
-                          Chỉnh sửa
-                        </Button>
-                      </div>
-                    )
-                  )}
-                </section>
-              )}
-
-              {(!state.openSeed || editing) && (
-                <Card className="p-5 sm:p-6">
-                  <form
-                    className="return-composer grid gap-4"
-                    aria-busy={busy}
-                    onSubmit={e => {
-                      e.preventDefault();
-                      void perform(async () => {
-                        const payload = { intention: intention.trim(), durationMinutes: duration };
-                        const request = stableRequestKey(startRequest, payload, newRequestKey);
-                        if (request !== startRequest) setStartRequest(request);
-                        try {
-                          const value = await startSolo(payload, request.key);
-                          writePrivateDraft(
-                            draftOwner(),
-                            `session:${value.session.id}:telemetry-meta`,
-                            JSON.stringify({ taskId: null, category: 'deep_work' }),
-                            true,
-                          );
-                          clearStartRequest();
-                          clearIntention();
-                          clearDuration();
-                          clearEditing();
-                          setActiveFocusSession(value.session);
-                          onSession(value.session.id);
-                        } catch (failure) {
-                          if (failure instanceof ApiRequestError && failure.status === 409) await resource.reload();
-                          throw failure;
-                        }
-                      });
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <MartenMascot size="sm" pose="idle" />
-                      <p className="m-0 text-sm text-muted-foreground">
-                        Chọn một việc nhỏ vừa sức và bắt đầu chặng tập trung ngay.
-                      </p>
-                    </div>
-                    <fieldset className="m-0 grid gap-3 border-0 p-0" disabled={busy}>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor={intentionId}>Bạn muốn hoàn thành việc gì ngay bây giờ?</Label>
-                        <Textarea
-                          id={intentionId}
-                          ref={input}
-                          placeholder="Ví dụ: viết xong phần mở đầu báo cáo tuần..."
-                          value={intention}
-                          required
-                          maxLength={280}
-                          onChange={e => {
-                            clearStartRequest();
-                            setIntention(e.target.value);
-                          }}
-                          aria-describedby="intention-count"
-                        />
-                        <p className="m-0 text-xs text-muted-foreground tabular-nums" id="intention-count">
-                          {intention.length}/280 ký tự
-                        </p>
-                      </div>
-
-                      <DurationPicker
-                        value={duration}
-                        onChange={value => {
-                          clearStartRequest();
-                          setDuration(value);
-                        }}
-                      />
-
-                      <ErrorMessage message={confirm ? '' : error} />
-
-                      <Button type="submit" size="lg" className="w-full" disabled={busy || !intention.trim()}>
-                        {busy ? 'Đang mở phiên…' : 'Bắt đầu tập trung'}
-                      </Button>
-
-                      <details className="group mt-1">
-                        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary/60 [&::-webkit-details-marker]:hidden">
-                          <span>Thời lượng mặc định &amp; gợi ý chia nhỏ</span>
-                          <ChevronDown className="h-4 w-4 text-chestnut transition-transform group-open:rotate-180" aria-hidden="true" />
-                        </summary>
-                        <div className="px-2 pt-2">
-                          <PresetFocus duration={duration} setDuration={setDuration} onNotice={onNotice} />
-                          <StartHelp
-                            value={intention}
-                            onChoose={value => {
-                              clearStartRequest();
-                              setIntention(value);
-                              requestAnimationFrame(() => input.current?.focus());
-                            }}
-                          />
-                        </div>
-                      </details>
-                    </fieldset>
-                  </form>
-                </Card>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Right Page: Today's blocks / tasks */}
-        <aside
-          className="grid min-w-0 gap-3 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
-          aria-label="Việc hôm nay"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-base font-bold">
-              {todayBlocks.length > 0 ? 'Khối lịch hôm nay' : 'Việc cần làm từ Sổ dự án'}
-            </h2>
-            <a
-              href="#projects"
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-chestnut transition-colors hover:bg-secondary hover:text-chestnut-hover"
-            >
-              <span>Mở Sổ dự án</span>
-              <StaticIcon name="arrowRight" size={14} />
-            </a>
-          </div>
-
-          {todayBlocks.length > 0 ? (
-            <ul className="m-0 grid list-none gap-1.5 p-0">
-              {todayBlocks.map(blk => (
-                <li
-                  key={blk.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/65 px-3.5 py-3 transition-all duration-150 hover:-translate-y-px hover:border-input hover:bg-card"
-                >
-                  <div className="min-w-0">
-                    <strong className="block truncate text-sm font-semibold">{blk.title}</strong>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)} ·{' '}
-                      <span title={blk.source === 'cpsat' ? 'Lịch tối ưu tự động OR-Tools CP-SAT' : undefined}>
-                        {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
-                      </span>
-                    </span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      launchTaskFocus(
-                        blk.title,
-                        Math.max(5, Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000)),
-                        blk.taskId ?? null,
-                        'deep_work',
-                      )
-                    }
-                  >
-                    <StaticIcon name="play" size={14} />
-                    <span>Bắt đầu</span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : todayTasks.length > 0 ? (
-            <ul className="m-0 grid list-none gap-1.5 p-0">
-              {todayTasks.map(task => (
-                <li
-                  key={task.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/65 px-3.5 py-3 transition-all duration-150 hover:-translate-y-px hover:border-input hover:bg-card"
-                >
-                  <div className="min-w-0">
-                    <strong className="block truncate text-sm font-semibold">{task.title}</strong>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {task.calibratedMinutes ?? task.estimatedMinutes} phút · Mức tập trung {task.cognitiveLoad}/3
-                    </span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => launchTaskFocus(task.title, task.calibratedMinutes ?? task.estimatedMinutes, task.id, task.category)}
-                  >
-                    <StaticIcon name="play" size={14} />
-                    <span>Bắt đầu</span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="grid gap-3 rounded-xl border border-dashed border-border bg-card p-4">
-              <p className="m-0 text-sm text-muted-foreground">
-                Chưa có lịch hay công việc nào cho hôm nay. Bạn có thể gõ trực tiếp mục tiêu bên trái hoặc thêm việc trong Sổ dự án.
+      {!state.profileReady ? (
+        <div className="mx-auto my-8 w-full max-w-md px-4">
+          <form
+            aria-busy={busy}
+            className="grid gap-3.5 rounded-lg border border-border bg-card p-5"
+            onSubmit={e => {
+              e.preventDefault();
+              void perform(async () => {
+                await updateProfile({ timezone });
+                await resource.reload();
+              });
+            }}
+          >
+            <div className="grid gap-1">
+              <h2 className="m-0 text-sm font-semibold">Xác nhận múi giờ của bạn</h2>
+              <p className="m-0 text-xs text-muted-foreground">
+                Dùng để tính nhịp tập trung theo giờ và sắp xếp lịch đúng giờ địa phương.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => onNavigate('projects')}>
-                  Mở Sổ dự án
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor={timezoneId}>Múi giờ</Label>
+              <Input
+                id={timezoneId}
+                value={timezone}
+                onChange={e => setTimezone(e.target.value)}
+                placeholder="Asia/Ho_Chi_Minh"
+                required
+              />
+            </div>
+            <Button type="submit" disabled={busy || !validTimezone(timezone)}>
+              {busy ? 'Đang lưu…' : 'Xác nhận múi giờ'}
+            </Button>
+          </form>
+        </div>
+      ) : (
+        <>
+          {/* Slim Context Handover Strip */}
+          {state.openSeed && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/[0.04] px-5 py-2.5 text-[13px]">
+              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="shrink-0 font-medium text-primary">Ghi chú tiếp nối:</span>
+                <span className="truncate text-foreground">{state.openSeed.text}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const text = state.openSeed!.text.slice(0, 280);
+                    setIntention(text);
+                    requestAnimationFrame(() => input.current?.focus());
+                  }}
+                >
+                  Tiếp tục
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => onNavigate('planner')}>
-                  Mở Lịch ngày
+                <Button ref={seedEditTrigger} variant="ghost" size="sm" onClick={beginSeedEditing}>
+                  Sửa
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setError('');
+                    setConfirm(true);
+                  }}
+                >
+                  Xóa
                 </Button>
               </div>
             </div>
           )}
-        </aside>
-      </div>
+
+          {/* Active Session Notice OR 1-Line Quick-Focus Bar */}
+          {state.activeSession ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/[0.06] px-5 py-3">
+              <div className="grid gap-0.5">
+                <strong className="text-[13px] font-semibold text-foreground">
+                  Bạn đang có một phiên tập trung đang chạy.
+                </strong>
+                <span className="text-xs text-muted-foreground">
+                  {state.activeSession.intention ?? 'Bấm tiếp tục để quay lại bộ đếm giờ.'}
+                </span>
+              </div>
+              <Button size="sm" onClick={() => onSession(state.activeSession!.id)}>
+                Tiếp tục phiên
+              </Button>
+            </div>
+          ) : (
+            <form
+              className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2.5 sm:px-5"
+              aria-busy={busy}
+              onSubmit={e => {
+                e.preventDefault();
+                void perform(async () => {
+                  const payload = { intention: intention.trim(), durationMinutes: duration };
+                  const request = stableRequestKey(startRequest, payload, newRequestKey);
+                  if (request !== startRequest) setStartRequest(request);
+                  try {
+                    const value = await startSolo(payload, request.key);
+                    writePrivateDraft(
+                      draftOwner(),
+                      `session:${value.session.id}:telemetry-meta`,
+                      JSON.stringify({ taskId: null, category: 'deep_work' }),
+                      true,
+                    );
+                    clearStartRequest();
+                    clearIntention();
+                    clearDuration();
+                    clearEditing();
+                    setActiveFocusSession(value.session);
+                    onSession(value.session.id);
+                  } catch (failure) {
+                    if (failure instanceof ApiRequestError && failure.status === 409) await resource.reload();
+                    throw failure;
+                  }
+                });
+              }}
+            >
+              <Label htmlFor={intentionId} className="sr-only">
+                Bạn muốn hoàn thành việc gì ngay bây giờ?
+              </Label>
+              <div className="min-w-[220px] flex-1">
+                <Input
+                  id={intentionId}
+                  data-quick-focus-input="true"
+                  name="intention"
+                  ref={input}
+                  startIcon={<StaticIcon name="play" size={13} />}
+                  placeholder="Bạn muốn hoàn thành việc gì ngay bây giờ? (F)"
+                  value={intention}
+                  required
+                  maxLength={280}
+                  onChange={e => {
+                    clearStartRequest();
+                    setIntention(e.target.value);
+                  }}
+                />
+              </div>
+
+              <DurationPicker
+                compact
+                value={duration}
+                onChange={value => {
+                  clearStartRequest();
+                  setDuration(value);
+                }}
+              />
+
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Thời lượng mặc định và gợi ý chia nhỏ"
+                    title="Thời lượng mặc định & gợi ý chia nhỏ"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 grid gap-3">
+                  <PresetFocus duration={duration} setDuration={setDuration} onNotice={onNotice} />
+                  <StartHelp
+                    value={intention}
+                    onChoose={value => {
+                      clearStartRequest();
+                      setIntention(value);
+                      requestAnimationFrame(() => input.current?.focus());
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
+
+              <Button type="submit" disabled={busy || !intention.trim()}>
+                {busy ? 'Đang mở…' : 'Bắt đầu tập trung'}
+              </Button>
+            </form>
+          )}
+
+          {/* 2-Column 65% / 35% Hairline Coordination Desk */}
+          <div className="grid flex-1 lg:grid-cols-[minmax(0,1.85fr)_minmax(280px,1fr)]">
+            {/* Left 65%: Today's Blocks + Tasks */}
+            <section className="flex min-w-0 flex-col" aria-label="Việc và lịch hôm nay">
+              {todayBlocks.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between border-b border-border bg-muted/25 px-5 py-2">
+                    <h2 className="m-0 text-xs font-medium text-muted-foreground">Khối lịch hôm nay</h2>
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {todayBlocks.length}
+                    </span>
+                  </div>
+                  <ul className="m-0 list-none p-0">
+                    {todayBlocks.map(blk => {
+                      const mins = Math.max(5, Math.round((Date.parse(blk.endAt) - Date.parse(blk.startAt)) / 60000));
+                      return (
+                        <li
+                          key={blk.id}
+                          className="group flex h-11 items-center justify-between gap-3 border-b border-border/60 px-5 transition-colors hover:bg-muted/40"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="w-[84px] shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                              {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
+                            </span>
+                            <span className="truncate text-[13px] font-medium text-foreground">{blk.title}</span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Badge variant="outline">
+                              {blk.source === 'cpsat' ? 'Gợi ý lịch' : 'Tự thêm'}
+                            </Badge>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => launchTaskFocus(blk.title, mins, blk.taskId ?? null, 'deep_work')}
+                            >
+                              <StaticIcon name="play" size={12} />
+                              <span>Bắt đầu</span>
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between border-b border-border bg-muted/25 px-5 py-2">
+                  <h2 className="m-0 text-xs font-medium text-muted-foreground">Việc cần làm từ Sổ dự án</h2>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('projects')}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    <span>Mở Sổ dự án</span>
+                    <StaticIcon name="arrowRight" size={12} />
+                  </button>
+                </div>
+
+                {todayTasks.length > 0 ? (
+                  <ul className="m-0 list-none p-0">
+                    {todayTasks.map(task => (
+                      <li
+                        key={task.id}
+                        className="group flex h-11 items-center justify-between gap-3 border-b border-border/60 px-5 transition-colors hover:bg-muted/40"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                          <span className="truncate text-[13px] font-medium text-foreground">{task.title}</span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {task.calibratedMinutes ?? task.estimatedMinutes}p
+                          </span>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              launchTaskFocus(
+                                task.title,
+                                task.calibratedMinutes ?? task.estimatedMinutes,
+                                task.id,
+                                task.category,
+                              )
+                            }
+                          >
+                            <StaticIcon name="play" size={12} />
+                            <span>Bắt đầu</span>
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : todayBlocks.length === 0 ? (
+                  <div className="m-5 grid gap-3 rounded-lg border border-dashed border-border p-5">
+                    <p className="m-0 text-[13px] text-muted-foreground">
+                      Chưa có lịch hay công việc nào cho hôm nay. Gõ trực tiếp mục tiêu ở thanh trên để bắt đầu ngay.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => onNavigate('projects')}>
+                        Mở Sổ dự án
+                      </Button>
+                      <Button variant="secondary" size="sm" onClick={() => onNavigate('planner')}>
+                        Mở Lịch ngày
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+            {/* Right 35%: Day Summary + Quick Habit Check-in */}
+            <aside
+              className="flex min-w-0 flex-col border-t border-border lg:border-t-0 lg:border-l"
+              aria-label="Thói quen và nhịp hôm nay"
+            >
+              <div className="border-b border-border p-4">
+                <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Nhịp trong ngày
+                </h2>
+                <div className="mt-2.5 grid grid-cols-3 divide-x divide-border rounded-md border border-border">
+                  <div className="px-2.5 py-2">
+                    <span className="block text-[11px] text-muted-foreground">Khối lịch</span>
+                    <strong className="font-mono text-base font-semibold tabular-nums">{todayBlocks.length}</strong>
+                  </div>
+                  <div className="px-2.5 py-2">
+                    <span className="block text-[11px] text-muted-foreground">Đầu việc</span>
+                    <strong className="font-mono text-base font-semibold tabular-nums">{todayTasks.length}</strong>
+                  </div>
+                  <div className="px-2.5 py-2">
+                    <span className="block text-[11px] text-muted-foreground">Thói quen</span>
+                    <strong className="font-mono text-base font-semibold text-primary tabular-nums">
+                      {completedHabits}/{todayHabits.length}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Check-in thói quen
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('habits')}
+                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Chi tiết →
+                  </button>
+                </div>
+
+                {todayHabits.length === 0 ? (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Chưa có thói quen nào. Thêm thói quen để tick nhanh tại đây mỗi ngày.
+                  </p>
+                ) : (
+                  <ul className="m-0 divide-y divide-border/60 rounded-md border border-border list-none p-0">
+                    {todayHabits.map(habit => (
+                      <li
+                        key={habit.id}
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-[13px] transition-colors hover:bg-muted/40"
+                      >
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                          <Checkbox
+                            checked={habit.completedToday}
+                            onCheckedChange={() => void handleToggleHabit(habit)}
+                            aria-label={`Đánh dấu ${habit.title}`}
+                          />
+                          <span
+                            className={cn(
+                              'truncate font-medium',
+                              habit.completedToday && 'line-through text-muted-foreground',
+                            )}
+                          >
+                            {habit.title}
+                          </span>
+                        </label>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
+                          <StaticIcon name="flame" size={12} className="text-chestnut" />
+                          {habit.currentStreak}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </aside>
+          </div>
+        </>
+      )}
+
+      {editingSeed && (
+        <Dialog title="Chỉnh sửa ghi chú tiếp nối" onClose={closeSeedEditor}>
+          <form
+            className="grid gap-3"
+            aria-busy={busy}
+            onSubmit={event => {
+              event.preventDefault();
+              void perform(async () => {
+                const saved = await putSeed(seedDraft.trim());
+                resource.setData(current => (current ? { ...current, openSeed: saved.openSeed } : current));
+                closeSeedEditor();
+              });
+            }}
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor={seedEditId}>Nội dung ghi chú</Label>
+              <Textarea
+                id={seedEditId}
+                autoFocus
+                value={seedDraft}
+                maxLength={500}
+                required
+                onChange={event => setSeedDraft(event.target.value)}
+                aria-describedby="return-seed-count"
+              />
+              <p className="m-0 text-xs text-muted-foreground tabular-nums" id="return-seed-count">
+                {seedDraft.length}/500 ký tự
+              </p>
+            </div>
+            <ErrorMessage message={error} />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" disabled={busy} onClick={closeSeedEditor}>
+                Hủy
+              </Button>
+              <Button type="submit" disabled={busy || !seedDraft.trim()}>
+                {busy ? 'Đang lưu…' : 'Lưu ghi chú'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
 
       {confirm && (
         <Dialog
@@ -554,7 +680,7 @@ export function ReturnView({
             if (!busy) setConfirm(false);
           }}
         >
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-xs text-muted-foreground">
             Bạn có thể viết ghi chú tiếp nối mới sau phiên tập trung tiếp theo.
           </p>
           <div className="flex flex-wrap justify-end gap-2">

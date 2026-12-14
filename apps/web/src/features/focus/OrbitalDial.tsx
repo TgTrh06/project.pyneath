@@ -22,7 +22,7 @@ export function OrbitalDial({
   const mins = String(Math.floor(clampedRemaining / 60)).padStart(2, '0');
   const secs = String(clampedRemaining % 60).padStart(2, '0');
 
-  const radius = 118;
+  const radius = 122;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - progress);
 
@@ -35,7 +35,7 @@ export function OrbitalDial({
       Array.from({ length: 60 }, (_, index) => {
         const major = index % 5 === 0;
         const theta = ((index * 6 - 90) * Math.PI) / 180;
-        const inner = major ? 133 : 138;
+        const inner = major ? 136 : 140;
         const outer = 144;
         return {
           index,
@@ -61,14 +61,14 @@ export function OrbitalDial({
   return (
     <div
       className={cn(
-        'orbital-dial relative mx-auto my-2 grid h-[300px] w-[300px] place-items-center select-none sm:h-[320px] sm:w-[320px]',
+        'orbital-dial relative mx-auto grid h-[290px] w-[290px] place-items-center select-none sm:h-[310px] sm:w-[310px]',
         onBreak && 'is-break',
       )}
     >
       <div
         className={cn(
-          'orbital-dial__aura pointer-events-none absolute inset-6 rounded-full opacity-35 blur-2xl transition-colors duration-500 animate-pulse motion-reduce:animate-none',
-          onBreak ? 'bg-amber-500/35' : 'bg-primary/25',
+          'orbital-dial__aura pointer-events-none absolute inset-10 rounded-full opacity-20 blur-2xl transition-colors duration-500 motion-reduce:animate-none',
+          onBreak ? 'bg-amber-500/30' : 'bg-primary/20',
         )}
         aria-hidden="true"
       />
@@ -81,7 +81,7 @@ export function OrbitalDial({
               y1={t.y1.toFixed(2)}
               x2={t.x2.toFixed(2)}
               y2={t.y2.toFixed(2)}
-              strokeWidth={t.major ? 2 : 1}
+              strokeWidth={t.major ? 1.5 : 1}
               strokeLinecap="round"
               className={cn(
                 'orbital-tick transition-colors duration-300',
@@ -90,7 +90,7 @@ export function OrbitalDial({
                     ? 'is-passed stroke-amber-500'
                     : 'is-passed stroke-primary'
                   : t.major
-                    ? 'is-major stroke-muted-foreground/45'
+                    ? 'is-major stroke-muted-foreground/40'
                     : 'stroke-border',
                 t.major && 'is-major',
               )}
@@ -103,15 +103,15 @@ export function OrbitalDial({
           cy="160"
           r={radius}
           fill="none"
-          strokeWidth="6"
-          className="orbital-dial__track stroke-border/70"
+          strokeWidth="3"
+          className="orbital-dial__track stroke-border"
         />
         <circle
           cx="160"
           cy="160"
           r={radius}
           fill="none"
-          strokeWidth="7"
+          strokeWidth="3.5"
           strokeLinecap="round"
           className={cn(
             'orbital-dial__progress transition-[stroke-dashoffset,stroke] duration-500 ease-linear',
@@ -125,29 +125,29 @@ export function OrbitalDial({
           <circle
             cx={headX.toFixed(2)}
             cy={headY.toFixed(2)}
-            r="5.5"
+            r="4.5"
             className={cn(
               'orbital-dial__head transition-colors',
               onBreak ? 'fill-amber-500 stroke-background' : 'fill-primary stroke-background',
             )}
-            strokeWidth="2.5"
+            strokeWidth="2"
           />
         )}
       </svg>
 
       <div className="orbital-dial__center pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1 text-center">
-        <span className="orbital-dial__status text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+        <span className="orbital-dial__status text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
           {statusText}
         </span>
         <div
-          className="focus-room__timer orbital-dial__time font-mono text-5xl font-bold tracking-tight text-foreground tabular-nums sm:text-[3.5rem]"
+          className="focus-room__timer orbital-dial__time font-mono text-5xl font-semibold tracking-tight text-foreground tabular-nums sm:text-[3.4rem]"
           role="timer"
           aria-live="off"
           aria-label="Thời gian còn lại"
         >
           {mins}:{secs}
         </div>
-        <span className="orbital-dial__meta text-xs font-medium text-muted-foreground tabular-nums">
+        <span className="orbital-dial__meta font-mono text-xs text-muted-foreground tabular-nums">
           {percent}% · Chặng {totalMinutes} phút
         </span>
       </div>

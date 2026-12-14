@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { WorkspaceHeader } from '../WorkspaceHeader';
 import {
   AppSelect,
   Badge,
@@ -11,6 +12,7 @@ import {
   DurationPicker,
   ErrorMessage,
   Input,
+  Sheet,
   SortableTableHead,
   Table,
   TableBody,
@@ -20,23 +22,32 @@ import {
 } from './index';
 
 describe('shadcn/ui shared primitives', () => {
-  it('renders Button variants, Input with startIcon, Badge, and Card cleanly', () => {
+  it('renders Button variants, Input with startIcon, Badge dot, Card, and WorkspaceHeader cleanly', () => {
     const html = renderToStaticMarkup(
-      <Card>
-        <CardHeader>
-          <CardTitle>Tiêu đề thẻ</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Badge variant="secondary">Nhãn phụ</Badge>
-          <Input startIcon={<span data-testid="search-icon">@</span>} placeholder="Nhập tên..." readOnly value="" />
-          <Button variant="outline" size="sm" type="button">
-            Lưu thay đổi
-          </Button>
-        </CardContent>
-      </Card>,
+      <div>
+        <WorkspaceHeader
+          icon="projects"
+          title="Sổ dự án"
+          badge={<Badge variant="secondary" dot>3 dự án</Badge>}
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle>Tiêu đề thẻ</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Badge variant="secondary" dot>Nhãn phụ</Badge>
+            <Input startIcon={<span data-testid="search-icon">@</span>} placeholder="Nhập tên..." readOnly value="" />
+            <Button variant="outline" size="sm" type="button">
+              Lưu thay đổi
+            </Button>
+          </CardContent>
+        </Card>
+      </div>,
     );
+    expect(html).toContain('Sổ dự án');
     expect(html).toContain('Tiêu đề thẻ');
     expect(html).toContain('Nhãn phụ');
+    expect(html).toContain('rounded-full bg-current');
     expect(html).toContain('data-testid="search-icon"');
     expect(html).toContain('Lưu thay đổi');
   });
@@ -58,7 +69,7 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('Tất cả thói quen');
   });
 
-  it('renders Table with SortableTableHead aria-sort state, DurationPicker, and ErrorMessage', () => {
+  it('renders Table with SortableTableHead aria-sort state, DurationPicker, ErrorMessage, and closed Sheet', () => {
     const html = renderToStaticMarkup(
       <div>
         <Table>
@@ -80,6 +91,9 @@ describe('shadcn/ui shared primitives', () => {
         </Table>
         <DurationPicker value={25} onChange={vi.fn()} />
         <ErrorMessage message="Lỗi kết nối" />
+        <Sheet open={false} onClose={vi.fn()} title="Chi tiết">
+          <span>Ẩn khi đóng</span>
+        </Sheet>
       </div>,
     );
     expect(html).toContain('<table');
@@ -87,5 +101,6 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('25 phút');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('Lỗi kết nối');
+    expect(html).not.toContain('Ẩn khi đóng');
   });
 });

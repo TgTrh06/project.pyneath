@@ -105,12 +105,12 @@ export function TaskDagCanvas({
 
   if (tasks.length === 0) {
     return (
-      <div className="flex items-center gap-3.5 rounded-2xl border border-dashed border-border bg-card p-5">
+      <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-5">
         <MartenMascot size="sm" pose="idle" />
         <div>
-          <strong className="text-sm font-semibold">Chưa có công việc nào trong đồ thị DAG của dự án này.</strong>
+          <strong className="text-[13px] font-semibold">Chưa có công việc nào trong đồ thị DAG của dự án này.</strong>
           <p className="mt-1 mb-0 text-xs text-muted-foreground">
-            Tạo đầu việc bên dưới hoặc tải tài liệu lên kho RAG rồi sang Multi-Agent Studio để tự động phân rã.
+            Tạo đầu việc bên dưới hoặc tải tài liệu lên kho RAG rồi sang Trợ lý Marten để tự động phân rã.
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ export function TaskDagCanvas({
 
   return (
     <div
-      className="w-full overflow-x-auto rounded-2xl border border-border bg-card/75 p-2"
+      className="w-full overflow-x-auto rounded-lg border border-border bg-muted/20 p-2"
       role="region"
       aria-label="Sơ đồ phụ thuộc công việc Task DAG"
     >
@@ -178,12 +178,12 @@ export function TaskDagCanvas({
               data-status={task.status}
               style={{ left: `${x}px`, top: `${y}px`, width: `${NODE_W}px`, height: `${NODE_H}px` }}
               className={cn(
-                'absolute flex flex-col justify-between rounded-xl border bg-background p-3 shadow-xs transition-colors',
+                'absolute flex flex-col justify-between rounded-md border bg-background p-2.5 transition-colors',
                 isDone
-                  ? 'border-primary/40 bg-secondary/75 opacity-80'
+                  ? 'border-primary/40 bg-muted/50 opacity-80'
                   : task.status === 'blocked'
                     ? 'border-destructive/50'
-                    : 'border-border hover:border-input',
+                    : 'border-border hover:border-foreground/25',
               )}
             >
               <div className="flex items-start justify-between gap-2">

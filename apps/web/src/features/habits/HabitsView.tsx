@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import type { HabitFrequency, HabitRigidity, HabitSlot, HabitWithStats } from '@pyneath/contracts';
 import { createHabit, deleteHabit, listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { listHabitSlots, upsertHabitSlot } from '../../shared/api/clients/projects';
-import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { CalendarHeatmap, type HeatmapDatum, type HeatmapLevel } from '../../shared/components/heatmap/CalendarHeatmap';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
   AppSelect,
   Badge,
@@ -15,11 +16,24 @@ import {
   ErrorMessage,
   Input,
   Label,
+  Sheet,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
+
+function shiftIsoDate(dateStr: string, offsetDays: number): string {
+  const base = new Date(`${dateStr}T00:00:00.000Z`);
+  base.setUTCDate(base.getUTCDate() + offsetDays);
+  return base.toISOString().slice(0, 10);
+}
 
 const DOW_LABELS: Array<{ day: number; label: string }> = [
   { day: 1, label: 'T2' },
@@ -51,7 +65,8 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
   const [frequency, setFrequency] = useState<HabitFrequency>('daily');
   const [targetPerWeek, setTargetPerWeek] = useState(7);
 
-  const [editingHabitId, setEditingHabitId] = useState<string | null>(null);
+  // Right Side-Drawer state for Habit Protection Slot & Delete
+  const [inspectedHabitId, setInspectedHabitId] = useState<string | null>(null);
   const [slotStart, setSlotStart] = useState('07:00');
   const [slotDuration, setSlotDuration] = useState(30);
   const [slotRigidity, setSlotRigidity] = useState<HabitRigidity>('hard');
@@ -77,6 +92,20 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
   useEffect(() => {
     void load();
   }, [load]);
+
+  const recent7Days = useMemo(() => {
+    const weekdayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    return Array.from({ length: 7 }, (_, i) => {
+      const dateStr = shiftIsoDate(today, i - 6);
+      const dt = new Date(`${dateStr}T00:00:00.000Z`);
+      return {
+        dateStr,
+        weekday: weekdayNames[dt.getUTCDay()],
+        shortDate: `${dateStr.slice(8, 10)}/${dateStr.slice(5, 7)}`,
+        isToday: dateStr === today,
+      };
+    });
+  }, [today]);
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -105,62 +134,45 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
     }
   }
 
-  async function handleToggleToday(habit: HabitWithStats) {
-    setBusy(true);
-    setError('');
-    try {
-      await toggleHabitLog(habit.id, { logDate: today, completed: !habit.completedToday });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleToggleHeatmapDate(habit: HabitWithStats, logDate: string) {
+  async function handleToggleDate(habit: HabitWithStats, logDate: string) {
     if (busy) return;
-    const wasCompleted = habit.recentDates.includes(logDate);
+    const wasCompleted = logDate === today ? habit.completedToday : habit.recentDates.includes(logDate);
     setBusy(true);
     setError('');
     try {
       await toggleHabitLog(habit.id, { logDate, completed: !wasCompleted });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật check-in cho ngày đã chọn.');
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật check-in thói quen.');
     } finally {
       setBusy(false);
     }
   }
 
-  function openSlotEditor(habitId: string) {
-    if (editingHabitId === habitId) {
-      setEditingHabitId(null);
-      return;
-    }
+  function openHabitSheet(habitId: string) {
     const existing = slotsByHabit[habitId];
     setSlotStart(existing?.preferredStartTime ?? '07:00');
     setSlotDuration(existing?.durationMinutes ?? 30);
     setSlotRigidity(existing?.rigidity ?? 'hard');
     setSlotDays(existing?.daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6]);
-    setEditingHabitId(habitId);
+    setInspectedHabitId(habitId);
   }
 
-  async function handleSaveSlot(event: FormEvent, habitId: string) {
+  async function handleSaveSlot(event: FormEvent) {
     event.preventDefault();
-    if (busy || slotDays.length === 0) return;
+    if (!inspectedHabitId || busy || slotDays.length === 0) return;
     setBusy(true);
     setError('');
     try {
       const { slot } = await upsertHabitSlot({
-        habitId,
+        habitId: inspectedHabitId,
         preferredStartTime: slotStart,
         durationMinutes: slotDuration,
         rigidity: slotRigidity,
         daysOfWeek: slotDays,
       });
-      setSlotsByHabit(prev => ({ ...prev, [habitId]: slot }));
-      setEditingHabitId(null);
+      setSlotsByHabit(prev => ({ ...prev, [inspectedHabitId]: slot }));
+      setInspectedHabitId(null);
       onNotice?.('Đã lưu khung giờ bảo vệ thói quen.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không lưu được khung giờ thói quen.');
@@ -169,10 +181,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
     }
   }
 
-  const completedTodayCount = useMemo(
-    () => habits.filter(h => h.completedToday).length,
-    [habits],
-  );
+  const completedTodayCount = useMemo(() => habits.filter(h => h.completedToday).length, [habits]);
 
   const selectedHeatmapHabit = useMemo(
     () => habits.find(h => h.id === selectedHeatmapHabitId) ?? null,
@@ -222,248 +231,305 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
     [selectedHeatmapHabit, habits.length],
   );
 
-  const totalLoggedDays = useMemo(
-    () => habits.reduce((sum, h) => sum + h.recentDates.length, 0),
-    [habits],
-  );
-  const longestStreak = useMemo(
-    () => habits.reduce((max, h) => Math.max(max, h.bestStreak), 0),
-    [habits],
-  );
+  const totalLoggedDays = useMemo(() => habits.reduce((sum, h) => sum + h.recentDates.length, 0), [habits]);
+  const longestStreak = useMemo(() => habits.reduce((max, h) => Math.max(max, h.bestStreak), 0), [habits]);
+  const protectedCount = useMemo(() => Object.keys(slotsByHabit).length, [slotsByHabit]);
+  const inspectedHabit = habits.find(h => h.id === inspectedHabitId) ?? null;
 
   return (
-    <section className="grid w-full min-w-0 gap-4" aria-labelledby="habits-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3.5">
-        <div className="flex items-center gap-2.5">
-          <h1 id="habits-heading" className="m-0 text-2xl font-bold tracking-tight">
-            Thói quen
-          </h1>
+    <section className="flex flex-1 flex-col min-w-0" aria-labelledby="habits-heading">
+      <WorkspaceHeader
+        icon="habits"
+        title="Thói quen"
+        headingId="habits-heading"
+        badge={
           <Badge variant="secondary">
             Đã xong {completedTodayCount}/{habits.length} hôm nay
           </Badge>
-        </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>+ Thói quen mới</Button>
-      </header>
+        }
+        actions={
+          <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
+            + Thói quen mới
+          </Button>
+        }
+      />
 
-      <ErrorMessage message={error} retry={load} />
+      {error && (
+        <div className="border-b border-border px-5 py-2.5">
+          <ErrorMessage message={error} retry={load} />
+        </div>
+      )}
 
       {loading ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="p-5 text-[13px] text-muted-foreground">
           Đang tải thói quen…
         </p>
       ) : habits.length === 0 ? (
-        <Card className="flex items-center gap-3.5 p-5">
+        <div className="m-5 flex items-center gap-3.5 rounded-lg border border-dashed border-border p-5">
           <MartenMascot size="sm" pose="happy" />
           <div>
-            <strong className="text-sm font-semibold">Chưa có thói quen nào được theo dõi.</strong>
+            <strong className="text-[13px] font-semibold">Chưa có thói quen nào được theo dõi.</strong>
             <p className="mt-1 mb-0 text-xs text-muted-foreground">
               Bắt đầu với 1–2 thói quen nhỏ và đặt khung giờ cố định để lịch làm việc luôn chừa chỗ cho bạn nghỉ ngơi.
             </p>
           </div>
-        </Card>
+        </div>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:gap-0">
-          <div className="grid min-w-0 gap-3 lg:pr-8">
-            <h2 className="m-0 text-lg font-bold">Check-in hôm nay</h2>
-            <ul className="m-0 grid gap-2.5 list-none p-0">
-              {habits.map(habit => {
-                const slot = slotsByHabit[habit.id];
-                const isEditingSlot = editingHabitId === habit.id;
-                return (
-                  <li
-                    key={habit.id}
-                    className="grid gap-3 rounded-2xl border border-border bg-card/65 p-4 transition-colors hover:bg-card"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="grid min-w-0 flex-1 basis-52 gap-1.5">
-                        <strong className="text-sm font-semibold text-foreground">{habit.title}</strong>
-                        {habit.description && <span className="text-xs text-muted-foreground">{habit.description}</span>}
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                          <Badge variant={habit.currentStreak > 0 ? 'chestnut' : 'secondary'}>
-                            <StaticIcon name="flame" size={12} />
-                            <span>Chuỗi: {habit.currentStreak} ngày</span>
-                          </Badge>
-                          <Badge variant="outline">Kỷ lục: {habit.bestStreak} ngày</Badge>
-                          <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
-                          {slot?.preferredStartTime && (
-                            <Badge variant="outline">
-                              <StaticIcon name="shield" size={12} />
-                              <span>
-                                {slot.preferredStartTime} ({slot.durationMinutes}p ·{' '}
-                                {slot.rigidity === 'hard' ? 'Cố định' : 'Linh hoạt'})
-                              </span>
-                            </Badge>
+        <div className="grid min-w-0 gap-6 p-4 sm:p-5">
+          {/* Top Section: 7-Day Flat Check-in Matrix */}
+          <div className="grid gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Ma trận duy trì 7 ngày
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                Bấm vào tên thói quen để cấu hình khung giờ bảo vệ
+              </span>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Thói quen</TableHead>
+                  <TableHead>Khung bảo vệ</TableHead>
+                  <TableHead className="text-right">Chuỗi</TableHead>
+                  {recent7Days.map(day => (
+                    <TableHead key={day.dateStr} className="w-11 px-1.5 text-center">
+                      <span className={cn('block text-[10px]', day.isToday && 'font-semibold text-primary')}>
+                        {day.weekday}
+                      </span>
+                      <span className="font-mono text-[10px] tabular-nums">{day.shortDate}</span>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {habits.map(habit => {
+                  const slot = slotsByHabit[habit.id];
+                  return (
+                    <TableRow key={habit.id}>
+                      <TableCell className="min-w-[180px]">
+                        <button
+                          type="button"
+                          onClick={() => openHabitSheet(habit.id)}
+                          className="grid text-left transition-colors hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 rounded"
+                        >
+                          <span className="font-medium text-foreground">{habit.title}</span>
+                          {habit.description && (
+                            <span className="truncate text-[11px] text-muted-foreground max-w-[260px]">
+                              {habit.description}
+                            </span>
                           )}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant={habit.completedToday ? 'secondary' : 'default'}
-                          size="sm"
-                          aria-pressed={habit.completedToday}
-                          disabled={busy}
-                          onClick={() => void handleToggleToday(habit)}
+                        </button>
+                      </TableCell>
+                      <TableCell>
+                        <button
+                          type="button"
+                          onClick={() => openHabitSheet(habit.id)}
+                          className="inline-flex items-center gap-1 rounded-[5px] border border-border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                         >
-                          <AnimatedActionIcon name="checkBox" size={16} active={habit.completedToday} />
-                          <span>{habit.completedToday ? 'Đã hoàn thành' : 'Đánh dấu xong'}</span>
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          aria-expanded={isEditingSlot}
-                          onClick={() => openSlotEditor(habit.id)}
-                        >
-                          <StaticIcon name="clock" size={15} />
-                          <span>Khung giờ</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          aria-label={`Xóa thói quen ${habit.title}`}
-                          disabled={busy}
-                          onClick={() => setConfirmDelete(habit)}
-                        >
-                          <AnimatedActionIcon name="trash2" size={15} />
-                        </Button>
-                      </div>
-                    </div>
-
-                    {isEditingSlot && (
-                      <form
-                        className="grid gap-3 rounded-xl border border-border bg-background p-3.5"
-                        onSubmit={e => void handleSaveSlot(e, habit.id)}
-                      >
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <div className="grid gap-1.5">
-                            <Label htmlFor={`slot-start-${habit.id}`}>Giờ ưu tiên</Label>
-                            <Input
-                              id={`slot-start-${habit.id}`}
-                              type="time"
-                              value={slotStart}
-                              onChange={e => setSlotStart(e.target.value)}
-                              required
-                            />
-                          </div>
-                          <div className="grid gap-1.5">
-                            <Label htmlFor={`slot-dur-${habit.id}`}>Thời lượng (phút)</Label>
-                            <Input
-                              id={`slot-dur-${habit.id}`}
-                              type="number"
-                              min={5}
-                              max={240}
-                              step={5}
-                              value={slotDuration}
-                              onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
-                            />
-                          </div>
-                          <div className="grid gap-1.5">
-                            <Label htmlFor={`slot-rig-${habit.id}`}>Mức ưu tiên khung giờ</Label>
-                            <AppSelect
-                              id={`slot-rig-${habit.id}`}
-                              value={slotRigidity}
-                              onValueChange={val => setSlotRigidity(val as HabitRigidity)}
-                              options={[
-                                { value: 'hard', label: 'Khung giờ cố định' },
-                                { value: 'soft', label: 'Linh hoạt' },
-                              ]}
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <span className="text-xs text-muted-foreground">Các ngày áp dụng:</span>
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {DOW_LABELS.map(({ day, label }) => {
-                              const active = slotDays.includes(day);
-                              return (
-                                <button
-                                  key={day}
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() =>
-                                    setSlotDays(prev =>
-                                      active ? prev.filter(d => d !== day) : [...prev, day],
-                                    )
-                                  }
-                                  className={cn(
-                                    'min-h-8 min-w-10 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer',
-                                    active
-                                      ? 'border-primary bg-primary text-primary-foreground'
-                                      : 'border-border bg-card text-foreground hover:bg-secondary',
-                                  )}
-                                >
-                                  {label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="flex gap-2">
-                          <Button type="submit" size="sm" disabled={busy || slotDays.length === 0}>
-                            Lưu khung giờ
-                          </Button>
-                          <Button variant="secondary" size="sm" onClick={() => setEditingHabitId(null)}>
-                            Hủy
-                          </Button>
-                        </div>
-                      </form>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                          <StaticIcon name="shield" size={11} />
+                          <span className="font-mono tabular-nums">
+                            {slot?.preferredStartTime
+                              ? `${slot.preferredStartTime} · ${slot.durationMinutes}p`
+                              : 'Đặt khung giờ'}
+                          </span>
+                        </button>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                          <StaticIcon name="flame" size={12} className="text-chestnut" />
+                          {habit.currentStreak}
+                        </span>
+                      </TableCell>
+                      {recent7Days.map(day => {
+                        const checked = day.isToday
+                          ? habit.completedToday
+                          : habit.recentDates.includes(day.dateStr);
+                        return (
+                          <TableCell key={day.dateStr} className="px-1.5 text-center">
+                            <button
+                              type="button"
+                              aria-label={`Đánh dấu ${habit.title} ngày ${day.shortDate}`}
+                              aria-pressed={checked}
+                              disabled={busy}
+                              onClick={() => void handleToggleDate(habit, day.dateStr)}
+                              className={cn(
+                                'inline-flex h-6 w-6 items-center justify-center rounded-[5px] border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                                checked
+                                  ? 'border-primary bg-primary text-primary-foreground'
+                                  : 'border-border bg-background text-transparent hover:border-foreground/30',
+                              )}
+                            >
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+                            </button>
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
 
-          <aside
-            className="grid min-w-0 gap-4 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
-            aria-label="Nhịp duy trì thói quen"
-          >
-            <CalendarHeatmap
-              title="Nhịp duy trì thói quen"
-              subtitle={
-                selectedHeatmapHabit
-                  ? `Đang lọc "${selectedHeatmapHabit.title}" — nhấn ô ngày để đánh dấu bù`
-                  : 'Chọn 1 thói quen để check-in bù trực tiếp trên từng ngày'
-              }
-              todayKey={today}
-              data={heatmapData}
-              defaultWeeks={16}
-              levelForValue={habitLevelForValue}
-              emptyDetailForDate={heatmapEmptyDetail}
-              interactive={Boolean(selectedHeatmapHabit)}
-              busy={busy}
-              onToggleDate={
-                selectedHeatmapHabit ? date => void handleToggleHeatmapDate(selectedHeatmapHabit, date) : undefined
-              }
-              headerExtra={
-                <AppSelect
-                  ariaLabel="Lọc thói quen trên bản đồ nhiệt"
-                  value={selectedHeatmapHabit ? selectedHeatmapHabit.id : 'all'}
-                  onValueChange={setSelectedHeatmapHabitId}
-                  className="h-8 min-w-[170px] text-xs"
-                  options={[
-                    { value: 'all', label: `Tất cả thói quen (${habits.length})` },
-                    ...habits.map(h => ({ value: h.id, label: h.title })),
-                  ]}
-                />
-              }
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="grid gap-1 p-4">
-                <span className="text-xs text-muted-foreground">Kỷ lục dài nhất</span>
-                <strong className="text-xl font-bold tabular-nums">{longestStreak} ngày</strong>
-              </Card>
-              <Card className="grid gap-1 p-4">
-                <span className="text-xs text-muted-foreground">Tổng lượt duy trì</span>
-                <strong className="text-xl font-bold tabular-nums">{totalLoggedDays} lượt</strong>
-              </Card>
+          {/* Bottom Section: Summary Strip + Full-Width Habit Heatmap */}
+          <div className="grid gap-4">
+            <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-background">
+              <div className="px-4 py-3">
+                <span className="block text-xs text-muted-foreground">Hoàn thành hôm nay</span>
+                <strong className="font-mono text-lg font-semibold tabular-nums">
+                  {completedTodayCount}/{habits.length}
+                </strong>
+              </div>
+              <div className="px-4 py-3">
+                <span className="block text-xs text-muted-foreground">Kỷ lục dài nhất</span>
+                <strong className="font-mono text-lg font-semibold tabular-nums">{longestStreak} ngày</strong>
+              </div>
+              <div className="px-4 py-3">
+                <span className="block text-xs text-muted-foreground">Tổng lượt · Bảo vệ</span>
+                <strong className="font-mono text-lg font-semibold tabular-nums">
+                  {totalLoggedDays} · {protectedCount} khung
+                </strong>
+              </div>
             </div>
-          </aside>
+
+            <Card className="p-4">
+              <CalendarHeatmap
+                title="Nhịp duy trì thói quen"
+                subtitle={
+                  selectedHeatmapHabit
+                    ? `Đang lọc "${selectedHeatmapHabit.title}" — nhấn ô ngày để đánh dấu bù`
+                    : 'Chọn 1 thói quen để check-in bù trực tiếp trên từng ngày'
+                }
+                todayKey={today}
+                data={heatmapData}
+                defaultWeeks={16}
+                levelForValue={habitLevelForValue}
+                emptyDetailForDate={heatmapEmptyDetail}
+                interactive={Boolean(selectedHeatmapHabit)}
+                busy={busy}
+                onToggleDate={
+                  selectedHeatmapHabit ? date => void handleToggleDate(selectedHeatmapHabit, date) : undefined
+                }
+                headerExtra={
+                  <AppSelect
+                    ariaLabel="Lọc thói quen trên bản đồ nhiệt"
+                    value={selectedHeatmapHabit ? selectedHeatmapHabit.id : 'all'}
+                    onValueChange={setSelectedHeatmapHabitId}
+                    className="h-8 min-w-[180px] text-xs"
+                    options={[
+                      { value: 'all', label: `Tất cả thói quen (${habits.length})` },
+                      ...habits.map(h => ({ value: h.id, label: h.title })),
+                    ]}
+                  />
+                }
+              />
+            </Card>
+          </div>
         </div>
       )}
+
+      {/* Right Side-Drawer: Configure Habit Protection Slot or Delete */}
+      <Sheet
+        open={Boolean(inspectedHabit)}
+        onClose={() => !busy && setInspectedHabitId(null)}
+        title={inspectedHabit ? inspectedHabit.title : 'Cấu hình thói quen'}
+        description="Thiết lập khung giờ bảo vệ để OR-Tools CP-SAT giữ chỗ cố định trong lịch"
+      >
+        {inspectedHabit && (
+          <form onSubmit={handleSaveSlot} className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-slot-start">Giờ ưu tiên</Label>
+                <Input
+                  id="sheet-slot-start"
+                  type="time"
+                  value={slotStart}
+                  onChange={e => setSlotStart(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="sheet-slot-dur">Thời lượng (phút)</Label>
+                <Input
+                  id="sheet-slot-dur"
+                  type="number"
+                  min={5}
+                  max={240}
+                  step={5}
+                  value={slotDuration}
+                  onChange={e => setSlotDuration(Math.max(5, Number(e.target.value) || 30))}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="sheet-slot-rig">Mức ưu tiên khung giờ</Label>
+              <AppSelect
+                id="sheet-slot-rig"
+                value={slotRigidity}
+                onValueChange={val => setSlotRigidity(val as HabitRigidity)}
+                options={[
+                  { value: 'hard', label: 'Khung giờ cố định (không cho AI chèn việc)' },
+                  { value: 'soft', label: 'Linh hoạt (ưu tiên giữ, có thể dời nhẹ)' },
+                ]}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Các ngày áp dụng:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {DOW_LABELS.map(({ day, label }) => {
+                  const active = slotDays.includes(day);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setSlotDays(prev => (active ? prev.filter(d => d !== day) : [...prev, day]))
+                      }
+                      className={cn(
+                        'inline-flex h-8 min-w-9 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors cursor-pointer',
+                        active
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-background text-foreground hover:bg-muted',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  const target = inspectedHabit;
+                  setInspectedHabitId(null);
+                  setConfirmDelete(target);
+                }}
+              >
+                Xóa thói quen
+              </Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setInspectedHabitId(null)}>
+                  Hủy
+                </Button>
+                <Button type="submit" size="sm" disabled={busy || slotDays.length === 0}>
+                  Lưu khung giờ
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
+      </Sheet>
 
       {createDialogOpen && (
         <Dialog title="Thêm thói quen mới" onClose={() => !busy && setCreateDialogOpen(false)}>
@@ -534,7 +600,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
 
       {confirmDelete && (
         <Dialog title={`Xóa thói quen "${confirmDelete.title}"?`} onClose={() => !busy && setConfirmDelete(null)}>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-xs text-muted-foreground">
             Toàn bộ lịch sử chuỗi ngày và khung giờ gắn với thói quen này sẽ bị xóa.
           </p>
           <div className="flex justify-end gap-2 pt-1">

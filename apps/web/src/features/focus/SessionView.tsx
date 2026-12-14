@@ -10,9 +10,8 @@ import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot, type MartenMascotPose } from '../../shared/components/marten/MartenMascot';
 import { MartenNote } from '../../shared/components/marten/MartenNote';
 import { ToastViewport } from '../../shared/components/toast/ToastViewport';
-import { AppSelect, Badge, Button, Card, CardContent, Dialog, ErrorMessage, Label, Textarea } from '../../shared/components/ui';
+import { AppSelect, Button, Card, CardContent, Dialog, ErrorMessage, Label, Textarea } from '../../shared/components/ui';
 import { clearActiveFocusSession, setActiveFocusSession } from '../../shared/focus/activeSessionStore';
-import { cn } from '../../shared/lib/cn';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 import { AssistanceCoach } from '../assistance/public-api';
 import { OrbitalDial } from './OrbitalDial';
@@ -270,324 +269,316 @@ export function SessionView({
   };
 
   return (
-    <div className="site-shell forest-shell focus-sanctuary-shell flex min-h-screen flex-col bg-pine-frame p-3 md:p-5">
-      <div className="sanctuary-sheet mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-background text-foreground shadow-xl">
-        <header
-          className="sanctuary-topbar flex items-center justify-between gap-3 border-b border-border bg-card/80 px-4 py-3 backdrop-blur-sm sm:px-6"
-          aria-label="Điều khiển phiên"
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header
+        className="flex h-12 shrink-0 items-center justify-between gap-3 px-4 sm:px-6"
+        aria-label="Điều khiển phiên"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={onReturn}
+          title="Quay lại không gian làm việc (phiên vẫn tiếp tục chạy ở nền)"
         >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={onReturn}
-            title="Quay lại không gian làm việc (phiên vẫn tiếp tục chạy ở nền)"
-          >
-            <StaticIcon name="return" size={16} />
-            <span>Về không gian làm việc</span>
-          </Button>
+          <StaticIcon name="return" size={14} />
+          <span>Về không gian làm việc</span>
+        </Button>
 
-          <div className="sanctuary-topbar-tools flex items-center gap-2.5">
-            <MartenMascot size="xs" pose={active ? 'focus' : 'happy'} />
-            <ThemeSelect />
+        <ThemeSelect />
+      </header>
+
+      <main
+        className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-12 sm:px-6"
+        id="main-content"
+        tabIndex={-1}
+      >
+        <div className="w-full max-w-xl">
+          <ErrorMessage message={loadError} retry={load} />
+        </div>
+
+        {!session ? (
+          <div className="grid justify-items-center gap-3 py-6 text-center">
+            {loading && (
+              <p role="status" className="text-[13px] text-muted-foreground">
+                Đang tải phiên Pomodoro…
+              </p>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={onReturn}>
+              Về Hôm nay
+            </Button>
           </div>
-        </header>
+        ) : (
+          <>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="max-w-xl text-center text-lg font-semibold tracking-tight text-foreground sm:text-xl focus:outline-none"
+            >
+              {active ? session.intention ?? 'Tập trung sâu theo chặng ngắn.' : 'Chặng Pomodoro đã khép lại.'}
+            </h1>
 
-        <main
-          className="sanctuary-main bg-paper-grain flex flex-1 flex-col items-center justify-center gap-5 px-4 py-8 sm:px-8"
-          id="main-content"
-          tabIndex={-1}
-        >
-          <div className="w-full max-w-2xl">
-            <ErrorMessage message={loadError} retry={load} />
-          </div>
+            {active && (
+              <div className="flex w-full max-w-xl flex-col items-center gap-5">
+                <OrbitalDial
+                  remaining={remaining}
+                  totalSeconds={totalSeconds}
+                  onBreak={breakUntil !== null}
+                  reconciling={remaining === 0}
+                />
 
-          {!session ? (
-            <div className="grid justify-items-center gap-4 py-6 text-center">
-              {loading && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Đang tải phiên Pomodoro…
-                </p>
-              )}
-              <Button type="button" variant="outline" onClick={onReturn}>
-                Về Hôm nay &amp; Pomodoro
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="sanctuary-identity flex max-w-2xl flex-col items-center gap-2 text-center">
-                <Badge variant="outline" className="tracking-widest uppercase">
-                  ORBITAL FOCUS SANCTUARY
-                </Badge>
-                <h1
-                  ref={heading}
-                  tabIndex={-1}
-                  className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl focus:outline-none"
-                >
-                  {active ? session.intention ?? 'Tập trung sâu theo chặng ngắn.' : 'Chặng Pomodoro đã khép lại.'}
-                </h1>
-              </div>
-
-              {active && (
-                <div className="flex w-full max-w-2xl flex-col items-center gap-4">
-                  <OrbitalDial
-                    remaining={remaining}
-                    totalSeconds={totalSeconds}
-                    onBreak={breakUntil !== null}
-                    reconciling={remaining === 0}
-                  />
-
-                  <div className="sanctuary-companion flex max-w-lg items-center gap-3 rounded-xl border border-border bg-card/85 px-4 py-2.5 shadow-xs">
-                    <MartenMascot size="sm" pose={companion.pose} />
-                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{companion.text}</p>
-                  </div>
-
-                  {breakUntil !== null && (
-                    <p className="solo-break-note text-xs font-medium text-amber-700 dark:text-amber-300" role="status">
-                      Bạn đang nghỉ ngắn. Đồng hồ vẫn tiếp tục chạy.
-                    </p>
-                  )}
-
-                  {remaining === 0 && (
-                    <p role="status" className="sanctuary-sync-note text-xs text-muted-foreground">
-                      {loadError ? 'Chưa xác nhận được kết thúc. Hãy thử tải lại.' : 'Đang xác nhận kết thúc với máy chủ…'}
-                    </p>
-                  )}
-
-                  <div
-                    className="sanctuary-dock flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-border bg-card/90 p-2.5 shadow-sm"
-                    role="group"
-                    aria-label="Thao tác trong phiên tập trung"
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-haspopup="dialog"
-                      onClick={() => setTool('recovery')}
-                    >
-                      <StaticIcon name="sparkle" size={16} />
-                      <span>Đang mắc kẹt?</span>
-                    </Button>
-                    <Button type="button" variant="outline" onClick={logInterruption}>
-                      <AnimatedActionIcon name="alertTriangle" size={17} />
-                      <span className="tabular-nums">+1 Gián đoạn ({interruptions})</span>
-                    </Button>
-                    <Button type="button" disabled={remaining === 0} onClick={() => setCheckout(true)}>
-                      <StaticIcon name="check" size={16} />
-                      <span>Khép lại chặng này</span>
-                    </Button>
-                  </div>
-
-                  <p className="sanctuary-sync-note text-center text-xs text-muted-foreground">
-                    Đồng hồ đồng bộ theo máy chủ; chuyển tab sẽ hiển thị Mini-Timer nổi ở góc màn hình.
-                  </p>
+                <div className="flex max-w-md items-center justify-center gap-2.5 text-center">
+                  <MartenMascot size="xs" pose={companion.pose} />
+                  <p className="m-0 text-[13px] text-muted-foreground">{companion.text}</p>
                 </div>
-              )}
 
-              {active ? (
-                <SoloToolPanel enabled={true} open={tool === 'recovery'} title="Một bước tiếp theo" onClose={() => setTool(null)}>
-                  <StuckRecovery
-                    embedded={true}
-                    microstep={microstep}
-                    setMicrostep={setMicrostep}
-                    seedDraft={recoverySeed}
-                    setSeedDraft={setRecoverySeed}
-                    breakUntil={breakUntil}
-                    setBreakUntil={setBreakUntil}
-                    onFinish={() => {
-                      setTool(null);
-                      setOutcome('stuck');
-                      setCheckout(true);
-                    }}
-                  />
-                </SoloToolPanel>
-              ) : (
-                <Card className="session-ending session-ending--reflection w-full max-w-2xl">
-                  <CardContent className="grid gap-4 pt-5">
-                    {endedWhileEditing && (
-                      <p role="status" className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-medium text-foreground">
-                        Chặng đã kết thúc. Ghi chú bàn giao ngữ cảnh của bạn vẫn ở đây.
-                      </p>
-                    )}
-                    <ErrorMessage message={error} />
-                    <StudyStepFields
-                      step={stepText}
-                      setStep={setStepText}
-                      status={stepStatus}
-                      setStatus={setStepStatus}
-                      note={stepNote}
-                      setNote={setStepNote}
-                    />
-                    <div className="session-seed-editor grid gap-2">
-                      <MartenNote pose="stretch">Ghi chú bàn giao ngữ cảnh (Context Handover) — Lần sau mở từ đâu?</MartenNote>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor={reflectionSeedId}>Ghi chú bàn giao ngữ cảnh</Label>
-                        <Textarea
-                          id={reflectionSeedId}
-                          rows={3}
-                          disabled={busy}
-                          aria-describedby="session-seed-count"
-                          maxLength={500}
-                          value={seed}
-                          onChange={e => setSeed(e.target.value)}
-                        />
-                      </div>
-                      <p className="text-xs text-muted-foreground tabular-nums" id="session-seed-count">
-                        {seed.length}/500 ký tự · Chỉ riêng bạn.
-                      </p>
-                      <AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={setSeed} />
-                    </div>
-                    <div className="session-ending-actions flex flex-wrap gap-2.5 pt-1">
-                      <Button
-                        type="button"
-                        disabled={busy || (!seed.trim() && !studyStep) || Boolean(studyStep && !studyStep.stepText)}
-                        onClick={() =>
-                          void act(async () => {
-                            if (studyStep) {
-                              await recordStudyStep(id, { ...studyStep, ...(seed.trim() ? { openSeed: seed.trim() } : {}) });
-                            } else {
-                              await putSeed(seed.trim());
-                            }
-                            await submitTelemetrySafe(true, seed.trim() || null);
-                            onNotice('Đã lưu ghi chú bàn giao và kết quả phiên tập trung.');
-                            finish();
-                          })
-                        }
-                      >
-                        {busy ? 'Đang lưu…' : 'Lưu ghi nhận'}
-                      </Button>
-                      <Button type="button" variant="outline" disabled={busy} onClick={onReturn}>
-                        Quay lại
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                {breakUntil !== null && (
+                  <p className="m-0 text-xs font-medium text-amber-600 dark:text-amber-400" role="status">
+                    Bạn đang nghỉ ngắn. Đồng hồ vẫn tiếp tục chạy.
+                  </p>
+                )}
 
-              {checkout && active && (
-                <Dialog
-                  title="Bạn muốn khép lại thế nào?"
-                  description="Mọi mức tiến độ và thời gian thực tế đều giúp mô hình Empirical Bayes hiệu chỉnh chính xác hơn."
-                  onClose={() => {
-                    if (!busy) setCheckout(false);
-                  }}
+                {remaining === 0 && (
+                  <p role="status" className="m-0 text-xs text-muted-foreground">
+                    {loadError ? 'Chưa xác nhận được kết thúc. Hãy thử tải lại.' : 'Đang xác nhận kết thúc với máy chủ…'}
+                  </p>
+                )}
+
+                <div
+                  className="flex flex-wrap items-center justify-center gap-2"
+                  role="group"
+                  aria-label="Thao tác trong phiên tập trung"
                 >
-                  <fieldset className="session-checkout-fields checkout-layout grid gap-4" disabled={busy}>
-                    <legend className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                      Chặng này thế nào?
-                    </legend>
-                    <div className="checkout-choice grid gap-3">
-                      <div className="session-outcomes flex flex-wrap gap-2">
-                        {(Object.keys(outcomes) as Outcome[]).map(value => {
-                          const selected = outcome === value;
-                          return (
-                            <Button
-                              type="button"
-                              variant={selected ? 'default' : 'outline'}
-                              size="sm"
-                              aria-pressed={selected}
-                              key={value}
-                              onClick={() => setOutcome(value)}
-                            >
-                              {outcomes[value]}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label htmlFor={checkoutModeId}>Ghi chú bàn giao ngữ cảnh cho lần sau?</Label>
-                        <AppSelect
-                          id={checkoutModeId}
-                          value={mode}
-                          onValueChange={value => setMode(value as typeof mode)}
-                          options={[...HANDOVER_MODE_OPTIONS]}
-                          ariaLabel="Chế độ ghi chú bàn giao ngữ cảnh"
-                        />
-                      </div>
-                      {mode === 'replace' && (
-                        <>
-                          <div className="grid gap-1.5">
-                            <Label htmlFor={checkoutSeedId}>Nội dung bàn giao ngữ cảnh</Label>
-                            <Textarea
-                              id={checkoutSeedId}
-                              ref={seedInput}
-                              rows={3}
-                              value={seed}
-                              maxLength={500}
-                              onChange={e => setSeed(e.target.value)}
-                            />
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {seed.length}/500 ký tự · Chỉ riêng bạn.
-                            </span>
-                          </div>
-                          <AssistanceCoach
-                            capability="open_seed_draft"
-                            value={seed}
-                            disabled={busy}
-                            onChoose={value => {
-                              setSeed(value);
-                              requestAnimationFrame(() => seedInput.current?.focus());
-                            }}
-                          />
-                        </>
-                      )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    aria-haspopup="dialog"
+                    onClick={() => setTool('recovery')}
+                  >
+                    <StaticIcon name="sparkle" size={14} />
+                    <span>Đang mắc kẹt?</span>
+                  </Button>
+                  <Button type="button" variant="outline" size="lg" onClick={logInterruption}>
+                    <AnimatedActionIcon name="alertTriangle" size={15} />
+                    <span className="tabular-nums">+1 Gián đoạn ({interruptions})</span>
+                  </Button>
+                  <Button type="button" size="lg" disabled={remaining === 0} onClick={() => setCheckout(true)}>
+                    <StaticIcon name="check" size={14} />
+                    <span>Khép lại chặng này</span>
+                  </Button>
+                </div>
+
+                <p className="m-0 text-center text-xs text-muted-foreground">
+                  Đồng hồ đồng bộ theo máy chủ · Quay lại tab khác sẽ giữ Mini-Timer ở góc.
+                </p>
+              </div>
+            )}
+
+            {active ? (
+              <SoloToolPanel enabled={true} open={tool === 'recovery'} title="Một bước tiếp theo" onClose={() => setTool(null)}>
+                <StuckRecovery
+                  embedded={true}
+                  microstep={microstep}
+                  setMicrostep={setMicrostep}
+                  seedDraft={recoverySeed}
+                  setSeedDraft={setRecoverySeed}
+                  breakUntil={breakUntil}
+                  setBreakUntil={setBreakUntil}
+                  onFinish={() => {
+                    setTool(null);
+                    setOutcome('stuck');
+                    setCheckout(true);
+                  }}
+                />
+              </SoloToolPanel>
+            ) : (
+              <Card className="w-full max-w-xl">
+                <CardContent className="grid gap-4 pt-5">
+                  {endedWhileEditing && (
+                    <p
+                      role="status"
+                      className="rounded-md border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-foreground"
+                    >
+                      Chặng đã kết thúc. Ghi chú bàn giao ngữ cảnh của bạn vẫn ở đây.
+                    </p>
+                  )}
+                  <ErrorMessage message={error} />
+                  <StudyStepFields
+                    step={stepText}
+                    setStep={setStepText}
+                    status={stepStatus}
+                    setStatus={setStepStatus}
+                    note={stepNote}
+                    setNote={setStepNote}
+                  />
+                  <div className="grid gap-2">
+                    <MartenNote pose="stretch">Ghi chú bàn giao ngữ cảnh — Lần sau mở từ đâu?</MartenNote>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={reflectionSeedId}>Ghi chú bàn giao ngữ cảnh</Label>
+                      <Textarea
+                        id={reflectionSeedId}
+                        rows={3}
+                        disabled={busy}
+                        aria-describedby="session-seed-count"
+                        maxLength={500}
+                        value={seed}
+                        onChange={e => setSeed(e.target.value)}
+                      />
                     </div>
-                    <StudyStepFields
-                      step={stepText}
-                      setStep={setStepText}
-                      status={stepStatus}
-                      setStatus={setStepStatus}
-                      note={stepNote}
-                      setNote={setStepNote}
-                    />
-                    <ErrorMessage message={error} />
+                    <p className="m-0 font-mono text-xs text-muted-foreground tabular-nums" id="session-seed-count">
+                      {seed.length}/500 ký tự · Chỉ riêng bạn.
+                    </p>
+                    <AssistanceCoach capability="open_seed_draft" value={seed} disabled={busy} onChoose={setSeed} />
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
                     <Button
                       type="button"
-                      disabled={busy || !outcome || (mode === 'replace' && !seed.trim()) || Boolean(studyStep && !studyStep.stepText)}
+                      disabled={busy || (!seed.trim() && !studyStep) || Boolean(studyStep && !studyStep.stepText)}
                       onClick={() =>
                         void act(async () => {
-                          const fresh = (await getSession(id)).session;
-                          accept(fresh);
-                          if (!canCheckOut(fresh, accountId)) {
-                            setCheckout(false);
-                            return;
+                          if (studyStep) {
+                            await recordStudyStep(id, { ...studyStep, ...(seed.trim() ? { openSeed: seed.trim() } : {}) });
+                          } else {
+                            await putSeed(seed.trim());
                           }
-                          const result = await checkOut(id, {
-                            outcome: outcome!,
-                            ...seedPayload(mode, seed),
-                            ...(studyStep ? { studyStep } : {}),
-                          });
-                          if (mode !== 'keep') {
-                            const state = await getReturnState();
-                            const saved = mode === 'remove' ? state.openSeed === null : state.openSeed?.text === seed.trim();
-                            if (!saved) {
-                              accept(result.session);
-                              setCheckout(false);
-                              setError(
-                                mode === 'replace'
-                                  ? 'Ghi chú bàn giao chưa được lưu. Nội dung vẫn ở bên dưới để bạn lưu lại.'
-                                  : 'Ghi chú chưa thay đổi. Bạn có thể bỏ ghi chú này tại trang Hôm nay.',
-                              );
-                              return;
-                            }
-                          }
-                          await submitTelemetrySafe(outcome === 'completed', mode === 'replace' ? seed.trim() : null);
-                          accept(result.session);
-                          onNotice('Đã hoàn tất phiên tập trung và cập nhật Telemetry.');
+                          await submitTelemetrySafe(true, seed.trim() || null);
+                          onNotice('Đã lưu ghi chú bàn giao và kết quả phiên tập trung.');
                           finish();
                         })
                       }
                     >
-                      {busy ? 'Đang lưu…' : 'Xác nhận và quay lại'}
+                      {busy ? 'Đang lưu…' : 'Lưu ghi nhận'}
                     </Button>
-                  </fieldset>
-                </Dialog>
-              )}
-            </>
-          )}
-        </main>
-      </div>
+                    <Button type="button" variant="outline" disabled={busy} onClick={onReturn}>
+                      Quay lại
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {checkout && active && (
+              <Dialog
+                title="Bạn muốn khép lại thế nào?"
+                description="Mọi mức tiến độ và thời gian thực tế đều giúp mô hình Empirical Bayes hiệu chỉnh chính xác hơn."
+                onClose={() => {
+                  if (!busy) setCheckout(false);
+                }}
+              >
+                <fieldset className="grid gap-3.5" disabled={busy}>
+                  <legend className="text-xs font-medium text-muted-foreground">Chặng này thế nào?</legend>
+                  <div className="grid gap-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(Object.keys(outcomes) as Outcome[]).map(value => {
+                        const selected = outcome === value;
+                        return (
+                          <Button
+                            type="button"
+                            variant={selected ? 'default' : 'outline'}
+                            size="sm"
+                            aria-pressed={selected}
+                            key={value}
+                            onClick={() => setOutcome(value)}
+                          >
+                            {outcomes[value]}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={checkoutModeId}>Ghi chú bàn giao ngữ cảnh cho lần sau?</Label>
+                      <AppSelect
+                        id={checkoutModeId}
+                        value={mode}
+                        onValueChange={value => setMode(value as typeof mode)}
+                        options={[...HANDOVER_MODE_OPTIONS]}
+                        ariaLabel="Chế độ ghi chú bàn giao ngữ cảnh"
+                      />
+                    </div>
+                    {mode === 'replace' && (
+                      <>
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={checkoutSeedId}>Nội dung bàn giao ngữ cảnh</Label>
+                          <Textarea
+                            id={checkoutSeedId}
+                            ref={seedInput}
+                            rows={3}
+                            value={seed}
+                            maxLength={500}
+                            onChange={e => setSeed(e.target.value)}
+                          />
+                          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {seed.length}/500 ký tự · Chỉ riêng bạn.
+                          </span>
+                        </div>
+                        <AssistanceCoach
+                          capability="open_seed_draft"
+                          value={seed}
+                          disabled={busy}
+                          onChoose={value => {
+                            setSeed(value);
+                            requestAnimationFrame(() => seedInput.current?.focus());
+                          }}
+                        />
+                      </>
+                    )}
+                  </div>
+                  <StudyStepFields
+                    step={stepText}
+                    setStep={setStepText}
+                    status={stepStatus}
+                    setStatus={setStepStatus}
+                    note={stepNote}
+                    setNote={setStepNote}
+                  />
+                  <ErrorMessage message={error} />
+                  <Button
+                    type="button"
+                    disabled={busy || !outcome || (mode === 'replace' && !seed.trim()) || Boolean(studyStep && !studyStep.stepText)}
+                    onClick={() =>
+                      void act(async () => {
+                        const fresh = (await getSession(id)).session;
+                        accept(fresh);
+                        if (!canCheckOut(fresh, accountId)) {
+                          setCheckout(false);
+                          return;
+                        }
+                        const result = await checkOut(id, {
+                          outcome: outcome!,
+                          ...seedPayload(mode, seed),
+                          ...(studyStep ? { studyStep } : {}),
+                        });
+                        if (mode !== 'keep') {
+                          const state = await getReturnState();
+                          const saved = mode === 'remove' ? state.openSeed === null : state.openSeed?.text === seed.trim();
+                          if (!saved) {
+                            accept(result.session);
+                            setCheckout(false);
+                            setError(
+                              mode === 'replace'
+                                ? 'Ghi chú bàn giao chưa được lưu. Nội dung vẫn ở bên dưới để bạn lưu lại.'
+                                : 'Ghi chú chưa thay đổi. Bạn có thể bỏ ghi chú này tại trang Hôm nay.',
+                            );
+                            return;
+                          }
+                        }
+                        await submitTelemetrySafe(outcome === 'completed', mode === 'replace' ? seed.trim() : null);
+                        accept(result.session);
+                        onNotice('Đã hoàn tất phiên tập trung và cập nhật Telemetry.');
+                        finish();
+                      })
+                    }
+                  >
+                    {busy ? 'Đang lưu…' : 'Xác nhận và quay lại'}
+                  </Button>
+                </fieldset>
+              </Dialog>
+            )}
+          </>
+        )}
+      </main>
       <ToastViewport />
     </div>
   );

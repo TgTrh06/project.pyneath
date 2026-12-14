@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type {
   AgentChangeSet,
   AgentNodeName,
@@ -14,7 +14,7 @@ import {
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
-import { Badge, Button, Card, ErrorMessage, Textarea } from '../../shared/components/ui';
+import { Badge, Button, ErrorMessage } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { consumeReplanHandoff } from './replanHandoff';
@@ -41,6 +41,7 @@ export function AgentStudioPanel({
   onNavigate,
   onNotice,
   initialChangeSets,
+  composerChips,
   streamFn = streamAgentPlan,
   approveFn = approveAgentChangeSet,
   undoFn = undoAgentChangeSet,
@@ -52,6 +53,7 @@ export function AgentStudioPanel({
   onNavigate?: (view: string) => void;
   onNotice: (text: string) => void;
   initialChangeSets?: AgentChangeSet[];
+  composerChips?: ReactNode;
   streamFn?: typeof streamAgentPlan;
   approveFn?: typeof approveAgentChangeSet;
   undoFn?: typeof undoAgentChangeSet;
@@ -195,199 +197,233 @@ export function AgentStudioPanel({
       : 'idle';
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.18fr)_minmax(0,0.82fr)] lg:gap-0">
-      <div className="grid min-w-0 gap-4 lg:pr-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <div className="flex items-center gap-3">
-            <MartenMascot size="sm" pose={martenPose} />
-            <div>
-              <h2 className="m-0 text-base font-bold">Marten · Lập kế hoạch tự động</h2>
-              <div role="status" aria-atomic="true" className="text-xs text-muted-foreground">
-                {streaming
-                  ? `Đang xử lý: ${latestEvent ? latestEvent.summary : 'Đang phân tích công việc và khung giờ trống…'}`
-                  : activeChangeSet
-                    ? `Đề xuất gần nhất: ${statusText[activeChangeSet.status]}`
-                    : 'Mô tả việc cần làm để Marten chia nhỏ đầu việc và gợi ý lịch hợp lý.'}
+    <div className="flex flex-1 flex-col min-h-0">
+      {/* Center Scrollable Conversation & Plan Diff Canvas */}
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+        <div className="mx-auto grid w-full max-w-3xl gap-4">
+          <ErrorMessage message={error} />
+
+          {!activeChangeSet && !streaming && (
+            <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/20 p-4">
+              <MartenMascot size="sm" pose={martenPose} />
+              <div className="grid gap-1">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Marten · Lập kế hoạch tự động</h2>
+                <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                  Mô tả mục tiêu hoặc tài liệu ở khung bên dưới để hệ đa tác tử phân rã đầu việc DAG, hiệu chỉnh thời lượng Empirical Bayes và tối ưu lịch CP-SAT không trùng thói quen.
+                </p>
               </div>
             </div>
-          </div>
-          {onNavigate && (
-            <Button variant="secondary" size="sm" onClick={() => onNavigate('planner')}>
-              Xem Lịch ngày
-            </Button>
+          )}
+
+          {/* Collapsible Claude-style Thinking Pill for 6 Agent Nodes */}
+          {(streaming || activeChangeSet || displayTrace.length > 0) && (
+            <details
+              open={streaming || traceOpen}
+              onToggle={e => setTraceOpen(e.currentTarget.open)}
+              className="rounded-lg border border-border bg-muted/20 px-3.5 py-2"
+            >
+              <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <span className="inline-flex items-center gap-2">
+                  {streaming ? (
+                    <AnimatedActionIcon name="loading2" size={14} autoplay />
+                  ) : (
+                    <StaticIcon name="sparkle" size={13} className="text-primary" />
+                  )}
+                  <span>
+                    {streaming
+                      ? `Đang suy luận: ${latestEvent ? latestEvent.summary : 'Phân tích đầu việc & lịch trống…'}`
+                      : 'Chi tiết xử lý AI (6 bước: RAG → Bayes → CP-SAT → Critic)'}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] tabular-nums">
+                  {displayTrace.length}/6 ▾
+                </span>
+              </summary>
+
+              <ol className="mt-2.5 mb-1 grid gap-1.5 list-none border-t border-border/60 pt-2.5 p-0 sm:grid-cols-2">
+                {ORDERED_NODES.map(item => {
+                  const ev = traceByNode.get(item.node);
+                  const state = ev ? (ev.status === 'retry' ? 'retry' : 'completed') : streaming ? 'active' : 'idle';
+                  return (
+                    <li
+                      key={item.node}
+                      data-state={state}
+                      className={cn(
+                        'grid gap-0.5 rounded-md border px-2.5 py-2 text-xs transition-colors',
+                        state === 'completed'
+                          ? 'border-primary/30 bg-primary/[0.04]'
+                          : state === 'retry'
+                            ? 'border-chestnut/40 bg-[var(--diff-remove-bg)]'
+                            : state === 'active'
+                              ? 'border-primary bg-background'
+                              : 'border-border bg-background/70 opacity-75',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-medium text-foreground">
+                        <span>{item.label}</span>
+                        {state === 'active' ? (
+                          <AnimatedActionIcon name="loading2" size={13} autoplay />
+                        ) : state === 'retry' ? (
+                          <AnimatedActionIcon name="alertTriangle" size={13} active />
+                        ) : state === 'completed' ? (
+                          <StaticIcon name="check" size={13} className="text-primary" />
+                        ) : (
+                          <span className="text-[11px] font-normal text-muted-foreground">Chờ</span>
+                        )}
+                      </div>
+                      <p className="m-0 text-[11px] leading-snug text-muted-foreground">
+                        {ev ? ev.summary : 'Chưa kích hoạt trong lượt này.'}
+                      </p>
+                      {ev && (
+                        <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                          Vòng {ev.loopIteration} · {ev.durationMs}ms
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </details>
+          )}
+
+          {/* Crisp Plan Diff Artifact */}
+          {activeChangeSet && (
+            <article
+              aria-label="Đề xuất lịch mới"
+              className="grid gap-3 rounded-lg border border-border border-l-2 border-l-primary bg-card p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <MartenMascot size="xs" pose={martenPose} />
+                  <h2 className="m-0 text-sm font-semibold text-foreground">Chi tiết đề xuất lịch</h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant={activeChangeSet.status === 'applied' ? 'success' : 'secondary'} dot>
+                    {statusText[activeChangeSet.status]}
+                  </Badge>
+                  <Badge variant="outline">
+                    {activeChangeSet.plan.criticPassed ? 'Không trùng thói quen' : 'Có điều chỉnh'}
+                  </Badge>
+                  <Badge variant="chestnut">
+                    Nhịp {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/
+                    {activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
+                  </Badge>
+                </div>
+              </div>
+
+              <MarkdownRenderer content={activeChangeSet.plan.summaryMarkdown} promoteH3 />
+
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/70 pt-3">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                  <span>
+                    {activeChangeSet.plan.tasksToUpsert.length} đầu việc ·{' '}
+                    {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
+                  </span>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('planner')}
+                      className="font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Mở Lịch ngày →
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {activeChangeSet.status === 'pending' && (
+                    <Button size="sm" disabled={mutating} onClick={() => void handleApprove(activeChangeSet)}>
+                      <StaticIcon name="check" size={14} />
+                      <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
+                    </Button>
+                  )}
+                  {activeChangeSet.status === 'applied' && (
+                    <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(activeChangeSet)}>
+                      <StaticIcon name="undo" size={14} />
+                      <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </article>
+          )}
+
+          {/* Slim History Strip */}
+          {changesets.length > 1 && (
+            <div className="grid gap-1.5 pt-1">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                Đề xuất gần đây ({changesets.length})
+              </span>
+              <div className="grid divide-y divide-border/60 rounded-lg border border-border bg-background">
+                {changesets.slice(0, 5).map(cs => (
+                  <div
+                    key={cs.id}
+                    className={cn(
+                      'flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs',
+                      cs.id === activeChangeSet?.id && 'bg-muted/40',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(cs.id);
+                        setLiveTrace(cs.trace);
+                      }}
+                      className="min-w-0 flex-1 truncate text-left font-medium text-foreground hover:text-primary cursor-pointer"
+                    >
+                      {cs.userPrompt}
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge variant="outline">{statusText[cs.status]}</Badge>
+                      {cs.status === 'pending' && (
+                        <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleApprove(cs)}>
+                          Áp dụng
+                        </Button>
+                      )}
+                      {cs.status === 'applied' && (
+                        <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(cs)}>
+                          Hoàn tác
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
+      </div>
 
-        <ErrorMessage message={error} />
-
-        <form onSubmit={handleRun} className="grid gap-2.5">
-          <Textarea
+      {/* Bottom Sticky Claude/Cursor Composer Dock */}
+      <div className="shrink-0 border-t border-border bg-background px-4 py-3 sm:px-6">
+        <form
+          onSubmit={handleRun}
+          className="mx-auto w-full max-w-3xl rounded-lg border border-input bg-background p-2 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/15"
+        >
+          <textarea
             aria-label="Bạn muốn Marten lập kế hoạch gì?"
-            rows={3}
+            rows={2}
             maxLength={4000}
             value={prompt}
             disabled={streaming}
             onChange={e => setPrompt(e.target.value)}
-            placeholder="Ví dụ: Hãy đọc tài liệu dự án, chia nhỏ việc cần làm và xếp lịch giữ nguyên thói quen sáng giúp mình..."
+            placeholder="Mô tả mục tiêu hoặc công việc cần tách bước và tối ưu lịch..."
+            className="w-full resize-none border-0 bg-transparent px-2 py-1 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <span className="text-xs text-muted-foreground tabular-nums">
-              Khung lịch: {horizonStart.slice(0, 10)} → {horizonEnd.slice(0, 10)}
-            </span>
-            <Button type="submit" disabled={streaming || !prompt.trim()}>
-              <AnimatedActionIcon name="activity" size={16} autoplay={streaming} />
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {composerChips ?? (
+                <span className="px-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {horizonStart.slice(0, 10)} → {horizonEnd.slice(0, 10)}
+                </span>
+              )}
+            </div>
+            <Button type="submit" size="sm" disabled={streaming || !prompt.trim()}>
+              <AnimatedActionIcon name="activity" size={14} autoplay={streaming} />
               <span>{streaming ? 'Đang lập kế hoạch…' : 'Tạo đề xuất lịch'}</span>
             </Button>
           </div>
         </form>
-
-        {activeChangeSet && (
-          <article
-            aria-label="Đề xuất lịch mới"
-            className="grid gap-3 rounded-2xl border border-border border-l-3 border-l-primary bg-card p-4 shadow-xs sm:p-5"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="m-0 text-base font-bold">Chi tiết đề xuất lịch</h3>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant={activeChangeSet.status === 'applied' ? 'success' : 'secondary'}>
-                  Trạng thái: {statusText[activeChangeSet.status]}
-                </Badge>
-                <Badge variant="outline">
-                  Kiểm tra xung đột: {activeChangeSet.plan.criticPassed ? 'Không trùng thói quen' : 'Có điều chỉnh'}
-                </Badge>
-                <Badge variant="chestnut">
-                  Gợi ý nhịp tập trung {activeChangeSet.plan.pomodoroAdvice.recommendedWorkMinutes}/
-                  {activeChangeSet.plan.pomodoroAdvice.recommendedBreakMinutes}p
-                </Badge>
-              </div>
-            </div>
-
-            <MarkdownRenderer content={activeChangeSet.plan.summaryMarkdown} />
-
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border pt-3">
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {activeChangeSet.plan.tasksToUpsert.length} đầu việc ·{' '}
-                {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {activeChangeSet.status === 'pending' && (
-                  <Button disabled={mutating} onClick={() => void handleApprove(activeChangeSet)}>
-                    <StaticIcon name="check" size={15} />
-                    <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
-                  </Button>
-                )}
-                {activeChangeSet.status === 'applied' && (
-                  <Button variant="secondary" disabled={mutating} onClick={() => void handleUndo(activeChangeSet)}>
-                    <StaticIcon name="undo" size={15} />
-                    <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
-                  </Button>
-                )}
-              </div>
-            </div>
-          </article>
-        )}
       </div>
-
-      <aside
-        className="grid min-w-0 gap-4 border-t border-border pt-5 lg:border-t-0 lg:border-l lg:pl-8 lg:pt-0"
-        aria-label="Tiến trình và lịch sử đề xuất"
-      >
-        <details
-          open={streaming || traceOpen}
-          onToggle={e => setTraceOpen(e.currentTarget.open)}
-          className="rounded-2xl border border-border bg-card px-4 py-3 shadow-xs"
-        >
-          <summary className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground">
-            Chi tiết xử lý AI (6 bước · LangGraph, Empirical Bayes, OR-Tools CP-SAT)
-          </summary>
-          <ol className="mt-3 mb-0 grid gap-2 list-none p-0 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            {ORDERED_NODES.map(item => {
-              const ev = traceByNode.get(item.node);
-              const state = ev ? (ev.status === 'retry' ? 'retry' : 'completed') : streaming ? 'active' : 'idle';
-              return (
-                <li
-                  key={item.node}
-                  data-state={state}
-                  className={cn(
-                    'grid gap-1 rounded-xl border p-3 text-xs transition-colors',
-                    state === 'completed'
-                      ? 'border-primary/45 bg-secondary'
-                      : state === 'retry'
-                        ? 'border-chestnut bg-[var(--diff-remove-bg)]'
-                        : state === 'active'
-                          ? 'border-primary ring-2 ring-primary/20 bg-background'
-                          : 'border-border bg-background',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2 font-bold">
-                    <span>{item.label}</span>
-                    {state === 'active' ? (
-                      <AnimatedActionIcon name="loading2" size={15} autoplay />
-                    ) : state === 'retry' ? (
-                      <AnimatedActionIcon name="alertTriangle" size={15} active />
-                    ) : state === 'completed' ? (
-                      <StaticIcon name="check" size={15} className="text-primary" />
-                    ) : (
-                      <span className="font-normal text-muted-foreground">Chờ</span>
-                    )}
-                  </div>
-                  <p className="m-0 text-[11px] leading-snug text-muted-foreground">
-                    {ev ? ev.summary : 'Chưa kích hoạt trong lượt này.'}
-                  </p>
-                  {ev && (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      Vòng {ev.loopIteration} · {ev.durationMs}ms
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </details>
-
-        <Card className="grid gap-2.5 p-4">
-          <h2 className="m-0 text-sm font-bold">Đề xuất gần đây ({changesets.length})</h2>
-          {changesets.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">
-              Chưa có đề xuất nào. Hãy nhập mục tiêu bên trái để Marten phân tích tài liệu và sắp xếp lịch giúp bạn.
-            </p>
-          ) : (
-            <ul className="m-0 grid gap-2 list-none p-0">
-              {changesets.slice(0, 6).map(cs => (
-                <li
-                  key={cs.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-xs"
-                >
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="h-auto min-w-0 justify-start p-0 text-left font-medium text-foreground"
-                    onClick={() => {
-                      setSelectedId(cs.id);
-                      setLiveTrace(cs.trace);
-                    }}
-                  >
-                    <span className="truncate">{cs.userPrompt.slice(0, 56)}</span>
-                  </Button>
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant="outline">{statusText[cs.status]}</Badge>
-                    {cs.status === 'pending' && (
-                      <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleApprove(cs)}>
-                        Áp dụng
-                      </Button>
-                    )}
-                    {cs.status === 'applied' && (
-                      <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(cs)}>
-                        Hoàn tác
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </aside>
     </div>
   );
 }

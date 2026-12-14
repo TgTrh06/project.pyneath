@@ -6,7 +6,7 @@ import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toast
 function ToneIcon({ tone }: { tone: ToastTone }) {
   if (tone === 'error') {
     return (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
         <path d="M12 7.5v5.5M12 16.5h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
@@ -14,14 +14,14 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
   }
   if (tone === 'info') {
     return (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
         <path d="M12 11v5.5M12 7.5h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
     );
   }
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.9" />
       <path d="m8.2 12.4 2.5 2.5 5.1-5.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -62,7 +62,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   return (
     <div
       className={cn(
-        'toast-card relative pointer-events-auto rounded-2xl bg-background px-3.5 py-3 text-foreground shadow-xl',
+        'toast-card relative pointer-events-auto rounded-lg bg-popover px-3 py-2.5 text-popover-foreground shadow-lg',
       )}
       data-tone={item.tone}
       role={item.tone === 'error' ? 'alert' : 'status'}
@@ -81,24 +81,24 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         <rect
           x="1"
           y="1"
-          rx="15"
-          ry="15"
+          rx="8"
+          ry="8"
           pathLength="100"
           fill="none"
           stroke="var(--border)"
-          strokeWidth={2.25}
+          strokeWidth={1.5}
           style={{ width: 'calc(100% - 2px)', height: 'calc(100% - 2px)' }}
         />
         <rect
           className="toast-border-progress"
           x="1"
           y="1"
-          rx="15"
-          ry="15"
+          rx="8"
+          ry="8"
           pathLength="100"
           fill="none"
           stroke={accentColor}
-          strokeWidth={2.25}
+          strokeWidth={1.5}
           style={{
             width: 'calc(100% - 2px)',
             height: 'calc(100% - 2px)',
@@ -112,14 +112,14 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         <span className="mt-0.5 inline-flex shrink-0 items-center justify-center" style={{ color: accentColor }} aria-hidden="true">
           <ToneIcon tone={item.tone} />
         </span>
-        <p className="m-0 min-w-0 flex-1 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.text}</p>
+        <p className="m-0 min-w-0 flex-1 text-[13px] font-medium leading-snug [overflow-wrap:anywhere]">{item.text}</p>
         <button
           type="button"
-          className="-my-1 -mr-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer"
+          className="-my-0.5 -mr-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
           aria-label="Đóng thông báo"
           onClick={() => onDismiss(item.id)}
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -132,7 +132,7 @@ export function ToastViewport() {
 
   return (
     <section
-      className="toast-viewport pointer-events-none fixed right-3 top-3 left-3 z-[90] grid gap-2.5 sm:left-auto sm:right-4 sm:top-4 sm:w-[380px]"
+      className="toast-viewport pointer-events-none fixed right-3 bottom-20 left-3 z-[90] grid gap-2 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[330px]"
       aria-label="Thông báo hệ thống"
     >
       {items.map(item => (

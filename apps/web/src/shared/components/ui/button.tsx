@@ -4,29 +4,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../../lib/cn';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/55 focus-visible:ring-offset-1 focus-visible:ring-offset-background',
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 cursor-pointer focus-visible:outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15',
   {
     variants: {
       variant: {
-        default:
-          'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover active:translate-y-px',
-        secondary:
-          'border border-border bg-card text-foreground shadow-xs hover:bg-secondary hover:border-input active:translate-y-px',
-        outline:
-          'border border-input bg-background text-foreground shadow-xs hover:bg-secondary/80 active:translate-y-px',
-        ghost:
-          'text-foreground hover:bg-secondary/80 hover:text-foreground',
+        default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        secondary: 'border border-border bg-background text-foreground hover:bg-muted/70',
+        outline: 'border border-input bg-background text-foreground hover:bg-muted/70',
+        ghost: 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
         destructive:
-          'border border-destructive/40 bg-transparent text-destructive hover:bg-destructive/10 hover:border-destructive',
-        link:
-          'text-chestnut underline-offset-4 hover:underline hover:text-chestnut-hover px-1',
+          'border border-destructive/35 bg-destructive/5 text-destructive hover:bg-destructive/12 hover:border-destructive/50',
+        link: 'text-primary underline-offset-4 hover:underline px-1',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-10 rounded-lg px-5 text-sm',
-        icon: 'h-9 w-9 p-0',
-        iconRail: 'h-10 w-10 p-0',
+        default: 'h-8 px-3 py-1.5',
+        sm: 'h-7 px-2.5 text-xs',
+        lg: 'h-9 px-4 text-sm',
+        icon: 'h-8 w-8 p-0',
+        iconRail: 'h-8 w-8 p-0',
       },
     },
     defaultVariants: {
