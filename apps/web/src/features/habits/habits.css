@@ -18,8 +18,13 @@
 .habit-row {
   display: grid;
   gap: 12px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border-subtle, var(--line));
+  border-radius: 12px;
+  transition: background 150ms ease;
+}
+.habit-row:hover {
+  background: color-mix(in srgb, var(--wash) 55%, transparent);
 }
 .habit-row:last-child {
   border-bottom: 0;
@@ -45,13 +50,20 @@
   color: var(--muted);
 }
 .habit-streak-pill {
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--wash);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle, var(--line));
   color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.habit-streak-pill.is-lit {
+  border-color: color-mix(in srgb, var(--chestnut) 45%, var(--line));
+  color: var(--chestnut);
 }
 .habit-row__actions {
   display: flex;
@@ -100,10 +112,11 @@
   gap: 12px;
 }
 .habits-streak-summary > div {
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, var(--line));
   background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
   display: grid;
   gap: 4px;
 }

@@ -12,6 +12,7 @@ import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Dialog, DurationPicker, ErrorMessage, type Duration } from '../../shared/components/ui';
+import { clearActiveFocusSession, setActiveFocusSession } from '../../shared/focus/activeSessionStore';
 import { deviceTimezone, validTimezone } from '../../shared/time';
 import { setReplanHandoff } from '../assistance/public-api';
 import { PresetFocus } from './PresetFocus';
@@ -83,6 +84,15 @@ export function ReturnView({
     };
   }, []);
 
+  useEffect(() => {
+    if (!state) return;
+    if (state.activeSession && state.activeSession.status === 'active') {
+      setActiveFocusSession(state.activeSession);
+    } else {
+      clearActiveFocusSession();
+    }
+  }, [state]);
+
   const toFocusDuration = (mins: number): Duration => {
     if (mins <= 7) return 5;
     if (mins <= 17) return 10;
@@ -101,6 +111,7 @@ export function ReturnView({
         true,
       );
       onNotice(`Đã mở phiên tập trung "${title.slice(0, 48)}".`);
+      setActiveFocusSession(value.session);
       onSession(value.session.id);
     });
   };
@@ -331,6 +342,7 @@ export function ReturnView({
                         clearIntention();
                         clearDuration();
                         clearEditing();
+                        setActiveFocusSession(value.session);
                         onSession(value.session.id);
                       } catch (failure) {
                         if (failure instanceof ApiRequestError && failure.status === 409) await resource.reload();

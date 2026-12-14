@@ -218,6 +218,7 @@ export function computeCalibrationSummary(telemetry: PomodoroTelemetry[]): Calib
 export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[] }) {
   const hatchId = useId();
   const [hoveredEnergy, setHoveredEnergy] = useState<EnergyPoint | null>(null);
+  const [hoveredCategory, setHoveredCategory] = useState<CategoryAnalyticsRow | null>(null);
   const summary = useMemo(() => computeCalibrationSummary(telemetry), [telemetry]);
   const todayKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -341,7 +342,13 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
           </div>
 
           <div className="chart-svg-wrap">
-            <svg width="100%" viewBox="0 0 460 210" role="img" aria-label="Biểu đồ cột so sánh thời lượng ước lượng, hiệu chỉnh Bayes và thực tế">
+            <svg
+              width="100%"
+              viewBox="0 0 460 210"
+              role="group"
+              aria-label="Biểu đồ cột so sánh thời lượng ước lượng, hiệu chỉnh Bayes và thực tế"
+              onMouseLeave={() => setHoveredCategory(null)}
+            >
               <defs>
                 <pattern id={hatchId} width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
                   <rect width="6" height="6" fill="var(--chart-1)" />
@@ -356,8 +363,22 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                 const h1 = Math.max(4, cat.estimatedAvg * scale);
                 const h2 = Math.max(4, cat.calibratedAvg * scale);
                 const h3 = Math.max(4, cat.actualAvg * scale);
+                const isSelected = hoveredCategory?.category === cat.category;
                 return (
                   <g key={cat.category}>
+                    {isSelected && (
+                      <rect
+                        x={groupX - 6}
+                        y={20}
+                        width={72}
+                        height={180}
+                        rx="8"
+                        fill="var(--wash)"
+                        fillOpacity="0.7"
+                        stroke="var(--control-line)"
+                        strokeWidth="1"
+                      />
+                    )}
                     <rect x={groupX} y={175 - h1} width={barW} height={h1} rx="3" fill="var(--chart-3)" />
                     <text x={groupX + barW / 2} y={170 - h1} textAnchor="middle" fontSize="9" fill="var(--muted)">
                       {cat.estimatedAvg}
@@ -376,10 +397,31 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                     <text x={groupX + 30} y="194" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
                       {cat.label}
                     </text>
+
+                    <rect
+                      x={groupX - 6}
+                      y={20}
+                      width={72}
+                      height={180}
+                      rx="8"
+                      fill="transparent"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${cat.label}: tự ước lượng ${cat.estimatedAvg} phút, gợi ý Bayes ${cat.calibratedAvg} phút (${cat.multiplier} lần), thực tế ${cat.actualAvg} phút`}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoveredCategory(cat)}
+                      onFocus={() => setHoveredCategory(cat)}
+                    />
                   </g>
                 );
               })}
             </svg>
+          </div>
+
+          <div className="chart-tooltip-bar" role="status" aria-live="polite">
+            {hoveredCategory
+              ? `${hoveredCategory.label}: Tự ước lượng ${hoveredCategory.estimatedAvg}p · Bayes ${hoveredCategory.calibratedAvg}p (${hoveredCategory.multiplier}×) · Thực tế ${hoveredCategory.actualAvg}p`
+              : 'Di chuột hoặc dùng phím Tab vào từng nhóm cột để so sánh chi tiết.'}
           </div>
 
           <details className="progress-data">

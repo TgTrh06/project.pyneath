@@ -1,0 +1,523 @@
+/* Power-User Shell: Collapsible Icon Rail, Sliding Pill Indicator, Command Palette, Shortcuts & Floating Mini-Timer */
+
+/* Collapsible Desktop Sidebar Rail */
+.pm-sidebar {
+  transition: width 200ms var(--ease-spring), flex-basis 200ms var(--ease-spring), padding 200ms var(--ease-spring);
+}
+
+.pm-sidebar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pm-rail-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--sidebar-card-border);
+  background: var(--sidebar-card-bg);
+  color: var(--sidebar-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.pm-rail-toggle-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-ink);
+}
+
+.pm-cmd-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--sidebar-card-border);
+  background: var(--sidebar-card-bg);
+  color: var(--sidebar-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pm-cmd-trigger:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-ink);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.pm-cmd-trigger-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pm-cmd-trigger-kbd {
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--sidebar-ink);
+  letter-spacing: 0.02em;
+}
+
+/* Sliding Active Nav Pill via Framer Motion layoutId */
+.pm-sidebar-nav .nav-item {
+  position: relative;
+  overflow: hidden;
+}
+
+.pm-sidebar-nav .nav-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.pm-sidebar-active-pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 11px;
+  background: var(--sidebar-active-bg);
+  box-shadow: 0 4px 14px rgba(6, 18, 11, 0.2);
+}
+
+.pm-nav-item-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Icon-Rail Collapsed State on Desktop */
+@media (min-width: 960px) {
+  .forest-shell.is-sidebar-collapsed {
+    --app-sidebar-width: 78px;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar {
+    padding: 18px 11px;
+    align-items: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-top,
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-footer {
+    width: 100%;
+    justify-items: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-header-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-brand {
+    justify-self: center;
+    padding: 4px;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-brand span,
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-mascot > div,
+  .forest-shell.is-sidebar-collapsed .pm-cmd-trigger-text,
+  .forest-shell.is-sidebar-collapsed .pm-cmd-trigger-kbd,
+  .forest-shell.is-sidebar-collapsed .pm-nav-label-text,
+  .forest-shell.is-sidebar-collapsed .pm-utility-btn span,
+  .forest-shell.is-sidebar-collapsed .theme-popover-label {
+    display: none;
+  }
+
+  .forest-shell.is-sidebar-collapsed .theme-popover-trigger {
+    width: 46px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-mascot {
+    padding: 7px;
+    justify-content: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-cmd-trigger {
+    width: 44px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-nav {
+    width: 100%;
+    align-items: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-nav .nav-item {
+    width: 46px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-nav-item-content {
+    justify-content: center;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-sidebar-account-row {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .forest-shell.is-sidebar-collapsed .pm-utility-btn {
+    width: 46px;
+    height: 40px;
+    padding: 0;
+  }
+}
+
+/* Command Palette & Shortcuts Dialog */
+.cmd-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: start center;
+  padding: clamp(48px, 11vh, 110px) 16px 24px;
+  background: rgba(8, 18, 13, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+.cmd-dialog {
+  width: min(580px, 100%);
+  max-height: min(74vh, 560px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--surface, #faf8f4);
+  color: var(--ink, #1f2b23);
+  border: 1px solid var(--border-subtle, #e2dcd0);
+  box-shadow: var(--shadow-float, 0 24px 56px rgba(8, 20, 14, 0.34));
+  overflow: hidden;
+}
+
+.cmd-dialog--shortcuts {
+  width: min(490px, 100%);
+}
+
+.cmd-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle, #e2dcd0);
+  color: var(--muted);
+}
+
+.cmd-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 4px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--ink) !important;
+  font-size: 0.96rem;
+  outline: none !important;
+}
+
+.cmd-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, #e2dcd0);
+  background: var(--surface-raised, #f2eee5);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cmd-close-btn:hover {
+  background: var(--wash);
+}
+
+.cmd-results {
+  overflow-y: auto;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.cmd-group {
+  display: grid;
+  gap: 3px;
+}
+
+.cmd-group-label {
+  margin: 4px 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.cmd-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cmd-item.is-selected {
+  background: var(--wash);
+  border-color: var(--border-subtle, #e2dcd0);
+}
+
+.cmd-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmd-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--control-line);
+  flex-shrink: 0;
+}
+
+.cmd-active-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  flex-shrink: 0;
+}
+
+.cmd-kbd {
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cmd-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.cmd-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.cmd-footer kbd {
+  font-family: inherit;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink);
+}
+
+.shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.shortcuts-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 18px 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.shortcuts-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+}
+
+.shortcuts-list li:last-child {
+  border-bottom: 0;
+}
+
+/* Floating Active Focus Mini-Timer Pill */
+.active-focus-pill-landmark {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+}
+
+.active-focus-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 8px 12px 8px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--surface, #faf8f4);
+  color: var(--ink, #1f2b23);
+  box-shadow: var(--shadow-float, 0 16px 36px rgba(10, 24, 17, 0.24));
+  cursor: pointer;
+  text-align: left;
+  transition: transform 150ms var(--ease-spring), box-shadow 150ms ease;
+}
+
+.active-focus-pill:hover {
+  transform: translateY(-2px);
+}
+
+.active-focus-pill__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.active-focus-pill__ring svg {
+  transform: rotate(-90deg);
+}
+
+.active-focus-pill__track {
+  fill: none;
+  stroke: var(--wash);
+  stroke-width: 2.5;
+}
+
+.active-focus-pill__arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 400ms linear;
+}
+
+.active-focus-pill__dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: focusPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes focusPulse {
+  0%, 100% {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+}
+
+.active-focus-pill__copy {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.active-focus-pill__time {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.active-focus-pill__title {
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-focus-pill__action {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+@media (max-width: 759px) {
+  .active-focus-pill-landmark {
+    right: 12px;
+    bottom: calc(var(--mobile-nav-height, 74px) + 12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-focus-pill__dot {
+    animation: none;
+  }
+}

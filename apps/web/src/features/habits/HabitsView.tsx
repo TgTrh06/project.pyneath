@@ -257,7 +257,10 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                         <strong>{habit.title}</strong>
                         {habit.description && <span className="field-hint">{habit.description}</span>}
                         <div className="habit-row__meta">
-                          <span className="habit-streak-pill">Chuỗi: {habit.currentStreak} ngày</span>
+                          <span className={`habit-streak-pill${habit.currentStreak > 0 ? ' is-lit' : ''}`}>
+                            <StaticIcon name="flame" size={13} />
+                            <span>Chuỗi: {habit.currentStreak} ngày</span>
+                          </span>
                           <span className="habit-streak-pill">Kỷ lục: {habit.bestStreak} ngày</span>
                           <span>Mục tiêu: {habit.targetPerWeek} ngày/tuần</span>
                           {slot?.preferredStartTime && (

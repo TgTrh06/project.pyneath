@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
+import { computeActiveRemainingSeconds, getActiveFocusSession } from '../shared/focus/activeSessionStore';
 import { navigationItems, primaryNavigationItems } from './router';
 import { ThemeSelect } from '../shared/theme/ThemeSelect';
 import { MartenMascot } from '../shared/components/marten/MartenMascot';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
+import { ActiveFocusPill } from './ActiveFocusPill';
+import { CommandPalette } from './CommandPalette';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import '../shared/styles/forest-pages.css';
 import './app-forest.css';
+import './power-shell.css';
+
+const SIDEBAR_COLLAPSE_KEY = 'pyneath:sidebar-collapsed';
 
 function toIconName(view: string): StaticIconName {
   if (
@@ -40,22 +48,66 @@ const unlistedTitles: Partial<Record<View, string>> = {
   'workspace-init': 'Khởi tạo không gian',
 };
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+}
+
 export function AppLayout({
   view,
   onNavigate,
   onLogout,
+  onNotice,
   children,
 }: {
   view: View;
   onNavigate: (view: View | string) => void;
   session: AuthSession | null;
   onLogout: () => void;
+  onNotice?: (message: string) => void;
   children: ReactNode;
 }) {
   const contentRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const bottomNavRef = useRef<HTMLElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const gChordTimerRef = useRef<number | null>(null);
+  const gChordActiveRef = useRef(false);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSE_KEY, next ? '1' : '0');
+      } catch {
+        // Storage optional
+      }
+      return next;
+    });
+  }, []);
+
+  const handleQuickFocus = useCallback(() => {
+    const active = getActiveFocusSession();
+    if (active && computeActiveRemainingSeconds(active, Date.now()) > 0) {
+      onNavigate(`session/${active.id}`);
+      return;
+    }
+    onNavigate('return');
+    requestAnimationFrame(() => {
+      const box = document.querySelector<HTMLTextAreaElement>('.return-composer textarea');
+      box?.focus();
+    });
+  }, [onNavigate]);
 
   useEffect(() => {
     const nav = bottomNavRef.current;
@@ -86,6 +138,70 @@ export function AppLayout({
     return () => document.removeEventListener('keydown', onEscape);
   }, [sidebarOpen]);
 
+  useEffect(() => {
+    const clearChord = () => {
+      gChordActiveRef.current = false;
+      if (gChordTimerRef.current !== null) {
+        window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        setPaletteOpen(open => !open);
+        clearChord();
+        return;
+      }
+
+      if (paletteOpen || shortcutsOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableTarget(event.target) || document.querySelector('dialog[open]')) return;
+
+      const key = event.key;
+      if (gChordActiveRef.current) {
+        const idx = Number.parseInt(key, 10) - 1;
+        clearChord();
+        if (idx >= 0 && idx < primaryNavigationItems.length) {
+          event.preventDefault();
+          onNavigate(primaryNavigationItems[idx].view);
+          return;
+        }
+      }
+
+      if (key.toLowerCase() === 'g') {
+        gChordActiveRef.current = true;
+        gChordTimerRef.current = window.setTimeout(clearChord, 800);
+        return;
+      }
+
+      if (key === '[') {
+        event.preventDefault();
+        toggleSidebarCollapsed();
+        return;
+      }
+
+      if (key === '?') {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setShortcutsOpen(open => !open);
+        return;
+      }
+
+      if (key.toLowerCase() === 'f') {
+        event.preventDefault();
+        handleQuickFocus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearChord();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [handleQuickFocus, onNavigate, paletteOpen, shortcutsOpen, toggleSidebarCollapsed]);
+
   const isNavActive = (itemView: View) => view === itemView;
 
   const renderSidebarButton = (item: { view: View; label: string }) => {
@@ -96,10 +212,22 @@ export function AppLayout({
         type="button"
         className={active ? 'nav-item active' : 'nav-item'}
         aria-current={active ? 'page' : undefined}
+        aria-label={item.label}
+        title={sidebarCollapsed ? item.label : undefined}
         onClick={() => onNavigate(item.view)}
       >
-        <StaticIcon name={toIconName(item.view)} size={19} />
-        <span>{item.label}</span>
+        {active && (
+          <m.span
+            layoutId="sidebar-active-pill"
+            className="pm-sidebar-active-pill"
+            transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+            aria-hidden="true"
+          />
+        )}
+        <span className="pm-nav-item-content">
+          <StaticIcon name={toIconName(item.view)} size={19} />
+          <span className="pm-nav-label-text">{item.label}</span>
+        </span>
       </button>
     );
   };
@@ -109,7 +237,7 @@ export function AppLayout({
   return (
     <div
       ref={shellRef}
-      className={`site-shell forest-shell forest-app pm-shell forest-place-${view}${isReturn ? ' forest-shell-return' : ' forest-page-shell'}`}
+      className={`site-shell forest-shell forest-app pm-shell forest-place-${view}${isReturn ? ' forest-shell-return' : ' forest-page-shell'}${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}
     >
       <a
         className="skip-link"
@@ -140,26 +268,64 @@ export function AppLayout({
             <span>Pyneath.</span>
           </button>
         </div>
-        <button
-          type="button"
-          className="pm-mobile-settings-btn"
-          aria-label="Cài đặt"
-          aria-current={view === 'settings' ? 'page' : undefined}
-          onClick={() => onNavigate('settings')}
-        >
-          <StaticIcon name="settings" size={18} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            className="pm-mobile-settings-btn"
+            aria-label="Mở bảng lệnh nhanh"
+            onClick={() => setPaletteOpen(true)}
+          >
+            <StaticIcon name="search" size={18} />
+          </button>
+          <button
+            type="button"
+            className="pm-mobile-settings-btn"
+            aria-label="Cài đặt"
+            aria-current={view === 'settings' ? 'page' : undefined}
+            onClick={() => onNavigate('settings')}
+          >
+            <StaticIcon name="settings" size={18} />
+          </button>
+        </div>
       </header>
 
       <div className="pm-shell-body">
         {sidebarOpen && <div className="pm-sidebar-backdrop" aria-hidden="true" onClick={() => setSidebarOpen(false)} />}
         <aside className={`pm-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Điều hướng không gian làm việc">
           <div className="pm-sidebar-top">
-            <button className="brand pm-sidebar-brand" onClick={() => onNavigate('return')} aria-label="Pyneath, về hôm nay">
-              <svg width="22" height="26" viewBox="0 0 32 36" fill="none" aria-hidden="true">
-                <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
-              </svg>
-              <span>Pyneath.</span>
+            <div className="pm-sidebar-header-row">
+              <button className="brand pm-sidebar-brand" onClick={() => onNavigate('return')} aria-label="Pyneath, về hôm nay">
+                <svg width="22" height="26" viewBox="0 0 32 36" fill="none" aria-hidden="true">
+                  <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.1" />
+                </svg>
+                <span>Pyneath.</span>
+              </button>
+              <button
+                type="button"
+                className="pm-rail-toggle-btn"
+                aria-label={sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                aria-pressed={sidebarCollapsed}
+                title={sidebarCollapsed ? 'Mở rộng thanh bên ([)' : 'Thu gọn thanh bên ([)'}
+                onClick={toggleSidebarCollapsed}
+              >
+                <StaticIcon name={sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose'} size={17} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="pm-cmd-trigger"
+              aria-label={sidebarCollapsed ? 'Tìm nhanh (Ctrl+K)' : undefined}
+              title={sidebarCollapsed ? 'Tìm nhanh (Ctrl+K)' : undefined}
+              onClick={() => setPaletteOpen(true)}
+            >
+              <span className="pm-cmd-trigger-left">
+                <StaticIcon name="search" size={15} />
+                <span className="pm-cmd-trigger-text">Tìm nhanh…</span>
+              </span>
+              <kbd className="pm-cmd-trigger-kbd" aria-hidden="true">
+                Ctrl+K
+              </kbd>
             </button>
 
             <div className="pm-sidebar-mascot">
@@ -182,6 +348,8 @@ export function AppLayout({
                 type="button"
                 className={view === 'settings' ? 'pm-utility-btn active' : 'pm-utility-btn'}
                 aria-current={view === 'settings' ? 'page' : undefined}
+                aria-label="Cài đặt"
+                title={sidebarCollapsed ? 'Cài đặt' : undefined}
                 onClick={() => onNavigate('settings')}
               >
                 <StaticIcon name="settings" size={17} />
@@ -190,6 +358,8 @@ export function AppLayout({
               <button
                 type="button"
                 className="pm-utility-btn pm-utility-btn--logout"
+                aria-label="Đăng xuất"
+                title={sidebarCollapsed ? 'Đăng xuất' : undefined}
                 onClick={onLogout}
               >
                 <StaticIcon name="logout" size={17} />
@@ -202,7 +372,14 @@ export function AppLayout({
         <div className="app-main-column pm-main-column">
           <main className="content" id="main-content" ref={contentRef} tabIndex={-1}>
             <div className={`pm-inner-surface ${isReturn ? 'pm-return-content' : 'forest-page-content'}`}>
-              {children}
+              <m.div
+                key={view}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {children}
+              </m.div>
             </div>
           </main>
         </div>
@@ -227,6 +404,23 @@ export function AppLayout({
             );
           })}
       </nav>
+
+      <AnimatePresence>
+        <ActiveFocusPill onOpenSession={id => onNavigate(`session/${id}`)} />
+      </AnimatePresence>
+
+      <CommandPalette
+        open={paletteOpen}
+        currentView={view}
+        sidebarCollapsed={sidebarCollapsed}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={onNavigate}
+        onToggleSidebar={toggleSidebarCollapsed}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onQuickFocus={handleQuickFocus}
+        onNotice={onNotice}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ToastViewport />
     </div>
   );

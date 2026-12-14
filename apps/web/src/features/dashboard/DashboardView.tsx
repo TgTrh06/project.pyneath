@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useState } from 'react';
+import { m } from 'motion/react';
 import type { PomodoroTelemetry } from '@pyneath/contracts';
 import { listTelemetry } from '../../shared/api/clients/projects';
 import { CalibrationCharts } from './CalibrationCharts';
@@ -41,22 +42,33 @@ export function DashboardView({
 
         <div className="dashboard-header-controls">
           <div className="dashboard-mode-tabs" role="tablist" aria-label="Góc nhìn tổng kết">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'insights'}
-              onClick={() => startTransition(() => setTab('insights'))}
-            >
-              Nhịp tập trung &amp; Ước lượng
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'history'}
-              onClick={() => startTransition(() => setTab('history'))}
-            >
-              Nhật ký phiên
-            </button>
+            {(
+              [
+                { id: 'insights', label: 'Nhịp tập trung & Ước lượng' },
+                { id: 'history', label: 'Nhật ký phiên' },
+              ] as const
+            ).map(tabItem => {
+              const selected = tab === tabItem.id;
+              return (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => startTransition(() => setTab(tabItem.id))}
+                >
+                  {selected && (
+                    <m.span
+                      layoutId="dashboard-tab-pill"
+                      className="dashboard-mode-tabs__pill"
+                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="dashboard-mode-tabs__label">{tabItem.label}</span>
+                </button>
+              );
+            })}
           </div>
           <button type="button" className="primary" onClick={onContinue}>
             Về Hôm nay

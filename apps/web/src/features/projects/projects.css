@@ -172,13 +172,13 @@
   position: relative;
   z-index: 5;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 0 14px 14px 14px;
+  border: 1px solid var(--border-subtle, var(--line));
+  border-radius: 0 16px 16px 16px;
   padding: 20px 22px;
   display: grid;
   gap: 16px;
   min-width: 0;
-  box-shadow: 0 3px 12px rgba(6, 18, 11, 0.06);
+  box-shadow: var(--shadow-card);
 }
 
 .notepad-sheet-head {
@@ -267,31 +267,71 @@
 }
 
 .projects-view-tabs {
+  position: relative;
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--wash);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle, var(--line));
 }
 
 .projects-view-tabs button {
+  position: relative;
+  z-index: 1;
   min-height: 36px;
   padding: 6px 12px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 0;
   background: transparent;
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: color 150ms ease;
 }
 
 .projects-view-tabs button[aria-selected='true'] {
-  background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 3px #00000018;
+}
+
+.projects-view-tabs__pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--border-subtle, var(--line));
+  box-shadow: 0 2px 6px rgba(12, 24, 18, 0.08);
+}
+
+.projects-view-tabs__label {
+  position: relative;
+  z-index: 1;
+}
+
+.projects-progress-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.projects-progress-track {
+  width: 84px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--border-subtle, var(--line));
+  overflow: hidden;
+}
+
+.projects-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 260ms var(--ease-spring, ease);
 }
 
 .task-create-grid {

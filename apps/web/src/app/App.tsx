@@ -40,7 +40,7 @@ export function App() {
     );
   }
   return (
-    <AppLayout key={session.subject} view={route.view} onNavigate={navigate} session={session} onLogout={signOut}>
+    <AppLayout key={session.subject} view={route.view} onNavigate={navigate} session={session} onLogout={signOut} onNotice={notify}>
       {['return', 'login', 'register'].includes(route.view) ? (
         <ReturnView
           onSession={id => navigate(`session/${id}`)}

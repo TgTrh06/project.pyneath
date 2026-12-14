@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { m } from 'motion/react';
 import type { ChatMessage, ChatSuggestedAction, ChatThread, Project, RagDocument } from '@pyneath/contracts';
 import {
   createRagNote,
@@ -213,24 +214,36 @@ export function AssistantChatView({
         </div>
 
         <div className="studio-mode-tabs" role="tablist" aria-label="Chế độ Trợ lý">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'studio'}
-            onClick={() => startTransition(() => setMode('studio'))}
-          >
-            <StaticIcon name="sparkle" size={16} />
-            <span>Lập kế hoạch tự động</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'rag_chat'}
-            onClick={() => startTransition(() => setMode('rag_chat'))}
-          >
-            <StaticIcon name="assistant" size={16} />
-            <span>Hỏi đáp tài liệu</span>
-          </button>
+          {(
+            [
+              { id: 'studio', label: 'Lập kế hoạch tự động', icon: 'sparkle' as const },
+              { id: 'rag_chat', label: 'Hỏi đáp tài liệu', icon: 'assistant' as const },
+            ] as const
+          ).map(tabItem => {
+            const selected = mode === tabItem.id;
+            return (
+              <button
+                key={tabItem.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => startTransition(() => setMode(tabItem.id))}
+              >
+                {selected && (
+                  <m.span
+                    layoutId="studio-mode-pill"
+                    className="studio-mode-tabs__pill"
+                    transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="studio-mode-tabs__label">
+                  <StaticIcon name={tabItem.icon} size={16} />
+                  <span>{tabItem.label}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </header>
 

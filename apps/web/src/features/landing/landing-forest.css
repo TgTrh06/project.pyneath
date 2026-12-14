@@ -162,7 +162,11 @@
 .landing.landing-forest .lp-hero-copy { max-width:none; margin:0; }
 .landing.landing-forest .lp-hero-aside { max-width:65ch; }
 .landing.landing-forest .lp-hero .lp-trail-preview { margin:0; }
-.landing.landing-forest .lp-hero .lp-preview { margin:0; padding:24px; background:#203b30; border:1px solid #718069; border-radius:var(--radius-panel); }
+.landing.landing-forest .lp-hero .lp-preview { margin:0; padding:24px; background:#203b30; border:1px solid #718069; border-radius:20px; box-shadow:inset 0 1px 0 rgb(255 255 255 / 8%), 0 20px 44px rgb(6 18 11 / 28%); }
+.landing.landing-forest .lp-trail-choices button { position:relative; overflow:hidden; }
+.lp-trail-choice-inner { position:relative; z-index:1; display:inline-flex; align-items:center; gap:8px; }
+.lp-trail-choice-glow { position:absolute; inset:0; z-index:0; border-radius:inherit; background:rgba(255,255,255,0.08); }
+.landing.landing-forest .lp-how, .landing.landing-forest .lp-principles, .landing.landing-forest .lp-before { box-shadow:0 16px 36px rgb(6 18 11 / 16%); }
 .landing.landing-forest .lp-hero .lp-preview-scene { grid-template-columns:minmax(0,1fr); gap:16px; padding:24px 0 16px; }
 .landing.landing-forest .lp-hero .lp-preview-arrow { transform:rotate(90deg); }
 .landing.landing-forest .lp-hero h1 { font-size:clamp(2.7rem,4.5vw,4.8rem); }

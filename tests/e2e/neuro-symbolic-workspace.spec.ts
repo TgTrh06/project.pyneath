@@ -26,6 +26,8 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   let hasChangeSet = false;
   let savedEvaluation: Record<string, unknown> | null = null;
   let habitToggleCount = 0;
+  let activeFocusSession: Record<string, unknown> | null = null;
+  const FOCUS_SESSION_ID = '00000000-0000-4000-8000-000000000901';
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const yesterdayStr = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -221,6 +223,42 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     if (path === '/preferences' || path === '/me/preferences') {
       return route.fulfill({ json: { preferences: { focusPreset: null } } });
     }
+    if (path === '/me/return') {
+      return route.fulfill({
+        json: {
+          profileReady: true,
+          openSeed: null,
+          activeSession: activeFocusSession,
+        },
+      });
+    }
+    if (path === '/focus-sessions' && method === 'POST') {
+      const body = req.postDataJSON() as { intention?: string; durationMinutes?: number };
+      const nowMs = Date.now();
+      const durMins = body.durationMinutes ?? 25;
+      activeFocusSession = {
+        id: FOCUS_SESSION_ID,
+        kind: 'solo',
+        status: 'active',
+        startedAt: new Date(nowMs).toISOString(),
+        endsAt: new Date(nowMs + durMins * 60_000).toISOString(),
+        serverNow: new Date(nowMs).toISOString(),
+        intention: body.intention ?? 'Phiên tập trung E2E',
+        participants: [
+          {
+            accountId: ACCOUNT_ID,
+            displayName: 'Minh Anh',
+            presence: 'active',
+            joinedAt: new Date(nowMs).toISOString(),
+            checkedOutAt: null,
+          },
+        ],
+      };
+      return route.fulfill({ json: { session: activeFocusSession } });
+    }
+    if (path === `/focus-sessions/${FOCUS_SESSION_ID}` && method === 'GET') {
+      return route.fulfill({ json: { session: activeFocusSession } });
+    }
     if (path === '/me/planner') return route.fulfill({ json: { items: [] } });
     if (path === '/me/schedule-blocks') return route.fulfill({ json: { blocks: [] } });
     if (path === '/me/habits' && method === 'GET') {
@@ -396,7 +434,7 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.locator('.toast-viewport').getByRole('button', { name: 'Đóng thông báo' }).last().click();
   await expect(toastMessage).toHaveCount(0);
 
-  // 4. Nhìn lại (clean 2 sub-tabs + Focus Intensity Heatmap, ZERO Pilot leakage)
+  // 4. Nhìn lại (clean 2 sub-tabs + Focus Intensity Heatmap + Floating Tooltip, ZERO Pilot leakage)
   await page.goto('/#dashboard');
   await expect(page.getByRole('tab', { name: 'Nhịp tập trung & Ước lượng' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Nhật ký phiên' })).toBeVisible();
@@ -405,8 +443,55 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await expect(page.getByRole('button', { name: '6 tháng' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Gửi đánh giá Pilot' })).toHaveCount(0);
 
+  // Verify floating heatmap tooltip appears on hover
+  await page.locator('.heatmap-cell').last().hover();
+  await expect(page.locator('.heatmap-floating-tooltip')).toBeVisible();
+
   const dashboardA11y = await new AxeBuilder({ page }).analyze();
   expect(dashboardA11y.violations).toEqual([]);
+
+  // 4b. Power-User Shell: Collapsible Sidebar Rail & Command Palette (Ctrl+K)
+  const collapseBtn = page.getByRole('button', { name: 'Thu gọn thanh bên' });
+  await expect(collapseBtn).toBeVisible();
+  await collapseBtn.click();
+  await expect(page.locator('.forest-shell')).toHaveClass(/is-sidebar-collapsed/);
+  await page.getByRole('button', { name: 'Mở rộng thanh bên' }).click();
+  await expect(page.locator('.forest-shell')).not.toHaveClass(/is-sidebar-collapsed/);
+
+  await page.keyboard.press('Control+k');
+  const cmdDialog = page.getByRole('dialog', { name: 'Bảng lệnh nhanh' });
+  await expect(cmdDialog).toBeVisible();
+  await cmdDialog.getByLabel('Tìm lệnh nhanh').fill('thoi quen');
+  await cmdDialog.getByRole('option', { name: /Thói quen/ }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Thói quen' })).toBeVisible();
+
+  // Also test Escape closes Command Palette cleanly
+  await page.keyboard.press('Control+k');
+  await expect(cmdDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(cmdDialog).toHaveCount(0);
+
+  // 4c. Orbital Focus Sanctuary & Floating Mini-Timer Pill
+  await page.goto('/#return');
+  await page.getByLabel('Bạn muốn hoàn thành việc gì ngay bây giờ?').fill('Hoàn thiện giao diện Editorial');
+  await page.getByRole('button', { name: 'Bắt đầu tập trung' }).click();
+
+  await expect(page.locator('.orbital-dial')).toBeVisible();
+  await expect(page.getByRole('timer', { name: 'Thời gian còn lại' })).toBeVisible();
+  await page.getByRole('button', { name: /\+1 Gián đoạn \(0\)/ }).click();
+  await expect(page.getByRole('button', { name: /\+1 Gián đoạn \(1\)/ })).toBeVisible();
+
+  const sanctuaryA11y = await new AxeBuilder({ page }).analyze();
+  expect(sanctuaryA11y.violations).toEqual([]);
+
+  // Navigate back while session stays active -> Mini-Timer Pill appears and passes Axe WCAG AA
+  await page.getByRole('button', { name: 'Về không gian làm việc' }).click();
+  const miniTimer = page.getByRole('complementary', { name: 'Phiên tập trung đang chạy' });
+  await expect(miniTimer).toBeVisible();
+  await expect(miniTimer).toContainText('Hoàn thiện giao diện Editorial');
+
+  const miniTimerA11y = await new AxeBuilder({ page }).analyze();
+  expect(miniTimerA11y.violations).toEqual([]);
 
   // 5. Thói quen (Habit Heatmap + single-habit interactive backfill + Axe WCAG AA)
   await page.goto('/#habits');

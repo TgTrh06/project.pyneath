@@ -1,8 +1,10 @@
 .dashboard-page { width: 100%; min-width: 0; display: grid; gap: 16px; }
 .dashboard-header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.dashboard-mode-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--wash); border: 1px solid var(--line); }
-.dashboard-mode-tabs button { min-height: 36px; padding: 6px 12px; border-radius: 7px; border: 0; background: transparent; color: var(--muted); font-size: .8125rem; font-weight: 600; cursor: pointer; }
-.dashboard-mode-tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px #00000018; }
+.dashboard-mode-tabs { position: relative; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--wash); border: 1px solid var(--border-subtle, var(--line)); }
+.dashboard-mode-tabs button { position: relative; z-index: 1; min-height: 36px; padding: 6px 14px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); font-size: .8125rem; font-weight: 600; cursor: pointer; transition: color 150ms ease; }
+.dashboard-mode-tabs button[aria-selected="true"] { color: var(--ink); }
+.dashboard-mode-tabs__pill { position: absolute; inset: 0; z-index: -1; border-radius: 8px; background: var(--paper); border: 1px solid var(--border-subtle, var(--line)); box-shadow: 0 2px 6px rgba(12, 24, 18, 0.08); }
+.dashboard-mode-tabs__label { position: relative; z-index: 1; }
 
 .calibration-panel {
   padding: 0;
@@ -20,12 +22,19 @@
 }
 
 .kpi-card {
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--wash);
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, var(--line));
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
   display: grid;
   gap: 6px;
+  transition: transform 150ms var(--ease-spring, ease), border-color 150ms ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--control-line);
 }
 
 .kpi-card span {
@@ -53,10 +62,11 @@
 }
 
 .chart-card {
-  padding: 18px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle, var(--line));
   background: var(--paper);
+  box-shadow: var(--shadow-card);
   display: grid;
   gap: 12px;
   min-width: 0;

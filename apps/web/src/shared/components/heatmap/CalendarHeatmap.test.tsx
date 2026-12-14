@@ -60,5 +60,7 @@ describe('CalendarHeatmap & grid builder', () => {
     expect(html).toContain('14/12/2026');
     expect(html).toContain('Hoàn thành 2/2 thói quen');
     expect(html).toContain('data-level="2"');
+    expect(html).toContain('heatmap-cell-anchor');
+    expect(html).toContain('aria-label="14/12/2026: Hoàn thành 2/2 thói quen"');
   });
 });

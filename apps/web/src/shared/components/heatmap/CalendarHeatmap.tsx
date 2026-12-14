@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
+import { m } from 'motion/react';
 import './heatmap.css';
 
 export type HeatmapRangeWeeks = 12 | 16 | 26;
@@ -141,8 +142,10 @@ export function CalendarHeatmap({
   headerExtra?: ReactNode;
   onToggleDate?: (date: string) => void;
 }) {
+  const rangeGroupId = useId();
   const [weeks, setWeeks] = useState<HeatmapRangeWeeks>(defaultWeeks);
   const [activeDate, setActiveDate] = useState<string>(todayKey);
+  const [tooltipDate, setTooltipDate] = useState<string | null>(null);
 
   const dataByDate = useMemo(() => {
     const map = new Map<string, HeatmapDatum>();
@@ -188,17 +191,28 @@ export function CalendarHeatmap({
         <div className="heatmap-head-controls">
           {headerExtra}
           <div className="heatmap-range-tabs" role="group" aria-label="Khung thời gian bản đồ nhiệt">
-            {RANGE_OPTIONS.map(opt => (
-              <button
-                key={opt.weeks}
-                type="button"
-                className="heatmap-range-btn"
-                aria-pressed={weeks === opt.weeks}
-                onClick={() => setWeeks(opt.weeks)}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {RANGE_OPTIONS.map(opt => {
+              const selected = weeks === opt.weeks;
+              return (
+                <button
+                  key={opt.weeks}
+                  type="button"
+                  className="heatmap-range-btn"
+                  aria-pressed={selected}
+                  onClick={() => setWeeks(opt.weeks)}
+                >
+                  {selected && (
+                    <m.span
+                      layoutId={`heatmap-range-${rangeGroupId}`}
+                      className="heatmap-range-pill"
+                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="heatmap-range-label">{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -225,31 +239,53 @@ export function CalendarHeatmap({
               ))}
             </div>
 
-            <div className="heatmap-weeks-grid">
-              {grid.columns.map((col, colIdx) => (
-                <div key={colIdx} className="heatmap-week-col">
-                  {col.map(cell =>
-                    cell.isFuture ? (
-                      <span key={cell.date} className="heatmap-cell-spacer" aria-hidden="true" />
-                    ) : (
-                      <button
-                        key={cell.date}
-                        type="button"
-                        className={`heatmap-cell${cell.isToday ? ' is-today' : ''}${activeCell.date === cell.date ? ' is-selected' : ''}`}
-                        data-level={String(cell.level)}
-                        disabled={busy && interactive}
-                        aria-label={`${formatDateVn(cell.date)}: ${cell.detail}`}
-                        onMouseEnter={() => setActiveDate(cell.date)}
-                        onFocus={() => setActiveDate(cell.date)}
-                        onClick={() => {
-                          setActiveDate(cell.date);
-                          if (interactive && onToggleDate) onToggleDate(cell.date);
-                        }}
-                      />
-                    ),
-                  )}
-                </div>
-              ))}
+            <div className="heatmap-weeks-grid" onMouseLeave={() => setTooltipDate(null)}>
+              {grid.columns.map((col, colIdx) => {
+                const horizAlign =
+                  colIdx <= 2 ? 'align-left' : colIdx >= grid.columns.length - 3 ? 'align-right' : 'align-center';
+                return (
+                  <div key={colIdx} className="heatmap-week-col">
+                    {col.map((cell, rowIdx) =>
+                      cell.isFuture ? (
+                        <span key={cell.date} className="heatmap-cell-spacer" aria-hidden="true" />
+                      ) : (
+                        <span key={cell.date} className="heatmap-cell-anchor">
+                          <button
+                            type="button"
+                            className={`heatmap-cell${cell.isToday ? ' is-today' : ''}${activeCell.date === cell.date ? ' is-selected' : ''}`}
+                            data-level={String(cell.level)}
+                            disabled={busy && interactive}
+                            aria-label={`${formatDateVn(cell.date)}: ${cell.detail}`}
+                            onMouseEnter={() => {
+                              setActiveDate(cell.date);
+                              setTooltipDate(cell.date);
+                            }}
+                            onFocus={() => {
+                              setActiveDate(cell.date);
+                              setTooltipDate(cell.date);
+                            }}
+                            onBlur={() => setTooltipDate(prev => (prev === cell.date ? null : prev))}
+                            onClick={() => {
+                              setActiveDate(cell.date);
+                              setTooltipDate(cell.date);
+                              if (interactive && onToggleDate) onToggleDate(cell.date);
+                            }}
+                          />
+                          {tooltipDate === cell.date && (
+                            <span
+                              aria-hidden="true"
+                              className={`heatmap-floating-tooltip ${rowIdx <= 2 ? 'pos-below' : 'pos-above'} ${horizAlign}`}
+                            >
+                              <strong>{formatDateVn(cell.date)}</strong>
+                              <span>{cell.detail}</span>
+                            </span>
+                          )}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -153,6 +153,7 @@ export function useTheme() {
       };
     },
     () => preference,
+    () => preference,
   );
 }
 
@@ -164,6 +165,7 @@ export function usePalette() {
         paletteListeners.delete(listener);
       };
     },
+    () => palettePreference,
     () => palettePreference,
   );
 }

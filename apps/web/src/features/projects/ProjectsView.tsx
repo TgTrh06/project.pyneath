@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { m } from 'motion/react';
 import type {
   CognitiveLoad,
   PlannerPriority,
@@ -390,42 +391,56 @@ export function ProjectsView({
 
               <div className="notepad-subnav">
                 <div className="projects-view-tabs" role="tablist" aria-label="Góc nhìn dự án">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'list'}
-                    onClick={() => startTransition(() => setViewMode('list'))}
-                  >
-                    Danh sách ({tasks.length})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'dag'}
-                    onClick={() => startTransition(() => setViewMode('dag'))}
-                  >
-                    Sơ đồ phụ thuộc
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'kanban'}
-                    onClick={() => startTransition(() => setViewMode('kanban'))}
-                  >
-                    Bảng Kanban
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === 'docs'}
-                    onClick={() => startTransition(() => setViewMode('docs'))}
-                  >
-                    Tài liệu đính kèm ({documents.length})
-                  </button>
+                  {(
+                    [
+                      { id: 'list', label: `Danh sách (${tasks.length})` },
+                      { id: 'dag', label: 'Sơ đồ phụ thuộc' },
+                      { id: 'kanban', label: 'Bảng Kanban' },
+                      { id: 'docs', label: `Tài liệu đính kèm (${documents.length})` },
+                    ] as const
+                  ).map(tabItem => {
+                    const selected = viewMode === tabItem.id;
+                    return (
+                      <button
+                        key={tabItem.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => startTransition(() => setViewMode(tabItem.id))}
+                      >
+                        {selected && (
+                          <m.span
+                            layoutId="projects-view-mode-pill"
+                            className="projects-view-tabs__pill"
+                            transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="projects-view-tabs__label">{tabItem.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <span className="field-hint">
-                  Hoàn thành {doneTaskCount}/{tasks.length} việc
-                </span>
+                <div className="projects-progress-wrap">
+                  <span className="field-hint tabular-nums">
+                    Hoàn thành {doneTaskCount}/{tasks.length} việc
+                  </span>
+                  {tasks.length > 0 && (
+                    <div
+                      className="projects-progress-track"
+                      role="progressbar"
+                      aria-label="Tiến độ hoàn thành dự án"
+                      aria-valuenow={Math.round((doneTaskCount / tasks.length) * 100)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <span
+                        className="projects-progress-fill"
+                        style={{ width: `${Math.round((doneTaskCount / tasks.length) * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {viewMode === 'list' && (

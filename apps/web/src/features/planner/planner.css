@@ -16,28 +16,43 @@
   min-height: 40px;
 }
 .planner-mode-tabs {
+  position: relative;
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--wash);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-subtle, var(--line));
 }
 .planner-mode-tabs button {
+  position: relative;
+  z-index: 1;
   min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 7px;
+  padding: 6px 14px;
+  border-radius: 8px;
   border: 0;
   background: transparent;
   color: var(--muted);
   font-size: .8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: color 150ms ease;
 }
 .planner-mode-tabs button[aria-selected="true"] {
-  background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 1px 3px #00000018;
+}
+.planner-mode-tabs__pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--border-subtle, var(--line));
+  box-shadow: 0 2px 6px rgba(12, 24, 18, 0.08);
+}
+.planner-mode-tabs__label {
+  position: relative;
+  z-index: 1;
 }
 .planner-week-surface {
   display: grid;
@@ -90,29 +105,36 @@
   gap: 10px;
 }
 .schedule-day-col {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--border-subtle, var(--line));
+  border-radius: 14px;
   background: var(--surface-raised);
-  padding: 10px;
+  padding: 12px;
   display: grid;
   gap: 8px;
   align-content: start;
+  box-shadow: var(--shadow-card);
 }
 .schedule-day-head {
   font-size: .78rem;
   font-weight: 700;
   color: var(--muted);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border-subtle, var(--line));
   padding-bottom: 6px;
 }
 .schedule-block-card {
   display: grid;
   gap: 6px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, var(--line));
   background: var(--surface-raised);
   font-size: .86rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 150ms var(--ease-spring, ease), border-color 150ms ease, box-shadow 150ms ease;
+}
+.schedule-block-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--control-line);
 }
 .schedule-block-card--locked {
   border-left: 4px solid var(--chestnut);

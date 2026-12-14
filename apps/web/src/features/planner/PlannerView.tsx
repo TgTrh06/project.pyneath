@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { m } from 'motion/react';
 import type {
   AgentChangeSet,
   HabitSlot,
@@ -301,22 +302,33 @@ export function PlannerView({
 
         <div className="planner-header-controls">
           <div className="planner-mode-tabs" role="tablist" aria-label="Chế độ xem lịch">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={calendarMode === 'day'}
-              onClick={() => startTransition(() => setCalendarMode('day'))}
-            >
-              Ngày
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={calendarMode === 'week'}
-              onClick={() => startTransition(() => setCalendarMode('week'))}
-            >
-              7 ngày
-            </button>
+            {(
+              [
+                { id: 'day', label: 'Ngày' },
+                { id: 'week', label: '7 ngày' },
+              ] as const
+            ).map(modeItem => {
+              const selected = calendarMode === modeItem.id;
+              return (
+                <button
+                  key={modeItem.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => startTransition(() => setCalendarMode(modeItem.id))}
+                >
+                  {selected && (
+                    <m.span
+                      layoutId="planner-mode-pill"
+                      className="planner-mode-tabs__pill"
+                      transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="planner-mode-tabs__label">{modeItem.label}</span>
+                </button>
+              );
+            })}
           </div>
           <label className="planner-date-picker">
             <span className="sr-only">Chọn ngày</span>
