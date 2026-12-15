@@ -18,7 +18,7 @@ export function SiteFooter({ showTheme = true }: { showTheme?: boolean }) {
         </div>
         <div className="flex items-center gap-2.5">
           {showTheme && <ThemeSelect />}
-          <Button variant="outline" size="sm" type="button" onClick={scrollToTop}>
+          <Button variant="outline" size="sm" className="rounded-[2px]" type="button" onClick={scrollToTop}>
             Về đầu trang
           </Button>
         </div>

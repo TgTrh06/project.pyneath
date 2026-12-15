@@ -13,6 +13,7 @@ import {
   LandingParallaxForest,
   MartenSanctuaryStage,
   OrbitalHandoverMiniVisual,
+  PixelCornerTicks,
   RagDagMiniVisual,
 } from './LandingVisuals';
 import { TrailPreview } from './TrailPreview';
@@ -94,7 +95,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div className="public-page min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
       <a
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[2px] focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
         href="#landing-main"
       >
         Đến nội dung chính
@@ -103,39 +104,26 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
       <SiteHeader signedIn={signedIn} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="focus:outline-none">
-        {/* Section 1: Centered Atmospheric Hero + Frosted TrailPreview + 3-Layer Parallax Forest */}
+        {/* Section 1: Seamless Full-Bleed Ethereal Pixel-Modern Hero (Fixed Navbar floats cleanly on top) */}
         <section
           ref={heroRef}
-          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-10 sm:pt-14 lg:pt-16"
+          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-28 sm:pt-32 lg:pt-36"
           aria-labelledby="lp-title"
         >
-          {/* Ambient Aurora Halo & Floating Light Motes */}
+          {/* Subtle Architectural Pixel Grid Overlay */}
+          <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
+
+          {/* Ambient Aurora Halo & Floating Square Pixel Motes */}
           <div
             aria-hidden="true"
-            className="ethereal-aurora pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
+            className="ethereal-aurora pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
           />
           <FloatingLightMotes />
 
           <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
-            {/* Subtle Floating Glass Status Chips (Desktop xl+) */}
-            <div
-              aria-hidden="true"
-              className="ethereal-float-a ethereal-glass pointer-events-none absolute top-14 left-6 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground xl:flex"
-            >
-              <StaticIcon name="clock" size={13} className="text-primary" />
-              <span className="font-mono tabular-nums">25:00 · Deep Work</span>
-            </div>
-            <div
-              aria-hidden="true"
-              className="ethereal-float-b ethereal-glass pointer-events-none absolute top-24 right-6 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground xl:flex"
-            >
-              <StaticIcon name="shield" size={13} className="text-chestnut" />
-              <span>Bảo vệ thói quen · Hoàn tác 1 chạm</span>
-            </div>
-
             {/* Centered Hero Copy */}
             <div className="mx-auto grid max-w-3xl justify-items-center gap-5 text-center">
-              <span className="ethereal-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+              <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 <StaticIcon name="sparkle" size={12} />
                 <span>Hệ đa tác tử Neuro-Symbolic cá nhân</span>
               </span>
@@ -153,11 +141,11 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-6 shadow-sm')} href={entryHref}>
+                <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
                   {cta}
                 </a>
                 <a
-                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass h-11 px-5')}
+                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
                   href="#how-it-works"
                 >
                   Xem cách hoạt động ↓
@@ -169,9 +157,28 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                   ? 'Mở lại không gian làm việc cá nhân của riêng bạn.'
                   : 'Tạo tài khoản cá nhân để bắt đầu tối ưu quỹ thời gian mỗi ngày.'}
               </p>
+
+              {/* Balanced Non-Colliding Feature Status Strip */}
+              <div
+                aria-hidden="true"
+                className="flex flex-wrap items-center justify-center gap-2 pt-1"
+              >
+                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
+                  <StaticIcon name="clock" size={12} className="text-primary" />
+                  <span className="font-mono tabular-nums">25:00 · Deep Work</span>
+                </span>
+                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
+                  <StaticIcon name="shield" size={12} className="text-chestnut" />
+                  <span>Bảo vệ thói quen</span>
+                </span>
+                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
+                  <StaticIcon name="undo" size={12} className="text-primary" />
+                  <span>Plan Diff · Hoàn tác 1 chạm</span>
+                </span>
+              </div>
             </div>
 
-            {/* Interactive Frosted Glass Stage */}
+            {/* Interactive Pixel-Modern Frosted Stage */}
             <div className="mt-10 sm:mt-12">
               <TrailPreview />
             </div>
@@ -180,7 +187,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           <LandingParallaxForest targetRef={heroRef} variant="hero" className="mt-6 sm:mt-8" />
         </section>
 
-        {/* Section 2: Bento Glass Feature Showcase */}
+        {/* Section 2: Bento Pixel-Glass Feature Showcase */}
         <section
           className="w-full scroll-mt-24 border-b border-border/70 py-16 lg:py-20"
           id="how-it-works"
@@ -204,8 +211,9 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                   key={item.num}
                   {...revealMotion}
                   transition={{ duration: 0.32, delay: prefersReduced ? 0 : idx * 0.08, ease: SOFT_EASE }}
-                  className="ethereal-glass grid content-start gap-4 rounded-2xl p-5 transition-colors hover:border-primary/35"
+                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 transition-colors hover:border-primary/40"
                 >
+                  <PixelCornerTicks />
                   {item.visual}
                   <div className="grid gap-1.5">
                     <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
@@ -220,7 +228,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </div>
         </section>
 
-        {/* Section 3: Architecture & Marten Sanctuary Stage */}
+        {/* Section 3: Architecture & Pixel Marten Sanctuary Stage */}
         <section
           className="w-full scroll-mt-24 border-b border-border/70 bg-muted/20 py-16 lg:py-20"
           id="experience"
@@ -292,7 +300,8 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </p>
             </div>
 
-            <div className="ethereal-glass grid divide-y divide-border/80 overflow-hidden rounded-2xl">
+            <div className="ethereal-glass-pixel relative grid divide-y divide-border/80 overflow-hidden rounded-[2px]">
+              <PixelCornerTicks />
               {FAQ_ITEMS.map(item => {
                 const isOpen = openFaqId === item.id;
                 const panelId = `${faqGroupId}-${item.id}`;
@@ -343,6 +352,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           className="ethereal-sky relative w-full overflow-hidden pt-16 sm:pt-20"
           aria-labelledby="lp-closing-title"
         >
+          <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
           <div className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 pb-4 text-center sm:px-8">
             <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
               SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
@@ -353,7 +363,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
               Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
             </p>
-            <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 px-6 shadow-sm')} href={entryHref}>
+            <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
               {cta}
             </a>
           </div>

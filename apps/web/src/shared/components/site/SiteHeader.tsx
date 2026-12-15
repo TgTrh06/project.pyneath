@@ -71,20 +71,26 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="pointer-events-none sticky top-0 z-40 w-full px-3 pt-3 sm:px-6">
-        <div className="ethereal-glass pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-4 sm:px-5">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full px-3 pt-3 sm:px-6">
+        <div className="ethereal-glass-pixel pointer-events-auto relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5">
+          <span className="pointer-events-none select-none" aria-hidden="true">
+            <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+            <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
+            <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+            <span className="absolute right-1 bottom-1 h-[3px] w-[3px] bg-primary/55" />
+          </span>
+
           <a
-            className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2 rounded-[2px] px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
             href="#home"
             aria-label="Pyneath, trang giới thiệu"
           >
-            <svg className="h-5 w-5 text-primary" viewBox="0 0 32 36" aria-hidden="true" fill="none">
-              <path
-                d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinejoin="round"
-              />
+            <svg className="h-5 w-5 text-primary" viewBox="0 0 24 24" aria-hidden="true" fill="none" shapeRendering="crispEdges">
+              <rect x="11" y="18" width="2" height="4" fill="currentColor" />
+              <rect x="4" y="14" width="16" height="4" fill="currentColor" />
+              <rect x="6" y="10" width="12" height="4" fill="currentColor" />
+              <rect x="8" y="6" width="8" height="4" fill="currentColor" />
+              <rect x="10" y="3" width="4" height="3" fill="currentColor" />
             </svg>
             <span>
               Pyneath<span className="text-primary">.</span>
@@ -107,11 +113,11 @@ export function SiteHeader({
             {showTheme && <ThemeSelect />}
             {actions}
             {!signedIn && (
-              <a className={buttonVariants({ variant: 'ghost' })} href="#login">
+              <a className={cn(buttonVariants({ variant: 'ghost' }), 'rounded-[2px]')} href="#login">
                 Đăng nhập
               </a>
             )}
-            <a className={buttonVariants({ size: 'default' })} href={signedIn ? '#return' : '#register'}>
+            <a className={cn(buttonVariants({ size: 'default' }), 'rounded-[2px]')} href={signedIn ? '#return' : '#register'}>
               {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
             </a>
           </div>
@@ -120,7 +126,7 @@ export function SiteHeader({
             ref={menuButtonRef}
             variant="outline"
             size="sm"
-            className="lg:hidden"
+            className="rounded-[2px] lg:hidden"
             type="button"
             aria-label="Mở menu"
             aria-expanded={menuOpen}

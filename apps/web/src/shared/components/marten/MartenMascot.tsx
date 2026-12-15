@@ -10,7 +10,7 @@ const sizeClasses: Record<MartenMascotSize, string> = {
   lg: 'h-[92px] w-[104px]',
 };
 
-/** Lightweight 2D SVG pine marten mascot with gentle CSS animations. */
+/** 16-bit Pixel Art SVG pine marten mascot with smooth 60fps CSS animations. */
 export function MartenMascot({
   pose = 'idle',
   size = 'md',
@@ -34,66 +34,94 @@ export function MartenMascot({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <svg viewBox="0 0 96 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="marten-mascot__svg block h-full w-full">
-        {/* Fluffy tail */}
-        <path
-          className="marten-mascot__tail"
-          d="M66 60c11-2 19-10 18-19-1-6-7-9-12-5-4 3-5 10-8 14"
-          fill="#5C3B20"
-          stroke="#2A1D12"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        {/* Body */}
-        <ellipse cx="47" cy="57" rx="22" ry="17" fill="#79512F" stroke="#2A1D12" strokeWidth="2.2" />
-        {/* Warm cream throat bib */}
-        <path
-          d="M35 48c4 8 15 9 20 2 1 8-4 14-10 14-7 0-12-7-10-16Z"
-          fill="#F4D7A5"
-        />
-        {/* Paws */}
-        <ellipse cx="36" cy="72" rx="6" ry="4" fill="#3D2918" stroke="#2A1D12" strokeWidth="1.8" />
-        <ellipse cx="56" cy="72" rx="6" ry="4" fill="#3D2918" stroke="#2A1D12" strokeWidth="1.8" />
+      <svg
+        viewBox="0 0 96 80"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        shapeRendering="crispEdges"
+        className="marten-mascot__svg block h-full w-full"
+      >
+        {/* Fluffy Pixel Tail */}
+        <g className="marten-mascot__tail">
+          <rect x="64" y="48" width="12" height="12" fill="#2A1D12" />
+          <rect x="70" y="38" width="12" height="14" fill="#2A1D12" />
+          <rect x="62" y="50" width="10" height="8" fill="#5C3B20" />
+          <rect x="68" y="42" width="10" height="10" fill="#79512F" />
+          <rect x="74" y="34" width="8" height="8" fill="#2A1D12" />
+          <rect x="74" y="36" width="6" height="8" fill="#A47247" />
+        </g>
 
-        {/* Head group */}
+        {/* Body Silhouette Outline & Chestnut Coat */}
+        <rect x="26" y="44" width="36" height="24" fill="#2A1D12" />
+        <rect x="22" y="48" width="44" height="16" fill="#2A1D12" />
+        <rect x="28" y="46" width="32" height="18" fill="#79512F" />
+        <rect x="26" y="50" width="36" height="12" fill="#79512F" />
+
+        {/* Warm Cream Throat Bib */}
+        <rect x="34" y="46" width="20" height="12" fill="#F4D7A5" />
+        <rect x="38" y="56" width="12" height="6" fill="#F4D7A5" />
+
+        {/* Pixel Paws */}
+        <rect x="28" y="64" width="12" height="8" fill="#2A1D12" />
+        <rect x="30" y="66" width="8" height="4" fill="#3D2918" />
+        <rect x="48" y="64" width="12" height="8" fill="#2A1D12" />
+        <rect x="50" y="66" width="8" height="4" fill="#3D2918" />
+
+        {/* Head Group */}
         <g className="marten-mascot__head">
           {/* Ears */}
-          <path d="M27 26c-2-10 5-15 11-9l4 7" fill="#79512F" stroke="#2A1D12" strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M30 24c-1-5 3-7 6-4" fill="#E1B77B" />
-          <path d="M63 26c2-10-5-15-11-9l-4 7" fill="#79512F" stroke="#2A1D12" strokeWidth="2.2" strokeLinejoin="round" />
-          <path d="M60 24c1-5-3-7-6-4" fill="#E1B77B" />
+          <rect x="24" y="12" width="12" height="12" fill="#2A1D12" />
+          <rect x="26" y="14" width="8" height="8" fill="#79512F" />
+          <rect x="28" y="16" width="4" height="4" fill="#E1B77B" />
 
-          {/* Head */}
-          <ellipse cx="45" cy="34" rx="19" ry="16" fill="#8C5F38" stroke="#2A1D12" strokeWidth="2.2" />
-          {/* Cream muzzle */}
-          <ellipse cx="45" cy="40" rx="10" ry="7.5" fill="#F7F4E9" />
-          {/* Nose */}
-          <ellipse cx="45" cy="37.5" rx="3.2" ry="2.2" fill="#2A1D12" />
-          {/* Gentle smile */}
-          <path d="M41.5 41.5c1.5 1.8 5.5 1.8 7 0" stroke="#2A1D12" strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="52" y="12" width="12" height="12" fill="#2A1D12" />
+          <rect x="54" y="14" width="8" height="8" fill="#79512F" />
+          <rect x="56" y="16" width="4" height="4" fill="#E1B77B" />
 
-          {/* Eyes */}
+          {/* Head Block Outline & Warm Coat */}
+          <rect x="24" y="18" width="40" height="26" fill="#2A1D12" />
+          <rect x="20" y="22" width="48" height="18" fill="#2A1D12" />
+          <rect x="26" y="20" width="36" height="22" fill="#8C5F38" />
+          <rect x="24" y="24" width="40" height="14" fill="#8C5F38" />
+          {/* Soft crown highlight */}
+          <rect x="34" y="20" width="20" height="4" fill="#A47247" />
+
+          {/* Cream Muzzle & Tiny Nose */}
+          <rect x="34" y="34" width="20" height="8" fill="#F7F4E9" />
+          <rect x="38" y="32" width="12" height="4" fill="#F7F4E9" />
+          <rect x="42" y="34" width="4" height="3" fill="#2A1D12" />
+          <rect x="40" y="39" width="8" height="2" fill="#2A1D12" />
+
+          {/* Rosy happy blush pixels */}
+          {pose === 'happy' && (
+            <>
+              <rect x="28" y="34" width="4" height="3" fill="#E58B73" />
+              <rect x="56" y="34" width="4" height="3" fill="#E58B73" />
+            </>
+          )}
+
+          {/* Pixel Eyes */}
           {pose === 'rest' ? (
             <>
-              <path d="M33 32c2 2 5 2 7 0" stroke="#2A1D12" strokeWidth="2" strokeLinecap="round" />
-              <path d="M50 32c2 2 5 2 7 0" stroke="#2A1D12" strokeWidth="2" strokeLinecap="round" />
+              <rect x="30" y="29" width="8" height="2" fill="#2A1D12" />
+              <rect x="50" y="29" width="8" height="2" fill="#2A1D12" />
             </>
           ) : (
             <g className="marten-mascot__eyes">
-              <circle cx="36.5" cy="31.5" r="2.7" fill="#1E1710" />
-              <circle cx="35.6" cy="30.6" r="0.9" fill="#FFFDF7" />
-              <circle cx="53.5" cy="31.5" r="2.7" fill="#1E1710" />
-              <circle cx="52.6" cy="30.6" r="0.9" fill="#FFFDF7" />
+              <rect x="32" y="26" width="5" height="6" fill="#1E1710" />
+              <rect x="32" y="26" width="2" height="2" fill="#FFFDF7" />
+              <rect x="51" y="26" width="5" height="6" fill="#1E1710" />
+              <rect x="51" y="26" width="2" height="2" fill="#FFFDF7" />
             </g>
           )}
         </g>
 
-        {/* Thinking indicator */}
+        {/* Square Pixel Thought Cubes */}
         {pose === 'thinking' && (
           <g className="marten-mascot__thought" fill="#E1B77B">
-            <circle cx="72" cy="18" r="2.2" />
-            <circle cx="79" cy="12" r="3" />
-            <circle cx="87" cy="7" r="3.8" />
+            <rect x="72" y="18" width="4" height="4" />
+            <rect x="78" y="12" width="6" height="6" />
+            <rect x="86" y="5" width="7" height="7" />
           </g>
         )}
       </svg>

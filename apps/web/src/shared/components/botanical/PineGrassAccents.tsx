@@ -12,9 +12,41 @@ function growthStage(value: number): 'sprout' | 'growing' | 'flourish' {
   return 'sprout';
 }
 
+function PixelPine({
+  x,
+  y,
+  scale = 1,
+  tone = 'mid',
+  opacity = 1,
+}: {
+  x: number;
+  y: number;
+  scale?: number;
+  tone?: 'deep' | 'mid' | 'light';
+  opacity?: number;
+}) {
+  const mainFill =
+    tone === 'deep'
+      ? 'var(--pine-deep)'
+      : tone === 'light'
+        ? 'var(--pine-light)'
+        : 'var(--pine-mid)';
+  const capFill = tone === 'deep' ? 'var(--pine-mid)' : 'var(--pine-light)';
+
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
+      <rect x="-2" y="-6" width="4" height="6" fill="var(--chestnut)" opacity="0.82" />
+      <rect x="-12" y="-12" width="24" height="6" fill={mainFill} />
+      <rect x="-10" y="-18" width="20" height="6" fill={mainFill} />
+      <rect x="-8" y="-24" width="16" height="6" fill={capFill} />
+      <rect x="-6" y="-30" width="12" height="6" fill={capFill} />
+      <rect x="-3" y="-36" width="6" height="6" fill="var(--pine-light)" />
+    </g>
+  );
+}
+
 /**
- * Tier 1: Soft rolling 2D meadow + rounded pine silhouettes pinned gently above
- * the expanded sidebar footer. Deliberately static to stay unobtrusive during work.
+ * Tier 1: Stepped 2D Pixel meadow + pixel pine cluster bleeding edge-to-edge above Sidebar footer.
  */
 export function SidebarPineHorizon({ className }: { className?: string }) {
   return (
@@ -30,99 +62,69 @@ export function SidebarPineHorizon({ className }: { className?: string }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMax slice"
+        shapeRendering="crispEdges"
         className="block h-full w-full"
       >
-        {/* Distant soft rolling slope */}
-        <path
-          d="M0 64 L0 44 Q62 28 124 40 T248 36 L248 64 Z"
-          fill="var(--pine-mid)"
-          opacity="0.1"
-        />
-        {/* Soft rounded pine silhouettes */}
-        <path
-          d="M28 52 C22 52 21 45 26 40 C22 39 24 32 29 27 C27 25 29 19 33 16 C37 19 39 25 37 27 C42 32 44 39 40 40 C45 45 44 52 38 52 Z"
-          fill="var(--pine-mid)"
-          opacity="0.22"
-        />
-        <path
-          d="M52 54 C44 54 43 45 49 38 C44 37 46 28 52 21 C49 19 52 11 57 8 C62 11 65 19 62 21 C68 28 70 37 65 38 C71 45 70 54 62 54 Z"
-          fill="var(--pine-deep)"
-          opacity="0.26"
-        />
-        <path
-          d="M196 54 C189 54 188 46 193 40 C189 39 191 31 196 25 C194 23 196 16 201 13 C206 16 208 23 206 25 C211 31 213 39 209 40 C214 46 213 54 206 54 Z"
-          fill="var(--pine-mid)"
-          opacity="0.24"
-        />
-        {/* Full-bleed meadow waves blending softly into bottom border */}
-        <path
-          d="M0 64 L0 51 Q70 39 140 49 T248 45 L248 64 Z"
-          fill="var(--grass-mid)"
-          opacity="0.2"
-        />
-        <path
-          d="M0 64 L0 56 Q85 48 175 56 T248 53 L248 64 Z"
-          fill="var(--pine-deep)"
-          opacity="0.14"
-        />
-        {/* Gentle organic grass blades */}
-        <path d="M84 54 Q80 43 77 39 Q83 44 86 54 Z" fill="var(--grass-deep)" opacity="0.52" />
-        <path d="M89 54 Q91 40 96 36 Q93 46 91 54 Z" fill="var(--grass-tip)" opacity="0.58" />
-        <path d="M174 52 Q171 43 168 39 Q173 44 176 52 Z" fill="var(--grass-mid)" opacity="0.48" />
-        <path d="M179 52 Q182 41 186 38 Q183 46 181 52 Z" fill="var(--grass-tip)" opacity="0.54" />
+        {/* Distant pixel hills */}
+        <rect x="0" y="48" width="248" height="16" fill="var(--pine-mid)" opacity="0.1" />
+        <rect x="16" y="44" width="84" height="4" fill="var(--pine-mid)" opacity="0.1" />
+        <rect x="148" y="42" width="100" height="6" fill="var(--pine-mid)" opacity="0.1" />
+
+        {/* Pixel pine trees */}
+        <PixelPine x={32} y={54} scale={0.78} tone="mid" opacity={0.34} />
+        <PixelPine x={58} y={56} scale={1.02} tone="deep" opacity={0.4} />
+        <PixelPine x={202} y={54} scale={0.9} tone="mid" opacity={0.36} />
+
+        {/* Stepped foreground pixel meadow */}
+        <rect x="0" y="54" width="248" height="10" fill="var(--grass-mid)" opacity="0.22" />
+        <rect x="28" y="50" width="64" height="4" fill="var(--grass-mid)" opacity="0.18" />
+        <rect x="164" y="50" width="84" height="4" fill="var(--grass-mid)" opacity="0.18" />
+        <rect x="0" y="58" width="248" height="6" fill="var(--pine-deep)" opacity="0.16" />
+
+        {/* Pixel grass blades */}
+        <rect x="84" y="46" width="3" height="8" fill="var(--grass-deep)" opacity="0.58" />
+        <rect x="89" y="42" width="3" height="12" fill="var(--grass-tip)" opacity="0.64" />
+        <rect x="172" y="46" width="3" height="8" fill="var(--grass-mid)" opacity="0.52" />
+        <rect x="177" y="43" width="3" height="11" fill="var(--grass-tip)" opacity="0.6" />
       </svg>
     </div>
   );
 }
 
 /**
- * Tier 2: Delicate curved 2D pine needle sprig tucked into the right edge of WorkspaceHeader.
+ * Tier 2: Crisp Pixel pine needle sprig.
  */
 export function HeaderPineSprig({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'pointer-events-none inline-flex shrink-0 items-center select-none opacity-75',
+        'pointer-events-none inline-flex shrink-0 items-center select-none opacity-80',
         className,
       )}
       aria-hidden="true"
     >
-      <svg width="44" height="24" viewBox="0 0 44 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path
-          d="M4 18 Q18 15 34 7"
-          stroke="var(--pine-mid)"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-        <path
-          d="M12 16 Q9 10 13 7 Q15 11 14 15.5 Z"
-          fill="var(--grass-mid)"
-          opacity="0.65"
-        />
-        <path
-          d="M19 13.5 Q18 7 23 5 Q24 9.5 21 13 Z"
-          fill="var(--pine-light)"
-          opacity="0.72"
-        />
-        <path
-          d="M26 10.5 Q27 5 32 3.5 Q31 8 28 10 Z"
-          fill="var(--grass-tip)"
-          opacity="0.8"
-        />
-        <path
-          d="M17 14.5 Q22 18 27 17 Q23 14 18 14 Z"
-          fill="var(--pine-deep)"
-          opacity="0.45"
-        />
-        <circle cx="36.5" cy="6" r="2.2" fill="var(--pine-light)" opacity="0.75" />
+      <svg
+        width="44"
+        height="24"
+        viewBox="0 0 44 24"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        shapeRendering="crispEdges"
+      >
+        <rect x="6" y="16" width="12" height="2" fill="var(--pine-mid)" />
+        <rect x="16" y="14" width="10" height="2" fill="var(--pine-mid)" />
+        <rect x="24" y="11" width="10" height="2" fill="var(--pine-mid)" />
+        <rect x="12" y="10" width="4" height="6" fill="var(--grass-mid)" opacity="0.72" />
+        <rect x="20" y="8" width="4" height="6" fill="var(--pine-light)" opacity="0.78" />
+        <rect x="28" y="6" width="4" height="5" fill="var(--grass-tip)" opacity="0.82" />
+        <rect x="35" y="7" width="4" height="4" fill="var(--pine-light)" opacity="0.85" />
       </svg>
     </span>
   );
 }
 
 /**
- * Tier 3 (Living): Organic pine & meadow cluster for the ReturnView greeting strip.
- * Foliage scales smoothly as daily completion progresses (`progress: 0..1`).
+ * Tier 3 (Living): Pixel pine & stepped grass vignette for ReturnView Hero Card.
  */
 export function BotanicalGreetingStrip({
   progress,
@@ -134,7 +136,7 @@ export function BotanicalGreetingStrip({
   const ratio = clampRatio(progress);
   const stage = growthStage(ratio);
   const canopyScale = 0.88 + ratio * 0.16;
-  const topCanopyOpacity = 0.38 + ratio * 0.6;
+  const topCrownOpacity = 0.4 + ratio * 0.6;
 
   return (
     <div
@@ -145,59 +147,43 @@ export function BotanicalGreetingStrip({
       data-stage={stage}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 180 68" fill="none" xmlns="http://www.w3.org/2000/svg" className="block h-full w-full">
-        {/* Background soft hill */}
-        <path
-          d="M6 68 Q48 48 92 56 T174 52 L174 68 Z"
-          fill="var(--grass-mid)"
-          opacity="0.2"
-        />
-        <path
-          d="M12 68 Q68 54 128 60 T174 58 L174 68 Z"
-          fill="var(--pine-deep)"
-          opacity="0.16"
-        />
+      <svg
+        viewBox="0 0 180 68"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        shapeRendering="crispEdges"
+        className="block h-full w-full"
+      >
+        {/* Stepped Pixel Meadow */}
+        <rect x="8" y="56" width="164" height="12" fill="var(--grass-mid)" opacity="0.22" />
+        <rect x="36" y="52" width="108" height="4" fill="var(--grass-mid)" opacity="0.2" />
+        <rect x="16" y="62" width="148" height="6" fill="var(--pine-deep)" opacity="0.16" />
 
-        {/* Secondary companion pine silhouette */}
-        <path
-          d="M52 57 C46 57 46 50 51 45 C47 43 49 36 54 32 C52 30 54 25 57 23 C60 25 62 30 60 32 C65 36 67 43 63 45 C68 50 68 57 62 57 Z"
-          fill="var(--pine-mid)"
-          opacity="0.32"
-        />
+        {/* Companion Pixel Pine */}
+        <PixelPine x={56} y={56} scale={0.75} tone="mid" opacity={0.42} />
 
-        {/* Living Central Pine */}
+        {/* Living Central Pixel Pine */}
         <g
           className="botanical-canopy-sway transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ transform: `scale(${canopyScale.toFixed(3)})`, transformOrigin: '96px 60px' }}
+          style={{ transform: `scale(${canopyScale.toFixed(3)})`, transformOrigin: '96px 58px' }}
         >
-          <path d="M96 59 L96 40" stroke="var(--chestnut)" strokeWidth="3.2" strokeLinecap="round" opacity="0.78" />
-          <path
-            d="M78 49 C73 49 74 41 83 37 C89 34 103 34 109 37 C118 41 119 49 114 49 Z"
-            fill="var(--pine-deep)"
-          />
-          <path
-            d="M82 38 C78 38 79 30 87 26 C92 23 100 23 105 26 C113 30 114 38 110 38 Z"
-            fill="var(--pine-mid)"
-            style={{ opacity: (0.7 + ratio * 0.3).toFixed(2) }}
-          />
-          <path
-            d="M87 27 C84 27 86 20 96 13 C106 20 108 27 105 27 Z"
-            fill="var(--pine-light)"
-            className="transition-opacity duration-500"
-            style={{ opacity: topCanopyOpacity.toFixed(2) }}
-          />
+          <rect x="93" y="48" width="6" height="10" fill="var(--chestnut)" opacity="0.82" />
+          <rect x="78" y="40" width="36" height="8" fill="var(--pine-deep)" />
+          <rect x="82" y="32" width="28" height="8" fill="var(--pine-mid)" style={{ opacity: (0.72 + ratio * 0.28).toFixed(2) }} />
+          <rect x="86" y="24" width="20" height="8" fill="var(--pine-light)" style={{ opacity: topCrownOpacity.toFixed(2) }} />
+          <rect x="91" y="16" width="10" height="8" fill="var(--pine-light)" style={{ opacity: topCrownOpacity.toFixed(2) }} />
         </g>
 
-        {/* Left & Right Swaying Grass Blades */}
+        {/* Smooth 60fps Swaying Pixel Grass Blades */}
         <g className="botanical-breeze-a">
-          <path d="M32 60 Q27 46 22 39 Q30 47 34 60 Z" fill="var(--grass-deep)" opacity="0.7" />
-          <path d="M38 60 Q41 42 46 35 Q43 47 40 60 Z" fill="var(--grass-tip)" opacity="0.85" />
-          <path d="M44 61 Q50 50 56 46 Q50 54 47 61 Z" fill="var(--grass-mid)" opacity="0.72" />
+          <rect x="26" y="44" width="4" height="12" fill="var(--grass-deep)" opacity="0.72" />
+          <rect x="32" y="38" width="4" height="18" fill="var(--grass-tip)" opacity="0.86" />
+          <rect x="38" y="48" width="4" height="8" fill="var(--grass-mid)" opacity="0.74" />
         </g>
         <g className="botanical-breeze-b">
-          <path d="M134 59 Q131 46 127 40 Q133 47 137 59 Z" fill="var(--grass-mid)" opacity="0.76" />
-          <path d="M140 59 Q145 43 151 37 Q146 48 143 59 Z" fill="var(--grass-tip)" opacity="0.86" />
-          <path d="M148 60 Q154 50 159 46 Q154 53 151 60 Z" fill="var(--grass-deep)" opacity="0.62" />
+          <rect x="132" y="44" width="4" height="12" fill="var(--grass-mid)" opacity="0.78" />
+          <rect x="138" y="38" width="4" height="18" fill="var(--grass-tip)" opacity="0.88" />
+          <rect x="146" y="47" width="4" height="9" fill="var(--grass-deep)" opacity="0.65" />
         </g>
       </svg>
     </div>
@@ -205,8 +191,7 @@ export function BotanicalGreetingStrip({
 }
 
 /**
- * Tier 3 (Living): 7-day interactive grass meadow strip inside HabitsView.
- * Each day's blade tuft grows taller and lusher as habits are checked in.
+ * Tier 3 (Living): 7-day Pixel grass meadow strip inside HabitsView.
  */
 export function HabitMeadowStrip({
   days,
@@ -248,9 +233,10 @@ export function HabitMeadowStrip({
                 viewBox="0 0 38 28"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
+                shapeRendering="crispEdges"
                 className="overflow-visible"
               >
-                <path d="M4 26 Q19 22 34 26 Z" fill="var(--grass-deep)" opacity="0.22" />
+                <rect x="5" y="24" width="28" height="3" fill="var(--grass-deep)" opacity="0.24" />
                 <g
                   className={cn(
                     'transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
@@ -262,12 +248,10 @@ export function HabitMeadowStrip({
                     opacity: bladeOpacity.toFixed(2),
                   }}
                 >
-                  <path d="M13 25 Q9 15 6 11 Q12 15 15 25 Z" fill="var(--grass-deep)" />
-                  <path d="M18 25 Q18 11 20 5 Q22 14 21 25 Z" fill="var(--grass-mid)" />
-                  <path d="M24 25 Q28 14 32 10 Q27 17 26 25 Z" fill="var(--grass-tip)" />
-                  {r >= 0.99 && (
-                    <circle cx="20" cy="4" r="2" fill="var(--primary)" opacity="0.85" />
-                  )}
+                  <rect x="10" y="13" width="4" height="11" fill="var(--grass-deep)" />
+                  <rect x="17" y="7" width="4" height="17" fill="var(--grass-mid)" />
+                  <rect x="24" y="11" width="4" height="13" fill="var(--grass-tip)" />
+                  {r >= 0.99 && <rect x="17" y="2" width="4" height="4" fill="var(--primary)" opacity="0.9" />}
                 </g>
               </svg>
               <span
@@ -287,8 +271,7 @@ export function HabitMeadowStrip({
 }
 
 /**
- * Tier 3 (Living): Rich multi-layered 2D Pine & Grass horizon anchoring Focus Sanctuary.
- * The central pine's canopy fills out smoothly as focus session progress reaches 100%.
+ * Tier 3 (Living): Multi-layered Pixel Pine Sanctuary horizon for Focus SessionView.
  */
 export function SanctuaryPineMeadow({
   progress,
@@ -302,7 +285,7 @@ export function SanctuaryPineMeadow({
   const ratio = clampRatio(progress);
   const stage = growthStage(ratio);
   const treeScale = 0.88 + ratio * 0.16;
-  const crownOpacity = 0.32 + ratio * 0.68;
+  const crownOpacity = 0.35 + ratio * 0.65;
 
   return (
     <div
@@ -318,78 +301,71 @@ export function SanctuaryPineMeadow({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMax meet"
+        shapeRendering="crispEdges"
         className="block h-24 w-full sm:h-28"
       >
-        {/* Distant soft misted ridge */}
-        <path
-          d="M0 120 L0 88 Q120 62 240 82 T480 76 T640 84 L640 120 Z"
-          fill={onBreak ? 'var(--chestnut)' : 'var(--pine-mid)'}
-          opacity="0.1"
-        />
+        {/* Distant pixel hills */}
+        <rect x="0" y="88" width="640" height="32" fill={onBreak ? 'var(--chestnut)' : 'var(--pine-mid)'} opacity="0.1" />
+        <rect x="80" y="80" width="180" height="8" fill={onBreak ? 'var(--chestnut)' : 'var(--pine-mid)'} opacity="0.1" />
+        <rect x="380" y="78" width="180" height="10" fill={onBreak ? 'var(--chestnut)' : 'var(--pine-mid)'} opacity="0.1" />
 
-        {/* Flanking soft pine silhouettes */}
-        <g className="botanical-canopy-sway" style={{ opacity: 0.28 }}>
-          <path
-            d="M110 92 C98 92 96 81 106 73 C99 71 101 59 110 51 C106 49 110 38 117 34 C124 38 128 49 124 51 C133 59 135 71 128 73 C138 81 136 92 124 92 Z"
-            fill="var(--pine-deep)"
-          />
-          <path
-            d="M518 92 C507 92 505 82 514 74 C508 72 510 61 518 53 C515 51 518 41 524 37 C530 41 533 51 530 53 C538 61 540 72 534 74 C543 82 541 92 530 92 Z"
-            fill="var(--pine-deep)"
-          />
+        {/* Flanking Pixel Pines */}
+        <g className="botanical-canopy-sway" style={{ opacity: 0.32 }}>
+          <PixelPine x={116} y={96} scale={1.35} tone="deep" />
+          <PixelPine x={524} y={96} scale={1.35} tone="deep" />
         </g>
 
-        {/* Central Living Sanctuary Pine */}
+        {/* Living Central Sanctuary Pixel Pine */}
         <g
           className="botanical-canopy-sway transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ transform: `scale(${treeScale.toFixed(3)})`, transformOrigin: '320px 96px' }}
+          style={{ transform: `scale(${treeScale.toFixed(3)})`, transformOrigin: '320px 98px' }}
         >
-          <path d="M320 96 L320 66" stroke="var(--chestnut)" strokeWidth="4.5" strokeLinecap="round" opacity="0.72" />
-          {/* Bottom rounded pine tier */}
-          <path
-            d="M288 80 C280 80 282 67 297 60 C306 56 334 56 343 60 C358 67 360 80 352 80 Z"
-            fill={onBreak ? 'var(--grass-deep)' : 'var(--pine-deep)'}
-          />
-          {/* Middle rounded pine tier */}
-          <path
-            d="M295 62 C288 62 291 50 304 43 C312 39 328 39 336 43 C349 50 352 62 345 62 Z"
+          <rect x="315" y="76" width="10" height="22" fill="var(--chestnut)" opacity="0.78" />
+          <rect x="284" y="64" width="72" height="14" fill={onBreak ? 'var(--grass-deep)' : 'var(--pine-deep)'} />
+          <rect
+            x="292"
+            y="50"
+            width="56"
+            height="14"
             fill={onBreak ? 'var(--grass-mid)' : 'var(--pine-mid)'}
-            style={{ opacity: (0.62 + ratio * 0.38).toFixed(2) }}
+            style={{ opacity: (0.65 + ratio * 0.35).toFixed(2) }}
           />
-          {/* Upper crown tier blooming smoothly with progress */}
-          <path
-            d="M304 44 C299 44 302 32 320 20 C338 32 341 44 336 44 Z"
+          <rect
+            x="302"
+            y="36"
+            width="36"
+            height="14"
             fill={onBreak ? 'var(--grass-tip)' : 'var(--pine-light)'}
-            className="transition-opacity duration-700"
+            style={{ opacity: crownOpacity.toFixed(2) }}
+          />
+          <rect
+            x="312"
+            y="22"
+            width="16"
+            height="14"
+            fill={onBreak ? 'var(--grass-tip)' : 'var(--pine-light)'}
             style={{ opacity: crownOpacity.toFixed(2) }}
           />
         </g>
 
-        {/* Foreground layered rolling meadow */}
-        <path
-          d="M0 120 L0 98 Q160 84 320 94 T640 94 L640 120 Z"
-          fill="var(--grass-mid)"
-          opacity="0.22"
-        />
-        <path
-          d="M0 120 L0 105 Q200 94 400 104 T640 101 L640 120 Z"
-          fill="var(--pine-deep)"
-          opacity="0.16"
-        />
+        {/* Stepped Foreground Pixel Meadow */}
+        <rect x="0" y="98" width="640" height="22" fill="var(--grass-mid)" opacity="0.22" />
+        <rect x="140" y="94" width="360" height="4" fill="var(--grass-mid)" opacity="0.18" />
+        <rect x="0" y="108" width="640" height="12" fill="var(--pine-deep)" opacity="0.16" />
 
-        {/* Multi-phase curved 2D swaying grass clusters */}
+        {/* Swaying Pixel Grass Blades */}
         <g className="botanical-breeze-a">
-          <path d="M166 101 Q160 84 155 77 Q164 85 169 101 Z" fill="var(--grass-deep)" opacity="0.68" />
-          <path d="M174 101 Q177 80 183 72 Q179 86 177 101 Z" fill="var(--grass-tip)" opacity="0.82" />
-          <path d="M182 102 Q188 89 194 84 Q188 94 185 102 Z" fill="var(--grass-mid)" opacity="0.72" />
+          <rect x="164" y="80" width="5" height="18" fill="var(--grass-deep)" opacity="0.7" />
+          <rect x="174" y="72" width="5" height="26" fill="var(--grass-tip)" opacity="0.84" />
+          <rect x="184" y="84" width="5" height="14" fill="var(--grass-mid)" opacity="0.72" />
         </g>
         <g className="botanical-breeze-b">
-          <path d="M276 98 Q272 86 268 81 Q275 88 278 98 Z" fill="var(--grass-mid)" opacity="0.75" />
-          <path d="M362 98 Q365 84 371 78 Q367 89 364 98 Z" fill="var(--grass-tip)" opacity="0.82" />
+          <rect x="272" y="84" width="4" height="14" fill="var(--grass-mid)" opacity="0.76" />
+          <rect x="364" y="82" width="4" height="16" fill="var(--grass-tip)" opacity="0.82" />
         </g>
         <g className="botanical-breeze-a">
-          <path d="M448 100 Q442 84 437 77 Q446 86 451 100 Z" fill="var(--grass-mid)" opacity="0.72" />
-          <path d="M456 100 Q460 82 467 74 Q462 88 459 100 Z" fill="var(--grass-tip)" opacity="0.84" />
+          <rect x="448" y="80" width="5" height="18" fill="var(--grass-mid)" opacity="0.74" />
+          <rect x="458" y="74" width="5" height="24" fill="var(--grass-tip)" opacity="0.84" />
         </g>
       </svg>
     </div>
@@ -397,8 +373,7 @@ export function SanctuaryPineMeadow({
 }
 
 /**
- * Tier 3: Subtle multi-layered horizon backdrop for Landing & Auth screens.
- * Uses `preserveAspectRatio="none"` + parent `overflow-hidden` so viewport width never overflows.
+ * Tier 3: Stepped Pixel Forest backdrop for Auth screens.
  */
 export function ForestHorizonBackdrop({
   variant = 'landing',
@@ -421,41 +396,24 @@ export function ForestHorizonBackdrop({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMax slice"
+        shapeRendering="crispEdges"
         className="block h-full w-full"
       >
-        <path
-          d="M0 110 L0 80 Q180 56 360 76 T740 70 T1200 78 L1200 110 Z"
-          fill="var(--pine-mid)"
-          opacity="0.1"
-        />
-        {/* Left & Right rounded pine clusters */}
-        <g className="botanical-canopy-sway" style={{ opacity: 0.28 }}>
-          <path
-            d="M84 94 C71 94 70 81 80 72 C73 69 75 56 85 47 C80 44 84 32 92 27 C100 32 104 44 99 47 C109 56 111 69 104 72 C114 81 113 94 100 94 Z"
-            fill="var(--pine-deep)"
-          />
-          <path
-            d="M126 96 C117 96 116 86 123 79 C118 77 119 67 126 60 C123 58 126 49 132 45 C138 49 141 58 138 60 C145 67 146 77 141 79 C148 86 147 96 138 96 Z"
-            fill="var(--pine-mid)"
-          />
-          <path
-            d="M1076 95 C1065 95 1064 83 1072 75 C1066 72 1068 60 1077 52 C1073 49 1076 38 1083 34 C1090 38 1093 49 1089 52 C1098 60 1100 72 1094 75 C1102 83 1101 95 1090 95 Z"
-            fill="var(--pine-deep)"
-          />
+        <rect x="0" y="82" width="1200" height="28" fill="var(--pine-mid)" opacity="0.1" />
+        <g className="botanical-canopy-sway" style={{ opacity: 0.34 }}>
+          <PixelPine x={92} y={96} scale={1.45} tone="deep" />
+          <PixelPine x={136} y={96} scale={1.1} tone="mid" />
+          <PixelPine x={1084} y={96} scale={1.4} tone="deep" />
         </g>
-        <path
-          d="M0 110 L0 94 Q280 78 600 92 T1200 88 L1200 110 Z"
-          fill="var(--grass-mid)"
-          opacity="0.2"
-        />
-        {/* Gentle grass tufts */}
+        <rect x="0" y="94" width="1200" height="16" fill="var(--grass-mid)" opacity="0.22" />
+        <rect x="0" y="102" width="1200" height="8" fill="var(--pine-deep)" opacity="0.16" />
         <g className="botanical-breeze-a">
-          <path d="M180 95 Q176 80 171 74 Q179 81 183 95 Z" fill="var(--grass-deep)" opacity="0.65" />
-          <path d="M188 95 Q191 77 197 70 Q193 83 191 95 Z" fill="var(--grass-tip)" opacity="0.8" />
+          <rect x="180" y="78" width="5" height="16" fill="var(--grass-deep)" opacity="0.68" />
+          <rect x="190" y="72" width="5" height="22" fill="var(--grass-tip)" opacity="0.82" />
         </g>
         <g className="botanical-breeze-b">
-          <path d="M1022 93 Q1018 79 1013 73 Q1021 80 1025 93 Z" fill="var(--grass-mid)" opacity="0.68" />
-          <path d="M1030 93 Q1034 76 1040 70 Q1036 82 1033 93 Z" fill="var(--grass-tip)" opacity="0.8" />
+          <rect x="1018" y="78" width="5" height="16" fill="var(--grass-mid)" opacity="0.7" />
+          <rect x="1028" y="72" width="5" height="22" fill="var(--grass-tip)" opacity="0.82" />
         </g>
       </svg>
     </div>
@@ -463,7 +421,7 @@ export function ForestHorizonBackdrop({
 }
 
 /**
- * Tier 2: Grounded flat-bottomed 2D meadow pad positioned cleanly underneath Marten.
+ * Tier 2: Crisp Pixel meadow ground pad positioned neatly underneath Pixel Marten.
  */
 export function MartenMeadowCluster({ className }: { className?: string }) {
   return (
@@ -471,12 +429,20 @@ export function MartenMeadowCluster({ className }: { className?: string }) {
       className={cn('pointer-events-none inline-flex items-center justify-center select-none', className)}
       aria-hidden="true"
     >
-      <svg width="88" height="18" viewBox="0 0 88 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <ellipse cx="44" cy="14.5" rx="34" ry="3" fill="var(--grass-mid)" opacity="0.26" />
-        <path d="M16 14 Q13 7 10 4 Q16 8 18 14 Z" fill="var(--grass-deep)" opacity="0.65" />
-        <path d="M20 14 Q22 6 26 3 Q23 9 22 14 Z" fill="var(--grass-tip)" opacity="0.75" />
-        <path d="M66 14 Q64 7 61 5 Q66 8 68 14 Z" fill="var(--grass-mid)" opacity="0.68" />
-        <path d="M70 14 Q73 6 77 4 Q74 9 72 14 Z" fill="var(--grass-tip)" opacity="0.75" />
+      <svg
+        width="88"
+        height="18"
+        viewBox="0 0 88 18"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        shapeRendering="crispEdges"
+      >
+        <rect x="10" y="13" width="68" height="4" fill="var(--grass-mid)" opacity="0.28" />
+        <rect x="18" y="11" width="52" height="2" fill="var(--grass-deep)" opacity="0.22" />
+        <rect x="12" y="6" width="3" height="7" fill="var(--grass-deep)" opacity="0.68" />
+        <rect x="17" y="3" width="3" height="10" fill="var(--grass-tip)" opacity="0.78" />
+        <rect x="68" y="6" width="3" height="7" fill="var(--grass-mid)" opacity="0.7" />
+        <rect x="73" y="4" width="3" height="9" fill="var(--grass-tip)" opacity="0.78" />
       </svg>
     </span>
   );
