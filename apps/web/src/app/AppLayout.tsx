@@ -329,7 +329,7 @@ export function AppLayout({
         <aside
           aria-label="Điều hướng không gian làm việc"
           className={cn(
-            'fixed top-12 bottom-0 left-0 z-35 flex w-[248px] flex-col justify-between gap-3 border-r border-border bg-[var(--sidebar-bg)] px-3 py-3 text-[var(--sidebar-fg)] shadow-xl transition-all duration-150 lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:border-r-0 lg:shadow-none',
+            'fixed top-12 bottom-0 left-0 z-35 flex w-[248px] flex-col justify-between gap-3 overflow-x-hidden border-r border-border bg-[var(--sidebar-bg)] px-3 py-3 text-[var(--sidebar-fg)] shadow-xl transition-all duration-150 lg:sticky lg:top-0 lg:h-dvh lg:shrink-0 lg:translate-x-0 lg:border-r-0 lg:shadow-none',
             sidebarOpen ? 'translate-x-0' : '-translate-x-full',
             sidebarCollapsed ? 'lg:w-[56px] lg:items-center lg:px-2' : 'lg:w-[248px]',
           )}
@@ -446,8 +446,8 @@ export function AppLayout({
           </LayoutGroup>
 
           {/* Soft Full-Bleed 2D Pine Horizon + Single Unified User Menu Footer */}
-          <div className={cn('grid gap-1', sidebarCollapsed && 'lg:w-full lg:justify-items-center')}>
-            {!sidebarCollapsed && <SidebarPineHorizon className="-mx-3 -mb-1 hidden w-[calc(100%+24px)] lg:block" />}
+          <div className={cn('flex w-full min-w-0 flex-col gap-1', sidebarCollapsed && 'lg:items-center')}>
+            {!sidebarCollapsed && <SidebarPineHorizon className="-mx-3 -mb-1 hidden w-auto lg:block" />}
             <div
               className={cn(
                 'border-t border-border pt-2',
