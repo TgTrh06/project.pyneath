@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, m } from 'motion/react';
+import { AnimatePresence, LayoutGroup, m } from 'motion/react';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
 import { computeActiveRemainingSeconds, getActiveFocusSession } from '../shared/focus/activeSessionStore';
 import { navigationItems, primaryNavigationItems } from './router';
+import { SidebarPineHorizon } from '../shared/components/botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../shared/components/ui';
 import { cn } from '../shared/lib/cn';
+import { UI_SPRING, VIEW_TRANSITION } from '../shared/lib/motion';
 import { ActiveFocusPill } from './ActiveFocusPill';
 import { CommandPalette } from './CommandPalette';
 import { ShortcutsDialog } from './ShortcutsDialog';
@@ -208,19 +210,35 @@ export function AppLayout({
           'relative flex items-center rounded-md text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
           rail ? 'h-8 w-8 justify-center p-0' : 'h-8 w-full gap-2.5 px-2.5 text-left',
           active
-            ? 'bg-[var(--sidebar-active-bg)] text-[var(--sidebar-active-fg)]'
+            ? 'text-[var(--sidebar-active-fg)]'
             : 'text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-fg)]',
         )}
         aria-current={active ? 'page' : undefined}
         aria-label={rail ? item.label : undefined}
         onClick={() => onNavigate(item.view)}
       >
+        {active && (
+          <m.span
+            layoutId="sidebar-active-pill"
+            transition={UI_SPRING}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-md bg-[var(--sidebar-active-bg)]"
+          />
+        )}
+        {active && !rail && (
+          <m.span
+            layoutId="sidebar-active-rail"
+            transition={UI_SPRING}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0.5 top-1.5 bottom-1.5 w-0.5 rounded-full bg-primary"
+          />
+        )}
         <StaticIcon
           name={toIconName(item.view)}
           size={16}
-          className={cn('shrink-0', active ? 'text-primary' : 'text-current')}
+          className={cn('relative z-10 shrink-0 transition-colors', active ? 'text-primary' : 'text-current')}
         />
-        {!rail && <span className="truncate">{item.label}</span>}
+        {!rail && <span className="relative z-10 truncate">{item.label}</span>}
       </button>
     );
 
@@ -402,36 +420,40 @@ export function AppLayout({
           </div>
 
           {/* 2 Semantic Navigation Groups */}
-          <nav
-            className={cn(
-              'flex flex-1 flex-col gap-3 overflow-y-auto py-1',
-              sidebarCollapsed && 'lg:w-full lg:items-center lg:gap-1',
-            )}
-            aria-label="Chức năng chính"
-          >
-            <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
-              {!sidebarCollapsed && (
-                <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Không gian</span>
+          <LayoutGroup id="sidebar-nav">
+            <nav
+              className={cn(
+                'flex flex-1 flex-col gap-3 overflow-y-auto py-1',
+                sidebarCollapsed && 'lg:w-full lg:items-center lg:gap-1',
               )}
-              {workspaceItems.map(item => renderNavButton(item, sidebarCollapsed))}
-            </div>
+              aria-label="Chức năng chính"
+            >
+              <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
+                {!sidebarCollapsed && (
+                  <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Không gian</span>
+                )}
+                {workspaceItems.map(item => renderNavButton(item, sidebarCollapsed))}
+              </div>
 
-            <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
-              {!sidebarCollapsed && (
-                <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Trí tuệ &amp; Tổng kết</span>
+              <div className={cn('grid gap-0.5', sidebarCollapsed && 'lg:justify-items-center')}>
+                {!sidebarCollapsed && (
+                  <span className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">Trí tuệ &amp; Tổng kết</span>
+                )}
+                {insightItems.map(item => renderNavButton(item, sidebarCollapsed))}
+                {otherItems.map(item => renderNavButton(item, sidebarCollapsed))}
+              </div>
+            </nav>
+          </LayoutGroup>
+
+          {/* Soft 2D Pine Horizon + Single Unified User Menu Footer */}
+          <div className={cn('grid gap-1', sidebarCollapsed && 'lg:w-full lg:justify-items-center')}>
+            {!sidebarCollapsed && <SidebarPineHorizon className="-mb-1 hidden lg:block" />}
+            <div
+              className={cn(
+                'border-t border-border pt-2',
+                sidebarCollapsed && 'lg:flex lg:w-full lg:justify-center',
               )}
-              {insightItems.map(item => renderNavButton(item, sidebarCollapsed))}
-              {otherItems.map(item => renderNavButton(item, sidebarCollapsed))}
-            </div>
-          </nav>
-
-          {/* Single Unified User Menu Footer */}
-          <div
-            className={cn(
-              'border-t border-border pt-2',
-              sidebarCollapsed && 'lg:flex lg:w-full lg:justify-center',
-            )}
-          >
+            >
             <UserMenuPopover
               session={session}
               collapsed={sidebarCollapsed}
@@ -440,6 +462,7 @@ export function AppLayout({
               onOpenShortcuts={() => setShortcutsOpen(true)}
               onLogout={onLogout}
             />
+            </div>
           </div>
         </aside>
 
@@ -450,9 +473,9 @@ export function AppLayout({
               <m.div
                 key={view}
                 className="flex min-w-0 flex-1 flex-col"
-                initial={{ opacity: 0, y: 4 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                transition={VIEW_TRANSITION}
               >
                 {children}
               </m.div>

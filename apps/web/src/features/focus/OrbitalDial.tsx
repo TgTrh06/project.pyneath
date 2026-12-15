@@ -67,8 +67,8 @@ export function OrbitalDial({
     >
       <div
         className={cn(
-          'orbital-dial__aura pointer-events-none absolute inset-10 rounded-full opacity-20 blur-2xl transition-colors duration-500 motion-reduce:animate-none',
-          onBreak ? 'bg-amber-500/30' : 'bg-primary/20',
+          'orbital-dial__aura pointer-events-none absolute inset-9 rounded-full opacity-25 blur-2xl transition-colors duration-700 motion-reduce:animate-none',
+          onBreak ? 'bg-amber-500/30' : 'bg-[var(--pine-light)]/25',
         )}
         aria-hidden="true"
       />

@@ -16,6 +16,7 @@ import { startSolo } from '../../shared/api/clients/focus';
 import { newRequestKey } from '../../shared/api/requestKey';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
+import { MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
@@ -361,7 +362,10 @@ export function AssistantChatView({
             <div className="mx-auto grid w-full max-w-3xl gap-5">
               {messages.length === 0 ? (
                 <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/20 p-5">
-                  <MartenMascot size="sm" pose="happy" />
+                  <div className="flex items-end">
+                    <MartenMascot size="sm" pose="happy" />
+                    <MartenMeadowCluster className="-ml-2" />
+                  </div>
                   <div className="grid gap-1">
                     <strong className="text-[13px] font-semibold text-foreground">
                       Hỏi Marten bất cứ điều gì về công việc hoặc tài liệu của bạn.

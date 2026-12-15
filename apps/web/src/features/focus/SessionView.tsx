@@ -7,6 +7,7 @@ import { draftOwner, restoreStoredPrivateDraft } from '../../shared/auth/private
 import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
+import { SanctuaryPineMeadow } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot, type MartenMascotPose } from '../../shared/components/marten/MartenMascot';
 import { MartenNote } from '../../shared/components/marten/MartenNote';
 import { ToastViewport } from '../../shared/components/toast/ToastViewport';
@@ -231,6 +232,11 @@ export function SessionView({
     return Math.max(60, Math.round((e - s) / 1000));
   }, [session]);
 
+  const sessionProgress = useMemo(() => {
+    if (!active) return 1;
+    return Math.max(0, Math.min(1, (totalSeconds - remaining) / Math.max(60, totalSeconds)));
+  }, [active, remaining, totalSeconds]);
+
   const companion = useMemo<{ pose: MartenMascotPose; text: string }>(() => {
     if (!active) {
       return {
@@ -269,7 +275,7 @@ export function SessionView({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="botanical-mist flex min-h-dvh flex-col bg-background text-foreground">
       <header
         className="flex h-12 shrink-0 items-center justify-between gap-3 px-4 sm:px-6"
         aria-label="Điều khiển phiên"
@@ -373,6 +379,8 @@ export function SessionView({
                 <p className="m-0 text-center text-xs text-muted-foreground">
                   Đồng hồ đồng bộ theo máy chủ · Quay lại tab khác sẽ giữ Mini-Timer ở góc.
                 </p>
+
+                <SanctuaryPineMeadow progress={sessionProgress} onBreak={breakUntil !== null} className="mt-2" />
               </div>
             )}
 

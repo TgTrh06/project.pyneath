@@ -26,6 +26,7 @@ import {
   listScheduleBlocks,
 } from '../../shared/api/clients/projects';
 import { newRequestKey } from '../../shared/api/requestKey';
+import { MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
@@ -678,9 +679,12 @@ export function PlannerView({
             </div>
 
             {items.length === 0 ? (
-              <p className="p-4 text-xs text-muted-foreground">
-                Chưa có đầu việc thủ công nào cho ngày này. Nhập nhanh ở ô trên hoặc bấm "+ Thêm khối lịch".
-              </p>
+              <div className="flex items-start gap-2.5 p-4 text-xs text-muted-foreground">
+                <MartenMeadowCluster className="shrink-0" />
+                <p className="m-0">
+                  Chưa có đầu việc thủ công nào cho ngày này. Nhập nhanh ở ô trên hoặc bấm &ldquo;+ Thêm khối lịch&rdquo;.
+                </p>
+              </div>
             ) : (
               <ul className="m-0 list-none divide-y divide-border/60 p-0">
                 {items.map(item => (

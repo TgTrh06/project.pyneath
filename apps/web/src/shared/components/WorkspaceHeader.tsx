@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { HeaderPineSprig } from './botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from './icons/StaticIcons';
 import { cn } from '../lib/cn';
 
@@ -22,7 +23,7 @@ export function WorkspaceHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-border bg-background/95 px-4 py-1.5 backdrop-blur-xs sm:px-5',
+        'botanical-mist sticky top-0 z-20 flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2.5 overflow-hidden border-b border-border bg-background/95 px-4 py-1.5 backdrop-blur-xs sm:px-5',
         className,
       )}
     >
@@ -34,12 +35,11 @@ export function WorkspaceHeader({
         {badge}
       </div>
 
-      {(center || actions) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {center}
-          {actions}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {center}
+        {actions}
+        <HeaderPineSprig className="hidden md:inline-flex" />
+      </div>
     </header>
   );
 }

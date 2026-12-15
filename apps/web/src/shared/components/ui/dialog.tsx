@@ -1,7 +1,9 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { m } from 'motion/react';
 import { cn } from '../../lib/cn';
+import { DIALOG_TRANSITION, SOFT_EASE } from '../../lib/motion';
 
 export const DialogRoot = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -11,11 +13,14 @@ export const DialogOverlay = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    className={cn('fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px]', className)}
-    {...props}
-  />
+  <DialogPrimitive.Overlay ref={ref} asChild {...props}>
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.16, ease: SOFT_EASE }}
+      className={cn('fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px]', className)}
+    />
+  </DialogPrimitive.Overlay>
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
@@ -28,12 +33,19 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-[75] grid max-h-[calc(100dvh-2rem)] w-[min(480px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 gap-3.5 overflow-y-auto rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-xl focus-visible:outline-none',
+        'fixed left-1/2 top-1/2 z-[75] max-h-[calc(100dvh-2rem)] w-[min(480px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-xl focus-visible:outline-none',
         className,
       )}
       {...props}
     >
-      {children}
+      <m.div
+        initial={{ opacity: 0, scale: 0.97, y: 6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={DIALOG_TRANSITION}
+        className="grid gap-3.5"
+      >
+        {children}
+      </m.div>
     </DialogPrimitive.Content>
   </DialogPrimitive.Portal>
 ));

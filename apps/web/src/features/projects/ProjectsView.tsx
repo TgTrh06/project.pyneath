@@ -1,4 +1,5 @@
 import { startTransition, useCallback, useEffect, useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { LayoutGroup, m } from 'motion/react';
 import type {
   CognitiveLoad,
   PlannerPriority,
@@ -18,6 +19,7 @@ import {
   updateTask,
 } from '../../shared/api/clients/projects';
 import { createRagNote, deleteRagDocument, listRagDocuments, uploadRagFile } from '../../shared/api/clients/rag';
+import { MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
@@ -33,6 +35,7 @@ import {
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
+import { UI_SPRING } from '../../shared/lib/motion';
 import { TaskDagCanvas } from './TaskDagCanvas';
 
 type SheetViewMode = 'list' | 'kanban' | 'dag' | 'docs';
@@ -399,7 +402,10 @@ export function ProjectsView({
         </p>
       ) : visibleProjects.length === 0 ? (
         <div className="m-5 grid max-w-lg justify-items-start gap-3 rounded-lg border border-dashed border-border p-6">
-          <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
+          <div className="flex items-center gap-2">
+            <MartenMeadowCluster />
+            <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
+          </div>
           <p className="m-0 text-xs text-muted-foreground">
             Tạo sổ dự án đầu tiên để chia nhỏ đầu việc theo thứ tự ưu tiên, lưu tài liệu đính kèm và xếp lịch cùng Marten.
           </p>
@@ -410,46 +416,56 @@ export function ProjectsView({
       ) : (
         <div className="flex flex-1 flex-col min-w-0">
           {/* Flat 34px Figma / Obsidian Style Horizontal Project Tab Strip */}
-          <div className="flex items-end gap-1 overflow-x-auto border-b border-border bg-muted/35 px-3 pt-1.5 sm:px-5">
-            <div className="flex items-end gap-0.5" role="tablist" aria-label="Danh sách dự án">
-              {visibleProjects.map((proj, index) => {
-                const selected = proj.id === activeProject?.id;
-                const dotColor = projectDotColors[index % projectDotColors.length];
-                return (
-                  <button
-                    key={proj.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => void selectProject(proj.id)}
-                    className={cn(
-                      'relative inline-flex h-8 max-w-[220px] shrink-0 items-center gap-2 rounded-t-md border-x border-t px-3 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
-                      selected
-                        ? '-mb-px z-10 border-border border-b-background bg-background text-foreground'
-                        : 'border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                    )}
-                  >
-                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotColor)} aria-hidden="true" />
-                    <span className="truncate">{proj.title}</span>
-                    {proj.status === 'archived' && (
-                      <Badge variant="outline" className="h-4 px-1 text-[10px]">
-                        Lưu trữ
-                      </Badge>
-                    )}
-                  </button>
-                );
-              })}
+          <LayoutGroup id="projects-tabs">
+            <div className="flex items-end gap-1 overflow-x-auto border-b border-border bg-muted/35 px-3 pt-1.5 sm:px-5">
+              <div className="flex items-end gap-0.5" role="tablist" aria-label="Danh sách dự án">
+                {visibleProjects.map((proj, index) => {
+                  const selected = proj.id === activeProject?.id;
+                  const dotColor = projectDotColors[index % projectDotColors.length];
+                  return (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => void selectProject(proj.id)}
+                      className={cn(
+                        'relative inline-flex h-8 max-w-[220px] shrink-0 items-center gap-2 rounded-t-md border-x border-t px-3 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                        selected
+                          ? '-mb-px z-10 border-border border-b-background bg-background text-foreground'
+                          : 'border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                      )}
+                    >
+                      {selected && (
+                        <m.span
+                          layoutId="project-tab-indicator"
+                          transition={UI_SPRING}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-2 top-0 h-0.5 rounded-full bg-primary"
+                        />
+                      )}
+                      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotColor)} aria-hidden="true" />
+                      <span className="truncate">{proj.title}</span>
+                      {proj.status === 'archived' && (
+                        <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                          Lưu trữ
+                        </Badge>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setProjectDialogOpen(true)}
+                aria-label="Tạo dự án nhanh"
+                title="Tạo dự án mới"
+                className="mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                <StaticIcon name="plus" size={14} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setProjectDialogOpen(true)}
-              aria-label="Tạo dự án nhanh"
-              title="Tạo dự án mới"
-              className="mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            >
-              <StaticIcon name="plus" size={14} />
-            </button>
-          </div>
+          </LayoutGroup>
 
           {activeProject && (
             <div
@@ -459,35 +475,45 @@ export function ProjectsView({
             >
               {/* Single Unified 40px Project Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5 sm:px-5">
-                <div className="flex items-center gap-1" role="tablist" aria-label="Góc nhìn dự án">
-                  {(
-                    [
-                      { id: 'list', label: `Danh sách (${tasks.length})` },
-                      { id: 'kanban', label: 'Bảng Kanban' },
-                      { id: 'dag', label: 'Sơ đồ phụ thuộc' },
-                      { id: 'docs', label: `Tài liệu (${documents.length})` },
-                    ] as const
-                  ).map(tabItem => {
-                    const selected = viewMode === tabItem.id;
-                    return (
-                      <button
-                        key={tabItem.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => startTransition(() => setViewMode(tabItem.id))}
-                        className={cn(
-                          'relative inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
-                          selected
-                            ? 'bg-muted text-foreground'
-                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                        )}
-                      >
-                        {tabItem.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <LayoutGroup id="projects-mode-switch">
+                  <div className="flex items-center gap-1" role="tablist" aria-label="Góc nhìn dự án">
+                    {(
+                      [
+                        { id: 'list', label: `Danh sách (${tasks.length})` },
+                        { id: 'kanban', label: 'Bảng Kanban' },
+                        { id: 'dag', label: 'Sơ đồ phụ thuộc' },
+                        { id: 'docs', label: `Tài liệu (${documents.length})` },
+                      ] as const
+                    ).map(tabItem => {
+                      const selected = viewMode === tabItem.id;
+                      return (
+                        <button
+                          key={tabItem.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          onClick={() => startTransition(() => setViewMode(tabItem.id))}
+                          className={cn(
+                            'relative inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                            selected
+                              ? 'text-foreground'
+                              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                          )}
+                        >
+                          {selected && (
+                            <m.span
+                              layoutId="project-mode-pill"
+                              transition={UI_SPRING}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute inset-0 rounded-md bg-muted"
+                            />
+                          )}
+                          <span className="relative z-10">{tabItem.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </LayoutGroup>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {tasks.length > 0 && (
@@ -537,7 +563,10 @@ export function ProjectsView({
                 <div className="flex-1 min-w-0">
                   {tasks.length === 0 ? (
                     <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-5">
-                      <p className="m-0 text-[13px] text-muted-foreground">Dự án này chưa có công việc nào.</p>
+                      <div className="flex items-center gap-2.5">
+                        <MartenMeadowCluster />
+                        <p className="m-0 text-[13px] text-muted-foreground">Dự án này chưa có công việc nào.</p>
+                      </div>
                       <Button variant="secondary" size="sm" onClick={() => setTaskDialogOpen(true)}>
                         + Thêm việc đầu tiên
                       </Button>

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
+import { m } from 'motion/react';
 import type { HabitFrequency, HabitRigidity, HabitSlot, HabitWithStats } from '@pyneath/contracts';
 import { createHabit, deleteHabit, listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { listHabitSlots, upsertHabitSlot } from '../../shared/api/clients/projects';
+import { HabitMeadowStrip, MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { CalendarHeatmap, type HeatmapDatum, type HeatmapLevel } from '../../shared/components/heatmap/CalendarHeatmap';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
@@ -26,6 +28,7 @@ import {
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
+import { UI_SPRING } from '../../shared/lib/motion';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
@@ -236,6 +239,20 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
   const protectedCount = useMemo(() => Object.keys(slotsByHabit).length, [slotsByHabit]);
   const inspectedHabit = habits.find(h => h.id === inspectedHabitId) ?? null;
 
+  const meadowDays = useMemo(
+    () =>
+      recent7Days.map(day => {
+        const done = habits.filter(h => (day.isToday ? h.completedToday : h.recentDates.includes(day.dateStr))).length;
+        return {
+          dateStr: day.dateStr,
+          label: day.weekday,
+          ratio: habits.length > 0 ? done / habits.length : 0,
+          isToday: day.isToday,
+        };
+      }),
+    [habits, recent7Days],
+  );
+
   return (
     <section className="flex flex-1 flex-col min-w-0" aria-labelledby="habits-heading">
       <WorkspaceHeader
@@ -266,7 +283,10 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
         </p>
       ) : habits.length === 0 ? (
         <div className="m-5 flex items-center gap-3.5 rounded-lg border border-dashed border-border p-5">
-          <MartenMascot size="sm" pose="happy" />
+          <div className="flex items-end gap-1">
+            <MartenMascot size="sm" pose="happy" />
+            <MartenMeadowCluster className="-ml-2" />
+          </div>
           <div>
             <strong className="text-[13px] font-semibold">Chưa có thói quen nào được theo dõi.</strong>
             <p className="mt-1 mb-0 text-xs text-muted-foreground">
@@ -276,8 +296,10 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
         </div>
       ) : (
         <div className="grid min-w-0 gap-6 p-4 sm:p-5">
-          {/* Top Section: 7-Day Flat Check-in Matrix */}
+          {/* Top Section: Living 7-Day Meadow + Check-in Matrix */}
           <div className="grid gap-2.5">
+            <HabitMeadowStrip days={meadowDays} />
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 Ma trận duy trì 7 ngày
@@ -348,8 +370,10 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                           : habit.recentDates.includes(day.dateStr);
                         return (
                           <TableCell key={day.dateStr} className="px-1.5 text-center">
-                            <button
+                            <m.button
                               type="button"
+                              whileTap={{ scale: 0.88 }}
+                              transition={UI_SPRING}
                               aria-label={`Đánh dấu ${habit.title} ngày ${day.shortDate}`}
                               aria-pressed={checked}
                               disabled={busy}
@@ -361,8 +385,15 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                                   : 'border-border bg-background text-transparent hover:border-foreground/30',
                               )}
                             >
-                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-                            </button>
+                              <m.span
+                                initial={false}
+                                animate={{ scale: checked ? 1 : 0.65, opacity: checked ? 1 : 0 }}
+                                transition={UI_SPRING}
+                                className="inline-flex items-center justify-center"
+                              >
+                                <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+                              </m.span>
+                            </m.button>
                           </TableCell>
                         );
                       })}

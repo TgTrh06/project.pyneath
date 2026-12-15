@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type SubmitEventHandler } from 'react';
 import { login, register } from '../../shared/auth/auth';
+import { ForestHorizonBackdrop, MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Button, Input, Label } from '../../shared/components/ui';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
@@ -65,7 +66,7 @@ export function AuthView({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="botanical-mist relative flex min-h-dvh flex-col overflow-hidden bg-background text-foreground">
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground"
         href="#auth-main"
@@ -98,7 +99,10 @@ export function AuthView({
         <div className="grid w-full max-w-[360px] gap-6">
           <div className="grid gap-1.5">
             <div className="flex items-center gap-2">
-              <MartenMascot size="xs" pose="idle" />
+              <div className="flex items-end">
+                <MartenMascot size="xs" pose="idle" />
+                <MartenMeadowCluster className="-ml-2" />
+              </div>
               <span className="text-xs font-medium text-muted-foreground">Không gian năng suất cá nhân</span>
             </div>
             <h1
@@ -217,6 +221,7 @@ export function AuthView({
           </div>
         </div>
       </main>
+      <ForestHorizonBackdrop variant="auth" className="pointer-events-none shrink-0" />
     </div>
   );
 }

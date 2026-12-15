@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { MartenMeadowCluster, ForestHorizonBackdrop } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
@@ -39,7 +40,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
       <main id="landing-main" tabIndex={-1} className="focus:outline-none">
         {/* Hero Architectural Section */}
         <section
-          className="mx-auto max-w-6xl border-x border-b border-border/70 px-4 py-12 sm:px-8 lg:py-16"
+          className="botanical-mist relative mx-auto max-w-6xl overflow-hidden border-x border-b border-border/70 px-4 pt-12 pb-16 sm:px-8 lg:pt-16 lg:pb-24"
           aria-labelledby="lp-title"
         >
           <p className="m-0 mb-4 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
@@ -76,6 +77,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
             <TrailPreview />
           </div>
+          <ForestHorizonBackdrop variant="landing" className="pointer-events-none absolute inset-x-0 bottom-0 opacity-65" />
         </section>
 
         {/* How it Works — 3-Cell Hairline Grid */}
@@ -152,7 +154,10 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             </div>
 
             <div className="grid place-items-center gap-3 rounded-lg border border-border bg-background p-6 text-center">
-              <MartenMascot size="md" pose="happy" label="Mascot Marten của Pyneath" />
+              <div className="flex items-end">
+                <MartenMascot size="md" pose="happy" label="Mascot Marten của Pyneath" />
+                <MartenMeadowCluster className="-ml-3" />
+              </div>
               <p className="m-0 text-xs text-muted-foreground">
                 Marten đồng hành trong Trợ lý AI và từng chặng Pomodoro.
               </p>
@@ -216,7 +221,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
         {/* Closing CTA */}
         <section
-          className="mx-auto grid max-w-6xl justify-items-center gap-3 border-x border-b border-border/70 px-4 py-14 text-center sm:px-8"
+          className="botanical-mist relative mx-auto grid max-w-6xl justify-items-center gap-3 overflow-hidden border-x border-b border-border/70 px-4 pt-14 pb-20 text-center sm:px-8"
           aria-labelledby="lp-closing-title"
         >
           <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
@@ -225,9 +230,10 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           <h2 id="lp-closing-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Lịch rõ ràng. <span className="text-primary">Hiệu suất bền vững.</span>
           </h2>
-          <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2')} href={entryHref}>
+          <a className={cn(buttonVariants({ size: 'lg' }), 'relative z-10 mt-2')} href={entryHref}>
             {cta}
           </a>
+          <ForestHorizonBackdrop variant="landing" className="pointer-events-none absolute inset-x-0 bottom-0 opacity-75" />
         </section>
       </main>
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
+import { m } from 'motion/react';
 import type { HabitWithStats, ScheduleBlock, TaskCategory, TaskNode } from '@pyneath/contracts';
 import { getReturnState, startSolo } from '../../shared/api/clients/focus';
 import { listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
@@ -11,6 +12,7 @@ import { newRequestKey, stableRequestKey } from '../../shared/api/requestKey';
 import { useResource } from '../../shared/api/useResource';
 import { draftOwner, writePrivateDraft } from '../../shared/auth/privateDrafts';
 import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
+import { BotanicalGreetingStrip } from '../../shared/components/botanical/PineGrassAccents';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
@@ -231,6 +233,12 @@ export function ReturnView({
   }
 
   const completedHabits = todayHabits.filter(h => h.completedToday).length;
+  const dailyBotanicalProgress =
+    todayHabits.length > 0
+      ? completedHabits / todayHabits.length
+      : todayBlocks.length > 0 || todayTasks.length > 0
+        ? 0.45
+        : 0.25;
 
   return (
     <div className="flex flex-1 flex-col min-w-0">
@@ -294,6 +302,21 @@ export function ReturnView({
         </div>
       ) : (
         <>
+          {/* Living Pine & Grass Daily Rhythm Strip */}
+          <div className="botanical-mist flex items-center justify-between gap-4 border-b border-border/80 px-4 py-2 sm:px-5">
+            <div className="min-w-0">
+              <p className="m-0 text-xs font-medium text-foreground">
+                {todayHabits.length > 0 && completedHabits === todayHabits.length
+                  ? 'Thói quen hôm nay đã xanh trọn vẹn'
+                  : 'Giữ một nhịp làm việc vừa sức dưới tán thông'}
+              </p>
+              <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
+                {todayBlocks.length} khối lịch · {todayTasks.length} đầu việc ưu tiên · {completedHabits}/{todayHabits.length} thói quen
+              </p>
+            </div>
+            <BotanicalGreetingStrip progress={dailyBotanicalProgress} />
+          </div>
+
           {/* Slim Context Handover Strip */}
           {state.openSeed && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/[0.04] px-5 py-2.5 text-[13px]">
@@ -598,8 +621,9 @@ export function ReturnView({
                 ) : (
                   <ul className="m-0 divide-y divide-border/60 rounded-md border border-border list-none p-0">
                     {todayHabits.map(habit => (
-                      <li
+                      <m.li
                         key={habit.id}
+                        whileTap={{ scale: 0.99 }}
                         className="flex items-center justify-between gap-2 px-3 py-2 text-[13px] transition-colors hover:bg-muted/40"
                       >
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
@@ -610,7 +634,7 @@ export function ReturnView({
                           />
                           <span
                             className={cn(
-                              'truncate font-medium',
+                              'truncate font-medium transition-colors duration-200',
                               habit.completedToday && 'line-through text-muted-foreground',
                             )}
                           >
@@ -621,7 +645,7 @@ export function ReturnView({
                           <StaticIcon name="flame" size={12} className="text-chestnut" />
                           {habit.currentStreak}
                         </span>
-                      </li>
+                      </m.li>
                     ))}
                   </ul>
                 )}

@@ -31,24 +31,24 @@
   font-display: swap;
 }
 
-/* Crisp Modern Productivity — Pure Neutral Light Surface (Fixed) */
+/* Crisp Modern Productivity + Botanical Whisper — Light Surface */
 :root {
-  --background: #ffffff;
+  --background: #fbfdfb;
   --foreground: #09090b;
   --card: #ffffff;
   --card-foreground: #09090b;
   --popover: #ffffff;
   --popover-foreground: #09090b;
-  --secondary: #f4f4f5;
+  --secondary: #f1f5f2;
   --secondary-foreground: #09090b;
-  --muted: #f4f4f5;
-  --muted-foreground: #63636b;
-  --accent: #f4f4f5;
+  --muted: #f1f5f2;
+  --muted-foreground: #556159;
+  --accent: #eef4ef;
   --accent-foreground: #09090b;
   --destructive: #b91c1c;
   --destructive-foreground: #ffffff;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
+  --border: #dfe7e1;
+  --input: #d5e0d8;
 
   /* Default Accent: Pine */
   --primary: #1d6b48;
@@ -57,6 +57,15 @@
   --ring: #1d6b48;
   --chestnut: #9a4f1b;
   --chestnut-hover: #743a11;
+
+  /* Botanical Pine & Grass Natural Palette (harmonizes across all accents) */
+  --pine-deep: #18573b;
+  --pine-mid: #287a52;
+  --pine-light: #4fa173;
+  --grass-deep: #3d8b57;
+  --grass-mid: #5ea96e;
+  --grass-tip: #84c588;
+  --canopy-glow: rgba(40, 122, 82, 0.065);
 
   /* Compatibility aliases for SVG charts & heatmap */
   --paper: var(--background);
@@ -70,13 +79,13 @@
   --focus-ring: var(--ring);
   --danger: var(--destructive);
 
-  /* Pure Neutral Sidebar & Outer Frame */
-  --sidebar-bg: #f4f4f5;
+  /* Forest-Whisper Sidebar & Outer Frame */
+  --sidebar-bg: #f1f5f2;
   --sidebar-fg: #09090b;
-  --sidebar-muted: #52525b;
-  --sidebar-border: #e4e4e7;
-  --sidebar-hover: rgba(9, 9, 11, 0.05);
-  --sidebar-active-bg: rgba(9, 9, 11, 0.07);
+  --sidebar-muted: #505d54;
+  --sidebar-border: #dfe7e1;
+  --sidebar-hover: rgba(20, 62, 42, 0.055);
+  --sidebar-active-bg: rgba(20, 62, 42, 0.085);
   --sidebar-active-fg: #09090b;
   --outer-shell-bg: var(--sidebar-bg);
 
@@ -151,24 +160,24 @@
   --diff-add-border: #9d2b6b;
 }
 
-/* Crisp Modern Productivity — Deep Neutral Dark Surface (Fixed) */
+/* Crisp Modern Productivity + Botanical Whisper — Deep Pine Dark Surface */
 :root[data-theme="dark"] {
-  --background: #101215;
+  --background: #0f1412;
   --foreground: #f4f4f5;
-  --card: #101215;
+  --card: #121815;
   --card-foreground: #f4f4f5;
-  --popover: #15181c;
+  --popover: #161d19;
   --popover-foreground: #f4f4f5;
-  --secondary: #181b20;
+  --secondary: #17201c;
   --secondary-foreground: #f4f4f5;
-  --muted: #181b20;
-  --muted-foreground: #9ca3af;
-  --accent: #181b20;
+  --muted: #17201c;
+  --muted-foreground: #96a69c;
+  --accent: #1a2420;
   --accent-foreground: #f4f4f5;
   --destructive: #f87171;
   --destructive-foreground: #180909;
-  --border: #22252a;
-  --input: #272a30;
+  --border: #202c26;
+  --input: #27352d;
 
   /* Default Accent: Pine Dark */
   --primary: #34d399;
@@ -178,12 +187,21 @@
   --chestnut: #fbbf24;
   --chestnut-hover: #fcd34d;
 
-  --sidebar-bg: #09090b;
+  /* Botanical Pine & Grass Natural Palette (Dark) */
+  --pine-deep: #1e6144;
+  --pine-mid: #2f8b62;
+  --pine-light: #56b989;
+  --grass-deep: #2a7852;
+  --grass-mid: #43a06f;
+  --grass-tip: #73cf9c;
+  --canopy-glow: rgba(52, 211, 153, 0.075);
+
+  --sidebar-bg: #0a0e0c;
   --sidebar-fg: #f4f4f5;
-  --sidebar-muted: #a1a1aa;
-  --sidebar-border: #1e2025;
-  --sidebar-hover: rgba(255, 255, 255, 0.05);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.08);
+  --sidebar-muted: #93a399;
+  --sidebar-border: #1b2520;
+  --sidebar-hover: rgba(210, 240, 224, 0.055);
+  --sidebar-active-bg: rgba(52, 211, 153, 0.11);
   --sidebar-active-fg: #f4f4f5;
   --outer-shell-bg: var(--sidebar-bg);
 
@@ -406,6 +424,58 @@
   animation: focusPulse 2.2s ease-in-out infinite;
 }
 
+/* Organic 2D Pine & Grass Multi-Phase Breeze (GPU transform-only, zero stiff 3D) */
+@keyframes botanicalBreezeA {
+  0%, 100% {
+    transform: skewX(-1.3deg) rotate(-0.8deg);
+  }
+  50% {
+    transform: skewX(1.8deg) rotate(1.1deg);
+  }
+}
+
+@keyframes botanicalBreezeB {
+  0%, 100% {
+    transform: skewX(1.5deg) rotate(0.9deg);
+  }
+  50% {
+    transform: skewX(-1.7deg) rotate(-1.1deg);
+  }
+}
+
+@keyframes botanicalCanopySway {
+  0%, 100% {
+    transform: rotate(-0.9deg) translateX(-0.5px);
+  }
+  50% {
+    transform: rotate(1.1deg) translateX(0.6px);
+  }
+}
+
+.botanical-breeze-a {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: botanicalBreezeA 7.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.botanical-breeze-b {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: botanicalBreezeB 8.8s cubic-bezier(0.37, 0, 0.63, 1) -2.4s infinite;
+}
+
+.botanical-canopy-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: botanicalCanopySway 9.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.botanical-mist {
+  background-image:
+    radial-gradient(ellipse 68% 58% at 90% 10%, var(--canopy-glow), transparent 72%),
+    radial-gradient(ellipse 52% 48% at 10% 100%, color-mix(in srgb, var(--primary) 5%, transparent), transparent 70%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,
@@ -415,7 +485,10 @@
   .toast-card,
   .toast-border-progress,
   .orbital-dial__aura,
-  .active-focus-pill__dot {
+  .active-focus-pill__dot,
+  .botanical-breeze-a,
+  .botanical-breeze-b,
+  .botanical-canopy-sway {
     animation: none !important;
   }
   .toast-border-svg {
