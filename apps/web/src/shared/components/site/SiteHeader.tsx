@@ -102,7 +102,7 @@ export function SiteHeader({
               Cách hoạt động
             </a>
             <a className="transition-colors hover:text-foreground" href="#experience">
-              Kiến trúc hệ thống
+              Trợ lý Marten
             </a>
             <a className="transition-colors hover:text-foreground" href="#before-you-start">
               Câu hỏi thường gặp
@@ -191,7 +191,7 @@ export function SiteHeader({
               closeMenu('#experience');
             }}
           >
-            Kiến trúc hệ thống
+            Trợ lý Marten
           </a>
           <a
             className={cn(buttonVariants({ size: 'default' }), 'mt-1.5 w-full justify-center')}

@@ -7,13 +7,13 @@
     <script>
       (() => { let theme = 'system'; try { theme = localStorage.getItem('pyneath.theme') ?? localStorage.getItem('beneath-the-pine.theme'); } catch {} const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#202521' : '#FAFAF7'; })();
     </script>
-    <meta name="description" content="Pyneath — Hệ thống đa tác tử Neuro-Symbolic hỗ trợ quản lý dự án, hiệu chỉnh thời gian thích ứng và tối ưu năng suất làm việc tri thức cá nhân." />
-    <meta property="og:title" content="Pyneath — Hệ đa tác tử tối ưu hiệu suất cá nhân" />
-    <meta property="og:description" content="Phân rã công việc RAG + Task DAG, hiệu chỉnh thời gian Empirical Bayes và lập lịch OR-Tools CP-SAT bảo vệ thói quen cá nhân." />
+    <meta name="description" content="Pyneath giúp bạn biến tài liệu và đầu việc thành lịch trình rõ ràng, tự thích ứng theo giờ tỉnh táo nhất mà không đè lên thói quen cá nhân." />
+    <meta property="og:title" content="Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân" />
+    <meta property="og:description" content="Chia nhỏ đầu việc từ ghi chú, tự sắp lịch vừa sức theo nhịp làm việc thật và bảo vệ khung giờ thói quen mỗi ngày." />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
-    <title>Pyneath — Hệ đa tác tử tối ưu hiệu suất cá nhân</title>
+    <title>Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân</title>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

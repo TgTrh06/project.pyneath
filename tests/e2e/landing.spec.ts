@@ -16,7 +16,8 @@ test.beforeEach(async ({ page }) => {
 
 test('landing supports its primary keyboard and responsive journey', async ({ page }, testInfo) => {
   await page.goto('/#home');
-  await expect(page).toHaveTitle('Pyneath — Hệ đa tác tử tối ưu hiệu suất cá nhân');
+  await expect(page).toHaveTitle('Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân');
+  await expect(page.locator('#landing-main')).not.toContainText(/RAG|DAG|CP-SAT|OR-Tools|Empirical Bayes|Neuro-Symbolic|Multi-Agent|Telemetry|Plan Diff/i);
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
   await expect(page.getByRole('heading', { level: 1, name: /Lập kế hoạch chính xác/ })).toBeVisible();
 

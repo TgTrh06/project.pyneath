@@ -225,9 +225,9 @@ export function RagDagMiniVisual() {
           Mục tiêu
         </text>
         <rect
-          x="114"
+          x="110"
           y="30"
-          width="50"
+          width="58"
           height="28"
           rx="2"
           fill="color-mix(in srgb, var(--primary) 13%, var(--card))"
@@ -235,12 +235,12 @@ export function RagDagMiniVisual() {
           strokeOpacity="0.5"
         />
         <text x="139" y="47" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--primary)">
-          DAG
+          Chia nhỏ
         </text>
         <rect x="196" y="30" width="54" height="28" rx="2" fill="var(--card)" stroke="var(--border)" />
-        <rect x="204" y="41" width="6" height="6" fill="var(--grass-mid)" />
-        <text x="230" y="47" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--foreground)">
-          Việc
+        <rect x="203" y="41" width="6" height="6" fill="var(--grass-mid)" />
+        <text x="230" y="47" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--foreground)">
+          Đầu việc
         </text>
       </svg>
     </div>
@@ -266,9 +266,9 @@ export function CpsatScheduleMiniVisual() {
       <div className="flex items-center justify-between gap-2 rounded-[2px] border border-primary/40 bg-primary/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-none bg-primary" />
-          <span>09:00 · Deep Work (Emax)</span>
+          <span>09:00 · Tập trung sâu</span>
         </span>
-        <span className="font-mono text-[10px] text-primary">CP-SAT</span>
+        <span className="font-mono text-[10px] text-primary">Giờ tỉnh táo</span>
       </div>
     </div>
   );
@@ -307,8 +307,8 @@ export function OrbitalHandoverMiniVisual() {
         <span className="inline-flex w-fit items-center gap-1 rounded-[2px] bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary">
           Ghi chú tiếp nối
         </span>
-        <span className="truncate text-xs font-medium text-foreground">Mở lại phần tối ưu API…</span>
-        <span className="text-[11px] text-muted-foreground">Bàn giao ngữ cảnh riêng tư</span>
+        <span className="truncate text-xs font-medium text-foreground">Mở lại là làm tiếp ngay…</span>
+        <span className="text-[11px] text-muted-foreground">Không quên mạch suy nghĩ</span>
       </div>
     </div>
   );

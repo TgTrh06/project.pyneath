@@ -114,7 +114,7 @@ export function AuthView({
             </h1>
             <p className="m-0 text-sm text-muted-foreground">
               {creating
-                ? 'Quản lý dự án DAG, lịch CP-SAT và nhịp Pomodoro riêng tư.'
+                ? 'Quản lý dự án, sắp lịch thông minh và giữ nhịp tập trung riêng tư.'
                 : 'Tiếp tục ngay từ ghi chú bàn giao ngữ cảnh gần nhất.'}
             </p>
           </div>

@@ -37,7 +37,8 @@ describe('LandingVisuals ethereal botanical components', () => {
     );
 
     expect(html).toContain('Tài liệu');
-    expect(html).toContain('CP-SAT');
+    expect(html).toContain('Chia nhỏ');
+    expect(html).toContain('Giờ tỉnh táo');
     expect(html).toContain('25:00');
     expect(html).toContain('Không trùng thói quen');
     expect(html).toContain('Mascot Marten của Pyneath');

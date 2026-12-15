@@ -108,9 +108,9 @@ export function TaskDagCanvas({
       <div className="flex items-center gap-3.5 rounded-lg border border-dashed border-border bg-muted/20 p-5">
         <MartenMascot size="sm" pose="idle" />
         <div>
-          <strong className="text-[13px] font-semibold">Chưa có công việc nào trong đồ thị DAG của dự án này.</strong>
+          <strong className="text-[13px] font-semibold">Chưa có công việc nào trong sơ đồ thứ tự của dự án này.</strong>
           <p className="mt-1 mb-0 text-xs text-muted-foreground">
-            Tạo đầu việc bên dưới hoặc tải tài liệu lên kho RAG rồi sang Trợ lý Marten để tự động phân rã.
+            Tạo đầu việc mới hoặc tải tài liệu lên rồi sang Trợ lý Marten để tự động chia nhỏ.
           </p>
         </div>
       </div>
@@ -134,7 +134,7 @@ export function TaskDagCanvas({
     <div
       className="w-full overflow-x-auto rounded-lg border border-border bg-muted/20 p-2"
       role="region"
-      aria-label="Sơ đồ phụ thuộc công việc Task DAG"
+      aria-label="Sơ đồ thứ tự phụ thuộc công việc"
     >
       <div className="relative" style={{ width: `${width}px`, height: `${height}px` }}>
         <svg

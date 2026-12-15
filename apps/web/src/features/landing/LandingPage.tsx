@@ -51,7 +51,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Pyneath — Hệ đa tác tử tối ưu hiệu suất cá nhân';
+    document.title = 'Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân';
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(location.hash.slice(1) || 'home');
       target?.scrollIntoView({ block: 'start' });
@@ -66,20 +66,20 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const bentoPillars = [
     {
       num: '01',
-      title: 'Nạp tài liệu RAG & tách Task DAG.',
-      body: 'Đưa đặc tả dự án hoặc đề cương vào kho tri thức; Multi-Agent phân rã thành đồ thị việc có phụ thuộc và tải nhận thức.',
+      title: 'Đưa ghi chú vào, tách thành việc dễ làm.',
+      body: 'Tải lên tài liệu hoặc ghi chú dự án; Pyneath tự động chia thành từng bước nhỏ theo đúng thứ tự cần làm trước sau.',
       visual: <RagDagMiniVisual />,
     },
     {
       num: '02',
-      title: 'Tối ưu Time-block & bảo vệ Thói quen.',
-      body: 'OR-Tools CP-SAT tự động xếp khối Deep Work vào đỉnh năng lượng E(h), né cứng khung giờ thói quen và hỗ trợ Re-plan khi trễ.',
+      title: 'Tự sắp lịch, giữ trọn giờ nghỉ & thói quen.',
+      body: 'Tự động xếp việc quan trọng vào khung giờ bạn tỉnh táo nhất, luôn chừa chỗ cho thói quen cố định và dễ dàng xếp lại khi bị trễ.',
       visual: <CpsatScheduleMiniVisual />,
     },
     {
       num: '03',
-      title: 'Pomodoro & Ghi chú Bàn giao Ngữ cảnh.',
-      body: 'Thực thi theo chặng, ghi nhận gián đoạn thực tế để cập nhật Empirical Bayes và để lại Context Handover cho phiên kế tiếp.',
+      title: 'Tập trung theo chặng, mai mở ra làm tiếp ngay.',
+      body: 'Làm việc theo chặng ngắn vừa sức, tự học thời lượng thật của bạn qua từng phiên và giữ lại ghi chú tiếp nối cho lần mở kế tiếp.',
       visual: <OrbitalHandoverMiniVisual />,
     },
   ];
@@ -125,7 +125,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             <div className="mx-auto grid max-w-3xl justify-items-center gap-5 text-center">
               <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 <StaticIcon name="sparkle" size={12} />
-                <span>Hệ đa tác tử Neuro-Symbolic cá nhân</span>
+                <span>Trợ lý sắp xếp ngày làm việc cá nhân</span>
               </span>
 
               <h1
@@ -137,7 +137,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </h1>
 
               <p className="m-0 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Pyneath kết hợp tri thức dự án (RAG + Task DAG), hiệu chỉnh thời gian cá nhân (Empirical Bayes) và bộ giải tối ưu lịch (OR-Tools CP-SAT) để sắp xếp ngày làm việc không đè thói quen.
+                Biến tài liệu và đầu việc ngổn ngang thành lịch trình rõ ràng, tự thích ứng theo giờ bạn tỉnh táo nhất mà không bao giờ đè lên thói quen cá nhân.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -165,7 +165,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               >
                 <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
                   <StaticIcon name="clock" size={12} className="text-primary" />
-                  <span className="font-mono tabular-nums">25:00 · Deep Work</span>
+                  <span className="font-mono tabular-nums">25:00 · Tập trung sâu</span>
                 </span>
                 <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
                   <StaticIcon name="shield" size={12} className="text-chestnut" />
@@ -173,7 +173,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 </span>
                 <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
                   <StaticIcon name="undo" size={12} className="text-primary" />
-                  <span>Plan Diff · Hoàn tác 1 chạm</span>
+                  <span>Xem trước lịch · Hoàn tác 1 chạm</span>
                 </span>
               </div>
             </div>
@@ -197,11 +197,11 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8">
             <div className="mx-auto max-w-2xl text-center">
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                TỪ TÀI LIỆU ĐẾN LỊCH CHẶT CHẼ
+                CÁCH PYNEATH HỖ TRỢ BẠN
               </p>
               <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Phân rã DAG. Hiệu chỉnh Bayes.{' '}
-                <span className="text-muted-foreground">Xếp lịch CP-SAT &amp; Bàn giao ngữ cảnh.</span>
+                Chia nhỏ đầu việc. Xếp lịch vừa sức.{' '}
+                <span className="text-muted-foreground">Giữ trọn thói quen &amp; mạch làm việc.</span>
               </h2>
             </div>
 
@@ -242,18 +242,18 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="grid gap-4"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                KIẾN TRÚC 6 TRỤ CỘT
+                BẠN LUÔN LÀM CHỦ LỊCH TRÌNH
               </p>
               <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Lập lịch chặt chẽ. <span className="text-primary">Kiểm soát toàn quyền.</span>
+                Lập lịch rõ ràng. <span className="text-primary">Kiểm soát toàn quyền.</span>
               </h2>
               <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Mọi đề xuất của Trợ lý Marten đều đi qua Plan Diff có bằng chứng thực thi 6 bước, hỗ trợ Áp dụng 1 chạm và Hoàn tác 1 chạm tức thời trong khi dữ liệu luôn riêng tư.
+                Mọi đề xuất của Trợ lý Marten đều hiển thị rõ thay đổi để bạn xem trước, hỗ trợ Áp dụng 1 chạm và Hoàn tác tức thì trong khi dữ liệu luôn hoàn toàn riêng tư.
               </p>
               <ul className="m-0 grid list-none gap-2 p-0 pt-1 text-sm text-foreground">
                 <li className="flex items-center gap-2">
                   <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
-                  <span>Không tự ý sửa lịch — luôn có Plan Diff trước khi áp dụng</span>
+                  <span>Không tự ý sửa lịch — luôn xem trước mọi thay đổi trước khi áp dụng</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
@@ -261,7 +261,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 </li>
                 <li className="flex items-center gap-2">
                   <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
-                  <span>Tự học ước lượng thực tế qua Pomodoro Telemetry cá nhân</span>
+                  <span>Tự học nhịp làm việc thật để ước lượng thời gian sát thực tế hơn mỗi tuần</span>
                 </li>
               </ul>
               <div className="pt-1">

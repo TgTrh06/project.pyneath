@@ -466,7 +466,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
         open={Boolean(inspectedHabit)}
         onClose={() => !busy && setInspectedHabitId(null)}
         title={inspectedHabit ? inspectedHabit.title : 'Cấu hình thói quen'}
-        description="Thiết lập khung giờ bảo vệ để OR-Tools CP-SAT giữ chỗ cố định trong lịch"
+        description="Thiết lập khung giờ bảo vệ để lịch tự động luôn chừa chỗ cố định cho thói quen này"
       >
         {inspectedHabit && (
           <form onSubmit={handleSaveSlot} className="grid gap-4">

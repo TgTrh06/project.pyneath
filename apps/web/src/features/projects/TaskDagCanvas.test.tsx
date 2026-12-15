@@ -23,7 +23,7 @@ const makeTask = (id: string, title: string, deps: string[] = []): TaskNode => (
 describe('TaskDagCanvas', () => {
   it('renders an empty-state callout when there are no tasks', () => {
     const html = renderToStaticMarkup(<TaskDagCanvas tasks={[]} />);
-    expect(html).toContain('Chưa có công việc nào trong đồ thị DAG');
+    expect(html).toContain('Chưa có công việc nào trong sơ đồ thứ tự');
   });
 
   it('computes topological layers and renders SVG Bezier edges with Bayesian calibrated durations', () => {

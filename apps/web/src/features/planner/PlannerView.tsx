@@ -527,7 +527,7 @@ export function PlannerView({
               size="sm"
               disabled={busy}
               onClick={handleDynamicReplan}
-              title="Tự động sắp xếp lại các việc còn lại bằng OR-Tools CP-SAT"
+              title="Tự động sắp xếp lại các việc còn lại mà không đè lên thói quen"
             >
               <StaticIcon name="sparkle" size={14} />
               <span>Sắp xếp lại lịch{overdueBlocks.length > 0 ? ` (${overdueBlocks.length})` : ''}</span>

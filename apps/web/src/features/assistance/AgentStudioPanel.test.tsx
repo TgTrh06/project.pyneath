@@ -77,8 +77,8 @@ describe('AgentStudioPanel', () => {
         initialChangeSets={[sampleChangeSet]}
       />,
     );
-    expect(html).toContain('1. Supervisor Marten');
-    expect(html).toContain('6. Critic Verifier');
+    expect(html).toContain('1. Đọc ngữ cảnh hôm nay');
+    expect(html).toContain('6. Kiểm tra không trùng thói quen');
     expect(html).toContain('Phân tuyến xong');
     expect(html).toContain('0 vi phạm DAG/NoOverlap');
     expect(html).toContain('Áp dụng ngay');

@@ -253,7 +253,7 @@ export function SessionView({
     if (recentInterruptCue) {
       return {
         pose: 'thinking',
-        text: 'Đã ghi nhận 1 gián đoạn vào Telemetry để hệ thống hiệu chỉnh ước lượng chính xác hơn.',
+        text: 'Đã ghi nhận 1 lần gián đoạn để hệ thống gợi ý thời lượng sát hơn.',
       };
     }
     if (remaining > 0 && remaining <= 120) {
@@ -271,7 +271,7 @@ export function SessionView({
   const logInterruption = () => {
     setInterruptions(c => c + 1);
     setRecentInterruptCue(true);
-    onNotice('Đã ghi nhận +1 gián đoạn vào Telemetry.');
+    onNotice('Đã ghi nhận +1 lần gián đoạn.');
   };
 
   return (
@@ -470,7 +470,7 @@ export function SessionView({
             {checkout && active && (
               <Dialog
                 title="Bạn muốn khép lại thế nào?"
-                description="Mọi mức tiến độ và thời gian thực tế đều giúp mô hình Empirical Bayes hiệu chỉnh chính xác hơn."
+                description="Mọi mức tiến độ và thời gian thực tế đều giúp Pyneath gợi ý lịch sát nhịp làm việc của bạn hơn."
                 onClose={() => {
                   if (!busy) setCheckout(false);
                 }}
@@ -574,7 +574,7 @@ export function SessionView({
                         }
                         await submitTelemetrySafe(outcome === 'completed', mode === 'replace' ? seed.trim() : null);
                         accept(result.session);
-                        onNotice('Đã hoàn tất phiên tập trung và cập nhật Telemetry.');
+                        onNotice('Đã hoàn tất phiên tập trung và lưu tiến độ.');
                         finish();
                       })
                     }

@@ -20,12 +20,12 @@ import { MarkdownRenderer } from './MarkdownRenderer';
 import { consumeReplanHandoff } from './replanHandoff';
 
 const ORDERED_NODES: Array<{ node: AgentNodeName; label: string }> = [
-  { node: 'supervisor', label: '1. Supervisor Marten' },
-  { node: 'rag_decomposer', label: '2. RAG & DAG Decomposer' },
-  { node: 'bayesian_calibrator', label: '3. Bayesian Calibrator' },
-  { node: 'cpsat_optimizer', label: '4. CP-SAT Optimizer' },
-  { node: 'habit_focus_coach', label: '5. Habit & Focus Coach' },
-  { node: 'critic_verifier', label: '6. Critic Verifier' },
+  { node: 'supervisor', label: '1. Đọc ngữ cảnh hôm nay' },
+  { node: 'rag_decomposer', label: '2. Đọc tài liệu & chia nhỏ việc' },
+  { node: 'bayesian_calibrator', label: '3. Ước lượng thời lượng sát thực tế' },
+  { node: 'cpsat_optimizer', label: '4. Xếp lịch theo giờ tỉnh táo' },
+  { node: 'habit_focus_coach', label: '5. Gợi ý nhịp tập trung & nghỉ' },
+  { node: 'critic_verifier', label: '6. Kiểm tra không trùng thói quen' },
 ];
 
 const statusText: Record<AgentChangeSet['status'], string> = {
@@ -209,7 +209,7 @@ export function AgentStudioPanel({
               <div className="grid gap-1">
                 <h2 className="m-0 text-sm font-semibold text-foreground">Marten · Lập kế hoạch tự động</h2>
                 <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-                  Mô tả mục tiêu hoặc tài liệu ở khung bên dưới để hệ đa tác tử phân rã đầu việc DAG, hiệu chỉnh thời lượng Empirical Bayes và tối ưu lịch CP-SAT không trùng thói quen.
+                  Mô tả mục tiêu hoặc đính kèm tài liệu bên dưới để Marten chia nhỏ công việc, ước lượng thời lượng sát thực tế và sắp xếp lịch không trùng thói quen.
                 </p>
               </div>
             </div>
@@ -231,8 +231,8 @@ export function AgentStudioPanel({
                   )}
                   <span>
                     {streaming
-                      ? `Đang suy luận: ${latestEvent ? latestEvent.summary : 'Phân tích đầu việc & lịch trống…'}`
-                      : 'Chi tiết xử lý AI (6 bước: RAG → Bayes → CP-SAT → Critic)'}
+                      ? `Đang chuẩn bị đề xuất: ${latestEvent ? latestEvent.summary : 'Đọc đầu việc & lịch trống…'}`
+                      : 'Chi tiết 6 bước Marten chuẩn bị lịch'}
                   </span>
                 </span>
                 <span className="font-mono text-[11px] tabular-nums">

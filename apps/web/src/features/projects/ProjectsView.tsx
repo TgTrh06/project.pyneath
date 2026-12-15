@@ -636,7 +636,7 @@ export function ProjectsView({
                                       className="w-12 text-right font-mono text-xs text-muted-foreground tabular-nums"
                                       title={
                                         task.calibratedMinutes !== null
-                                          ? `Dự kiến ${task.estimatedMinutes}p · Hiệu chỉnh Bayes ${task.calibratedMinutes}p`
+                                          ? `Dự kiến ${task.estimatedMinutes}p · Gợi ý theo nhịp thực tế ${task.calibratedMinutes}p`
                                           : undefined
                                       }
                                     >

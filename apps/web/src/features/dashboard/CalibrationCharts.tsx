@@ -313,9 +313,9 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
         </h2>
         <p
           className="mt-0.5 mb-0 text-xs text-muted-foreground"
-          title="Hiệu chỉnh tự động bằng mô hình co rút Empirical Bayes & đường cong năng lượng sinh học E(h)"
+          title="Tự động điều chỉnh ước lượng dựa trên lịch sử tập trung và khung giờ tỉnh táo của bạn"
         >
-          Tổng hợp từ {telemetry.length} phiên tập trung (Empirical Bayes &amp; đường cong năng lượng E(h)).
+          Tổng hợp từ {telemetry.length} phiên tập trung thực tế và khung giờ bạn tỉnh táo nhất.
         </p>
       </div>
 
@@ -333,7 +333,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
           <strong className="font-mono text-2xl font-semibold text-primary tabular-nums">
             {summary.bayesMape !== null ? `${summary.bayesMape}%` : `Mức nền ${PRIOR_MU_0}×`}
           </strong>
-          <small className="text-[11px] text-muted-foreground" title="Hệ số co rút Empirical Bayes trung bình">
+          <small className="text-[11px] text-muted-foreground" title="Tỷ lệ chênh lệch trung bình giữa thời lượng dự kiến và thực tế">
             Hệ số điều chỉnh: {summary.avgMultiplier}×
           </small>
         </div>
@@ -408,9 +408,9 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                   <i className="h-2.5 w-2.5 rounded-xs border border-input" style={{ background: 'var(--chart-3)' }} />
                   <span>Tự ước lượng</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5" title="Mức gợi ý sau hiệu chỉnh Empirical Bayes">
+                <span className="inline-flex items-center gap-1.5" title="Mức gợi ý tự động thích ứng theo lịch sử của bạn">
                   <i className="h-2.5 w-2.5 rounded-xs border border-input" style={{ background: 'var(--chart-1)' }} />
-                  <span>Gợi ý Bayes</span>
+                  <span>Gợi ý thích ứng</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <i className="h-2.5 w-2.5 rounded-xs border border-input" style={{ background: 'var(--chart-2)' }} />
@@ -423,7 +423,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                   width="100%"
                   viewBox="0 0 460 210"
                   role="group"
-                  aria-label="Biểu đồ cột so sánh thời lượng ước lượng, hiệu chỉnh Bayes và thực tế"
+                  aria-label="Biểu đồ cột so sánh thời lượng ước lượng, gợi ý thích ứng và thực tế"
                   onMouseLeave={() => setHoveredCategory(null)}
                 >
                   <defs>
@@ -484,7 +484,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                           fill="transparent"
                           tabIndex={0}
                           role="button"
-                          aria-label={`${cat.label}: tự ước lượng ${cat.estimatedAvg} phút, gợi ý Bayes ${cat.calibratedAvg} phút (${cat.multiplier} lần), thực tế ${cat.actualAvg} phút`}
+                          aria-label={`${cat.label}: tự ước lượng ${cat.estimatedAvg} phút, gợi ý thích ứng ${cat.calibratedAvg} phút (${cat.multiplier} lần), thực tế ${cat.actualAvg} phút`}
                           style={{ cursor: 'pointer' }}
                           onMouseEnter={() => setHoveredCategory(cat)}
                           onFocus={() => setHoveredCategory(cat)}
@@ -501,7 +501,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                 aria-live="polite"
               >
                 {hoveredCategory
-                  ? `${hoveredCategory.label}: Tự ước lượng ${hoveredCategory.estimatedAvg}p · Bayes ${hoveredCategory.calibratedAvg}p (${hoveredCategory.multiplier}×) · Thực tế ${hoveredCategory.actualAvg}p`
+                  ? `${hoveredCategory.label}: Tự ước lượng ${hoveredCategory.estimatedAvg}p · Gợi ý ${hoveredCategory.calibratedAvg}p (${hoveredCategory.multiplier}×) · Thực tế ${hoveredCategory.actualAvg}p`
                   : 'Di chuột hoặc dùng phím Tab vào từng nhóm cột để so sánh chi tiết.'}
               </div>
             </>
@@ -511,7 +511,7 @@ export function CalibrationCharts({ telemetry }: { telemetry: PomodoroTelemetry[
                 <TableRow>
                   <SortableTableHead label="Nhóm việc" active={catSortKey === 'label'} direction={catSortDir} onSort={() => toggleCatSort('label')} />
                   <SortableTableHead label="Số mẫu" active={catSortKey === 'samples'} direction={catSortDir} onSort={() => toggleCatSort('samples')} align="right" />
-                  <SortableTableHead label="Hệ số Bayes" active={catSortKey === 'multiplier'} direction={catSortDir} onSort={() => toggleCatSort('multiplier')} align="right" />
+                  <SortableTableHead label="Nhịp thực tế" active={catSortKey === 'multiplier'} direction={catSortDir} onSort={() => toggleCatSort('multiplier')} align="right" />
                   <SortableTableHead label="Ước lượng" active={catSortKey === 'estimatedAvg'} direction={catSortDir} onSort={() => toggleCatSort('estimatedAvg')} align="right" />
                   <SortableTableHead label="Hiệu chỉnh" active={catSortKey === 'calibratedAvg'} direction={catSortDir} onSort={() => toggleCatSort('calibratedAvg')} align="right" />
                   <SortableTableHead label="Thực tế" active={catSortKey === 'actualAvg'} direction={catSortDir} onSort={() => toggleCatSort('actualAvg')} align="right" />
