@@ -80,7 +80,7 @@ export function DashboardView({
         }
       />
 
-      <div className="flex-1 p-4 sm:p-5">
+      <div className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-5 sm:px-6">
         {tab === 'insights' ? (
           <CalibrationCharts telemetry={telemetry} />
         ) : (

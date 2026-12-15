@@ -25,7 +25,7 @@ export function PaletteSettingsSection({ compact = false }: { compact?: boolean 
   const resolved = resolveTheme(theme, darkSystem);
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 min-w-0 gap-3">
       <div>
         <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Chế độ hiển thị
@@ -44,7 +44,7 @@ export function PaletteSettingsSection({ compact = false }: { compact?: boolean 
                 aria-pressed={active}
                 onClick={() => setTheme(opt.value)}
                 className={cn(
-                  'h-7 rounded-[5px] px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                  'h-8 rounded-[5px] px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                   active
                     ? 'border border-border bg-background text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -57,7 +57,7 @@ export function PaletteSettingsSection({ compact = false }: { compact?: boolean 
         </div>
       </div>
 
-      <div>
+      <div className="min-w-0">
         <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Màu nhấn
         </p>
@@ -89,7 +89,7 @@ export function PaletteSettingsSection({ compact = false }: { compact?: boolean 
             })}
           </div>
         ) : (
-          <div className="grid gap-1" role="group" aria-label="Chọn bảng màu cá nhân">
+          <div className="grid grid-cols-1 min-w-0 gap-1.5" role="group" aria-label="Chọn bảng màu cá nhân">
             {PALETTES.map(item => {
               const active = palette === item.id;
               const accentSwatch = resolved === 'dark' ? item.accentDark : item.accentLight;
@@ -100,22 +100,28 @@ export function PaletteSettingsSection({ compact = false }: { compact?: boolean 
                   aria-pressed={active}
                   onClick={() => setPalette(item.id)}
                   className={cn(
-                    'flex w-full h-9 items-center justify-between gap-2.5 rounded-md border px-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                    'grid h-12 w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_16px] items-center gap-2.5 rounded-lg border px-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                     active
-                      ? 'border-primary/40 bg-primary/6 text-foreground'
+                      ? 'border-primary/45 bg-primary/8 text-foreground'
                       : 'border-border bg-background hover:bg-muted/60',
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
-                      style={{ backgroundColor: accentSwatch }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-[13px] font-medium text-foreground">{item.name}</span>
-                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">· {item.tagline}</span>
+                  <span
+                    className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                    style={{ backgroundColor: accentSwatch }}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-semibold leading-tight text-foreground">
+                      {item.name}
+                    </span>
+                    <span className="block truncate text-[11px] leading-tight text-muted-foreground">
+                      {item.tagline}
+                    </span>
                   </span>
-                  {active && <Check className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.5} aria-hidden="true" />}
+                  <span className="inline-flex h-4 w-4 items-center justify-center" aria-hidden="true">
+                    {active && <Check className="h-3.5 w-3.5 text-primary" strokeWidth={2.5} />}
+                  </span>
                 </button>
               );
             })}
@@ -168,21 +174,23 @@ export function ThemeSelect({
         type="button"
         aria-label={`Giao diện và bảng màu: ${currentPalette.name}`}
         className={cn(
-          'inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer',
+          'inline-flex h-9 w-[156px] shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer',
           className,
         )}
       >
-        <span
-          className="h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: accentSwatch }}
-          aria-hidden="true"
-        />
-        {resolved === 'dark' ? (
-          <Moon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        ) : (
-          <Sun className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        )}
-        <span className="truncate">{currentPalette.name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: accentSwatch }}
+            aria-hidden="true"
+          />
+          {resolved === 'dark' ? (
+            <Moon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          ) : (
+            <Sun className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          )}
+          <span className="truncate">{currentPalette.name}</span>
+        </span>
       </button>
     </PopoverTrigger>
   );
@@ -204,7 +212,7 @@ export function ThemeSelect({
         side={side ?? (compact ? 'right' : 'bottom')}
         align={align ?? (compact ? 'end' : 'end')}
         sideOffset={8}
-        className="w-[min(300px,calc(100vw-24px))]"
+        className="w-[min(312px,calc(100vw-24px))] overflow-hidden p-3.5"
         aria-label="Tùy chỉnh giao diện và bảng màu"
       >
         <PaletteSettingsSection />

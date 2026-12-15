@@ -31,7 +31,7 @@ export function UserMenuPopover({
       <button
         type="button"
         aria-label="Tài khoản và giao diện"
-        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold text-foreground transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-xs font-semibold text-foreground transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
       >
         <span
           className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary"
@@ -46,7 +46,7 @@ export function UserMenuPopover({
       <button
         type="button"
         title="Tài khoản và giao diện"
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-md px-2 text-left transition-colors hover:bg-[var(--sidebar-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
       >
         <span className="flex min-w-0 items-center gap-2">
           <span

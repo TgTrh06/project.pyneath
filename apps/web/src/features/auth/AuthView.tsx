@@ -78,8 +78,8 @@ export function AuthView({
         Đến nội dung chính
       </a>
 
-      <header className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
-        <a className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground" href="#home">
+      <header className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
+        <a className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-foreground" href="#home">
           <svg width="18" height="20" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-primary">
             <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.4" />
           </svg>
@@ -87,21 +87,21 @@ export function AuthView({
             Pyneath<span className="text-primary">.</span>
           </span>
         </a>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <ThemeSelect />
-          <a className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground" href="#home">
+          <a className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground" href="#home">
             Trang chủ
           </a>
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 pb-16" id="auth-main" tabIndex={-1}>
-        <div className="grid w-full max-w-[360px] gap-6">
+      <main className="flex flex-1 items-center justify-center px-4 py-8" id="auth-main" tabIndex={-1}>
+        <div className="grid w-full max-w-[400px] gap-6 rounded-xl border border-border bg-card p-6 shadow-xs sm:p-7">
           <div className="grid gap-1.5">
-            <div className="flex items-center gap-2">
-              <div className="flex items-end">
+            <div className="flex items-center gap-3">
+              <div className="flex shrink-0 flex-col items-center">
                 <MartenMascot size="xs" pose="idle" />
-                <MartenMeadowCluster className="-ml-2" />
+                <MartenMeadowCluster className="-mt-1 scale-75" />
               </div>
               <span className="text-xs font-medium text-muted-foreground">Không gian năng suất cá nhân</span>
             </div>
@@ -112,7 +112,7 @@ export function AuthView({
             >
               {creating ? 'Tạo tài khoản Pyneath' : 'Đăng nhập vào Pyneath'}
             </h1>
-            <p className="m-0 text-[13px] text-muted-foreground">
+            <p className="m-0 text-sm text-muted-foreground">
               {creating
                 ? 'Quản lý dự án DAG, lịch CP-SAT và nhịp Pomodoro riêng tư.'
                 : 'Tiếp tục ngay từ ghi chú bàn giao ngữ cảnh gần nhất.'}

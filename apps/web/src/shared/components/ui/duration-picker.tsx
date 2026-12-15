@@ -36,7 +36,7 @@ export function DurationPicker({
               aria-pressed={active}
               onClick={() => onChange(minutes)}
               className={cn(
-                'relative z-10 inline-flex h-7 items-center justify-center rounded-[5px] px-2.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                'relative z-10 inline-flex h-8 items-center justify-center rounded-[5px] px-3 text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >

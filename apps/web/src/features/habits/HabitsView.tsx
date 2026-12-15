@@ -282,20 +282,20 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
           Đang tải thói quen…
         </p>
       ) : habits.length === 0 ? (
-        <div className="m-5 flex items-center gap-3.5 rounded-lg border border-dashed border-border p-5">
-          <div className="flex items-end gap-1">
+        <div className="mx-auto my-5 flex w-full max-w-[1360px] items-center gap-4 rounded-xl border border-dashed border-border p-6">
+          <div className="flex flex-col items-center">
             <MartenMascot size="sm" pose="happy" />
-            <MartenMeadowCluster className="-ml-2" />
+            <MartenMeadowCluster className="-mt-1.5" />
           </div>
           <div>
-            <strong className="text-[13px] font-semibold">Chưa có thói quen nào được theo dõi.</strong>
-            <p className="mt-1 mb-0 text-xs text-muted-foreground">
+            <strong className="text-sm font-semibold">Chưa có thói quen nào được theo dõi.</strong>
+            <p className="mt-1 mb-0 text-[13px] text-muted-foreground">
               Bắt đầu với 1–2 thói quen nhỏ và đặt khung giờ cố định để lịch làm việc luôn chừa chỗ cho bạn nghỉ ngơi.
             </p>
           </div>
         </div>
       ) : (
-        <div className="grid min-w-0 gap-6 p-4 sm:p-5">
+        <div className="mx-auto grid w-full min-w-0 max-w-[1360px] gap-6 px-4 py-5 sm:px-6">
           {/* Top Section: Living 7-Day Meadow + Check-in Matrix */}
           <div className="grid gap-2.5">
             <HabitMeadowStrip days={meadowDays} />
@@ -336,7 +336,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                           onClick={() => openHabitSheet(habit.id)}
                           className="grid text-left transition-colors hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 rounded"
                         >
-                          <span className="font-medium text-foreground">{habit.title}</span>
+                          <span className="text-sm font-medium text-foreground">{habit.title}</span>
                           {habit.description && (
                             <span className="truncate text-[11px] text-muted-foreground max-w-[260px]">
                               {habit.description}

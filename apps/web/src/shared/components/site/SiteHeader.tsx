@@ -72,9 +72,9 @@ export function SiteHeader({
   return (
     <>
       <header className="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <a
-            className="flex items-center gap-2 rounded-md px-1 py-0.5 text-sm font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
             href="#home"
             aria-label="Pyneath, trang giới thiệu"
           >
@@ -91,7 +91,7 @@ export function SiteHeader({
             </span>
           </a>
 
-          <nav className="hidden items-center gap-6 text-[13px] font-medium text-muted-foreground lg:flex" aria-label="Trang giới thiệu">
+          <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex" aria-label="Trang giới thiệu">
             <a className="transition-colors hover:text-foreground" href="#how-it-works">
               Cách hoạt động
             </a>
@@ -103,15 +103,15 @@ export function SiteHeader({
             </a>
           </nav>
 
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden items-center gap-2.5 lg:flex">
             {showTheme && <ThemeSelect />}
             {actions}
             {!signedIn && (
-              <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href="#login">
+              <a className={buttonVariants({ variant: 'ghost' })} href="#login">
                 Đăng nhập
               </a>
             )}
-            <a className={buttonVariants({ size: 'sm' })} href={signedIn ? '#return' : '#register'}>
+            <a className={buttonVariants({ size: 'default' })} href={signedIn ? '#return' : '#register'}>
               {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
             </a>
           </div>

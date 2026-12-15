@@ -401,17 +401,19 @@ export function ProjectsView({
           Đang mở sổ dự án…
         </p>
       ) : visibleProjects.length === 0 ? (
-        <div className="m-5 grid max-w-lg justify-items-start gap-3 rounded-lg border border-dashed border-border p-6">
-          <div className="flex items-center gap-2">
-            <MartenMeadowCluster />
-            <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
+        <div className="mx-auto my-5 grid w-full max-w-[1360px] px-4 sm:px-6">
+          <div className="grid max-w-lg justify-items-start gap-3 rounded-xl border border-dashed border-border p-6">
+            <div className="flex flex-col items-start gap-1">
+              <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
+              <MartenMeadowCluster />
+            </div>
+            <p className="m-0 text-[13px] text-muted-foreground">
+              Tạo sổ dự án đầu tiên để chia nhỏ đầu việc theo thứ tự ưu tiên, lưu tài liệu đính kèm và xếp lịch cùng Marten.
+            </p>
+            <Button size="sm" onClick={() => setProjectDialogOpen(true)}>
+              + Tạo dự án đầu tiên
+            </Button>
           </div>
-          <p className="m-0 text-xs text-muted-foreground">
-            Tạo sổ dự án đầu tiên để chia nhỏ đầu việc theo thứ tự ưu tiên, lưu tài liệu đính kèm và xếp lịch cùng Marten.
-          </p>
-          <Button size="sm" onClick={() => setProjectDialogOpen(true)}>
-            + Tạo dự án đầu tiên
-          </Button>
         </div>
       ) : (
         <div className="flex flex-1 flex-col min-w-0">
@@ -560,12 +562,12 @@ export function ProjectsView({
 
               {/* View 1: Grouped Linear Issue Rows + Side-Drawer */}
               {viewMode === 'list' && (
-                <div className="flex-1 min-w-0">
+                <div className="mx-auto w-full max-w-[1360px] flex-1 min-w-0">
                   {tasks.length === 0 ? (
-                    <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-5">
-                      <div className="flex items-center gap-2.5">
+                    <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-5">
+                      <div className="flex items-center gap-3">
                         <MartenMeadowCluster />
-                        <p className="m-0 text-[13px] text-muted-foreground">Dự án này chưa có công việc nào.</p>
+                        <p className="m-0 text-sm text-muted-foreground">Dự án này chưa có công việc nào.</p>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => setTaskDialogOpen(true)}>
                         + Thêm việc đầu tiên
@@ -578,7 +580,7 @@ export function ProjectsView({
                         if (groupTasks.length === 0) return null;
                         return (
                           <div key={group.status}>
-                            <div className="flex h-7 items-center gap-2 border-b border-border bg-muted/25 px-5">
+                            <div className="flex h-8 items-center gap-2 border-b border-border bg-muted/25 px-5">
                               <span className={cn('h-1.5 w-1.5 rounded-full', group.dotClass)} aria-hidden="true" />
                               <h2 className="m-0 text-xs font-medium text-muted-foreground">{group.label}</h2>
                               <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -590,7 +592,7 @@ export function ProjectsView({
                                 <li
                                   key={task.id}
                                   data-status={task.status}
-                                  className="group flex min-h-10 items-center justify-between gap-3 border-b border-border/60 px-5 py-1.5 transition-colors hover:bg-muted/40"
+                                  className="group flex min-h-12 items-center justify-between gap-3 border-b border-border/60 px-5 py-2 transition-colors hover:bg-muted/40"
                                 >
                                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                                     <button
@@ -608,7 +610,7 @@ export function ProjectsView({
                                       type="button"
                                       onClick={() => openTaskSheet(task)}
                                       className={cn(
-                                        'min-w-0 flex-1 truncate text-left text-[13px] font-medium transition-colors cursor-pointer hover:text-primary',
+                                        'min-w-0 flex-1 truncate text-left text-sm font-medium transition-colors cursor-pointer hover:text-primary',
                                         task.status === 'done'
                                           ? 'line-through text-muted-foreground'
                                           : 'text-foreground',

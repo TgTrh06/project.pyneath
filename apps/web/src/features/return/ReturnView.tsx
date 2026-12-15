@@ -301,25 +301,10 @@ export function ReturnView({
           </form>
         </div>
       ) : (
-        <>
-          {/* Living Pine & Grass Daily Rhythm Strip */}
-          <div className="botanical-mist flex items-center justify-between gap-4 border-b border-border/80 px-4 py-2 sm:px-5">
-            <div className="min-w-0">
-              <p className="m-0 text-xs font-medium text-foreground">
-                {todayHabits.length > 0 && completedHabits === todayHabits.length
-                  ? 'Thói quen hôm nay đã xanh trọn vẹn'
-                  : 'Giữ một nhịp làm việc vừa sức dưới tán thông'}
-              </p>
-              <p className="m-0 text-[11px] text-muted-foreground tabular-nums">
-                {todayBlocks.length} khối lịch · {todayTasks.length} đầu việc ưu tiên · {completedHabits}/{todayHabits.length} thói quen
-              </p>
-            </div>
-            <BotanicalGreetingStrip progress={dailyBotanicalProgress} />
-          </div>
-
+        <div className="mx-auto grid w-full max-w-[1360px] gap-5 px-4 py-5 sm:px-6">
           {/* Slim Context Handover Strip */}
           {state.openSeed && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/[0.04] px-5 py-2.5 text-[13px]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.045] px-4 py-3 text-sm">
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
                 <span className="shrink-0 font-medium text-primary">Ghi chú tiếp nối:</span>
                 <span className="truncate text-foreground">{state.openSeed.text}</span>
@@ -353,25 +338,40 @@ export function ReturnView({
             </div>
           )}
 
-          {/* Active Session Notice OR 1-Line Quick-Focus Bar */}
-          {state.activeSession ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/[0.06] px-5 py-3">
-              <div className="grid gap-0.5">
-                <strong className="text-[13px] font-semibold text-foreground">
-                  Bạn đang có một phiên tập trung đang chạy.
-                </strong>
-                <span className="text-xs text-muted-foreground">
-                  {state.activeSession.intention ?? 'Bấm tiếp tục để quay lại bộ đếm giờ.'}
-                </span>
+          {/* Quick-Focus Hero Card (Greeting + Living Pine/Grass + Quick-Focus Launcher) */}
+          <div className="botanical-mist grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="m-0 text-sm font-semibold text-foreground">
+                  {todayHabits.length > 0 && completedHabits === todayHabits.length
+                    ? 'Thói quen hôm nay đã xanh trọn vẹn'
+                    : 'Giữ một nhịp làm việc vừa sức dưới tán thông'}
+                </p>
+                <p className="mt-0.5 mb-0 text-xs text-muted-foreground tabular-nums">
+                  {todayBlocks.length} khối lịch · {todayTasks.length} đầu việc ưu tiên · {completedHabits}/{todayHabits.length} thói quen
+                </p>
               </div>
-              <Button size="sm" onClick={() => onSession(state.activeSession!.id)}>
-                Tiếp tục phiên
-              </Button>
+              <BotanicalGreetingStrip progress={dailyBotanicalProgress} className="hidden sm:block" />
             </div>
-          ) : (
-            <form
-              className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/20 px-4 py-2.5 sm:px-5"
-              aria-busy={busy}
+
+            {state.activeSession ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/[0.06] px-4 py-3">
+                <div className="grid gap-0.5">
+                  <strong className="text-sm font-semibold text-foreground">
+                    Bạn đang có một phiên tập trung đang chạy.
+                  </strong>
+                  <span className="text-xs text-muted-foreground">
+                    {state.activeSession.intention ?? 'Bấm tiếp tục để quay lại bộ đếm giờ.'}
+                  </span>
+                </div>
+                <Button size="sm" onClick={() => onSession(state.activeSession!.id)}>
+                  Tiếp tục phiên
+                </Button>
+              </div>
+            ) : (
+              <form
+                className="flex flex-wrap items-center gap-2.5"
+                aria-busy={busy}
               onSubmit={e => {
                 e.preventDefault();
                 void perform(async () => {
@@ -459,16 +459,22 @@ export function ReturnView({
               </Button>
             </form>
           )}
+          </div>
 
-          {/* 2-Column 65% / 35% Hairline Coordination Desk */}
-          <div className="grid flex-1 lg:grid-cols-[minmax(0,1.85fr)_minmax(280px,1fr)]">
-            {/* Left 65%: Today's Blocks + Tasks */}
-            <section className="flex min-w-0 flex-col" aria-label="Việc và lịch hôm nay">
+          {/* Balanced 2-Column Rounded Cards */}
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)] lg:items-start">
+            {/* Left Card: Today's Blocks + Tasks */}
+            <section
+              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
+              aria-label="Việc và lịch hôm nay"
+            >
               {todayBlocks.length > 0 && (
                 <div>
-                  <div className="flex items-center justify-between border-b border-border bg-muted/25 px-5 py-2">
-                    <h2 className="m-0 text-xs font-medium text-muted-foreground">Khối lịch hôm nay</h2>
-                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-2.5">
+                    <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      Khối lịch hôm nay
+                    </h2>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
                       {todayBlocks.length}
                     </span>
                   </div>
@@ -478,13 +484,13 @@ export function ReturnView({
                       return (
                         <li
                           key={blk.id}
-                          className="group flex h-11 items-center justify-between gap-3 border-b border-border/60 px-5 transition-colors hover:bg-muted/40"
+                          className="group flex min-h-12 items-center justify-between gap-3 border-b border-border/60 px-5 py-2 transition-colors hover:bg-muted/40"
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <span className="w-[84px] shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                            <span className="w-[88px] shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
                               {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
                             </span>
-                            <span className="truncate text-[13px] font-medium text-foreground">{blk.title}</span>
+                            <span className="truncate text-sm font-medium text-foreground">{blk.title}</span>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
                             <Badge variant="outline">
@@ -508,8 +514,10 @@ export function ReturnView({
               )}
 
               <div>
-                <div className="flex items-center justify-between border-b border-border bg-muted/25 px-5 py-2">
-                  <h2 className="m-0 text-xs font-medium text-muted-foreground">Việc cần làm từ Sổ dự án</h2>
+                <div className="flex items-center justify-between border-b border-border bg-muted/30 px-5 py-2.5">
+                  <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Việc cần làm từ Sổ dự án
+                  </h2>
                   <button
                     type="button"
                     onClick={() => onNavigate('projects')}
@@ -525,13 +533,13 @@ export function ReturnView({
                     {todayTasks.map(task => (
                       <li
                         key={task.id}
-                        className="group flex h-11 items-center justify-between gap-3 border-b border-border/60 px-5 transition-colors hover:bg-muted/40"
+                        className="group flex min-h-12 items-center justify-between gap-3 border-b border-border/60 px-5 py-2 transition-colors last:border-b-0 hover:bg-muted/40"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-                          <span className="truncate text-[13px] font-medium text-foreground">{task.title}</span>
+                          <span className="truncate text-sm font-medium text-foreground">{task.title}</span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2.5">
                           <span className="font-mono text-xs text-muted-foreground tabular-nums">
                             {task.calibratedMinutes ?? task.estimatedMinutes}p
                           </span>
@@ -557,7 +565,7 @@ export function ReturnView({
                   </ul>
                 ) : todayBlocks.length === 0 ? (
                   <div className="m-5 grid gap-3 rounded-lg border border-dashed border-border p-5">
-                    <p className="m-0 text-[13px] text-muted-foreground">
+                    <p className="m-0 text-sm text-muted-foreground">
                       Chưa có lịch hay công việc nào cho hôm nay. Gõ trực tiếp mục tiêu ở thanh trên để bắt đầu ngay.
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -573,35 +581,35 @@ export function ReturnView({
               </div>
             </section>
 
-            {/* Right 35%: Day Summary + Quick Habit Check-in */}
+            {/* Right Card: Day Summary + Quick Habit Check-in */}
             <aside
-              className="flex min-w-0 flex-col border-t border-border lg:border-t-0 lg:border-l"
+              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
               aria-label="Thói quen và nhịp hôm nay"
             >
-              <div className="border-b border-border p-4">
+              <div className="border-b border-border p-4 sm:p-5">
                 <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Nhịp trong ngày
                 </h2>
-                <div className="mt-2.5 grid grid-cols-3 divide-x divide-border rounded-md border border-border">
-                  <div className="px-2.5 py-2">
-                    <span className="block text-[11px] text-muted-foreground">Khối lịch</span>
-                    <strong className="font-mono text-base font-semibold tabular-nums">{todayBlocks.length}</strong>
+                <div className="mt-3 grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-background">
+                  <div className="px-3 py-2.5">
+                    <span className="block text-xs text-muted-foreground">Khối lịch</span>
+                    <strong className="font-mono text-lg font-semibold tabular-nums">{todayBlocks.length}</strong>
                   </div>
-                  <div className="px-2.5 py-2">
-                    <span className="block text-[11px] text-muted-foreground">Đầu việc</span>
-                    <strong className="font-mono text-base font-semibold tabular-nums">{todayTasks.length}</strong>
+                  <div className="px-3 py-2.5">
+                    <span className="block text-xs text-muted-foreground">Đầu việc</span>
+                    <strong className="font-mono text-lg font-semibold tabular-nums">{todayTasks.length}</strong>
                   </div>
-                  <div className="px-2.5 py-2">
-                    <span className="block text-[11px] text-muted-foreground">Thói quen</span>
-                    <strong className="font-mono text-base font-semibold text-primary tabular-nums">
+                  <div className="px-3 py-2.5">
+                    <span className="block text-xs text-muted-foreground">Thói quen</span>
+                    <strong className="font-mono text-lg font-semibold text-primary tabular-nums">
                       {completedHabits}/{todayHabits.length}
                     </strong>
                   </div>
                 </div>
               </div>
 
-              <div className="flex-1 p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex-1 p-4 sm:p-5">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
                   <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     Check-in thói quen
                   </h2>
@@ -619,12 +627,12 @@ export function ReturnView({
                     Chưa có thói quen nào. Thêm thói quen để tick nhanh tại đây mỗi ngày.
                   </p>
                 ) : (
-                  <ul className="m-0 divide-y divide-border/60 rounded-md border border-border list-none p-0">
+                  <ul className="m-0 divide-y divide-border/60 rounded-lg border border-border bg-background list-none p-0">
                     {todayHabits.map(habit => (
                       <m.li
                         key={habit.id}
                         whileTap={{ scale: 0.99 }}
-                        className="flex items-center justify-between gap-2 px-3 py-2 text-[13px] transition-colors hover:bg-muted/40"
+                        className="flex min-h-11 items-center justify-between gap-2 px-3.5 py-2 text-sm transition-colors hover:bg-muted/40"
                       >
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
                           <Checkbox
@@ -652,7 +660,7 @@ export function ReturnView({
               </div>
             </aside>
           </div>
-        </>
+        </div>
       )}
 
       {editingSeed && (

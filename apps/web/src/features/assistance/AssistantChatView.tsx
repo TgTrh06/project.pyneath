@@ -361,16 +361,16 @@ export function AssistantChatView({
           <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
             <div className="mx-auto grid w-full max-w-3xl gap-5">
               {messages.length === 0 ? (
-                <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/20 p-5">
-                  <div className="flex items-end">
+                <div className="flex items-center gap-4 rounded-xl border border-border bg-muted/20 p-5">
+                  <div className="flex shrink-0 flex-col items-center">
                     <MartenMascot size="sm" pose="happy" />
-                    <MartenMeadowCluster className="-ml-2" />
+                    <MartenMeadowCluster className="-mt-1.5" />
                   </div>
                   <div className="grid gap-1">
-                    <strong className="text-[13px] font-semibold text-foreground">
+                    <strong className="text-sm font-semibold text-foreground">
                       Hỏi Marten bất cứ điều gì về công việc hoặc tài liệu của bạn.
                     </strong>
-                    <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                    <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
                       Ví dụ: &ldquo;Tóm tắt các điểm quan trọng trong tài liệu dự án và đề xuất bước làm tiếp theo.&rdquo;
                     </p>
                   </div>
