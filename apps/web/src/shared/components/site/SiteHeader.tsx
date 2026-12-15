@@ -71,8 +71,8 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
+      <header className="pointer-events-none sticky top-0 z-40 w-full px-3 pt-3 sm:px-6">
+        <div className="ethereal-glass pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-4 sm:px-5">
           <a
             className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
             href="#home"

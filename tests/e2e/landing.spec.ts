@@ -61,4 +61,14 @@ test('landing has no automated WCAG A or AA violations', async ({ page }, testIn
     .exclude('.lp-world')
     .analyze();
   expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
+
+  // Verify Dark mode + alternate palette contrast independently (UI/UX Pro Max Light/Dark parity)
+  await page.getByRole('button', { name: /Giao diện và bảng màu/ }).first().click();
+  await page.getByRole('button', { name: 'Tối', exact: true }).click();
+  await page.getByRole('button', { name: /Nordic Slate/ }).click();
+  await page.keyboard.press('Escape');
+  const darkResult = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(darkResult.violations, JSON.stringify(darkResult.violations, null, 2)).toEqual([]);
 });

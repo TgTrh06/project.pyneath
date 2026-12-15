@@ -1,15 +1,50 @@
-import { useEffect } from 'react';
-import { MartenMeadowCluster, ForestHorizonBackdrop } from '../../shared/components/botanical/PineGrassAccents';
-import { MartenMascot } from '../../shared/components/marten/MartenMascot';
+import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
 import { buttonVariants } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
+import { SOFT_EASE } from '../../shared/lib/motion';
+import {
+  CpsatScheduleMiniVisual,
+  FloatingLightMotes,
+  LandingParallaxForest,
+  MartenSanctuaryStage,
+  OrbitalHandoverMiniVisual,
+  RagDagMiniVisual,
+} from './LandingVisuals';
 import { TrailPreview } from './TrailPreview';
-import { useRevealOnce } from './useRevealOnce';
+
+const FAQ_ITEMS = [
+  {
+    id: 'workspace',
+    question: 'Không gian làm việc gồm những gì?',
+    answer:
+      '6 mục gọn nhẹ: Hôm nay kèm Ghi chú tiếp nối, Sổ dự án kèm tài liệu đính kèm, Lịch ngày trục giờ thực, Thói quen có ma trận 7 ngày & khung giờ bảo vệ, Trợ lý Marten và Nhìn lại.',
+  },
+  {
+    id: 'ai-control',
+    question: 'AI có tự ý sửa lịch của tôi không?',
+    answer:
+      'Không. Marten chỉ tạo đề xuất sau khi kiểm tra không trùng thói quen; lịch thật chỉ thay đổi khi bạn bấm Áp dụng ngay và luôn có nút Hoàn tác 1 chạm.',
+  },
+  {
+    id: 'replan',
+    question: 'Khi bị trễ lịch giữa ngày thì xử lý thế nào?',
+    answer:
+      'Bấm nút Sắp xếp lại lịch ngay trên Lịch ngày hoặc trang Hôm nay để tự động xếp lại các việc dang dở mà không đè lên khung giờ Thói quen.',
+  },
+] as const;
 
 export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
-  const landingRef = useRevealOnce();
+  const heroRef = useRef<HTMLElement>(null);
+  const closingRef = useRef<HTMLElement>(null);
+  const prefersReduced = useReducedMotion();
+  const faqGroupId = useId();
+  const [openFaqId, setOpenFaqId] = useState<string>('workspace');
+
   const cta = signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay';
   const entryHref = signedIn ? '#return' : '#register';
 
@@ -27,156 +62,224 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
     };
   }, []);
 
+  const bentoPillars = [
+    {
+      num: '01',
+      title: 'Nạp tài liệu RAG & tách Task DAG.',
+      body: 'Đưa đặc tả dự án hoặc đề cương vào kho tri thức; Multi-Agent phân rã thành đồ thị việc có phụ thuộc và tải nhận thức.',
+      visual: <RagDagMiniVisual />,
+    },
+    {
+      num: '02',
+      title: 'Tối ưu Time-block & bảo vệ Thói quen.',
+      body: 'OR-Tools CP-SAT tự động xếp khối Deep Work vào đỉnh năng lượng E(h), né cứng khung giờ thói quen và hỗ trợ Re-plan khi trễ.',
+      visual: <CpsatScheduleMiniVisual />,
+    },
+    {
+      num: '03',
+      title: 'Pomodoro & Ghi chú Bàn giao Ngữ cảnh.',
+      body: 'Thực thi theo chặng, ghi nhận gián đoạn thực tế để cập nhật Empirical Bayes và để lại Context Handover cho phiên kế tiếp.',
+      visual: <OrbitalHandoverMiniVisual />,
+    },
+  ];
+
+  const revealMotion = prefersReduced
+    ? {}
+    : {
+        initial: { opacity: 0, y: 18 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.18 },
+      };
+
   return (
-    <div ref={landingRef} className="public-page min-h-dvh bg-background text-foreground" id="home">
+    <div className="public-page min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
         href="#landing-main"
       >
         Đến nội dung chính
       </a>
+
       <SiteHeader signedIn={signedIn} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="focus:outline-none">
-        {/* Hero Full-Bleed Botanical Section */}
+        {/* Section 1: Centered Atmospheric Hero + Frosted TrailPreview + 3-Layer Parallax Forest */}
         <section
-          className="botanical-mist w-full overflow-hidden border-b border-border/70 pt-12 sm:pt-16 lg:pt-20"
+          ref={heroRef}
+          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-10 sm:pt-14 lg:pt-16"
           aria-labelledby="lp-title"
         >
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <p className="m-0 mb-4 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-              HỆ ĐA TÁC TỬ NEURO-SYMBOLIC CHO CÔNG VIỆC TRI THỨC CÁ NHÂN
-            </p>
+          {/* Ambient Aurora Halo & Floating Light Motes */}
+          <div
+            aria-hidden="true"
+            className="ethereal-aurora pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
+          />
+          <FloatingLightMotes />
 
-            <div className="grid gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-12">
-              <div className="grid gap-5">
-                <h1
-                  id="lp-title"
-                  className="m-0 text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-[42px] sm:leading-[1.12] lg:text-[46px]"
+          <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
+            {/* Subtle Floating Glass Status Chips (Desktop xl+) */}
+            <div
+              aria-hidden="true"
+              className="ethereal-float-a ethereal-glass pointer-events-none absolute top-14 left-6 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground xl:flex"
+            >
+              <StaticIcon name="clock" size={13} className="text-primary" />
+              <span className="font-mono tabular-nums">25:00 · Deep Work</span>
+            </div>
+            <div
+              aria-hidden="true"
+              className="ethereal-float-b ethereal-glass pointer-events-none absolute top-24 right-6 hidden items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground xl:flex"
+            >
+              <StaticIcon name="shield" size={13} className="text-chestnut" />
+              <span>Bảo vệ thói quen · Hoàn tác 1 chạm</span>
+            </div>
+
+            {/* Centered Hero Copy */}
+            <div className="mx-auto grid max-w-3xl justify-items-center gap-5 text-center">
+              <span className="ethereal-glass inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+                <StaticIcon name="sparkle" size={12} />
+                <span>Hệ đa tác tử Neuro-Symbolic cá nhân</span>
+              </span>
+
+              <h1
+                id="lp-title"
+                className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[54px] lg:leading-[1.08]"
+              >
+                Lập kế hoạch chính xác.{' '}
+                <span className="text-primary">Giữ trọn nhịp tập trung.</span>
+              </h1>
+
+              <p className="m-0 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Pyneath kết hợp tri thức dự án (RAG + Task DAG), hiệu chỉnh thời gian cá nhân (Empirical Bayes) và bộ giải tối ưu lịch (OR-Tools CP-SAT) để sắp xếp ngày làm việc không đè thói quen.
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-6 shadow-sm')} href={entryHref}>
+                  {cta}
+                </a>
+                <a
+                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass h-11 px-5')}
+                  href="#how-it-works"
                 >
-                  Lập kế hoạch chính xác.{' '}
-                  <span className="text-primary">Giữ trọn nhịp tập trung.</span>
-                </h1>
-                <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground">
-                  Pyneath kết hợp tri thức dự án (RAG + Task DAG), hiệu chỉnh thời gian cá nhân (Empirical Bayes) và bộ giải tối ưu lịch (OR-Tools CP-SAT) để sắp xếp ngày làm việc không đè thói quen.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <a className={buttonVariants({ size: 'lg' })} href={entryHref}>
-                    {cta}
-                  </a>
-                  <a className={buttonVariants({ variant: 'outline', size: 'lg' })} href="#how-it-works">
-                    Xem cách hoạt động ↓
-                  </a>
-                </div>
-                <p className="m-0 text-[13px] text-muted-foreground">
-                  {signedIn
-                    ? 'Mở lại không gian làm việc cá nhân của riêng bạn.'
-                    : 'Tạo tài khoản cá nhân để bắt đầu tối ưu quỹ thời gian mỗi ngày.'}
-                </p>
+                  Xem cách hoạt động ↓
+                </a>
               </div>
 
+              <p className="m-0 text-xs text-muted-foreground sm:text-[13px]">
+                {signedIn
+                  ? 'Mở lại không gian làm việc cá nhân của riêng bạn.'
+                  : 'Tạo tài khoản cá nhân để bắt đầu tối ưu quỹ thời gian mỗi ngày.'}
+              </p>
+            </div>
+
+            {/* Interactive Frosted Glass Stage */}
+            <div className="mt-10 sm:mt-12">
               <TrailPreview />
             </div>
           </div>
 
-          <ForestHorizonBackdrop variant="landing" className="mt-8 sm:mt-10 opacity-85" />
+          <LandingParallaxForest targetRef={heroRef} variant="hero" className="mt-6 sm:mt-8" />
         </section>
 
-        {/* How it Works — Full-Bleed Hairline Grid */}
+        {/* Section 2: Bento Glass Feature Showcase */}
         <section
-          className="w-full border-b border-border/70"
+          className="w-full scroll-mt-24 border-b border-border/70 py-16 lg:py-20"
           id="how-it-works"
           tabIndex={-1}
           aria-labelledby="lp-how-title"
         >
-          <div className="border-b border-border/70">
-            <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8">
+            <div className="mx-auto max-w-2xl text-center">
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 TỪ TÀI LIỆU ĐẾN LỊCH CHẶT CHẼ
               </p>
-              <h2 id="lp-how-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Phân rã DAG. Hiệu chỉnh Bayes.{' '}
                 <span className="text-muted-foreground">Xếp lịch CP-SAT &amp; Bàn giao ngữ cảnh.</span>
               </h2>
             </div>
-          </div>
 
-          <ol className="mx-auto m-0 grid max-w-7xl list-none divide-y divide-border/70 p-0 md:grid-cols-3 md:divide-x md:divide-y-0">
-            <li className="grid content-start gap-2.5 p-6 sm:p-8">
-              <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
-                01
-              </span>
-              <h3 className="m-0 text-base font-semibold text-foreground">Nạp tài liệu RAG &amp; tách Task DAG.</h3>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Đưa đặc tả dự án hoặc đề cương vào kho tri thức; Multi-Agent phân rã thành đồ thị việc có phụ thuộc và tải nhận thức.
-              </p>
-            </li>
-            <li className="grid content-start gap-2.5 p-6 sm:p-8">
-              <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
-                02
-              </span>
-              <h3 className="m-0 text-base font-semibold text-foreground">Tối ưu Time-block &amp; bảo vệ Thói quen.</h3>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                OR-Tools CP-SAT tự động xếp khối Deep Work vào đỉnh năng lượng E(h), né cứng khung giờ thói quen và hỗ trợ Re-plan khi trễ.
-              </p>
-            </li>
-            <li className="grid content-start gap-2.5 p-6 sm:p-8">
-              <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
-                03
-              </span>
-              <h3 className="m-0 text-base font-semibold text-foreground">Pomodoro &amp; Ghi chú Bàn giao Ngữ cảnh.</h3>
-              <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Thực thi theo chặng, ghi nhận gián đoạn thực tế để cập nhật Empirical Bayes và để lại Context Handover cho phiên kế tiếp.
-              </p>
-            </li>
-          </ol>
+            <ol className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
+              {bentoPillars.map((item, idx) => (
+                <m.li
+                  key={item.num}
+                  {...revealMotion}
+                  transition={{ duration: 0.32, delay: prefersReduced ? 0 : idx * 0.08, ease: SOFT_EASE }}
+                  className="ethereal-glass grid content-start gap-4 rounded-2xl p-5 transition-colors hover:border-primary/35"
+                >
+                  {item.visual}
+                  <div className="grid gap-1.5">
+                    <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
+                      {item.num}
+                    </span>
+                    <h3 className="m-0 text-base font-semibold text-foreground">{item.title}</h3>
+                    <p className="m-0 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                  </div>
+                </m.li>
+              ))}
+            </ol>
+          </div>
         </section>
 
-        {/* Architecture & Marten Showcase */}
+        {/* Section 3: Architecture & Marten Sanctuary Stage */}
         <section
-          className="w-full border-b border-border/70 bg-muted/20"
+          className="w-full scroll-mt-24 border-b border-border/70 bg-muted/20 py-16 lg:py-20"
           id="experience"
           tabIndex={-1}
           aria-labelledby="lp-return-title"
         >
-          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-16">
-            <div className="grid gap-3">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+            <m.div
+              {...revealMotion}
+              transition={{ duration: 0.34, ease: SOFT_EASE }}
+              className="grid gap-4"
+            >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 KIẾN TRÚC 6 TRỤ CỘT
               </p>
-              <h2 id="lp-return-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 Lập lịch chặt chẽ. <span className="text-primary">Kiểm soát toàn quyền.</span>
               </h2>
-              <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground">
+              <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 Mọi đề xuất của Trợ lý Marten đều đi qua Plan Diff có bằng chứng thực thi 6 bước, hỗ trợ Áp dụng 1 chạm và Hoàn tác 1 chạm tức thời trong khi dữ liệu luôn riêng tư.
               </p>
+              <ul className="m-0 grid list-none gap-2 p-0 pt-1 text-sm text-foreground">
+                <li className="flex items-center gap-2">
+                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+                  <span>Không tự ý sửa lịch — luôn có Plan Diff trước khi áp dụng</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+                  <span>Bảo vệ cứng khung giờ Thói quen &amp; nhịp nghỉ phục hồi</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+                  <span>Tự học ước lượng thực tế qua Pomodoro Telemetry cá nhân</span>
+                </li>
+              </ul>
               <div className="pt-1">
                 <a className={buttonVariants({ variant: 'link', className: 'px-0' })} href={entryHref}>
                   {signedIn ? 'Mở không gian làm việc →' : 'Bắt đầu với không gian cá nhân →'}
                 </a>
               </div>
-            </div>
+            </m.div>
 
-            <div className="grid place-items-center gap-3 rounded-xl border border-border bg-background p-7 text-center">
-              <div className="flex flex-col items-center">
-                <MartenMascot size="md" pose="happy" label="Mascot Marten của Pyneath" />
-                <MartenMeadowCluster className="-mt-1.5" />
-              </div>
-              <p className="m-0 text-[13px] text-muted-foreground">
-                Marten đồng hành trong Trợ lý AI và từng chặng Pomodoro.
-              </p>
-            </div>
+            <m.div
+              {...revealMotion}
+              transition={{ duration: 0.38, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
+            >
+              <MartenSanctuaryStage />
+            </m.div>
           </div>
         </section>
 
-        {/* FAQ Hairline Split */}
+        {/* Section 4: Smooth Animated FAQ Accordion */}
         <section
-          className="w-full border-b border-border/70"
+          className="w-full scroll-mt-24 border-b border-border/70 py-16 lg:py-20"
           id="before-you-start"
           tabIndex={-1}
           aria-labelledby="lp-before-title"
         >
-          <div className="mx-auto grid max-w-7xl gap-8 px-5 py-14 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:py-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]">
             <div className="grid content-start gap-2.5">
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 CÂU HỎI THƯỜNG GẶP
@@ -189,59 +292,73 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </p>
             </div>
 
-            <div className="grid divide-y divide-border rounded-xl border border-border bg-background">
-              <details className="p-4 sm:p-5">
-                <summary className="cursor-pointer text-sm font-semibold text-foreground marker:text-primary">
-                  Không gian làm việc gồm những gì?
-                </summary>
-                <p className="mt-2 mb-0 text-[13px] leading-relaxed text-muted-foreground">
-                  6 mục gọn nhẹ: <strong className="font-medium text-foreground">Hôm nay</strong> kèm Ghi chú tiếp nối,{' '}
-                  <strong className="font-medium text-foreground">Sổ dự án</strong> kèm tài liệu đính kèm,{' '}
-                  <strong className="font-medium text-foreground">Lịch ngày</strong> trục giờ thực,{' '}
-                  <strong className="font-medium text-foreground">Thói quen</strong> có ma trận 7 ngày &amp; khung giờ bảo vệ,{' '}
-                  <strong className="font-medium text-foreground">Trợ lý Marten</strong> và{' '}
-                  <strong className="font-medium text-foreground">Nhìn lại</strong>.
-                </p>
-              </details>
-
-              <details className="p-4 sm:p-5">
-                <summary className="cursor-pointer text-sm font-semibold text-foreground marker:text-primary">
-                  AI có tự ý sửa lịch của tôi không?
-                </summary>
-                <p className="mt-2 mb-0 text-[13px] leading-relaxed text-muted-foreground">
-                  <strong className="font-medium text-foreground">Không.</strong> Marten chỉ tạo đề xuất sau khi kiểm tra không trùng thói quen; lịch thật chỉ thay đổi khi bạn bấm Áp dụng ngay và luôn có nút Hoàn tác.
-                </p>
-              </details>
-
-              <details className="p-4 sm:p-5">
-                <summary className="cursor-pointer text-sm font-semibold text-foreground marker:text-primary">
-                  Khi bị trễ lịch giữa ngày thì xử lý thế nào?
-                </summary>
-                <p className="mt-2 mb-0 text-[13px] leading-relaxed text-muted-foreground">
-                  Bấm nút <strong className="font-medium text-foreground">Sắp xếp lại lịch</strong> ngay trên Lịch ngày hoặc trang Hôm nay để tự động xếp lại các việc dang dở mà không đè lên khung giờ Thói quen.
-                </p>
-              </details>
+            <div className="ethereal-glass grid divide-y divide-border/80 overflow-hidden rounded-2xl">
+              {FAQ_ITEMS.map(item => {
+                const isOpen = openFaqId === item.id;
+                const panelId = `${faqGroupId}-${item.id}`;
+                return (
+                  <div key={item.id}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => setOpenFaqId(current => (current === item.id ? '' : item.id))}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/25"
+                    >
+                      <span>{item.question}</span>
+                      <ChevronDown
+                        className={cn(
+                          'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                          isOpen && 'rotate-180 text-primary',
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <m.div
+                          id={panelId}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: prefersReduced ? 0 : 0.2, ease: SOFT_EASE }}
+                          className="overflow-hidden"
+                        >
+                          <p className="m-0 px-5 pb-4 text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
+                            {item.answer}
+                          </p>
+                        </m.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* Closing CTA */}
+        {/* Section 5: Ethereal Closing Horizon CTA */}
         <section
-          className="botanical-mist w-full overflow-hidden pt-16"
+          ref={closingRef}
+          className="ethereal-sky relative w-full overflow-hidden pt-16 sm:pt-20"
           aria-labelledby="lp-closing-title"
         >
-          <div className="mx-auto grid max-w-7xl justify-items-center gap-3 px-5 pb-4 text-center sm:px-8">
+          <div className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 pb-4 text-center sm:px-8">
             <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
               SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
             </p>
-            <h2 id="lp-closing-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
               Lịch rõ ràng. <span className="text-primary">Hiệu suất bền vững.</span>
             </h2>
-            <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2')} href={entryHref}>
+            <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
+              Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
+            </p>
+            <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 px-6 shadow-sm')} href={entryHref}>
               {cta}
             </a>
           </div>
-          <ForestHorizonBackdrop variant="landing" className="mt-6 opacity-85" />
+
+          <LandingParallaxForest targetRef={closingRef} variant="closing" className="mt-6 opacity-90" />
         </section>
       </main>
 

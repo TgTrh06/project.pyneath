@@ -12,10 +12,10 @@ export function TrailPreview() {
   const trail = state.selected === null ? null : trails[state.selected];
 
   return (
-    <div className="w-full">
-      <figure className="m-0 grid overflow-hidden rounded-xl border border-border bg-background shadow-sm">
-        {/* Linear-style Mini Window Topbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5 text-[11px] font-medium text-muted-foreground">
+    <div className="mx-auto w-full max-w-4xl">
+      <figure className="ethereal-glass m-0 grid overflow-hidden rounded-2xl">
+        {/* Frosted Window Chrome */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-5 py-3 text-[11px] font-medium text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
             <span>MỘT KHOẢNH KHẮC BẮT ĐẦU</span>
@@ -23,8 +23,8 @@ export function TrailPreview() {
           <span>Minh họa tương tác · Không lưu dữ liệu</span>
         </div>
 
-        <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="grid gap-3 p-5">
+        <div className="grid divide-y divide-border/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div className="grid gap-3.5 p-5 sm:p-6">
             <span className="font-mono text-[11px] font-medium text-primary">01 / ĐANG TRONG ĐẦU</span>
             <p className="m-0 text-sm font-medium text-foreground">Chọn một việc đang vướng.</p>
 
@@ -41,14 +41,14 @@ export function TrailPreview() {
                     className={cn(
                       'relative flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                       selected
-                        ? 'border-primary/40 bg-primary/8 text-foreground'
-                        : 'border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ? 'border-primary/40 bg-primary/10 text-foreground'
+                        : 'border-border/90 bg-background/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                     )}
                   >
                     {selected && (
                       <m.span
                         layoutId={`trail-choice-${groupId}`}
-                        className="pointer-events-none absolute inset-0 rounded-md ring-1 ring-primary/35"
+                        className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-primary/35"
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                         aria-hidden="true"
                       />
@@ -63,10 +63,10 @@ export function TrailPreview() {
                 );
               })}
             </div>
-            <span className="text-[11px] text-muted-foreground">Một việc thôi. Những việc khác có thể chờ.</span>
+            <span className="text-xs text-muted-foreground">Một việc thôi. Những việc khác có thể chờ.</span>
           </div>
 
-          <div className="flex flex-col justify-between gap-4 bg-muted/15 p-5">
+          <div className="flex flex-col justify-between gap-4 bg-muted/20 p-5 sm:p-6">
             <div className="flex items-center justify-between font-mono text-[11px] font-medium text-primary">
               <span>02 / MỘT BƯỚC NHỎ</span>
               <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />

@@ -9,7 +9,7 @@ export function SiteFooter({ showTheme = true }: { showTheme?: boolean }) {
 
   return (
     <footer className="w-full border-t border-border/80 bg-background">
-      <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-start justify-between gap-4 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
         <div className="flex flex-wrap items-center gap-3">
           <a className="text-base font-bold tracking-tight text-foreground" href="#home">
             Pyneath<span className="text-primary">.</span>
