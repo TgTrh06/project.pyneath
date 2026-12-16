@@ -37,6 +37,12 @@ const FAQ_ITEMS = [
     answer:
       'Bấm nút Sắp xếp lại lịch ngay trên Lịch ngày hoặc trang Hôm nay để tự động xếp lại các việc dang dở mà không đè lên khung giờ Thói quen.',
   },
+  {
+    id: 'privacy',
+    question: 'Dữ liệu cá nhân và quyền riêng tư với trợ lý AI được bảo vệ thế nào?',
+    answer:
+      'Mọi tài liệu, lịch trình và thói quen đều được cô lập theo tài khoản cá nhân, không dùng để huấn luyện mô hình chung và tự động lọc thông tin nhạy cảm. Marten luôn minh bạch vai trò trợ lý AI, chỉ đề xuất và chỉ áp dụng khi chính bạn xác nhận.',
+  },
 ] as const;
 
 export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
@@ -66,20 +72,20 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const bentoPillars = [
     {
       num: '01',
-      title: 'Đưa ghi chú vào, tách thành việc dễ làm.',
-      body: 'Tải lên tài liệu hoặc ghi chú dự án; Pyneath tự động chia thành từng bước nhỏ theo đúng thứ tự cần làm trước sau.',
+      title: 'Gom đầu việc & khóa cứng giờ Thói quen.',
+      body: 'Ghi nhanh đầu việc từ tài liệu hoặc dự án theo đúng thứ tự trước sau, đồng thời khóa cố định các khung giờ thói quen cá nhân.',
       visual: <RagDagMiniVisual />,
     },
     {
       num: '02',
-      title: 'Tự sắp lịch, giữ trọn giờ nghỉ & thói quen.',
-      body: 'Tự động xếp việc quan trọng vào khung giờ bạn tỉnh táo nhất, luôn chừa chỗ cho thói quen cố định và dễ dàng xếp lại khi bị trễ.',
+      title: 'Marten phân tích & xếp lịch 1 chạm.',
+      body: 'Tự động xếp việc nặng vào giờ bạn tỉnh táo nhất. Khi bị trễ hoặc phát sinh việc gấp, xem trước phương án đổi lịch và hoàn tác tức thì.',
       visual: <CpsatScheduleMiniVisual />,
     },
     {
       num: '03',
-      title: 'Tập trung theo chặng, mai mở ra làm tiếp ngay.',
-      body: 'Làm việc theo chặng ngắn vừa sức, tự học thời lượng thật của bạn qua từng phiên và giữ lại ghi chú tiếp nối cho lần mở kế tiếp.',
+      title: 'Tập trung sâu & học dần tốc độ thật.',
+      body: 'Làm việc theo chặng vừa sức kèm Ghi chú tiếp nối; mỗi phiên xong giúp Pyneath ước lượng sát thời lượng thật hơn để ngày mai đỡ vỡ lịch.',
       visual: <OrbitalHandoverMiniVisual />,
     },
   ];
@@ -107,7 +113,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
         {/* Section 1: Seamless Full-Bleed Ethereal Pixel-Modern Hero (Fixed Navbar floats cleanly on top) */}
         <section
           ref={heroRef}
-          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-28 sm:pt-32 lg:pt-36"
+          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-28"
           aria-labelledby="lp-title"
         >
           {/* Subtle Architectural Pixel Grid Overlay */}
@@ -122,22 +128,22 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
           <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
             {/* Centered Hero Copy */}
-            <div className="mx-auto grid max-w-3xl justify-items-center gap-5 text-center">
+            <div className="mx-auto grid max-w-3xl justify-items-center gap-4 text-center">
               <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 <StaticIcon name="sparkle" size={12} />
-                <span>Trợ lý sắp xếp ngày làm việc cá nhân</span>
+                <span>Trợ lý phân tích &amp; điều phối cá nhân</span>
               </span>
 
               <h1
                 id="lp-title"
                 className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[54px] lg:leading-[1.08]"
               >
-                Lập kế hoạch chính xác.{' '}
-                <span className="text-primary">Giữ trọn nhịp tập trung.</span>
+                Lịch ngày linh hoạt.{' '}
+                <span className="text-primary">Thói quen bất biến.</span>
               </h1>
 
               <p className="m-0 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Biến tài liệu và đầu việc ngổn ngang thành lịch trình rõ ràng, tự thích ứng theo giờ bạn tỉnh táo nhất mà không bao giờ đè lên thói quen cá nhân.
+                Kế hoạch hay vỡ vì ước lượng lệch giờ? Trợ lý Marten phân tích đầu việc theo tốc độ thật của bạn, xếp lại ngày trễ chỉ trong 1 chạm mà không bao giờ đè lên thói quen cá nhân.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -151,35 +157,10 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                   Xem cách hoạt động ↓
                 </a>
               </div>
-
-              <p className="m-0 text-xs text-muted-foreground sm:text-[13px]">
-                {signedIn
-                  ? 'Mở lại không gian làm việc cá nhân của riêng bạn.'
-                  : 'Tạo tài khoản cá nhân để bắt đầu tối ưu quỹ thời gian mỗi ngày.'}
-              </p>
-
-              {/* Balanced Non-Colliding Feature Status Strip */}
-              <div
-                aria-hidden="true"
-                className="flex flex-wrap items-center justify-center gap-2 pt-1"
-              >
-                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
-                  <StaticIcon name="clock" size={12} className="text-primary" />
-                  <span className="font-mono tabular-nums">25:00 · Tập trung sâu</span>
-                </span>
-                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
-                  <StaticIcon name="shield" size={12} className="text-chestnut" />
-                  <span>Bảo vệ thói quen</span>
-                </span>
-                <span className="ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
-                  <StaticIcon name="undo" size={12} className="text-primary" />
-                  <span>Xem trước lịch · Hoàn tác 1 chạm</span>
-                </span>
-              </div>
             </div>
 
             {/* Interactive Pixel-Modern Frosted Stage */}
-            <div className="mt-10 sm:mt-12">
+            <div className="mt-7 sm:mt-8">
               <TrailPreview />
             </div>
           </div>
@@ -262,6 +243,10 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 <li className="flex items-center gap-2">
                   <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
                   <span>Tự học nhịp làm việc thật để ước lượng thời gian sát thực tế hơn mỗi tuần</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <StaticIcon name="shield" size={14} className="shrink-0 text-primary" />
+                  <span>Riêng tư &amp; minh bạch chuẩn quản trị AI — dữ liệu thuộc riêng tài khoản của bạn, tự lọc thông tin cá nhân nhạy cảm và không dùng để huấn luyện mô hình chung</span>
                 </li>
               </ul>
               <div className="pt-1">

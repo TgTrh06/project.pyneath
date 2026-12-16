@@ -19,7 +19,7 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page).toHaveTitle('Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân');
   await expect(page.locator('#landing-main')).not.toContainText(/RAG|DAG|CP-SAT|OR-Tools|Empirical Bayes|Neuro-Symbolic|Multi-Agent|Telemetry|Plan Diff/i);
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  await expect(page.getByRole('heading', { level: 1, name: /Lập kế hoạch chính xác/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Lịch ngày linh hoạt/ })).toBeVisible();
 
   const skipLink = page.getByRole('link', { name: 'Đến nội dung chính' });
   if (testInfo.project.name === 'chromium-desktop') {
@@ -34,9 +34,19 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.locator('#landing-main')).toBeFocused();
 
   const trailChoices = page.getByRole('group', { name: 'Chọn tình huống minh họa' });
-  const firstChoice = trailChoices.getByRole('button').first();
-  await firstChoice.click();
-  await expect(firstChoice).toHaveAttribute('aria-pressed', 'true');
+  const secondChoice = trailChoices.getByRole('button', { name: /Phát sinh việc gấp 30 phút/ });
+  await secondChoice.click();
+  await expect(secondChoice).toHaveAttribute('aria-pressed', 'true');
+
+  const applyButton = page.getByRole('button', { name: 'Thử áp dụng' });
+  const undoButton = page.getByRole('button', { name: 'Hoàn tác' });
+  await expect(undoButton).toBeDisabled();
+  await applyButton.click();
+  await expect(page.getByRole('heading', { level: 2, name: /Đã chèn việc gấp vào 15:45/ })).toBeVisible();
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
+  await expect(page.getByRole('button', { name: 'Thử áp dụng' })).toBeEnabled();
+
   await expect(page.locator('header').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
