@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AnimatePresence, m, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { AnimatePresence, m, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
@@ -10,11 +10,13 @@ import { SOFT_EASE } from '../../shared/lib/motion';
 import {
   CpsatScheduleMiniVisual,
   FloatingLightMotes,
+  LandingAmbientCanvas,
   LandingParallaxForest,
   MartenSanctuaryStage,
   OrbitalHandoverMiniVisual,
   PixelCornerTicks,
   RagDagMiniVisual,
+  SectionParallaxGroves,
 } from './LandingVisuals';
 import { TrailPreview } from './TrailPreview';
 
@@ -47,10 +49,35 @@ const FAQ_ITEMS = [
 
 export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const heroRef = useRef<HTMLElement>(null);
+  const howRef = useRef<HTMLElement>(null);
+  const experienceRef = useRef<HTMLElement>(null);
+  const faqRef = useRef<HTMLElement>(null);
   const closingRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
   const [openFaqId, setOpenFaqId] = useState<string>('workspace');
+
+  const { scrollYProgress: howProgress } = useScroll({
+    target: howRef,
+    offset: ['start end', 'end start'],
+  });
+  const bentoY0 = useTransform(howProgress, [0, 1], [28, -22]);
+  const bentoY1 = useTransform(howProgress, [0, 1], [12, -12]);
+  const bentoY2 = useTransform(howProgress, [0, 1], [36, -28]);
+  const bentoParallax = [bentoY0, bentoY1, bentoY2];
+
+  const { scrollYProgress: expProgress } = useScroll({
+    target: experienceRef,
+    offset: ['start end', 'end start'],
+  });
+  const expLeftY = useTransform(expProgress, [0, 1], [24, -20]);
+  const expRightY = useTransform(expProgress, [0, 1], [-20, 26]);
+
+  const { scrollYProgress: faqProgress } = useScroll({
+    target: faqRef,
+    offset: ['start end', 'end start'],
+  });
+  const faqCardY = useTransform(faqProgress, [0, 1], [26, -22]);
 
   const rawPointerX = useMotionValue(0);
   const rawPointerY = useMotionValue(0);
@@ -119,7 +146,9 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
       };
 
   return (
-    <div className="public-page min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
+    <div className="public-page relative min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
+      <LandingAmbientCanvas />
+
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[2px] focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
         href="#landing-main"
@@ -129,18 +158,15 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
       <SiteHeader signedIn={signedIn} showTheme={true} />
 
-      <main id="landing-main" tabIndex={-1} className="focus:outline-none">
-        {/* Section 1: Seamless Full-Viewport 2-Column Hero with Dreamy 4-Layer Parallax */}
+      <main id="landing-main" tabIndex={-1} className="relative z-10 focus:outline-none">
+        {/* Section 1: Full-Viewport 2-Column Hero with Towering Backdrop Forest & Dreamy 4-Layer Parallax */}
         <section
           ref={heroRef}
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-between overflow-hidden border-b border-border/70 pt-20"
+          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-center overflow-hidden border-b border-border/70 pt-20 pb-24 sm:pb-28"
           aria-labelledby="lp-title"
         >
-          {/* Subtle Architectural Pixel Grid Overlay */}
-          <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
-
           {/* Ambient Aurora Halo, Dreamy Mist & Glowing Square Pixel Fireflies */}
           <div
             aria-hidden="true"
@@ -150,7 +176,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
           <div
             data-testid="hero-content"
-            className="relative z-10 mx-auto my-auto w-full max-w-6xl px-5 py-3 sm:px-8 lg:py-4"
+            className="relative z-10 mx-auto w-full max-w-6xl px-5 py-2 sm:px-8"
           >
             <div
               data-testid="hero-grid"
@@ -210,18 +236,20 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             variant="hero"
             pointerX={pointerX}
             pointerY={pointerY}
-            className="shrink-0"
+            className="absolute inset-x-0 bottom-0 z-0"
           />
         </section>
 
         {/* Section 2: Full-Screen Bento Pixel-Glass Feature Showcase */}
         <section
-          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 py-20 lg:py-24"
+          ref={howRef}
+          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
           id="how-it-works"
           tabIndex={-1}
           aria-labelledby="lp-how-title"
         >
-          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
+          <SectionParallaxGroves targetRef={howRef} variant="bento" />
+          <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
             <m.div
               {...revealMotion}
               transition={{ duration: 0.36, ease: SOFT_EASE }}
@@ -241,8 +269,9 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 <m.li
                   key={item.num}
                   {...revealMotion}
+                  style={prefersReduced ? undefined : { y: bentoParallax[idx] }}
                   transition={{ duration: 0.38, delay: prefersReduced ? 0 : idx * 0.1, ease: SOFT_EASE }}
-                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
+                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 will-change-transform transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
                 >
                   <PixelCornerTicks />
                   {item.visual}
@@ -261,18 +290,21 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
         {/* Section 3: Full-Screen Architecture & Pixel Marten Sanctuary Stage */}
         <section
-          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 bg-muted/20 py-20 lg:py-24"
+          ref={experienceRef}
+          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 bg-muted/20 py-20 lg:py-24"
           id="experience"
           tabIndex={-1}
           aria-labelledby="lp-return-title"
         >
-          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <SectionParallaxGroves targetRef={experienceRef} variant="marten" />
+          <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <m.div
               initial={prefersReduced ? undefined : { opacity: 0, x: -16 }}
               whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
               viewport={{ once: true, amount: 0.2 }}
+              style={prefersReduced ? undefined : { y: expLeftY }}
               transition={{ duration: 0.38, ease: SOFT_EASE }}
-              className="grid gap-4"
+              className="grid gap-4 will-change-transform"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 BẠN LUÔN LÀM CHỦ LỊCH TRÌNH
@@ -312,7 +344,9 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               initial={prefersReduced ? undefined : { opacity: 0, x: 16 }}
               whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
               viewport={{ once: true, amount: 0.2 }}
+              style={prefersReduced ? undefined : { y: expRightY }}
               transition={{ duration: 0.42, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
+              className="will-change-transform"
             >
               <MartenSanctuaryStage />
             </m.div>
@@ -321,15 +355,17 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
 
         {/* Section 4: Full-Screen Smooth Animated FAQ Accordion */}
         <section
-          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 py-20 lg:py-24"
+          ref={faqRef}
+          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
           id="before-you-start"
           tabIndex={-1}
           aria-labelledby="lp-before-title"
         >
+          <SectionParallaxGroves targetRef={faqRef} variant="faq" />
           <m.div
             {...revealMotion}
             transition={{ duration: 0.36, ease: SOFT_EASE }}
-            className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]"
+            className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]"
           >
             <div className="grid content-start gap-2.5">
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
@@ -343,13 +379,22 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </p>
             </div>
 
-            <div className="ethereal-glass-pixel relative grid divide-y divide-border/80 overflow-hidden rounded-[2px]">
+            <m.div
+              style={prefersReduced ? undefined : { y: faqCardY }}
+              className="ethereal-glass-pixel relative grid divide-y divide-border/80 overflow-hidden rounded-[2px] will-change-transform"
+            >
               <PixelCornerTicks />
               {FAQ_ITEMS.map(item => {
                 const isOpen = openFaqId === item.id;
                 const panelId = `${faqGroupId}-${item.id}`;
                 return (
-                  <div key={item.id}>
+                  <div
+                    key={item.id}
+                    className={cn(
+                      'transition-colors',
+                      isOpen && 'border-l-2 border-l-primary bg-primary/[0.04]',
+                    )}
+                  >
                     <button
                       type="button"
                       aria-expanded={isOpen}
@@ -385,7 +430,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                   </div>
                 );
               })}
-            </div>
+            </m.div>
           </m.div>
         </section>
 
@@ -393,15 +438,14 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
         <div className="flex min-h-dvh flex-col justify-between">
           <section
             ref={closingRef}
-            className="ethereal-sky relative flex flex-1 flex-col justify-between w-full overflow-hidden pt-24"
+            className="ethereal-sky relative flex flex-1 flex-col justify-center w-full overflow-hidden pt-24 pb-32 sm:pb-40"
             aria-labelledby="lp-closing-title"
           >
-            <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
             <FloatingLightMotes />
             <m.div
               {...revealMotion}
               transition={{ duration: 0.4, ease: SOFT_EASE }}
-              className="relative z-10 mx-auto my-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
+              className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
@@ -417,7 +461,11 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               </a>
             </m.div>
 
-            <LandingParallaxForest targetRef={closingRef} variant="closing" className="shrink-0 opacity-95" />
+            <LandingParallaxForest
+              targetRef={closingRef}
+              variant="closing"
+              className="absolute inset-x-0 bottom-0 z-0 opacity-95"
+            />
           </section>
 
           <SiteFooter showTheme={false} />

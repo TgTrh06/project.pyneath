@@ -5,16 +5,19 @@ import { describe, expect, it } from 'vitest';
 import {
   CpsatScheduleMiniVisual,
   FloatingLightMotes,
+  LandingAmbientCanvas,
   LandingParallaxForest,
   MartenSanctuaryStage,
   OrbitalHandoverMiniVisual,
   RagDagMiniVisual,
+  SectionParallaxGroves,
 } from './LandingVisuals';
 
 function ParallaxHarness() {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref}>
+      <SectionParallaxGroves targetRef={ref} variant="bento" />
       <LandingParallaxForest targetRef={ref} variant="hero" />
       <LandingParallaxForest targetRef={ref} variant="closing" />
     </div>
@@ -22,10 +25,11 @@ function ParallaxHarness() {
 }
 
 describe('LandingVisuals ethereal botanical components', () => {
-  it('renders FloatingLightMotes, Bento mini-visuals, Marten stage, and Parallax forest cleanly', () => {
+  it('renders ambient canvas, towering parallax forests, section groves, and live Bento mini-visuals cleanly', () => {
     const html = renderToStaticMarkup(
       <LazyMotion features={domMax}>
         <div>
+          <LandingAmbientCanvas />
           <FloatingLightMotes />
           <RagDagMiniVisual />
           <CpsatScheduleMiniVisual />
@@ -45,6 +49,9 @@ describe('LandingVisuals ethereal botanical components', () => {
     expect(html).toContain('data-testid="hero-forest"');
     expect(html).toContain('ethereal-mist-a');
     expect(html).toContain('ethereal-firefly');
+    expect(html).toContain('rag-flow-line');
+    expect(html).toContain('schedule-sweep');
+    expect(html).toContain('orbital-breathe');
     expect(html).toContain('<svg');
   });
 });

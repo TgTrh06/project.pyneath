@@ -26,6 +26,7 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
     const forestBox = await page.getByTestId('hero-forest').boundingBox();
     expect(viewport).not.toBeNull();
     expect(forestBox).not.toBeNull();
+    expect(forestBox!.height).toBeGreaterThanOrEqual(180);
     expect(forestBox!.y).toBeLessThan(viewport!.height);
     expect(forestBox!.y + forestBox!.height).toBeGreaterThanOrEqual(viewport!.height - 16);
     expect(forestBox!.y + forestBox!.height).toBeLessThanOrEqual(viewport!.height + 12);

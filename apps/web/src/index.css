@@ -823,6 +823,66 @@
   animation: firefly-glow 7s ease-in-out infinite;
 }
 
+@keyframes rag-flow-dash {
+  from {
+    stroke-dashoffset: 56;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes schedule-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes orbital-breathe {
+  0%, 100% {
+    stroke-dashoffset: 66;
+  }
+  50% {
+    stroke-dashoffset: 18;
+  }
+}
+
+@keyframes ambient-aurora-drift {
+  0%, 100% {
+    transform: translate3d(-3%, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.06);
+  }
+}
+
+.rag-flow-line {
+  animation: rag-flow-dash 2.8s linear infinite;
+}
+
+.schedule-sweep {
+  animation: schedule-sweep 4.6s ease-in-out infinite;
+}
+
+.orbital-breathe {
+  animation: orbital-breathe 5.4s ease-in-out infinite;
+}
+
+.ambient-aurora-drift {
+  animation: ambient-aurora-drift 18s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,
@@ -845,7 +905,11 @@
   .pixel-star-twinkle-delay,
   .ethereal-mist-a,
   .ethereal-mist-b,
-  .ethereal-firefly {
+  .ethereal-firefly,
+  .rag-flow-line,
+  .schedule-sweep,
+  .orbital-breathe,
+  .ambient-aurora-drift {
     animation: none !important;
   }
   .toast-border-svg {
