@@ -1,9 +1,6 @@
-import { ArrowUp } from 'lucide-react';
-import { cn } from '../../lib/cn';
 import { MartenMascot } from '../marten/MartenMascot';
-import { Button, buttonVariants } from '../ui';
 
-export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
+export function SiteFooter() {
   const scrollToTop = () => {
     const reducedMotion =
       typeof window !== 'undefined' &&
@@ -29,90 +26,123 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
         <rect x="0" y="8" width="1440" height="4" fill="var(--pine-deep)" opacity="0.12" />
       </svg>
 
-      {/* Streamlined 2-Part Footer Content */}
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 pt-10 pb-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        {/* Left Part: Brand, Tagline & Resting Marten AI Privacy Note */}
-        <div className="grid max-w-md content-start gap-4">
-          <div className="grid gap-1.5">
-            <a
-              className="inline-flex w-fit items-center gap-2 rounded-[2px] text-base font-bold tracking-tight text-foreground"
-              href="#home"
-              aria-label="Pyneath, về đầu trang"
+      {/* Balanced 3-Column Botanical Footer without duplicated Navbar links */}
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-6 px-5 pt-10 pb-8 sm:px-8 lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-8">
+        {/* Column 1: Brand Identity & Calm Tagline */}
+        <div className="grid content-start gap-1.5">
+          <a
+            className="inline-flex w-fit items-center gap-2 rounded-[2px] text-base font-bold tracking-tight text-foreground"
+            href="#home"
+            aria-label="Pyneath, về đầu trang"
+          >
+            <svg
+              className="h-5 w-5 text-primary"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              shapeRendering="crispEdges"
             >
-              <svg
-                className="h-5 w-5 text-primary"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                fill="none"
-                shapeRendering="crispEdges"
-              >
-                <rect x="11" y="18" width="2" height="4" fill="currentColor" />
-                <rect x="4" y="14" width="16" height="4" fill="currentColor" />
-                <rect x="6" y="10" width="12" height="4" fill="currentColor" />
-                <rect x="8" y="6" width="8" height="4" fill="currentColor" />
-                <rect x="10" y="3" width="4" height="3" fill="currentColor" />
-              </svg>
-              <span>
-                Pyneath<span className="text-primary">.</span>
-              </span>
-            </a>
-            <p className="m-0 text-sm font-medium text-muted-foreground">
-              Lịch ngày linh hoạt. Thói quen bất biến.
-            </p>
-          </div>
+              <rect x="11" y="18" width="2" height="4" fill="currentColor" />
+              <rect x="4" y="14" width="16" height="4" fill="currentColor" />
+              <rect x="6" y="10" width="12" height="4" fill="currentColor" />
+              <rect x="8" y="6" width="8" height="4" fill="currentColor" />
+              <rect x="10" y="3" width="4" height="3" fill="currentColor" />
+            </svg>
+            <span>
+              Pyneath<span className="text-primary">.</span>
+            </span>
+          </a>
+          <p className="m-0 text-sm font-medium text-muted-foreground">
+            Lịch ngày linh hoạt. Thói quen bất biến.
+          </p>
+        </div>
 
-          <div className="flex items-start gap-3 rounded-[2px] border border-border/80 bg-background/65 px-3.5 py-2.5 backdrop-blur-sm">
-            <MartenMascot size="sm" pose="rest" className="shrink-0" />
-            <div className="grid min-w-0 gap-0.5">
-              <p className="m-0 text-xs font-semibold text-foreground">
-                Riêng tư &amp; kiểm soát hoàn toàn
-              </p>
-              <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                Dữ liệu cô lập riêng từng tài khoản · Không huấn luyện mô hình chung · Hoàn tác 1 chạm.
-              </p>
-            </div>
+        {/* Column 2: Centered Resting Marten AI Privacy & Control Commitment */}
+        <div className="relative flex w-full max-w-md items-start gap-3 rounded-[2px] border border-border/80 bg-background/70 px-3.5 py-2.5 backdrop-blur-sm lg:justify-self-center">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50"
+          />
+          <MartenMascot size="sm" pose="rest" className="shrink-0" />
+          <div className="grid min-w-0 gap-0.5">
+            <p className="m-0 text-xs font-semibold text-foreground">
+              Riêng tư &amp; kiểm soát hoàn toàn
+            </p>
+            <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
+              Dữ liệu cô lập riêng từng tài khoản · Không huấn luyện mô hình chung · Hoàn tác 1 chạm.
+            </p>
           </div>
         </div>
 
-        {/* Right Part: Explore Links + Single Account CTA + 36x36 Back-to-Top Icon */}
-        <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-8">
-          <nav
-            aria-label="Điều hướng chân trang"
-            className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] font-medium text-muted-foreground"
+        {/* Column 3: Stylized 44x44px "Bụi cỏ bật lên trời" Back-to-Top Button */}
+        <div className="flex items-center lg:justify-self-end">
+          <button
+            type="button"
+            data-testid="footer-grass-top-button"
+            aria-label="Về đầu trang"
+            title="Về đầu trang"
+            onClick={scrollToTop}
+            className="group relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[2px] border border-border/85 bg-background/75 text-foreground backdrop-blur-sm transition-colors hover:border-primary/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
-            <a className="transition-colors hover:text-foreground" href="#how-it-works">
-              Cách hoạt động
-            </a>
-            <a className="transition-colors hover:text-foreground" href="#experience">
-              Trợ lý Marten
-            </a>
-            <a className="transition-colors hover:text-foreground" href="#before-you-start">
-              Câu hỏi thường gặp
-            </a>
-          </nav>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/45"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/45"
+            />
 
-          <div className="flex items-center gap-2.5">
-            <a
-              className={cn(
-                buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'sm' }),
-                'rounded-[2px] bg-background/75',
-              )}
-              href={signedIn ? '#return' : '#login'}
+            {/* Crisp Pixel Upward Arrow */}
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              shapeRendering="crispEdges"
+              aria-hidden="true"
+              className="relative z-10 mb-2 h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
             >
-              {signedIn ? 'Mở không gian làm việc' : 'Vào ứng dụng'}
-            </a>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9 shrink-0 rounded-[2px] bg-background/75"
-              type="button"
-              aria-label="Về đầu trang"
-              title="Về đầu trang"
-              onClick={scrollToTop}
+              <rect x="7" y="2" width="2" height="10" fill="currentColor" />
+              <rect x="5" y="4" width="2" height="2" fill="currentColor" />
+              <rect x="9" y="4" width="2" height="2" fill="currentColor" />
+              <rect x="3" y="6" width="2" height="2" fill="currentColor" />
+              <rect x="11" y="6" width="2" height="2" fill="currentColor" />
+            </svg>
+
+            {/* Palette-Adaptive Pixel Grass Tuft Hugging the Bottom */}
+            <svg
+              viewBox="0 0 44 14"
+              fill="none"
+              shapeRendering="crispEdges"
+              aria-hidden="true"
+              className="pixel-grass-tuft pointer-events-none absolute inset-x-0 bottom-0 h-3.5 w-full select-none"
             >
-              <ArrowUp className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
+              <rect x="0" y="11" width="44" height="3" fill="var(--pine-deep)" opacity="0.88" />
+              <rect x="3" y="9" width="38" height="2" fill="var(--grass-deep)" />
+              <rect x="5" y="6" width="2" height="3" fill="var(--pine-mid)" />
+              <rect x="6" y="4" width="2" height="2" fill="var(--grass-tip)" />
+              <rect x="11" y="7" width="3" height="2" fill="var(--grass-mid)" />
+              <rect x="12" y="5" width="2" height="2" fill="var(--grass-tip)" />
+              <rect x="19" y="6" width="2" height="3" fill="var(--grass-mid)" />
+              <rect x="21" y="4" width="2" height="5" fill="var(--pine-mid)" />
+              <rect x="21" y="2" width="2" height="2" fill="var(--grass-tip)" />
+              <rect x="28" y="6" width="2" height="3" fill="var(--grass-mid)" />
+              <rect x="29" y="4" width="2" height="2" fill="var(--grass-tip)" />
+              <rect x="35" y="7" width="2" height="2" fill="var(--pine-mid)" />
+              <rect x="36" y="5" width="2" height="2" fill="var(--grass-tip)" />
+            </svg>
+          </button>
         </div>
       </div>
 

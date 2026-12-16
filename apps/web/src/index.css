@@ -934,6 +934,67 @@
   background-color: color-mix(in srgb, var(--secondary) 84%, var(--pine-deep) 16%);
 }
 
+@keyframes ecg-pulse-travel {
+  0% {
+    stroke-dashoffset: 112;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -12;
+    opacity: 0;
+  }
+}
+
+.ecg-pulse-travel {
+  animation: ecg-pulse-travel 3.2s linear infinite;
+  filter: drop-shadow(0 0 3px var(--primary));
+}
+
+@keyframes ecg-node-pulse {
+  0%, 100% {
+    opacity: 0.16;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.44;
+    transform: scale(1.22);
+  }
+}
+
+.ecg-node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ecg-node-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes pixel-grass-rustle {
+  0%, 100% {
+    transform: skewX(0deg);
+  }
+  30% {
+    transform: skewX(-5deg);
+  }
+  65% {
+    transform: skewX(4deg);
+  }
+}
+
+.pixel-grass-tuft {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: botanicalBreezeA 6.4s ease-in-out infinite;
+}
+
+.group:hover .pixel-grass-tuft {
+  animation: pixel-grass-rustle 0.55s ease-in-out 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,
@@ -964,7 +1025,11 @@
   .pixel-bird-glide,
   .pixel-bird-glide-slow,
   .pixel-bird-wing-a,
-  .pixel-bird-wing-b {
+  .pixel-bird-wing-b,
+  .ecg-pulse-travel,
+  .ecg-node-pulse,
+  .pixel-grass-tuft,
+  .group:hover .pixel-grass-tuft {
     animation: none !important;
   }
   .toast-border-svg {

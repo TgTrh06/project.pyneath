@@ -94,6 +94,20 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
     await expect(rail.getByRole('button', { name: 'Trợ lý Marten' })).toHaveAttribute('aria-current', 'location');
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await expect(rail).toHaveCount(0);
+
+    const footer = page.locator('footer');
+    const grassTopButton = footer.getByTestId('footer-grass-top-button');
+    await expect(grassTopButton).toBeVisible();
+    await expect(grassTopButton).toHaveAttribute('aria-label', 'Về đầu trang');
+    const grassTopBox = await grassTopButton.boundingBox();
+    expect(grassTopBox).not.toBeNull();
+    expect(Math.round(grassTopBox!.width)).toBe(44);
+    expect(Math.round(grassTopBox!.height)).toBe(44);
+    await expect(footer.getByRole('link', { name: 'Cách hoạt động' })).toHaveCount(0);
+    await expect(footer.getByRole('link', { name: 'Trợ lý Marten' })).toHaveCount(0);
+    await expect(footer.getByRole('link', { name: 'Câu hỏi thường gặp' })).toHaveCount(0);
+    await expect(footer.getByRole('link', { name: 'Vào ứng dụng' })).toHaveCount(0);
+
     await page.evaluate(() => window.scrollTo(0, 0));
   }
 

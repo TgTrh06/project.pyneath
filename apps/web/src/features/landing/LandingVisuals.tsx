@@ -27,6 +27,45 @@ export function PixelCornerTicks({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Subtle palette-adaptive pixel-grass tufts perched along the outer top rim of primary Landing CTA buttons.
+ */
+export function PixelGrassCtaAccent() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none select-none">
+      {/* Left 2-blade pixel sprout */}
+      <svg
+        viewBox="0 0 14 6"
+        fill="none"
+        shapeRendering="crispEdges"
+        className="pixel-grass-tuft pointer-events-none absolute -top-[5px] left-2.5 h-[6px] w-[14px]"
+      >
+        <rect x="2" y="4" width="10" height="2" fill="var(--grass-deep)" />
+        <rect x="3" y="2" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="4" y="0" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="8" y="2" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="9" y="1" width="2" height="1" fill="var(--grass-tip)" />
+      </svg>
+
+      {/* Right fuller pixel-grass tuft */}
+      <svg
+        viewBox="0 0 22 8"
+        fill="none"
+        shapeRendering="crispEdges"
+        className="pixel-grass-tuft pointer-events-none absolute -top-[7px] right-2.5 h-[8px] w-[22px]"
+      >
+        <rect x="2" y="6" width="18" height="2" fill="var(--grass-deep)" />
+        <rect x="4" y="4" width="2" height="2" fill="var(--pine-mid)" />
+        <rect x="5" y="2" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="9" y="3" width="2" height="3" fill="var(--grass-mid)" />
+        <rect x="10" y="1" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="14" y="4" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="15" y="2" width="2" height="2" fill="var(--grass-tip)" />
+      </svg>
+    </span>
+  );
+}
+
 const MOTE_POSITIONS: Array<{
   left: string;
   top: string;
@@ -808,22 +847,16 @@ const DIGITAL_PINE_WAYPOINTS: Array<{
   beadX: number;
   rightOffset: number;
 }> = [
-  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 26, beadX: 20, rightOffset: 28 },
-  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 96, beadX: 12, rightOffset: 34 },
-  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 166, beadX: 20, rightOffset: 28 },
+  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 28, beadX: 22, rightOffset: 34 },
+  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 102, beadX: 22, rightOffset: 34 },
+  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 176, beadX: 22, rightOffset: 34 },
 ];
 
-const RULER_TICKS = [
-  { y: 40, x: 14, w: 4, at: 0.15 },
-  { y: 74, x: 6, w: 4, at: 0.38 },
-  { y: 118, x: 6, w: 4, at: 0.66 },
-  { y: 152, x: 14, w: 4, at: 0.86 },
-] as const;
-
-const STEPPED_RAIL_PATH = 'M 20 18 V 56 H 12 V 136 H 20 V 178';
+const ECG_RAIL_PATH =
+  'M 22 18 L 22 44 L 19 48 L 22 52 L 22 57 L 26 60 L 6 65 L 28 70 L 22 73 L 22 78 L 18 82 L 22 86 L 22 118 L 19 122 L 22 126 L 22 131 L 26 134 L 6 139 L 28 144 L 22 147 L 22 152 L 18 156 L 22 160 L 22 190';
 
 /**
- * Refined 90-degree Stepped Pixel Canopy Ruler visible ONLY on Sections 2, 3, and 4.
+ * ECG Heartbeat Vertical Scroll Rail visible ONLY on Sections 2, 3, and 4.
  */
 export function DigitalPineScrollRail({
   visible,
@@ -850,97 +883,89 @@ export function DigitalPineScrollRail({
           transition={{ duration: 0.22 }}
           className="fixed top-1/2 right-3.5 z-30 hidden -translate-y-1/2 items-center xl:flex"
         >
-          <div className="relative h-[192px] w-[82px]">
-            {/* 90-degree Stepped Pixel Circuit Track, Ruler Ticks & Milestone Beads */}
+          <div className="relative h-[204px] w-[88px]">
+            {/* Vertical ECG Heartbeat Track, Live Traveling Pulse & Milestone Squares */}
             <svg
-              width="28"
-              height="192"
-              viewBox="0 0 28 192"
+              width="32"
+              height="204"
+              viewBox="0 0 32 204"
               fill="none"
-              shapeRendering="crispEdges"
               className="pointer-events-none absolute top-0 right-0"
               aria-hidden="true"
             >
-              {/* Miniature Pixel Pine Crest aligned at x=20 */}
-              <g fill="var(--primary)" opacity="0.88">
-                <rect x="19" y="2" width="2" height="2" />
-                <rect x="17" y="4" width="6" height="3" />
-                <rect x="15" y="7" width="10" height="3" />
-                <rect x="19" y="10" width="2" height="2" />
+              {/* Miniature Pixel Pine Crest aligned at x=22 */}
+              <g fill="var(--primary)" opacity="0.9" shapeRendering="crispEdges">
+                <rect x="21" y="2" width="2" height="2" />
+                <rect x="19" y="4" width="6" height="3" />
+                <rect x="17" y="7" width="10" height="3" />
+                <rect x="21" y="10" width="2" height="2" />
               </g>
 
-              {/* Base 90-degree Stepped Path */}
-              <path
-                d={STEPPED_RAIL_PATH}
-                stroke="var(--border)"
-                strokeWidth="2"
-                strokeLinecap="square"
-                strokeLinejoin="miter"
-                opacity="0.8"
-              />
+              {/* Sharp P-QRS-T ECG Heartbeat Waveform Layers */}
+              <g shapeRendering="geometricPrecision">
+                <path
+                  d={ECG_RAIL_PATH}
+                  stroke="var(--border)"
+                  strokeWidth="1.75"
+                  strokeLinejoin="miter"
+                  opacity="0.82"
+                />
+                <path
+                  d={ECG_RAIL_PATH}
+                  stroke="var(--primary)"
+                  strokeWidth="2"
+                  strokeLinejoin="miter"
+                  pathLength={100}
+                  strokeDasharray="100"
+                  strokeDashoffset={100 - clampedProgress * 100}
+                  className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
+                />
+                <path
+                  d={ECG_RAIL_PATH}
+                  stroke="var(--primary)"
+                  strokeWidth="2.5"
+                  strokeLinejoin="miter"
+                  pathLength={100}
+                  strokeDasharray="12 88"
+                  className="ecg-pulse-travel"
+                />
+              </g>
 
-              {/* Glowing Active Progress Trace */}
-              <path
-                d={STEPPED_RAIL_PATH}
-                stroke="var(--primary)"
-                strokeWidth="2"
-                strokeLinecap="square"
-                strokeLinejoin="miter"
-                pathLength={100}
-                strokeDasharray="100"
-                strokeDashoffset={100 - clampedProgress * 100}
-                className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
-              />
-
-              {/* Fine 1.5px Horizontal Pixel Ruler Sub-ticks */}
-              {RULER_TICKS.map(tick => {
-                const passed = clampedProgress >= tick.at;
-                return (
-                  <rect
-                    key={tick.y}
-                    x={tick.x}
-                    y={tick.y}
-                    width={tick.w}
-                    height="1.5"
-                    fill={passed ? 'var(--primary)' : 'var(--border)'}
-                    opacity={passed ? 0.92 : 0.75}
-                  />
-                );
-              })}
-
-              {/* 3 Solid Pixel Milestone Beads centered ON the stepped circuit */}
-              {DIGITAL_PINE_WAYPOINTS.map(item => {
-                const isActive = activeId === item.id;
-                return (
-                  <g key={item.id}>
-                    {isActive && (
+              {/* 3 Straight-Aligned Pixel Milestone Squares along baseline x=22 */}
+              <g shapeRendering="crispEdges">
+                {DIGITAL_PINE_WAYPOINTS.map(item => {
+                  const isActive = activeId === item.id;
+                  return (
+                    <g key={item.id}>
+                      {isActive && (
+                        <rect
+                          x={item.beadX - 6}
+                          y={item.top - 6}
+                          width="12"
+                          height="12"
+                          fill="var(--primary)"
+                          className="ecg-node-pulse"
+                        />
+                      )}
                       <rect
-                        x={item.beadX - 5}
-                        y={item.top - 5}
-                        width="10"
-                        height="10"
-                        fill="var(--primary)"
-                        opacity="0.22"
+                        x={item.beadX - 3}
+                        y={item.top - 3}
+                        width="6"
+                        height="6"
+                        fill={isActive ? 'var(--primary)' : 'var(--card)'}
+                        stroke={isActive ? 'var(--primary)' : 'var(--border)'}
+                        strokeWidth="1.5"
                       />
-                    )}
-                    <rect
-                      x={item.beadX - 3}
-                      y={item.top - 3}
-                      width="6"
-                      height="6"
-                      fill={isActive ? 'var(--primary)' : 'var(--card)'}
-                      stroke={isActive ? 'var(--primary)' : 'var(--border)'}
-                      strokeWidth="1.5"
-                    />
-                  </g>
-                );
-              })}
+                    </g>
+                  );
+                })}
 
-              {/* Bottom Circuit Terminal Pixel */}
-              <rect x="19" y="182" width="2" height="2" fill="var(--primary)" opacity="0.6" />
+                {/* Bottom ECG Terminal Pixel */}
+                <rect x="21" y="194" width="2" height="2" fill="var(--primary)" opacity="0.65" />
+              </g>
             </svg>
 
-            {/* Clean Typographic Milestone Triggers aligned next to each bead */}
+            {/* Clean Typographic Milestone Triggers aligned straight to the left */}
             {DIGITAL_PINE_WAYPOINTS.map(item => {
               const isActive = activeId === item.id;
               return (

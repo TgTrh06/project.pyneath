@@ -16,6 +16,7 @@ import {
   MartenSanctuaryStage,
   OrbitalHandoverMiniVisual,
   PixelCornerTicks,
+  PixelGrassCtaAccent,
   RagDagMiniVisual,
   SectionSkyParallax,
   type MiddleSectionId,
@@ -269,8 +270,15 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
-                  <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
-                    {cta}
+                  <a
+                    className={cn(
+                      buttonVariants({ size: 'lg' }),
+                      'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
+                    )}
+                    href={entryHref}
+                  >
+                    <PixelGrassCtaAccent />
+                    <span className="relative z-10">{cta}</span>
                   </a>
                   <a
                     className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
@@ -518,8 +526,15 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
                 Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
               </p>
-              <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
-                {cta}
+              <a
+                className={cn(
+                  buttonVariants({ size: 'lg' }),
+                  'group relative mt-2 h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
+                )}
+                href={entryHref}
+              >
+                <PixelGrassCtaAccent />
+                <span className="relative z-10">{cta}</span>
               </a>
             </m.div>
 
@@ -530,7 +545,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             />
           </section>
 
-          <SiteFooter signedIn={signedIn} />
+          <SiteFooter />
         </div>
       </main>
     </div>
