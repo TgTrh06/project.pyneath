@@ -113,7 +113,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
         {/* Section 1: Seamless Full-Bleed Ethereal Pixel-Modern Hero (Fixed Navbar floats cleanly on top) */}
         <section
           ref={heroRef}
-          className="ethereal-sky relative w-full overflow-hidden border-b border-border/70 pt-28"
+          className="ethereal-sky relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden border-b border-border/70 pt-20 lg:min-h-[min(100dvh,840px)]"
           aria-labelledby="lp-title"
         >
           {/* Subtle Architectural Pixel Grid Overlay */}
@@ -126,46 +126,48 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           />
           <FloatingLightMotes />
 
-          <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-8">
-            {/* Centered Hero Copy */}
-            <div className="mx-auto grid max-w-3xl justify-items-center gap-4 text-center">
-              <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                <StaticIcon name="sparkle" size={12} />
-                <span>Trợ lý phân tích &amp; điều phối cá nhân</span>
-              </span>
+          <div className="relative z-10 mx-auto my-auto w-full max-w-6xl px-5 py-4 sm:px-8 lg:py-6">
+            <div className="grid items-center gap-7 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
+              {/* Left Column: Pain Point, Promise & CTA */}
+              <div className="grid justify-items-center gap-4 text-center lg:justify-items-start lg:text-left">
+                <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+                  <StaticIcon name="sparkle" size={12} />
+                  <span>Trợ lý phân tích &amp; điều phối cá nhân</span>
+                </span>
 
-              <h1
-                id="lp-title"
-                className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[54px] lg:leading-[1.08]"
-              >
-                Lịch ngày linh hoạt.{' '}
-                <span className="text-primary">Thói quen bất biến.</span>
-              </h1>
-
-              <p className="m-0 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Kế hoạch hay vỡ vì ước lượng lệch giờ? Trợ lý Marten phân tích đầu việc theo tốc độ thật của bạn, xếp lại ngày trễ chỉ trong 1 chạm mà không bao giờ đè lên thói quen cá nhân.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
-                  {cta}
-                </a>
-                <a
-                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
-                  href="#how-it-works"
+                <h1
+                  id="lp-title"
+                  className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[50px] lg:leading-[1.08]"
                 >
-                  Xem cách hoạt động ↓
-                </a>
-              </div>
-            </div>
+                  Lịch ngày linh hoạt.{' '}
+                  <span className="block text-primary">Thói quen bất biến.</span>
+                </h1>
 
-            {/* Interactive Pixel-Modern Frosted Stage */}
-            <div className="mt-7 sm:mt-8">
-              <TrailPreview />
+                <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
+                  Chỉ cần nói bằng ngôn ngữ tự nhiên khi kế hoạch biến động — Trợ lý Marten phân tích quỹ giờ thật của bạn, tự chèn hoặc dời lịch trong 1 chạm mà không bao giờ đè lên thói quen cá nhân.
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
+                  <a className={cn(buttonVariants({ size: 'lg' }), 'h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
+                    {cta}
+                  </a>
+                  <a
+                    className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
+                    href="#how-it-works"
+                  >
+                    Xem cách hoạt động ↓
+                  </a>
+                </div>
+              </div>
+
+              {/* Right Column: Live Natural-Language Marten & Animated Timeline */}
+              <div className="w-full min-w-0">
+                <TrailPreview />
+              </div>
             </div>
           </div>
 
-          <LandingParallaxForest targetRef={heroRef} variant="hero" className="mt-6 sm:mt-8" />
+          <LandingParallaxForest targetRef={heroRef} variant="hero" className="shrink-0" />
         </section>
 
         {/* Section 2: Bento Pixel-Glass Feature Showcase */}

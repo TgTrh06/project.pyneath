@@ -10,7 +10,7 @@ import { cn } from '../../shared/lib/cn';
  */
 export function PixelCornerTicks({ className }: { className?: string }) {
   return (
-    <span className={cn('pointer-events-none select-none', className)} aria-hidden="true">
+    <span className={cn('pointer-events-none absolute inset-0 select-none', className)} aria-hidden="true">
       <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
       <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
       <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
@@ -118,6 +118,7 @@ export function LandingParallaxForest({
 
   return (
     <div
+      data-testid={variant === 'hero' ? 'hero-forest' : undefined}
       className={cn(
         'pointer-events-none relative w-full overflow-hidden select-none',
         variant === 'hero' ? 'h-24 sm:h-32' : 'h-20 sm:h-28',

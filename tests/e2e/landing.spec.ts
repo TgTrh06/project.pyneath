@@ -21,6 +21,15 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
   await expect(page.getByRole('heading', { level: 1, name: /Lịch ngày linh hoạt/ })).toBeVisible();
 
+  if (testInfo.project.name === 'chromium-desktop') {
+    const viewport = page.viewportSize();
+    const forestBox = await page.getByTestId('hero-forest').boundingBox();
+    expect(viewport).not.toBeNull();
+    expect(forestBox).not.toBeNull();
+    expect(forestBox!.y).toBeLessThan(viewport!.height);
+    expect(forestBox!.y + forestBox!.height).toBeLessThanOrEqual(viewport!.height + 8);
+  }
+
   const skipLink = page.getByRole('link', { name: 'Đến nội dung chính' });
   if (testInfo.project.name === 'chromium-desktop') {
     await page.keyboard.press('Tab');
@@ -33,19 +42,26 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await page.keyboard.press('Enter');
   await expect(page.locator('#landing-main')).toBeFocused();
 
-  const trailChoices = page.getByRole('group', { name: 'Chọn tình huống minh họa' });
-  const secondChoice = trailChoices.getByRole('button', { name: /Phát sinh việc gấp 30 phút/ });
-  await secondChoice.click();
-  await expect(secondChoice).toHaveAttribute('aria-pressed', 'true');
+  const trailChoices = page.getByRole('group', { name: 'Chọn câu nói với Marten' });
+  const lateChoice = trailChoices.getByRole('button', { name: /Họp kéo dài, trễ 45 phút/ });
+  await lateChoice.click();
+  await expect(lateChoice).toHaveAttribute('aria-pressed', 'true');
 
   const applyButton = page.getByRole('button', { name: 'Thử áp dụng' });
-  const undoButton = page.getByRole('button', { name: 'Hoàn tác' });
-  await expect(undoButton).toBeDisabled();
+  await expect(applyButton).toBeEnabled();
+  await expect(page.getByText('14:45', { exact: true })).toBeVisible();
+
+  const urgentChoice = trailChoices.getByRole('button', { name: /Chèn việc gấp 30p trước 17h/ });
+  await urgentChoice.click();
+  await expect(urgentChoice).toHaveAttribute('aria-pressed', 'true');
+  await expect(applyButton).toBeEnabled();
+  await expect(page.getByText('Xử lý yêu cầu gấp (30p)')).toBeVisible();
+  await expect(page.getByText('Khóa thói quen', { exact: true })).toBeVisible();
+
   await applyButton.click();
-  await expect(page.getByRole('heading', { level: 2, name: /Đã chèn việc gấp vào 15:45/ })).toBeVisible();
-  await expect(undoButton).toBeEnabled();
-  await undoButton.click();
-  await expect(page.getByRole('button', { name: 'Thử áp dụng' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Đã áp dụng' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Hoàn tác về lịch gốc' }).click();
+  await expect(page.getByText('Xử lý yêu cầu gấp (30p)')).toHaveCount(0);
 
   await expect(page.locator('header').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
