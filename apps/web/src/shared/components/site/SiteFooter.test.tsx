@@ -9,6 +9,7 @@ describe('SiteFooter botanical 3-column rest-stop', () => {
     expect(html).toContain('footer-botanical-surface');
     expect(html).toContain('Lịch ngày linh hoạt. Thói quen bất biến.');
     expect(html).toContain('marten-mascot--rest');
+    expect(html).toContain('data-testid="footer-marten-card"');
     expect(html).toContain('Riêng tư &amp; kiểm soát hoàn toàn');
     expect(html).toContain('data-testid="footer-grass-top-button"');
     expect(html).toContain('aria-label="Về đầu trang"');

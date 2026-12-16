@@ -26,9 +26,9 @@ export function SiteFooter() {
         <rect x="0" y="8" width="1440" height="4" fill="var(--pine-deep)" opacity="0.12" />
       </svg>
 
-      {/* Balanced 3-Column Botanical Footer without duplicated Navbar links */}
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-6 px-5 pt-10 pb-8 sm:px-8 lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-8">
-        {/* Column 1: Brand Identity & Calm Tagline */}
+      {/* Clean 2-Part Botanical Footer: Brand on Left, Marten Commitment + Equal-Height Grass Button on Right */}
+      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 pt-10 pb-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+        {/* Left Part: Brand Identity & Calm Tagline */}
         <div className="grid content-start gap-1.5">
           <a
             className="inline-flex w-fit items-center gap-2 rounded-[2px] text-base font-bold tracking-tight text-foreground"
@@ -57,44 +57,46 @@ export function SiteFooter() {
           </p>
         </div>
 
-        {/* Column 2: Centered Resting Marten AI Privacy & Control Commitment */}
-        <div className="relative flex w-full max-w-md items-start gap-3 rounded-[2px] border border-border/80 bg-background/70 px-3.5 py-2.5 backdrop-blur-sm lg:justify-self-center">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50"
-          />
-          <MartenMascot size="sm" pose="rest" className="shrink-0" />
-          <div className="grid min-w-0 gap-0.5">
-            <p className="m-0 text-xs font-semibold text-foreground">
-              Riêng tư &amp; kiểm soát hoàn toàn
-            </p>
-            <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-              Dữ liệu cô lập riêng từng tài khoản · Không huấn luyện mô hình chung · Hoàn tác 1 chạm.
-            </p>
+        {/* Right Part: Marten Privacy Commitment Card + Equal-Height "Bụi cỏ bật lên trời" Button */}
+        <div className="flex w-full max-w-lg items-stretch gap-2.5 lg:w-auto">
+          <div
+            data-testid="footer-marten-card"
+            className="relative flex min-w-0 flex-1 items-start gap-3 rounded-[2px] border border-border/80 bg-background/70 px-3.5 py-2.5 backdrop-blur-sm sm:max-w-md"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50"
+            />
+            <MartenMascot size="sm" pose="rest" className="shrink-0" />
+            <div className="grid min-w-0 gap-0.5">
+              <p className="m-0 text-xs font-semibold text-foreground">
+                Riêng tư &amp; kiểm soát hoàn toàn
+              </p>
+              <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
+                Dữ liệu cô lập riêng từng tài khoản · Không huấn luyện mô hình chung · Hoàn tác 1 chạm.
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* Column 3: Stylized 44x44px "Bụi cỏ bật lên trời" Back-to-Top Button */}
-        <div className="flex items-center lg:justify-self-end">
           <button
             type="button"
             data-testid="footer-grass-top-button"
             aria-label="Về đầu trang"
             title="Về đầu trang"
             onClick={scrollToTop}
-            className="group relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[2px] border border-border/85 bg-background/75 text-foreground backdrop-blur-sm transition-colors hover:border-primary/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="group relative inline-flex min-h-11 w-12 shrink-0 self-stretch cursor-pointer items-center justify-center overflow-hidden rounded-[2px] border border-border/85 bg-background/75 text-foreground backdrop-blur-sm transition-colors hover:border-primary/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <span
               aria-hidden="true"
@@ -111,7 +113,7 @@ export function SiteFooter() {
               fill="none"
               shapeRendering="crispEdges"
               aria-hidden="true"
-              className="relative z-10 mb-2 h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              className="relative z-10 mb-2.5 h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
             >
               <rect x="7" y="2" width="2" height="10" fill="currentColor" />
               <rect x="5" y="4" width="2" height="2" fill="currentColor" />

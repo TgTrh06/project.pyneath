@@ -847,16 +847,16 @@ const DIGITAL_PINE_WAYPOINTS: Array<{
   beadX: number;
   rightOffset: number;
 }> = [
-  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 28, beadX: 22, rightOffset: 34 },
-  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 102, beadX: 22, rightOffset: 34 },
-  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 176, beadX: 22, rightOffset: 34 },
+  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 28, beadX: 22, rightOffset: 32 },
+  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 102, beadX: 22, rightOffset: 32 },
+  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 176, beadX: 22, rightOffset: 32 },
 ];
 
-const ECG_RAIL_PATH =
-  'M 22 18 L 22 44 L 19 48 L 22 52 L 22 57 L 26 60 L 6 65 L 28 70 L 22 73 L 22 78 L 18 82 L 22 86 L 22 118 L 19 122 L 22 126 L 22 131 L 26 134 L 6 139 L 28 144 L 22 147 L 22 152 L 18 156 L 22 160 L 22 190';
+const SQUARE_PULSE_RAIL_PATH =
+  'M 22 18 V 54 H 12 V 64 H 28 V 72 H 22 V 128 H 12 V 138 H 28 V 146 H 22 V 190';
 
 /**
- * ECG Heartbeat Vertical Scroll Rail visible ONLY on Sections 2, 3, and 4.
+ * 90-degree Orthogonal Square-Wave Pixel Scroll Rail visible ONLY on Sections 2, 3, and 4.
  */
 export function DigitalPineScrollRail({
   visible,
@@ -884,7 +884,7 @@ export function DigitalPineScrollRail({
           className="fixed top-1/2 right-3.5 z-30 hidden -translate-y-1/2 items-center xl:flex"
         >
           <div className="relative h-[204px] w-[88px]">
-            {/* Vertical ECG Heartbeat Track, Live Traveling Pulse & Milestone Squares */}
+            {/* Vertical 90-degree Orthogonal Pixel Pulse Track & Milestone Squares */}
             <svg
               width="32"
               height="204"
@@ -901,19 +901,21 @@ export function DigitalPineScrollRail({
                 <rect x="21" y="10" width="2" height="2" />
               </g>
 
-              {/* Sharp P-QRS-T ECG Heartbeat Waveform Layers */}
-              <g shapeRendering="geometricPrecision">
+              {/* Crisp 90-degree Pixel Square-Wave Pulse Layers */}
+              <g shapeRendering="crispEdges">
                 <path
-                  d={ECG_RAIL_PATH}
+                  d={SQUARE_PULSE_RAIL_PATH}
                   stroke="var(--border)"
                   strokeWidth="1.75"
+                  strokeLinecap="square"
                   strokeLinejoin="miter"
                   opacity="0.82"
                 />
                 <path
-                  d={ECG_RAIL_PATH}
+                  d={SQUARE_PULSE_RAIL_PATH}
                   stroke="var(--primary)"
                   strokeWidth="2"
+                  strokeLinecap="square"
                   strokeLinejoin="miter"
                   pathLength={100}
                   strokeDasharray="100"
@@ -921,9 +923,10 @@ export function DigitalPineScrollRail({
                   className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
                 />
                 <path
-                  d={ECG_RAIL_PATH}
+                  d={SQUARE_PULSE_RAIL_PATH}
                   stroke="var(--primary)"
                   strokeWidth="2.5"
+                  strokeLinecap="square"
                   strokeLinejoin="miter"
                   pathLength={100}
                   strokeDasharray="12 88"

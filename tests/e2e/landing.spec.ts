@@ -96,13 +96,19 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
     await expect(rail).toHaveCount(0);
 
     const footer = page.locator('footer');
+    const martenCard = footer.getByTestId('footer-marten-card');
     const grassTopButton = footer.getByTestId('footer-grass-top-button');
+    await expect(martenCard).toBeVisible();
     await expect(grassTopButton).toBeVisible();
     await expect(grassTopButton).toHaveAttribute('aria-label', 'Về đầu trang');
+    const martenCardBox = await martenCard.boundingBox();
     const grassTopBox = await grassTopButton.boundingBox();
+    expect(martenCardBox).not.toBeNull();
     expect(grassTopBox).not.toBeNull();
-    expect(Math.round(grassTopBox!.width)).toBe(44);
-    expect(Math.round(grassTopBox!.height)).toBe(44);
+    expect(grassTopBox!.width).toBeGreaterThanOrEqual(44);
+    expect(grassTopBox!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(grassTopBox!.y - martenCardBox!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(grassTopBox!.height - martenCardBox!.height)).toBeLessThanOrEqual(1);
     await expect(footer.getByRole('link', { name: 'Cách hoạt động' })).toHaveCount(0);
     await expect(footer.getByRole('link', { name: 'Trợ lý Marten' })).toHaveCount(0);
     await expect(footer.getByRole('link', { name: 'Câu hỏi thường gặp' })).toHaveCount(0);
