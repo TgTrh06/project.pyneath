@@ -10,6 +10,7 @@ export interface ChatSynthesisInput {
   userMessage: string;
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   citations: RagCitation[];
+  workspaceDigest?: string;
 }
 
 export interface ChatSynthesisOutput {
@@ -19,10 +20,22 @@ export interface ChatSynthesisOutput {
 
 export interface ChatLlmPort {
   synthesize(input: ChatSynthesisInput): Promise<ChatSynthesisOutput>;
+  synthesizeStream?(
+    input: ChatSynthesisInput,
+    onDelta: (chunk: string) => void | Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<ChatSynthesisOutput>;
 }
 
 export interface DocumentParserPort {
   extract(filename: string, buffer: Buffer): Promise<{ text: string; mimeType: string }>;
+}
+
+export interface ChatReplyResult {
+  thread: ChatThread;
+  userMessage: ChatMessage;
+  assistantMessage: ChatMessage;
+  citations: RagCitation[];
 }
 
 export interface RagAccess {
@@ -32,7 +45,14 @@ export interface RagAccess {
   removeDocument(accountId: string, id: string): Promise<void>;
   syncInternalContext(accountId: string): Promise<{ syncedDocuments: number }>;
   listThreads(accountId: string): Promise<ChatThread[]>;
+  removeThread(accountId: string, threadId: string): Promise<void>;
   listMessages(accountId: string, threadId: string): Promise<ChatMessage[]>;
   retrieve(accountId: string, query: string, limit?: number, projectId?: string | null): Promise<RagCitation[]>;
-  chat(accountId: string, input: SendChatMessage): Promise<{ thread: ChatThread; userMessage: ChatMessage; assistantMessage: ChatMessage; citations: RagCitation[] }>;
+  chat(accountId: string, input: SendChatMessage): Promise<ChatReplyResult>;
+  streamChat(
+    accountId: string,
+    input: SendChatMessage,
+    onDelta: (chunk: string) => void | Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<ChatReplyResult>;
 }

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { ChatMessage, ChatSuggestedAction, ChatThread, CreateRagNote, RagCitation, RagDocument, RagSourceType, SendChatMessage } from '@pyneath/contracts';
+import { redactPiiText } from '../../../shared/privacy/pii-redactor';
 import { chunkText, reciprocalRankFusion, type RankedChunkCandidate } from '../domain/chunker';
-import type { ChatLlmPort, DocumentParserPort, EmbeddingProviderPort, RagAccess } from './rag.ports';
+import type { ChatLlmPort, ChatReplyResult, DocumentParserPort, EmbeddingProviderPort, RagAccess } from './rag.ports';
 
 export interface RagInternalSourceSnapshot {
   sourceType: RagSourceType;
@@ -29,6 +30,8 @@ export interface RagRepositoryPort {
   listThreads(accountId: string): Promise<ChatThread[]>;
   createThread(accountId: string, title: string): Promise<ChatThread>;
   findThread(accountId: string, threadId: string): Promise<ChatThread | null>;
+  removeThread?(accountId: string, threadId: string): Promise<boolean>;
+  readLiveWorkspaceDigest?(accountId: string, projectId?: string | null): Promise<string>;
   listMessages(accountId: string, threadId: string): Promise<ChatMessage[]>;
   appendMessage(input: {
     accountId: string;
@@ -110,25 +113,47 @@ export class RagService implements RagAccess {
     return this.repository.listThreads(accountId);
   }
 
+  async removeThread(accountId: string, threadId: string): Promise<void> {
+    if (!this.repository.removeThread) {
+      const thread = await this.repository.findThread(accountId, threadId);
+      if (!thread) throw new RagNotFoundError('Thread not found');
+      return;
+    }
+    const removed = await this.repository.removeThread(accountId, threadId);
+    if (!removed) throw new RagNotFoundError('Thread not found');
+  }
+
   async listMessages(accountId: string, threadId: string): Promise<ChatMessage[]> {
     const thread = await this.repository.findThread(accountId, threadId);
     if (!thread) throw new RagNotFoundError('Thread not found');
     return this.repository.listMessages(accountId, threadId);
   }
 
-  async chat(accountId: string, input: SendChatMessage) {
+  private async prepareChatContext(accountId: string, input: SendChatMessage) {
     let thread = input.threadId ? await this.repository.findThread(accountId, input.threadId) : null;
     if (input.threadId && !thread) throw new RagNotFoundError('Thread not found');
     if (!thread) {
-      thread = await this.repository.createThread(accountId, input.message.slice(0, 80));
+      const safeTitle = redactPiiText(input.message).sanitized.slice(0, 80);
+      thread = await this.repository.createThread(accountId, safeTitle);
     }
 
-    const history = (await this.repository.listMessages(accountId, thread.id)).map(m => ({
-      role: m.role,
-      content: m.content,
-    }));
+    const history = (await this.repository.listMessages(accountId, thread.id))
+      .slice(-14)
+      .map(m => ({
+        role: m.role,
+        content: m.content,
+      }));
 
-    const citations = await this.retrieve(accountId, input.message, 6);
+    const [citations, rawDigest] = await Promise.all([
+      this.retrieve(accountId, input.message, 6, input.projectId ?? undefined),
+      this.repository.readLiveWorkspaceDigest
+        ? this.repository.readLiveWorkspaceDigest(accountId, input.projectId ?? undefined)
+        : Promise.resolve(''),
+    ]);
+
+    const workspaceDigest = rawDigest ? redactPiiText(rawDigest).sanitized : '';
+    const sanitizedPrompt = redactPiiText(input.message).sanitized;
+
     const userMessage = await this.repository.appendMessage({
       accountId,
       threadId: thread.id,
@@ -138,11 +163,59 @@ export class RagService implements RagAccess {
       suggestedActions: [],
     });
 
+    return { thread, history, citations, workspaceDigest, sanitizedPrompt, userMessage };
+  }
+
+  async chat(accountId: string, input: SendChatMessage): Promise<ChatReplyResult> {
+    const { thread, history, citations, workspaceDigest, sanitizedPrompt, userMessage } =
+      await this.prepareChatContext(accountId, input);
+
     const synthesis = await this.llm.synthesize({
-      userMessage: input.message,
+      userMessage: sanitizedPrompt,
       history,
       citations,
+      workspaceDigest,
     });
+
+    const assistantMessage = await this.repository.appendMessage({
+      accountId,
+      threadId: thread.id,
+      role: 'assistant',
+      content: synthesis.content,
+      citations,
+      suggestedActions: synthesis.suggestedActions,
+    });
+
+    return { thread, userMessage, assistantMessage, citations };
+  }
+
+  async streamChat(
+    accountId: string,
+    input: SendChatMessage,
+    onDelta: (chunk: string) => void | Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<ChatReplyResult> {
+    const { thread, history, citations, workspaceDigest, sanitizedPrompt, userMessage } =
+      await this.prepareChatContext(accountId, input);
+
+    const synthInput = {
+      userMessage: sanitizedPrompt,
+      history,
+      citations,
+      workspaceDigest,
+    };
+
+    const synthesis = this.llm.synthesizeStream
+      ? await this.llm.synthesizeStream(synthInput, onDelta, signal)
+      : await (async () => {
+          const full = await this.llm.synthesize(synthInput);
+          const chunks = full.content.match(/.{1,18}(?:\s+|$)|.{1,18}/g) ?? [full.content];
+          for (const piece of chunks) {
+            if (signal?.aborted) break;
+            await onDelta(piece);
+          }
+          return full;
+        })();
 
     const assistantMessage = await this.repository.appendMessage({
       accountId,

@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, m } from 'motion/react';
+import { MartenCopilotDrawer } from '../features/assistance/public-api';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
-import { computeActiveRemainingSeconds, getActiveFocusSession } from '../shared/focus/activeSessionStore';
+import {
+  computeActiveRemainingSeconds,
+  getActiveFocusSession,
+  useActiveFocusSession,
+} from '../shared/focus/activeSessionStore';
 import { navigationItems, primaryNavigationItems } from './router';
 import { SidebarPineHorizon } from '../shared/components/botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
@@ -84,6 +89,9 @@ export function AppLayout({
   });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const activeSession = useActiveFocusSession();
+  const hasLiveFocusPill = Boolean(activeSession && computeActiveRemainingSeconds(activeSession, Date.now()) > 0);
   const gChordTimerRef = useRef<number | null>(null);
   const gChordActiveRef = useRef(false);
 
@@ -117,6 +125,7 @@ export function AppLayout({
   useEffect(() => {
     contentRef.current?.focus();
     setSidebarOpen(false);
+    if (view === 'assistant') setCopilotOpen(false);
     const titlePrefix = navigationItems.find(item => item.view === view)?.label ?? unlistedTitles[view] ?? 'Pyneath';
     document.title = `${titlePrefix} — Pyneath`;
   }, [view]);
@@ -184,6 +193,12 @@ export function AppLayout({
       if (key.toLowerCase() === 'f') {
         event.preventDefault();
         handleQuickFocus();
+        return;
+      }
+
+      if (key.toLowerCase() === 'm' && view !== 'assistant') {
+        event.preventDefault();
+        setCopilotOpen(open => !open);
       }
     };
 
@@ -192,7 +207,7 @@ export function AppLayout({
       clearChord();
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [handleQuickFocus, onNavigate, paletteOpen, shortcutsOpen, toggleSidebarCollapsed]);
+  }, [handleQuickFocus, onNavigate, paletteOpen, shortcutsOpen, toggleSidebarCollapsed, view]);
 
   const workspaceItems = primaryNavigationItems.filter(item => WORKSPACE_VIEWS.has(item.view));
   const insightItems = primaryNavigationItems.filter(item => INSIGHT_VIEWS.has(item.view));
@@ -517,6 +532,39 @@ export function AppLayout({
         <ActiveFocusPill onOpenSession={id => onNavigate(`session/${id}`)} />
       </AnimatePresence>
 
+      {view !== 'assistant' && !copilotOpen && (
+        <button
+          type="button"
+          onClick={() => setCopilotOpen(true)}
+          title="Mở khung trò chuyện nhanh với Marten (M)"
+          className={cn(
+            'fixed right-4 z-25 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-popover/95 px-3.5 text-xs font-semibold text-popover-foreground shadow-md backdrop-blur-sm transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
+            hasLiveFocusPill ? 'hidden md:inline-flex md:bottom-16' : 'bottom-20 md:bottom-4',
+          )}
+        >
+          <StaticIcon name="assistant" size={15} className="text-primary" />
+          <span>Hỏi Marten</span>
+        </button>
+      )}
+
+      <MartenCopilotDrawer
+        open={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+        onExpandFull={() => {
+          setCopilotOpen(false);
+          onNavigate('assistant');
+        }}
+        onNavigate={targetView => {
+          setCopilotOpen(false);
+          onNavigate(targetView);
+        }}
+        onSession={id => {
+          setCopilotOpen(false);
+          onNavigate(`session/${id}`);
+        }}
+        onNotice={onNotice ?? (() => {})}
+      />
+
       <CommandPalette
         open={paletteOpen}
         currentView={view}
@@ -525,6 +573,10 @@ export function AppLayout({
         onNavigate={onNavigate}
         onToggleSidebar={toggleSidebarCollapsed}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenCopilot={() => {
+          if (view === 'assistant') return;
+          setCopilotOpen(true);
+        }}
         onQuickFocus={handleQuickFocus}
         onNotice={onNotice}
       />

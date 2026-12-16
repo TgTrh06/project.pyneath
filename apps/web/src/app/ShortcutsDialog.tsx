@@ -7,6 +7,7 @@ const SHORTCUT_ITEMS = [
   { keys: 'Ctrl / Cmd + K', desc: 'Mở bảng lệnh nhanh (tìm tab, bảng màu, thao tác)' },
   { keys: 'G → 1 .. 6', desc: 'Chuyển nhanh 6 không gian làm việc chính' },
   { keys: 'F', desc: 'Quay lại phiên tập trung hoặc mở nhanh Hôm nay' },
+  { keys: 'M', desc: 'Mở nhanh khung trò chuyện Marten cạnh bên' },
   { keys: '[', desc: 'Thu gọn / mở rộng thanh bên (Icon Rail)' },
   { keys: '?', desc: 'Mở hoặc đóng bảng phím tắt này' },
   { keys: 'Esc', desc: 'Đóng hộp thoại hoặc bảng lệnh hiện tại' },

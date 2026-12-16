@@ -297,6 +297,48 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     }
     if (path === '/me/rag/documents') return route.fulfill({ json: { documents: [] } });
     if (path === '/me/rag/threads') return route.fulfill({ json: { threads: [] } });
+    if (path === '/me/rag/chat/stream' && method === 'POST') {
+      const reqBody = JSON.parse(req.postData() ?? '{}') as { message?: string };
+      const replyText =
+        'Chào bạn! Pomodoro là nhịp tập trung 25 phút xen kẽ 5 phút nghỉ để giữ đầu óc tỉnh táo mà không kiệt sức.';
+      const threadId = '00000000-0000-4000-8000-000000000771';
+      const donePayload = {
+        type: 'done',
+        thread: {
+          id: threadId,
+          title: (reqBody.message ?? 'Hội thoại mới').slice(0, 60),
+          createdAt: '2026-12-17T08:00:00.000Z',
+          updatedAt: '2026-12-17T08:00:01.000Z',
+        },
+        userMessage: {
+          id: '00000000-0000-4000-8000-000000000772',
+          threadId,
+          role: 'user',
+          content: reqBody.message ?? '',
+          citations: [],
+          suggestedActions: [],
+          createdAt: '2026-12-17T08:00:00.000Z',
+        },
+        assistantMessage: {
+          id: '00000000-0000-4000-8000-000000000773',
+          threadId,
+          role: 'assistant',
+          content: replyText,
+          citations: [],
+          suggestedActions: [],
+          createdAt: '2026-12-17T08:00:01.000Z',
+        },
+        citations: [],
+      };
+      const chatSse =
+        `event: delta\ndata: ${JSON.stringify({ type: 'delta', text: 'Chào bạn! Pomodoro là nhịp tập trung ' })}\n\n` +
+        `event: delta\ndata: ${JSON.stringify({ type: 'delta', text: '25 phút xen kẽ 5 phút nghỉ để giữ đầu óc tỉnh táo mà không kiệt sức.' })}\n\n` +
+        `event: done\ndata: ${JSON.stringify(donePayload)}\n\n`;
+      return route.fulfill({ status: 200, contentType: 'text/event-stream; charset=utf-8', body: chatSse });
+    }
+    if (path.startsWith('/me/rag/threads/') && method === 'DELETE') {
+      return route.fulfill({ status: 204, body: '' });
+    }
     if (path === '/me/pomodoro-telemetry' || path === '/me/telemetry') {
       return route.fulfill({ json: { telemetry: demoTelemetry } });
     }
@@ -424,7 +466,7 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.keyboard.press('Escape');
   await expect(taskSheet).toHaveCount(0);
 
-  // 2. Lịch ngày (Sắp xếp lại lịch + Nhắn Marten quick popover)
+  // 2. Lịch ngày (Sắp xếp lại lịch + Nhắn Marten quick popover + Side Copilot Drawer Hỏi Marten)
   await page.goto('/#planner');
   await expect(page.getByRole('button', { name: '+ Thêm khối lịch' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Sắp xếp lại lịch/ })).toBeVisible();
@@ -434,12 +476,28 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await expect(page.getByText('Điều phối nhanh với Marten')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // 3. Trợ lý Marten (Quick chips, AI Privacy disclosure & 3-block Chẩn đoán -> Phương án -> Duyệt 1 chạm)
+  const askMartenTrigger = page.getByRole('button', { name: 'Hỏi Marten' });
+  await expect(askMartenTrigger).toBeVisible();
+  await askMartenTrigger.click();
+  const copilotDialog = page.getByRole('dialog', { name: 'Hỏi Marten' });
+  await expect(copilotDialog).toBeVisible();
+  const copilotA11y = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(copilotA11y.violations).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(copilotDialog).toHaveCount(0);
+
+  // 3. Trợ lý Marten (Unified ChatGPT/Gemini conversation + inline 3-block Schedule Proposal)
   await page.goto('/#assistant');
   await expect(page.getByRole('group', { name: 'Gợi ý nhanh cho Marten' })).toBeVisible();
   await expect(page.getByText(/Trợ lý AI · Tự lọc thông tin nhạy cảm/)).toBeVisible();
-  await page.getByLabel('Bạn muốn Marten lập kế hoạch gì?').fill('Tách bước và xếp lịch sáng nay giúp mình');
-  await page.getByRole('button', { name: 'Tạo đề xuất lịch' }).click();
+
+  const chatBox = page.getByLabel('Nhắn gì đó cho Marten');
+  await chatBox.fill('Giải thích ngắn gọn kỹ thuật Pomodoro giúp mình');
+  await chatBox.press('Enter');
+  await expect(page.getByText(/Pomodoro là nhịp tập trung 25 phút xen kẽ 5 phút nghỉ/)).toBeVisible();
+
+  await chatBox.fill('Tách bước và xếp lịch sáng nay giúp mình');
+  await page.getByRole('button', { name: 'Gửi tin nhắn cho Marten' }).click();
   const proposalArticle = page.getByRole('article', { name: 'Đề xuất lịch mới' });
   await expect(proposalArticle.getByText('01 · Chẩn đoán & Tóm tắt')).toBeVisible();
   await expect(proposalArticle.getByText('02 · Phương án lịch đề xuất')).toBeVisible();

@@ -287,6 +287,124 @@ export class DrizzleRagRepository implements RagRepositoryPort {
     return row ? toThreadDto(row) : null;
   }
 
+  async removeThread(accountId: string, threadId: string): Promise<boolean> {
+    const rows = await this.transactions
+      .reader()
+      .delete(chatThreads)
+      .where(and(eq(chatThreads.id, threadId), eq(chatThreads.accountId, accountId)))
+      .returning({ id: chatThreads.id });
+    return rows.length > 0;
+  }
+
+  async readLiveWorkspaceDigest(accountId: string, projectId?: string | null): Promise<string> {
+    const db = this.transactions.reader();
+    const sections: string[] = [];
+
+    try {
+      const projRes = await db.execute(sql`
+        SELECT id, title, goal
+        FROM projects
+        WHERE account_id = ${accountId}::uuid AND status != 'archived'
+        ORDER BY updated_at DESC
+        LIMIT 8
+      `);
+      const projRows = projRes.rows ?? [];
+      if (projRows.length > 0) {
+        const lines = projRows.map(r => {
+          const mark = projectId && String(r.id) === projectId ? ' (đang chọn)' : '';
+          return `- ${r.title}${mark}${r.goal ? `: ${String(r.goal).slice(0, 90)}` : ''}`;
+        });
+        sections.push(`Dự án đang mở:\n${lines.join('\n')}`);
+      }
+    } catch {
+      // Non-fatal if projects table unavailable
+    }
+
+    try {
+      const taskFilter = projectId ? sql`AND t.project_id = ${projectId}::uuid` : sql``;
+      const taskRes = await db.execute(sql`
+        SELECT t.title, t.priority, COALESCE(t.calibrated_minutes, t.estimated_minutes) AS mins, p.title AS project_title
+        FROM tasks t
+        LEFT JOIN projects p ON p.id = t.project_id
+        WHERE t.account_id = ${accountId}::uuid AND t.status != 'done' ${taskFilter}
+        ORDER BY CASE t.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, t.updated_at DESC
+        LIMIT 10
+      `);
+      const taskRows = taskRes.rows ?? [];
+      if (taskRows.length > 0) {
+        const lines = taskRows.map(
+          r => `- [${r.priority}] ${r.title} (${r.mins}p${r.project_title ? ` · ${r.project_title}` : ''})`,
+        );
+        sections.push(`Đầu việc đang mở:\n${lines.join('\n')}`);
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    try {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const dayStart = `${todayIso}T00:00:00.000Z`;
+      const dayEnd = `${todayIso}T23:59:59.999Z`;
+      const blockRes = await db.execute(sql`
+        SELECT title, start_at, end_at, locked
+        FROM schedule_blocks
+        WHERE account_id = ${accountId}::uuid
+          AND start_at >= ${dayStart}::timestamptz
+          AND start_at <= ${dayEnd}::timestamptz
+        ORDER BY start_at ASC
+        LIMIT 10
+      `);
+      const blockRows = blockRes.rows ?? [];
+      if (blockRows.length > 0) {
+        const lines = blockRows.map(r => {
+          const s = new Date(String(r.start_at)).toISOString().slice(11, 16);
+          const e = new Date(String(r.end_at)).toISOString().slice(11, 16);
+          return `- ${s}–${e}: ${r.title}${r.locked ? ' (cố định)' : ''}`;
+        });
+        sections.push(`Lịch hôm nay (${todayIso}):\n${lines.join('\n')}`);
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    try {
+      const habitRes = await db.execute(sql`
+        SELECT h.title, hs.preferred_start_time, hs.duration_minutes, hs.rigidity
+        FROM habits h
+        LEFT JOIN habit_slots hs ON hs.habit_id = h.id
+        WHERE h.account_id = ${accountId}::uuid AND h.archived = false
+        ORDER BY h.created_at ASC
+        LIMIT 10
+      `);
+      const habitRows = habitRes.rows ?? [];
+      if (habitRows.length > 0) {
+        const lines = habitRows.map(r => {
+          const slotInfo = r.preferred_start_time
+            ? ` (${r.preferred_start_time}, ${r.duration_minutes}p${r.rigidity === 'hard' ? ', bảo vệ cứng' : ''})`
+            : '';
+          return `- ${r.title}${slotInfo}`;
+        });
+        sections.push(`Thói quen đang giữ:\n${lines.join('\n')}`);
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    try {
+      const seedRes = await db.execute(sql`
+        SELECT text FROM open_seeds WHERE account_id = ${accountId}::uuid LIMIT 1
+      `);
+      const seedText = seedRes.rows?.[0]?.text;
+      if (typeof seedText === 'string' && seedText.trim()) {
+        sections.push(`Ghi chú tiếp nối:\n- ${seedText.trim().slice(0, 240)}`);
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    return sections.join('\n\n').slice(0, 2200);
+  }
+
   async listMessages(accountId: string, threadId: string): Promise<ChatMessage[]> {
     const rows = await this.transactions
       .reader()

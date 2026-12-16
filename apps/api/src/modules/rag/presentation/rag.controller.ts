@@ -10,12 +10,13 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
-import { createRagNoteSchema, idSchema, sendChatMessageSchema } from '@pyneath/contracts';
+import type { Request, Response } from 'express';
+import { chatStreamEventSchema, createRagNoteSchema, idSchema, sendChatMessageSchema } from '@pyneath/contracts';
 import { body, principal } from '../../../platform/http/request';
 import { RAG_ACCESS, type RagAccess } from '../application/rag.ports';
 import { RagNotFoundError } from '../application/rag.service';
@@ -85,6 +86,18 @@ export class RagController {
     }
   }
 
+  @Delete('threads/:id')
+  @HttpCode(204)
+  async deleteThread(@Req() req: Request, @Param('id') rawId: string) {
+    const id = idSchema.parse(rawId);
+    try {
+      await this.rag.removeThread(principal(req).id, id);
+    } catch (error) {
+      if (error instanceof RagNotFoundError) throw new NotFoundException('Thread not found');
+      throw error;
+    }
+  }
+
   @Post('chat')
   async chat(@Req() req: Request) {
     try {
@@ -92,6 +105,54 @@ export class RagController {
     } catch (error) {
       if (error instanceof RagNotFoundError) throw new NotFoundException('Thread not found');
       throw error;
+    }
+  }
+
+  @Post('chat/stream')
+  async streamChat(@Req() req: Request, @Res() res: Response) {
+    const accountId = principal(req).id;
+    const input = body(sendChatMessageSchema, req);
+
+    const abortController = new AbortController();
+    const handleClose = () => {
+      if (!res.writableEnded) abortController.abort();
+    };
+    res.on('close', handleClose);
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    try {
+      const result = await this.rag.streamChat(
+        accountId,
+        input,
+        text => {
+          if (abortController.signal.aborted || res.writableEnded || !text) return;
+          const payload = chatStreamEventSchema.parse({ type: 'delta', text });
+          res.write(`event: delta\ndata: ${JSON.stringify(payload)}\n\n`);
+        },
+        abortController.signal,
+      );
+      if (!abortController.signal.aborted && !res.writableEnded) {
+        const payload = chatStreamEventSchema.parse({ type: 'done', ...result });
+        res.write(`event: done\ndata: ${JSON.stringify(payload)}\n\n`);
+      }
+    } catch (error) {
+      if (!abortController.signal.aborted && !res.writableEnded) {
+        const message = error instanceof RagNotFoundError ? 'Không tìm thấy cuộc trò chuyện.' : 'Marten chưa thể trả lời lúc này.';
+        const payload = chatStreamEventSchema.parse({
+          type: 'error',
+          code: error instanceof RagNotFoundError ? 'THREAD_NOT_FOUND' : 'CHAT_STREAM_ERROR',
+          message,
+        });
+        res.write(`event: error\ndata: ${JSON.stringify(payload)}\n\n`);
+      }
+    } finally {
+      res.off('close', handleClose);
+      if (!res.writableEnded) res.end();
     }
   }
 }

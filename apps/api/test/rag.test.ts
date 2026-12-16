@@ -2,8 +2,9 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chunkText, reciprocalRankFusion } from '../src/modules/rag/domain/chunker';
+import { extractActionTagOutput, EnvChatLlmProvider } from '../src/modules/rag/infrastructure/chat-llm.provider';
 import { extractDocumentText, UnsupportedRagFileError } from '../src/modules/rag/infrastructure/document-parser';
-import { RagService } from '../src/modules/rag/application/rag.service';
+import { RagNotFoundError, RagService } from '../src/modules/rag/application/rag.service';
 
 test('chunkText splits long text with overlap and preserves short text', () => {
   assert.deepEqual(chunkText('   '), []);
@@ -101,4 +102,117 @@ test('RagService indexes notes, syncs internal context, and produces formatted c
   assert.match(reply.assistantMessage.content, /### Phân tích/);
   assert.equal(reply.assistantMessage.suggestedActions[0]?.kind, 'start_focus');
   assert.equal(messages.length, 2);
+});
+
+test('RagService.streamChat scrubs PII, forwards live workspaceDigest, streams deltas, and removeThread enforces existence', async () => {
+  let receivedDigest = '';
+  let receivedUserMsg = '';
+  const removedIds: string[] = [];
+
+  const service = new RagService(
+    {
+      listDocuments: async () => [],
+      upsertDocument: async () => {
+        throw new Error('unused');
+      },
+      removeDocument: async () => true,
+      searchVector: async () => [],
+      searchFts: async () => [],
+      readInternalSources: async () => [],
+      listThreads: async () => [],
+      createThread: async (_acc, title) => ({
+        id: '00000000-0000-4000-8000-000000000202',
+        title,
+        createdAt: '2026-12-17T00:00:00.000Z',
+        updatedAt: '2026-12-17T00:00:00.000Z',
+      }),
+      findThread: async () => null,
+      removeThread: async (_acc, id) => {
+        if (id === '00000000-0000-4000-8000-000000000202') {
+          removedIds.push(id);
+          return true;
+        }
+        return false;
+      },
+      readLiveWorkspaceDigest: async () =>
+        'Đầu việc đang mở:\n- [high] Gọi 0912345678 trước 10:00\nLịch hôm nay:\n- 09:00–10:00: Tập trung sâu',
+      listMessages: async () => [],
+      appendMessage: async input => ({
+        id: '00000000-0000-4000-8000-000000000302',
+        threadId: input.threadId,
+        role: input.role,
+        content: input.content,
+        citations: input.citations,
+        suggestedActions: input.suggestedActions,
+        createdAt: '2026-12-17T00:00:00.000Z',
+      }),
+    },
+    { embed: async texts => texts.map(() => null) },
+    {
+      synthesize: async () => {
+        throw new Error('unused');
+      },
+      synthesizeStream: async (input, onDelta) => {
+        receivedUserMsg = input.userMessage;
+        receivedDigest = input.workspaceDigest ?? '';
+        await onDelta('Chào bạn! ');
+        await onDelta('Mình đã xem lịch hôm nay giúp bạn.');
+        return {
+          content: 'Chào bạn! Mình đã xem lịch hôm nay giúp bạn.',
+          suggestedActions: [{ kind: 'create_habit', title: 'Đọc sách buổi tối', reminderTime: '21:30' }],
+        };
+      },
+    },
+    { extract: async (_f, b) => ({ text: b.toString('utf8'), mimeType: 'text/plain' }) },
+  );
+
+  const deltas: string[] = [];
+  const res = await service.streamChat(
+    'owner',
+    { message: 'Hôm nay mình có việc gì? Nhắn về a@b.com nhé' },
+    chunk => {
+      deltas.push(chunk);
+    },
+  );
+
+  assert.equal(deltas.join(''), 'Chào bạn! Mình đã xem lịch hôm nay giúp bạn.');
+  assert.ok(!receivedUserMsg.includes('a@b.com'));
+  assert.ok(receivedUserMsg.includes('[EMAIL_ẨN]'));
+  assert.ok(!receivedDigest.includes('0912345678'));
+  assert.ok(receivedDigest.includes('[SĐT_ẨN]'));
+  assert.equal(res.assistantMessage.suggestedActions[0]?.kind, 'create_habit');
+
+  await service.removeThread('owner', '00000000-0000-4000-8000-000000000202');
+  assert.deepEqual(removedIds, ['00000000-0000-4000-8000-000000000202']);
+  await assert.rejects(
+    () => service.removeThread('owner', '00000000-0000-4000-8000-000000000999'),
+    RagNotFoundError,
+  );
+});
+
+test('EnvChatLlmProvider replies naturally without rigid 3-section boilerplate and parses <marten_actions>', async () => {
+  const extracted = extractActionTagOutput(
+    'Mình đã thêm ghi chú gợi ý cho bạn.\n\n<marten_actions>[{"kind":"create_task","title":"Viết phần mở đầu","durationMinutes":30}]</marten_actions>',
+  );
+  assert.equal(extracted.content, 'Mình đã thêm ghi chú gợi ý cho bạn.');
+  assert.equal(extracted.suggestedActions.length, 1);
+  assert.equal(extracted.suggestedActions[0]?.kind, 'create_task');
+
+  const offlineProvider = new EnvChatLlmProvider({});
+  const casualReply = await offlineProvider.synthesize({
+    userMessage: 'Chào Marten!',
+    history: [],
+    citations: [],
+  });
+  assert.ok(!casualReply.content.includes('Tóm tắt vấn đề'));
+  assert.equal(casualReply.suggestedActions.length, 0);
+
+  const scheduleReply = await offlineProvider.synthesize({
+    userMessage: 'Hôm nay mình có bận không?',
+    history: [],
+    citations: [],
+    workspaceDigest: 'Lịch hôm nay:\n- 09:00–10:30: Hoàn thành báo cáo',
+  });
+  assert.match(scheduleReply.content, /Hoàn thành báo cáo/);
+  assert.equal(scheduleReply.suggestedActions[0]?.kind, 'open_plan');
 });

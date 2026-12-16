@@ -33,9 +33,12 @@ export const ragCitationSchema = z.object({
 export type RagCitation = z.infer<typeof ragCitationSchema>;
 
 export const chatSuggestedActionSchema = z.object({
-  kind: z.enum(['add_to_planner', 'start_focus']),
+  kind: z.enum(['add_to_planner', 'start_focus', 'create_task', 'create_habit', 'open_plan']),
   title: z.string(),
   durationMinutes: z.number().int().min(5).max(480).optional(),
+  projectId: idSchema.nullable().optional(),
+  reminderTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+  prompt: z.string().trim().max(2000).optional(),
 }).strict();
 export type ChatSuggestedAction = z.infer<typeof chatSuggestedActionSchema>;
 
@@ -60,6 +63,20 @@ export type ChatThread = z.infer<typeof chatThreadSchema>;
 
 export const sendChatMessageSchema = z.object({
   threadId: idSchema.optional(),
+  projectId: idSchema.nullable().optional(),
   message: z.string().trim().min(1).max(4000),
 }).strict();
 export type SendChatMessage = z.infer<typeof sendChatMessageSchema>;
+
+export const chatStreamEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('delta'), text: z.string() }).strict(),
+  z.object({
+    type: z.literal('done'),
+    thread: chatThreadSchema,
+    userMessage: chatMessageSchema,
+    assistantMessage: chatMessageSchema,
+    citations: z.array(ragCitationSchema),
+  }).strict(),
+  z.object({ type: z.literal('error'), code: z.string().min(1).max(64), message: z.string().min(1).max(500) }).strict(),
+]);
+export type ChatStreamEvent = z.infer<typeof chatStreamEventSchema>;

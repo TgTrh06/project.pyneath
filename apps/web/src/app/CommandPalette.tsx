@@ -53,6 +53,7 @@ export function CommandPalette({
   onNavigate,
   onToggleSidebar,
   onOpenShortcuts,
+  onOpenCopilot,
   onQuickFocus,
   onNotice,
 }: {
@@ -63,6 +64,7 @@ export function CommandPalette({
   onNavigate: (view: View | string) => void;
   onToggleSidebar: () => void;
   onOpenShortcuts: () => void;
+  onOpenCopilot?: () => void;
   onQuickFocus: () => void;
   onNotice?: (message: string) => void;
 }) {
@@ -150,6 +152,22 @@ export function CommandPalette({
         },
       },
       {
+        id: 'action-open-copilot',
+        group: 'Thao tác nhanh',
+        label: 'Hỏi nhanh Marten (khung trượt)',
+        keywords: 'hoi marten chat tro ly copilot nhanh',
+        shortcut: 'M',
+        icon: 'assistant',
+        run: () => {
+          onClose();
+          if (currentView !== 'assistant' && onOpenCopilot) {
+            onOpenCopilot();
+          } else {
+            onNavigate('assistant');
+          }
+        },
+      },
+      {
         id: 'action-toggle-sidebar',
         group: 'Thao tác nhanh',
         label: sidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên',
@@ -206,7 +224,7 @@ export function CommandPalette({
     });
 
     return items;
-  }, [activeSession, currentView, onClose, onNavigate, onNotice, onOpenShortcuts, onQuickFocus, onToggleSidebar, palette, resolvedTheme, sidebarCollapsed]);
+  }, [activeSession, currentView, onClose, onNavigate, onNotice, onOpenCopilot, onOpenShortcuts, onQuickFocus, onToggleSidebar, palette, resolvedTheme, sidebarCollapsed]);
 
   const filtered = useMemo(() => {
     const q = normalizeSearch(query);
