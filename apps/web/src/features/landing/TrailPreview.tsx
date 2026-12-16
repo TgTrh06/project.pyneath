@@ -57,12 +57,12 @@ export function TrailPreview() {
         : 'thinking';
 
   return (
-    <div className="w-full">
-      <figure className="ethereal-glass-pixel relative m-0 grid overflow-hidden rounded-[2px]">
+    <div className="w-full" aria-label="Mô phỏng điều phối lịch của Trợ lý Marten">
+      <div className="ethereal-glass-pixel relative grid overflow-hidden rounded-[2px]">
         <PixelCornerTicks />
 
         {/* Square Pixel-Modern Window Chrome */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-4 py-2.5 text-[11px] font-medium text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-5 py-2.5 text-[11px] font-medium text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-none bg-primary" aria-hidden="true" />
             <span className="truncate font-mono text-[10.5px] tracking-wide uppercase">
@@ -74,13 +74,13 @@ export function TrailPreview() {
           </span>
         </div>
 
-        <div className="grid gap-3 p-4">
-          {/* Section 1: 3 Natural-Language 1-Tap Prompt Chips */}
-          <div className="grid gap-1.5">
+        <div className="grid gap-4 p-5 sm:p-6">
+          {/* Section 1: 3 Natural-Language 1-Tap Prompt Chips in One Even Row */}
+          <div className="grid gap-2">
             <span className="font-mono text-[10.5px] font-medium tracking-wider text-primary uppercase">
               Nói thử với Marten:
             </span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn câu nói với Marten">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Chọn câu nói với Marten">
               {trails.map((item, index) => {
                 const selected = state.selected === index;
                 return (
@@ -94,7 +94,7 @@ export function TrailPreview() {
                       dispatch({ type: 'start', index });
                     }}
                     className={cn(
-                      'relative cursor-pointer rounded-[2px] border px-2.5 py-1.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                      'relative cursor-pointer rounded-[2px] border px-3 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                       selected
                         ? 'border-primary/50 bg-primary/12 text-foreground'
                         : 'border-border/90 bg-background/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -108,19 +108,19 @@ export function TrailPreview() {
                         aria-hidden="true"
                       />
                     )}
-                    <span className="relative z-10">“{item.shortLabel}”</span>
+                    <span className="relative z-10 block truncate">“{item.shortLabel}”</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Section 2: Mini Conversation Bubble */}
+          {/* Section 2: Spacious Conversation Bubble */}
           <div
             id={resultId}
             aria-live="polite"
             aria-atomic="true"
-            className="grid min-h-[72px] content-center gap-1.5 rounded-[2px] border border-border/75 bg-muted/20 px-3 py-2.5"
+            className="grid min-h-[84px] content-center gap-2 rounded-[2px] border border-border/75 bg-muted/20 px-4 py-3"
           >
             <AnimatePresence initial={false} mode="wait">
               {scenario && (
@@ -139,10 +139,10 @@ export function TrailPreview() {
               )}
             </AnimatePresence>
 
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-3">
               <MartenMascot size="xs" pose={martenPose} className="mt-0.5 shrink-0" />
               <div className="min-w-0 flex-1">
-                <h2 className="m-0 text-xs font-semibold leading-snug text-foreground sm:text-[13px]">
+                <h2 className="m-0 text-xs font-semibold leading-relaxed text-foreground sm:text-[13px]">
                   {!scenario
                     ? 'Đây là lịch gốc hôm nay. Chọn 1 câu nói phía trên để xem mình tự chèn hoặc dời lịch ngay nhé!'
                     : state.phase === 'analyzing'
@@ -155,8 +155,8 @@ export function TrailPreview() {
             </div>
           </div>
 
-          {/* Section 3: Live Animated Timeline */}
-          <ul className="m-0 grid list-none gap-1.5 p-0">
+          {/* Section 3: Airy Live Animated Timeline */}
+          <ul className="m-0 grid list-none gap-2 p-0">
             <AnimatePresence initial={false}>
               {visibleSlots.map(slot => {
                 const isHabit = slot.kind === 'habit';
@@ -178,7 +178,7 @@ export function TrailPreview() {
                     }
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     className={cn(
-                      'relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[2px] border px-2.5 py-1.5',
+                      'relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[2px] border px-3 py-2',
                       isInserted
                         ? 'border-primary/60 bg-primary/12'
                         : isHabit
@@ -197,8 +197,8 @@ export function TrailPreview() {
                         aria-hidden="true"
                       />
                     )}
-                    <div className={cn('flex min-w-0 items-center gap-2', isInserted && 'pl-1.5')}>
-                      <span className="inline-flex min-w-[72px] shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">
+                    <div className={cn('flex min-w-0 items-center gap-2.5', isInserted && 'pl-1.5')}>
+                      <span className="inline-flex min-w-[74px] shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">
                         {slot.previousTime && (
                           <span className="text-muted-foreground/75 line-through">
                             {slot.previousTime}
@@ -234,7 +234,7 @@ export function TrailPreview() {
           </ul>
 
           {/* Section 4: 1-Tap Approve / Undo Row */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
             <Button
               type="button"
               size="sm"
@@ -263,11 +263,7 @@ export function TrailPreview() {
             </Button>
           </div>
         </div>
-
-        <figcaption className="border-t border-border/80 bg-muted/25 px-4 py-2 text-center text-[11px] text-muted-foreground">
-          Trợ lý AI chỉ đề xuất dựa trên dữ liệu riêng của bạn — lịch thật chỉ đổi khi bạn bấm Áp dụng và luôn hoàn tác được 1 chạm.
-        </figcaption>
-      </figure>
+      </div>
     </div>
   );
 }

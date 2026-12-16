@@ -23,7 +23,7 @@ export type RescueScenario = {
 
 export const trails: readonly RescueScenario[] = [
   {
-    shortLabel: 'Chèn việc gấp 30p trước 17h',
+    shortLabel: 'Chèn việc gấp 30p',
     prompt: 'Marten ơi, chèn giúp việc gấp 30p trước 17h nhé',
     reply:
       'Khe 15:45 đang trống vừa tròn 30 phút — mình chèn việc gấp vào đây, khung 17:30 mình khóa nguyên nhé!',
@@ -36,7 +36,7 @@ export const trails: readonly RescueScenario[] = [
     ],
   },
   {
-    shortLabel: 'Họp kéo dài, trễ 45 phút',
+    shortLabel: 'Họp trễ 45 phút',
     prompt: 'Họp sáng kéo dài trễ 45 phút rồi, xếp lại chiều giúp mình',
     reply:
       'Chiều còn 2 giờ 45 phút — mình dời bài phân tích sang 14:45 để kịp trước giờ nghỉ 17:30.',
@@ -48,7 +48,7 @@ export const trails: readonly RescueScenario[] = [
     ],
   },
   {
-    shortLabel: 'Chiều nay đuối sức, giảm tải',
+    shortLabel: 'Chiều đuối sức',
     prompt: 'Chiều nay hơi đuối sức, giảm tải việc nặng sang sáng mai nhé',
     reply:
       'Mình giữ 1 việc rà soát nhẹ 25p cho chiều nay và dời bài phân tích sang 09:00 sáng mai lúc bạn tỉnh táo nhất.',

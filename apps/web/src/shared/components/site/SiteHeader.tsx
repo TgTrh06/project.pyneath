@@ -71,8 +71,12 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full px-3 pt-3 sm:px-6">
-        <div className="ethereal-glass-pixel pointer-events-auto relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full pt-3">
+        <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+          <div
+            data-testid="navbar-bar"
+            className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+          >
           <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
             <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
             <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
@@ -112,8 +116,15 @@ export function SiteHeader({
           <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
             {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
             {actions}
-            <a className={cn(buttonVariants({ size: 'default' }), 'rounded-[2px]')} href={signedIn ? '#return' : '#register'}>
-              {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
+            <a
+              className={cn(
+                buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
+                'rounded-[2px]',
+                !signedIn && 'border-border/90 bg-background/75',
+              )}
+              href={signedIn ? '#return' : '#login'}
+            >
+              {signedIn ? 'Mở không gian làm việc' : 'Vào ứng dụng'}
             </a>
           </div>
 
@@ -132,6 +143,7 @@ export function SiteHeader({
             <span>Menu</span>
             <StaticIcon name="menu" size={14} />
           </Button>
+          </div>
         </div>
       </header>
 
@@ -189,20 +201,23 @@ export function SiteHeader({
             Trợ lý Marten
           </a>
           <a
-            className={cn(buttonVariants({ size: 'default' }), 'mt-1.5 w-full justify-center')}
-            href={signedIn ? '#return' : '#register'}
+            className={cn(
+              buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
+              'mt-1.5 w-full justify-center rounded-[2px]',
+            )}
+            href={signedIn ? '#return' : '#login'}
             onClick={event => {
               event.preventDefault();
-              closeMenu(signedIn ? '#return' : '#register');
+              closeMenu(signedIn ? '#return' : '#login');
             }}
           >
-            {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
+            {signedIn ? 'Mở không gian làm việc' : 'Vào ứng dụng'}
           </a>
         </nav>
 
         {showTheme && (
           <div className="border-t border-border pt-2.5">
-            <ThemeSelect />
+            <ThemeSelect className="w-full" />
           </div>
         )}
       </dialog>

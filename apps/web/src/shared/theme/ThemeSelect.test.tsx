@@ -28,16 +28,18 @@ describe('Pixel Sky-Window ThemeSelect & unified Landing CTA', () => {
     expect(html).toContain('var(--pine-deep)');
   });
 
-  it('merges Login into single primary CTA in SiteHeader and removes separate Login links', () => {
+  it('renders Vào ứng dụng CTA in SiteHeader and removes duplicate Bắt đầu ngay / Đăng nhập links', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <SiteHeader signedIn={false} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Bắt đầu ngay');
-    expect(html).toContain('href="#register"');
+    expect(html).toContain('Vào ứng dụng');
+    expect(html).toContain('href="#login"');
+    expect(html).not.toContain('Bắt đầu ngay');
     expect(html).not.toContain('Đăng nhập');
+    expect(html).toContain('max-w-6xl px-5 sm:px-8');
     expect(html).toContain('viewBox="0 0 18 18"');
     expect(html).toContain('lg:grid-cols-[1fr_auto_1fr]');
     expect(html).toContain('absolute inset-0');

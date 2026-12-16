@@ -27,7 +27,8 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
     expect(viewport).not.toBeNull();
     expect(forestBox).not.toBeNull();
     expect(forestBox!.y).toBeLessThan(viewport!.height);
-    expect(forestBox!.y + forestBox!.height).toBeLessThanOrEqual(viewport!.height + 8);
+    expect(forestBox!.y + forestBox!.height).toBeGreaterThanOrEqual(viewport!.height - 16);
+    expect(forestBox!.y + forestBox!.height).toBeLessThanOrEqual(viewport!.height + 12);
   }
 
   const skipLink = page.getByRole('link', { name: 'Đến nội dung chính' });
@@ -43,7 +44,7 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.locator('#landing-main')).toBeFocused();
 
   const trailChoices = page.getByRole('group', { name: 'Chọn câu nói với Marten' });
-  const lateChoice = trailChoices.getByRole('button', { name: /Họp kéo dài, trễ 45 phút/ });
+  const lateChoice = trailChoices.getByRole('button', { name: /Họp trễ 45 phút/ });
   await lateChoice.click();
   await expect(lateChoice).toHaveAttribute('aria-pressed', 'true');
 
@@ -51,7 +52,7 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(applyButton).toBeEnabled();
   await expect(page.getByText('14:45', { exact: true })).toBeVisible();
 
-  const urgentChoice = trailChoices.getByRole('button', { name: /Chèn việc gấp 30p trước 17h/ });
+  const urgentChoice = trailChoices.getByRole('button', { name: /Chèn việc gấp 30p/ });
   await urgentChoice.click();
   await expect(urgentChoice).toHaveAttribute('aria-pressed', 'true');
   await expect(applyButton).toBeEnabled();
@@ -64,15 +65,20 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.getByText('Xử lý yêu cầu gấp (30p)')).toHaveCount(0);
 
   await expect(page.locator('header').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
+  await expect(page.locator('#landing-main').getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
   if (testInfo.project.name === 'chromium-desktop') {
-    const barBox = await page.locator('header > div').boundingBox();
+    await expect(page.locator('header').getByRole('link', { name: 'Vào ứng dụng' }).first()).toHaveAttribute('href', '#login');
+    const barBox = await page.getByTestId('navbar-bar').boundingBox();
+    const heroGridBox = await page.getByTestId('hero-grid').boundingBox();
     const logoBox = await page.locator('header a[href="#home"]').boundingBox();
     const navBox = await page.locator('header nav[aria-label="Trang giới thiệu"]').boundingBox();
     expect(barBox).not.toBeNull();
+    expect(heroGridBox).not.toBeNull();
     expect(logoBox).not.toBeNull();
     expect(navBox).not.toBeNull();
+    expect(Math.abs(barBox!.x - heroGridBox!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(barBox!.x + barBox!.width - (heroGridBox!.x + heroGridBox!.width))).toBeLessThanOrEqual(2);
     expect(logoBox!.x - barBox!.x).toBeLessThanOrEqual(24);
     expect(Math.abs(navBox!.x + navBox!.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThanOrEqual(2);
   }
@@ -93,9 +99,11 @@ test('mobile menu closes with Escape and restores focus', async ({ page }, testI
   await page.goto('/#home');
   const menu = page.getByRole('button', { name: 'Mở menu' });
   await menu.click();
-  await expect(page.getByRole('dialog', { name: 'Menu Pyneath' })).toBeVisible();
+  const menuDialog = page.getByRole('dialog', { name: 'Menu Pyneath' });
+  await expect(menuDialog).toBeVisible();
+  await expect(menuDialog.getByRole('link', { name: 'Vào ứng dụng' })).toHaveAttribute('href', '#login');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Menu Pyneath' })).toBeHidden();
+  await expect(menuDialog).toBeHidden();
   await expect(menu).toBeFocused();
 });
 

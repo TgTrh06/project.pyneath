@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
@@ -51,6 +51,26 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
   const [openFaqId, setOpenFaqId] = useState<string>('workspace');
+
+  const rawPointerX = useMotionValue(0);
+  const rawPointerY = useMotionValue(0);
+  const pointerX = useSpring(rawPointerX, { stiffness: 55, damping: 22, mass: 0.9 });
+  const pointerY = useSpring(rawPointerY, { stiffness: 55, damping: 22, mass: 0.9 });
+
+  const handleHeroPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (prefersReduced || event.pointerType !== 'mouse') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
+    rawPointerX.set(nx);
+    rawPointerY.set(ny);
+  };
+
+  const handleHeroPointerLeave = () => {
+    rawPointerX.set(0);
+    rawPointerY.set(0);
+  };
 
   const cta = signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay';
   const entryHref = signedIn ? '#return' : '#register';
@@ -110,26 +130,39 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
       <SiteHeader signedIn={signedIn} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="focus:outline-none">
-        {/* Section 1: Seamless Full-Bleed Ethereal Pixel-Modern Hero (Fixed Navbar floats cleanly on top) */}
+        {/* Section 1: Seamless Full-Viewport 2-Column Hero with Dreamy 4-Layer Parallax */}
         <section
           ref={heroRef}
-          className="ethereal-sky relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden border-b border-border/70 pt-20 lg:min-h-[min(100dvh,840px)]"
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={handleHeroPointerLeave}
+          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-between overflow-hidden border-b border-border/70 pt-20"
           aria-labelledby="lp-title"
         >
           {/* Subtle Architectural Pixel Grid Overlay */}
           <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
 
-          {/* Ambient Aurora Halo & Floating Square Pixel Motes */}
+          {/* Ambient Aurora Halo, Dreamy Mist & Glowing Square Pixel Fireflies */}
           <div
             aria-hidden="true"
             className="ethereal-aurora pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
           />
-          <FloatingLightMotes />
+          <FloatingLightMotes pointerX={pointerX} pointerY={pointerY} />
 
-          <div className="relative z-10 mx-auto my-auto w-full max-w-6xl px-5 py-4 sm:px-8 lg:py-6">
-            <div className="grid items-center gap-7 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10">
+          <div
+            data-testid="hero-content"
+            className="relative z-10 mx-auto my-auto w-full max-w-6xl px-5 py-3 sm:px-8 lg:py-4"
+          >
+            <div
+              data-testid="hero-grid"
+              className="grid items-center gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-10"
+            >
               {/* Left Column: Pain Point, Promise & CTA */}
-              <div className="grid justify-items-center gap-4 text-center lg:justify-items-start lg:text-left">
+              <m.div
+                initial={prefersReduced ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.52, ease: SOFT_EASE }}
+                className="grid justify-items-center gap-4 text-center lg:justify-items-start lg:text-left"
+              >
                 <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                   <StaticIcon name="sparkle" size={12} />
                   <span>Trợ lý phân tích &amp; điều phối cá nhân</span>
@@ -158,27 +191,42 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                     Xem cách hoạt động ↓
                   </a>
                 </div>
-              </div>
+              </m.div>
 
               {/* Right Column: Live Natural-Language Marten & Animated Timeline */}
-              <div className="w-full min-w-0">
+              <m.div
+                initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.56, delay: prefersReduced ? 0 : 0.1, ease: SOFT_EASE }}
+                className="w-full min-w-0"
+              >
                 <TrailPreview />
-              </div>
+              </m.div>
             </div>
           </div>
 
-          <LandingParallaxForest targetRef={heroRef} variant="hero" className="shrink-0" />
+          <LandingParallaxForest
+            targetRef={heroRef}
+            variant="hero"
+            pointerX={pointerX}
+            pointerY={pointerY}
+            className="shrink-0"
+          />
         </section>
 
-        {/* Section 2: Bento Pixel-Glass Feature Showcase */}
+        {/* Section 2: Full-Screen Bento Pixel-Glass Feature Showcase */}
         <section
-          className="w-full scroll-mt-24 border-b border-border/70 py-16 lg:py-20"
+          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 py-20 lg:py-24"
           id="how-it-works"
           tabIndex={-1}
           aria-labelledby="lp-how-title"
         >
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8">
-            <div className="mx-auto max-w-2xl text-center">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
+            <m.div
+              {...revealMotion}
+              transition={{ duration: 0.36, ease: SOFT_EASE }}
+              className="mx-auto max-w-2xl text-center"
+            >
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 CÁCH PYNEATH HỖ TRỢ BẠN
               </p>
@@ -186,15 +234,15 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 Chia nhỏ đầu việc. Xếp lịch vừa sức.{' '}
                 <span className="text-muted-foreground">Giữ trọn thói quen &amp; mạch làm việc.</span>
               </h2>
-            </div>
+            </m.div>
 
             <ol className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
               {bentoPillars.map((item, idx) => (
                 <m.li
                   key={item.num}
                   {...revealMotion}
-                  transition={{ duration: 0.32, delay: prefersReduced ? 0 : idx * 0.08, ease: SOFT_EASE }}
-                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 transition-colors hover:border-primary/40"
+                  transition={{ duration: 0.38, delay: prefersReduced ? 0 : idx * 0.1, ease: SOFT_EASE }}
+                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
                 >
                   <PixelCornerTicks />
                   {item.visual}
@@ -211,17 +259,19 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </div>
         </section>
 
-        {/* Section 3: Architecture & Pixel Marten Sanctuary Stage */}
+        {/* Section 3: Full-Screen Architecture & Pixel Marten Sanctuary Stage */}
         <section
-          className="w-full scroll-mt-24 border-b border-border/70 bg-muted/20 py-16 lg:py-20"
+          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 bg-muted/20 py-20 lg:py-24"
           id="experience"
           tabIndex={-1}
           aria-labelledby="lp-return-title"
         >
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <m.div
-              {...revealMotion}
-              transition={{ duration: 0.34, ease: SOFT_EASE }}
+              initial={prefersReduced ? undefined : { opacity: 0, x: -16 }}
+              whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.38, ease: SOFT_EASE }}
               className="grid gap-4"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
@@ -259,22 +309,28 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             </m.div>
 
             <m.div
-              {...revealMotion}
-              transition={{ duration: 0.38, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
+              initial={prefersReduced ? undefined : { opacity: 0, x: 16 }}
+              whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.42, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
             >
               <MartenSanctuaryStage />
             </m.div>
           </div>
         </section>
 
-        {/* Section 4: Smooth Animated FAQ Accordion */}
+        {/* Section 4: Full-Screen Smooth Animated FAQ Accordion */}
         <section
-          className="w-full scroll-mt-24 border-b border-border/70 py-16 lg:py-20"
+          className="flex min-h-dvh w-full scroll-mt-24 flex-col justify-center border-b border-border/70 py-20 lg:py-24"
           id="before-you-start"
           tabIndex={-1}
           aria-labelledby="lp-before-title"
         >
-          <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]">
+          <m.div
+            {...revealMotion}
+            transition={{ duration: 0.36, ease: SOFT_EASE }}
+            className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]"
+          >
             <div className="grid content-start gap-2.5">
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                 CÂU HỎI THƯỜNG GẶP
@@ -330,36 +386,43 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 );
               })}
             </div>
-          </div>
+          </m.div>
         </section>
 
-        {/* Section 5: Ethereal Closing Horizon CTA */}
-        <section
-          ref={closingRef}
-          className="ethereal-sky relative w-full overflow-hidden pt-16 sm:pt-20"
-          aria-labelledby="lp-closing-title"
-        >
-          <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
-          <div className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 pb-4 text-center sm:px-8">
-            <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-              SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
-            </p>
-            <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Lịch rõ ràng. <span className="text-primary">Hiệu suất bền vững.</span>
-            </h2>
-            <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
-              Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
-            </p>
-            <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
-              {cta}
-            </a>
-          </div>
+        {/* Section 5: Full-Screen Ethereal Closing Horizon CTA + Footer */}
+        <div className="flex min-h-dvh flex-col justify-between">
+          <section
+            ref={closingRef}
+            className="ethereal-sky relative flex flex-1 flex-col justify-between w-full overflow-hidden pt-24"
+            aria-labelledby="lp-closing-title"
+          >
+            <div aria-hidden="true" className="ethereal-pixel-grid pointer-events-none absolute inset-0" />
+            <FloatingLightMotes />
+            <m.div
+              {...revealMotion}
+              transition={{ duration: 0.4, ease: SOFT_EASE }}
+              className="relative z-10 mx-auto my-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
+            >
+              <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+                SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
+              </p>
+              <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+                Lịch rõ ràng. <span className="text-primary">Hiệu suất bền vững.</span>
+              </h2>
+              <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
+                Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
+              </p>
+              <a className={cn(buttonVariants({ size: 'lg' }), 'mt-2 h-11 rounded-[2px] px-6 shadow-sm')} href={entryHref}>
+                {cta}
+              </a>
+            </m.div>
 
-          <LandingParallaxForest targetRef={closingRef} variant="closing" className="mt-6 opacity-90" />
-        </section>
+            <LandingParallaxForest targetRef={closingRef} variant="closing" className="shrink-0 opacity-95" />
+          </section>
+
+          <SiteFooter showTheme={false} />
+        </div>
       </main>
-
-      <SiteFooter showTheme={false} />
     </div>
   );
 }
