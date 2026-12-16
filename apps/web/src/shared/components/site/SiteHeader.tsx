@@ -110,13 +110,8 @@ export function SiteHeader({
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
-            {showTheme && <ThemeSelect />}
+            {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
             {actions}
-            {!signedIn && (
-              <a className={cn(buttonVariants({ variant: 'ghost' }), 'rounded-[2px]')} href="#login">
-                Đăng nhập
-              </a>
-            )}
             <a className={cn(buttonVariants({ size: 'default' }), 'rounded-[2px]')} href={signedIn ? '#return' : '#register'}>
               {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
             </a>
@@ -203,21 +198,6 @@ export function SiteHeader({
           >
             {signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay'}
           </a>
-          {!signedIn && (
-            <div className="grid gap-1 pt-2">
-              <p className="m-0 text-xs text-muted-foreground">Tạo tài khoản cá nhân để bắt đầu.</p>
-              <a
-                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'w-full justify-center')}
-                href="#login"
-                onClick={event => {
-                  event.preventDefault();
-                  closeMenu('#login');
-                }}
-              >
-                Đăng nhập
-              </a>
-            </div>
-          )}
         </nav>
 
         {showTheme && (

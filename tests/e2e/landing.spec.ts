@@ -37,10 +37,18 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   const firstChoice = trailChoices.getByRole('button').first();
   await firstChoice.click();
   await expect(firstChoice).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('header').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);
+
+  await page.locator('#landing-main').getByRole('link', { name: 'Bắt đầu ngay' }).first().click();
+  const accountTabs = page.getByRole('navigation', { name: 'Chế độ tài khoản' });
+  await expect(accountTabs).toBeVisible();
+  await expect(accountTabs.getByRole('link', { name: 'Tạo tài khoản' })).toHaveAttribute('aria-current', 'page');
+  await accountTabs.getByRole('link', { name: 'Đăng nhập' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập vào Pyneath' })).toBeVisible();
 });
 
 test('mobile menu closes with Escape and restores focus', async ({ page }, testInfo) => {

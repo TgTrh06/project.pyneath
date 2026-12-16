@@ -144,6 +144,68 @@ export function setPalette(value: PaletteId) {
   apply();
 }
 
+export function runThemeTransition(
+  originEl: HTMLElement | null | undefined,
+  mutate: () => void,
+): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    mutate();
+    return;
+  }
+
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+  };
+
+  if (reducedMotion || typeof doc.startViewTransition !== 'function') {
+    mutate();
+    return;
+  }
+
+  const rect = originEl?.getBoundingClientRect();
+  const hasRect = Boolean(rect && rect.width > 0 && rect.height > 0);
+  const x = hasRect ? rect!.left + rect!.width / 2 : window.innerWidth - 40;
+  const y = hasRect ? rect!.top + rect!.height / 2 : 36;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+
+  let mutated = false;
+  const runMutate = () => {
+    if (!mutated) {
+      mutated = true;
+      mutate();
+    }
+  };
+
+  try {
+    const transition = doc.startViewTransition(runMutate);
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 460,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          },
+        );
+      })
+      .catch(() => {});
+  } catch {
+    runMutate();
+  }
+}
+
 export function useTheme() {
   return useSyncExternalStore(
     listener => {

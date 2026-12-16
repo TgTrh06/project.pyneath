@@ -3,6 +3,7 @@ import { login, register } from '../../shared/auth/auth';
 import { ForestHorizonBackdrop, MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Button, Input, Label } from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 
 export function AuthView({
@@ -88,7 +89,7 @@ export function AuthView({
           </span>
         </a>
         <div className="flex items-center gap-3">
-          <ThemeSelect />
+          <ThemeSelect variant="window" side="bottom" align="end" />
           <a className="text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground" href="#home">
             Trang chủ
           </a>
@@ -105,6 +106,35 @@ export function AuthView({
               </div>
               <span className="text-xs font-medium text-muted-foreground">Không gian năng suất cá nhân</span>
             </div>
+            <nav
+              aria-label="Chế độ tài khoản"
+              className="mt-2 mb-1 grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/60 p-1"
+            >
+              <a
+                href="#register"
+                aria-current={creating ? 'page' : undefined}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center rounded-[5px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                  creating
+                    ? 'border border-border bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Tạo tài khoản
+              </a>
+              <a
+                href="#login"
+                aria-current={!creating ? 'page' : undefined}
+                className={cn(
+                  'inline-flex h-8 items-center justify-center rounded-[5px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                  !creating
+                    ? 'border border-border bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Đăng nhập
+              </a>
+            </nav>
             <h1
               ref={heading}
               tabIndex={-1}
@@ -210,15 +240,6 @@ export function AuthView({
               {message}
             </p>
           )}
-
-          <div className="border-t border-border pt-4 text-center">
-            <a
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
-              href={creating ? '#login' : '#register'}
-            >
-              {creating ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Tạo tài khoản mới'}
-            </a>
-          </div>
         </div>
       </main>
       <ForestHorizonBackdrop variant="auth" className="pointer-events-none shrink-0" />
