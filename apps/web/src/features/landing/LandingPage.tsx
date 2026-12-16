@@ -500,7 +500,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
         <div className="flex min-h-dvh flex-col justify-between">
           <section
             ref={closingRef}
-            className="ethereal-sky relative flex flex-1 flex-col justify-center w-full overflow-hidden pt-24 pb-32 sm:pb-40"
+            className="ethereal-sky relative flex min-h-[68dvh] flex-1 flex-col justify-center w-full overflow-hidden pt-24 pb-32 sm:pb-40"
             aria-labelledby="lp-closing-title"
           >
             <FloatingLightMotes />
@@ -530,7 +530,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             />
           </section>
 
-          <SiteFooter showTheme={false} />
+          <SiteFooter signedIn={signedIn} showTheme={true} />
         </div>
       </main>
     </div>

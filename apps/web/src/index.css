@@ -926,6 +926,14 @@
   animation: pixel-bird-wing-b 0.9s steps(1, end) infinite;
 }
 
+.footer-botanical-surface {
+  background-color: color-mix(in srgb, var(--secondary) 92%, var(--primary) 8%);
+}
+
+:root[data-theme="dark"] .footer-botanical-surface {
+  background-color: color-mix(in srgb, var(--secondary) 84%, var(--pine-deep) 16%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,

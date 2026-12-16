@@ -128,11 +128,15 @@ test('landing has no automated WCAG A or AA violations', async ({ page }, testIn
 
   // Verify Dark mode + alternate palette contrast independently (UI/UX Pro Max Light/Dark parity)
   await page.getByRole('button', { name: /Giao diện và bảng màu/ }).first().click();
-  await page.getByRole('button', { name: 'Tối', exact: true }).click();
-  await page.getByRole('button', { name: /Nordic Slate/ }).click();
+  const themePopover = page.getByRole('dialog', { name: 'Tùy chỉnh giao diện và bảng màu' });
+  await themePopover.getByRole('button', { name: 'Tối', exact: true }).click();
+  await themePopover.getByRole('button', { name: /Nordic Slate/ }).click();
   await page.keyboard.press('Escape');
   const darkResult = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(darkResult.violations, JSON.stringify(darkResult.violations, null, 2)).toEqual([]);
+
+  await page.locator('footer').getByRole('button', { name: /Dusk Berry/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'berry');
 });
