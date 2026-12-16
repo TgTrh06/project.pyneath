@@ -349,6 +349,7 @@ export function AssistantChatView({
       {mode === 'studio' ? (
         <AgentStudioPanel
           projectId={selectedProjectId || null}
+          onProjectChange={id => setSelectedProjectId(id)}
           horizonStart={horizon.start}
           horizonEnd={horizon.end}
           onNavigate={onNavigate}

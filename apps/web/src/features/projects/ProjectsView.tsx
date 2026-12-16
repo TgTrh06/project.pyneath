@@ -36,6 +36,7 @@ import {
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { UI_SPRING } from '../../shared/lib/motion';
+import { setReplanHandoff } from '../assistance/public-api';
 import { TaskDagCanvas } from './TaskDagCanvas';
 
 type SheetViewMode = 'list' | 'kanban' | 'dag' | 'docs';
@@ -536,7 +537,24 @@ export function ProjectsView({
                     </div>
                   )}
 
-                  <Button variant="secondary" size="sm" onClick={() => onNavigate('assistant')}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const openTasks = tasks.filter(t => t.status !== 'done').length;
+                      const docsNote = documents.length > 0 ? ` dựa trên ${documents.length} tài liệu đính kèm` : '';
+                      const prompt =
+                        openTasks > 0
+                          ? `Hãy sắp xếp ${openTasks} đầu việc còn mở của dự án "${activeProject.title}"${docsNote} theo thứ tự ưu tiên và giữ nguyên khung giờ thói quen cố định.`
+                          : `Hãy chia nhỏ bước làm và lập lịch cho dự án "${activeProject.title}"${docsNote}, giữ nguyên khung giờ thói quen cố định.`;
+                      setReplanHandoff({
+                        projectId: activeProject.id,
+                        prompt,
+                        autoRun: false,
+                      });
+                      onNavigate('assistant');
+                    }}
+                  >
                     <StaticIcon name="sparkle" size={13} />
                     <span>Lập lịch với Marten</span>
                   </Button>

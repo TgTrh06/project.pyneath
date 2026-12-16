@@ -14,6 +14,7 @@ from app.contracts import (
 )
 from app.langgraph_workflow import execute_agent_graph
 from app.main import app
+from app.pii_redactor import redact_pii_text
 
 
 def _base_snapshot(*, with_existing_task: bool = False) -> AgentWorkspaceSnapshot:
@@ -247,3 +248,36 @@ def test_sse_stream_endpoint_enforces_secret_and_emits_ordered_events(monkeypatc
     assert plan_complete is not None
     assert plan_complete.plan.criticPassed is True
     assert len(plan_complete.trace) == 6
+
+
+def test_pii_redactor_and_urgent_insert_produce_jargon_free_output() -> None:
+    sample_uuid = "00000000-0000-4000-8000-000000000101"
+    raw = (
+        f"Liên hệ team@pyneath.vn hoặc 0912345678, CCCD 079123456789, "
+        f"key sk-abcdef1234567890 lúc 15:00 cho {sample_uuid}"
+    )
+    scrubbed, count = redact_pii_text(raw)
+    assert count == 4
+    assert "team@pyneath.vn" not in scrubbed
+    assert "0912345678" not in scrubbed
+    assert "079123456789" not in scrubbed
+    assert "sk-abcdef1234567890" not in scrubbed
+    assert sample_uuid in scrubbed
+    assert "15:00" in scrubbed
+
+    snapshot = _base_snapshot(with_existing_task=True).model_copy(
+        update={
+            "userPrompt": "Chèn việc gấp 30p kiểm tra báo cáo trước 17h",
+            "tasks": [
+                t.model_copy(update={"title": "Hoàn thiện báo cáo tuần"})
+                for t in _base_snapshot(with_existing_task=True).tasks
+            ],
+        }
+    )
+    resp = execute_agent_graph(snapshot)
+    assert any(t.tempId == "urgent-1" and t.priority == "high" for t in resp.plan.tasksToUpsert)
+    assert any(b.taskTempId == "urgent-1" for b in resp.plan.scheduleBlocksToReplace)
+
+    user_text = resp.plan.summaryMarkdown + "\n" + "\n".join(e.summary for e in resp.trace)
+    for forbidden in ("RAG", "DAG", "Empirical Bayes", "OR-Tools", "CP-SAT", "LangGraph", "telemetry", "horizon"):
+        assert forbidden.lower() not in user_text.lower()

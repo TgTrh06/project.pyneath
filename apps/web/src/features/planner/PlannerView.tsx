@@ -39,6 +39,9 @@ import {
   ErrorMessage,
   Input,
   Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Textarea,
 } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
@@ -123,6 +126,8 @@ export function PlannerView({
   const [busy, setBusy] = useState(false);
 
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [martenPopOpen, setMartenPopOpen] = useState(false);
+  const [martenQuickNote, setMartenQuickNote] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [startTime, setStartTime] = useState('09:00');
@@ -523,6 +528,81 @@ export function PlannerView({
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => setAddDialogOpen(true)}>
               + Thêm khối lịch
             </Button>
+
+            <Popover open={martenPopOpen} onOpenChange={setMartenPopOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={busy}>
+                  <StaticIcon name="assistant" size={14} />
+                  <span>Nhắn Marten</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 grid gap-2.5 p-3">
+                <div className="grid gap-0.5">
+                  <strong className="text-xs font-semibold text-foreground">Điều phối nhanh với Marten</strong>
+                  <p className="m-0 text-[11px] text-muted-foreground">
+                    Chọn nhanh tình huống hoặc nhập yêu cầu để Marten xem trước lịch mới.
+                  </p>
+                </div>
+                <div className="grid gap-1.5">
+                  {[
+                    {
+                      label: 'Họp kéo dài, trễ 45 phút',
+                      prompt: `Họp kéo dài trễ 45 phút từ mốc ${selectedDate}. Hãy dời nhẹ các việc còn lại mà không đè lên thói quen.`,
+                      autoRun: true,
+                    },
+                    {
+                      label: 'Chèn việc gấp 30p trước 17:00',
+                      prompt: `Chèn việc gấp 30p trước 17:00 trong ngày ${selectedDate} và giữ nguyên khung giờ thói quen cố định.`,
+                      autoRun: false,
+                    },
+                    {
+                      label: 'Chiều nay hơi đuối sức, dời việc nặng',
+                      prompt: `Chiều ${selectedDate} hơi đuối sức, hãy giảm tải buổi chiều và dời việc nặng sang khung giờ tỉnh táo ngày mai.`,
+                      autoRun: true,
+                    },
+                  ].map(option => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      onClick={() => {
+                        setMartenPopOpen(false);
+                        setReplanHandoff({ prompt: option.prompt, autoRun: option.autoRun });
+                        if (onNavigate) onNavigate('assistant');
+                        else location.hash = 'assistant';
+                      }}
+                      className="cursor-pointer rounded-md border border-border/80 bg-muted/35 px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted/70"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  className="flex items-center gap-1.5 border-t border-border/70 pt-2"
+                  onSubmit={e => {
+                    e.preventDefault();
+                    const text = martenQuickNote.trim();
+                    if (!text) return;
+                    setMartenQuickNote('');
+                    setMartenPopOpen(false);
+                    setReplanHandoff({ prompt: text, autoRun: true });
+                    if (onNavigate) onNavigate('assistant');
+                    else location.hash = 'assistant';
+                  }}
+                >
+                  <Input
+                    aria-label="Yêu cầu nhanh cho Marten"
+                    value={martenQuickNote}
+                    onChange={e => setMartenQuickNote(e.target.value)}
+                    placeholder="Ví dụ: Đẩy họp sang 15h…"
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <Button type="submit" size="sm" disabled={!martenQuickNote.trim()}>
+                    Gửi Marten
+                  </Button>
+                </form>
+              </PopoverContent>
+            </Popover>
+
             <Button
               size="sm"
               disabled={busy}

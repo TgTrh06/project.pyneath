@@ -1,11 +1,23 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { m } from 'motion/react';
-import type { HabitWithStats, ScheduleBlock, TaskCategory, TaskNode } from '@pyneath/contracts';
+import type {
+  HabitSlot,
+  HabitWithStats,
+  PomodoroTelemetry,
+  ScheduleBlock,
+  TaskCategory,
+  TaskNode,
+} from '@pyneath/contracts';
 import { getReturnState, startSolo } from '../../shared/api/clients/focus';
 import { listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { getProfile, updateProfile } from '../../shared/api/clients/profile';
-import { listScheduleBlocks, listTasks } from '../../shared/api/clients/projects';
+import {
+  listHabitSlots,
+  listScheduleBlocks,
+  listTasks,
+  listTelemetry,
+} from '../../shared/api/clients/projects';
 import { deleteSeed, putSeed } from '../../shared/api/clients/seed';
 import { ApiRequestError } from '../../shared/api/transport';
 import { newRequestKey, stableRequestKey } from '../../shared/api/requestKey';
@@ -34,6 +46,7 @@ import { clearActiveFocusSession, setActiveFocusSession } from '../../shared/foc
 import { cn } from '../../shared/lib/cn';
 import { deviceTimezone, validTimezone } from '../../shared/time';
 import { setReplanHandoff } from '../assistance/public-api';
+import { MorningBriefingCard } from './MorningBriefingCard';
 import { PresetFocus } from './PresetFocus';
 import { StartHelp } from './StartHelp';
 
@@ -79,6 +92,8 @@ export function ReturnView({
   const [todayTasks, setTodayTasks] = useState<TaskNode[]>([]);
   const [todayBlocks, setTodayBlocks] = useState<ScheduleBlock[]>([]);
   const [todayHabits, setTodayHabits] = useState<HabitWithStats[]>([]);
+  const [todayHabitSlots, setTodayHabitSlots] = useState<HabitSlot[]>([]);
+  const [recentTelemetry, setRecentTelemetry] = useState<PomodoroTelemetry[]>([]);
 
   const today = todayKey();
   const todayLabel = useMemo(
@@ -100,12 +115,16 @@ export function ReturnView({
       listTasks(),
       listScheduleBlocks(dayStart, dayEnd),
       listHabits(today).catch(() => ({ habits: [] as HabitWithStats[] })),
+      listHabitSlots().catch(() => ({ slots: [] as HabitSlot[] })),
+      listTelemetry(50).catch(() => ({ telemetry: [] as PomodoroTelemetry[] })),
     ])
-      .then(([tRes, bRes, hRes]) => {
+      .then(([tRes, bRes, hRes, slotRes, telRes]) => {
         if (!active) return;
         setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 8) : []);
         setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 8) : []);
         setTodayHabits(Array.isArray(hRes.habits) ? hRes.habits.filter(h => !h.archived) : []);
+        setTodayHabitSlots(Array.isArray(slotRes.slots) ? slotRes.slots : []);
+        setRecentTelemetry(Array.isArray(telRes.telemetry) ? telRes.telemetry : []);
       })
       .catch(() => {
         // Optional workspace quick-launch feed; manual focus remains available.
@@ -337,6 +356,24 @@ export function ReturnView({
               </div>
             </div>
           )}
+
+          {/* Morning Briefing Card from Marten */}
+          <MorningBriefingCard
+            todayIso={today}
+            blocks={todayBlocks}
+            tasks={todayTasks}
+            habits={todayHabits}
+            habitSlots={todayHabitSlots}
+            telemetry={recentTelemetry}
+            onQuickPrompt={(promptText, autoRun) => {
+              setReplanHandoff({
+                prompt: promptText,
+                projectId: todayTasks[0]?.projectId ?? null,
+                autoRun,
+              });
+              onNavigate('assistant');
+            }}
+          />
 
           {/* Quick-Focus Hero Card (Greeting + Living Pine/Grass + Quick-Focus Launcher) */}
           <div className="botanical-mist grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">

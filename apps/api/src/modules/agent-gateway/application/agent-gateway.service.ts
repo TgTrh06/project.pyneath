@@ -16,6 +16,7 @@ import type {
   AgentComputeClientPort,
   AgentGatewayAccess,
 } from './agent-gateway.ports';
+import { redactSnapshotForAgent } from '../domain/pii-redactor';
 
 export class AgentServiceUnavailableError extends Error {
   constructor(message = 'Agent compute service is unavailable') {
@@ -66,7 +67,7 @@ export class AgentGatewayService implements AgentGatewayAccess {
       this.projects.listTelemetry(accountId, 100),
     ]);
 
-    return agentWorkspaceSnapshotSchema.parse({
+    const rawSnapshot = agentWorkspaceSnapshotSchema.parse({
       accountId,
       projectId,
       userPrompt: input.userPrompt,
@@ -79,6 +80,7 @@ export class AgentGatewayService implements AgentGatewayAccess {
       telemetry,
       ragChunks,
     });
+    return redactSnapshotForAgent(rawSnapshot).snapshot;
   }
 
   async proposePlan(
@@ -93,7 +95,7 @@ export class AgentGatewayService implements AgentGatewayAccess {
     return this.repository.create({
       accountId,
       projectId: snapshot.projectId,
-      userPrompt: input.userPrompt,
+      userPrompt: snapshot.userPrompt,
       beforeSnapshot: snapshot,
       response,
     });
@@ -113,7 +115,7 @@ export class AgentGatewayService implements AgentGatewayAccess {
     return this.repository.create({
       accountId,
       projectId: snapshot.projectId,
-      userPrompt: input.userPrompt,
+      userPrompt: snapshot.userPrompt,
       beforeSnapshot: snapshot,
       response,
     });

@@ -34,8 +34,28 @@ const statusText: Record<AgentChangeSet['status'], string> = {
   undone: 'Đã hoàn tác',
 };
 
+const QUICK_PROMPT_SUGGESTIONS: Array<{ label: string; prompt: string }> = [
+  {
+    label: 'Xếp lịch hôm nay',
+    prompt: 'Sắp xếp gọn các đầu việc hôm nay vào giờ tỉnh táo nhất và giữ nguyên thói quen cố định.',
+  },
+  {
+    label: 'Họp trễ 45 phút',
+    prompt: 'Họp kéo dài trễ 45 phút. Hãy sắp xếp lại lịch các việc còn lại mà không đè lên thói quen.',
+  },
+  {
+    label: 'Chèn việc gấp 30p',
+    prompt: 'Chèn việc gấp 30p xử lý yêu cầu ưu tiên trước 17:00 và bảo vệ thói quen cố định.',
+  },
+  {
+    label: 'Giảm tải buổi chiều',
+    prompt: 'Chiều nay hơi đuối sức, hãy giảm tải buổi chiều và dời bớt việc nặng sang sáng mai.',
+  },
+];
+
 export function AgentStudioPanel({
   projectId,
+  onProjectChange,
   horizonStart,
   horizonEnd,
   onNavigate,
@@ -48,6 +68,7 @@ export function AgentStudioPanel({
   listFn = listAgentChangeSets,
 }: {
   projectId: string | null;
+  onProjectChange?: (projectId: string) => void;
   horizonStart: string;
   horizonEnd: string;
   onNavigate?: (view: string) => void;
@@ -148,6 +169,9 @@ export function AgentStudioPanel({
     handoffAppliedRef.current = true;
     const handoff = consumeReplanHandoff();
     if (!handoff) return;
+    if (handoff.projectId) {
+      onProjectChange?.(handoff.projectId);
+    }
     setPrompt(handoff.prompt);
     if (handoff.autoRun) {
       void runPlan(handoff.prompt, handoff.projectId ?? projectId);
@@ -204,13 +228,27 @@ export function AgentStudioPanel({
           <ErrorMessage message={error} />
 
           {!activeChangeSet && !streaming && (
-            <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/20 p-4">
-              <MartenMascot size="sm" pose={martenPose} />
-              <div className="grid gap-1">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Marten · Lập kế hoạch tự động</h2>
-                <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-                  Mô tả mục tiêu hoặc đính kèm tài liệu bên dưới để Marten chia nhỏ công việc, ước lượng thời lượng sát thực tế và sắp xếp lịch không trùng thói quen.
-                </p>
+            <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-4">
+              <div className="flex items-start gap-3.5">
+                <MartenMascot size="sm" pose={martenPose} />
+                <div className="grid gap-1">
+                  <h2 className="m-0 text-sm font-semibold text-foreground">Marten · Trợ lý phân tích &amp; điều phối lịch</h2>
+                  <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+                    Nói ngắn gọn mục tiêu hoặc biến cố trong ngày để Marten chẩn đoán quỹ giờ thật, đề xuất lịch không trùng thói quen và cho bạn duyệt trong 1 chạm.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Gợi ý nhanh cho Marten">
+                {QUICK_PROMPT_SUGGESTIONS.map(item => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setPrompt(item.prompt)}
+                    className="cursor-pointer rounded-md border border-border/80 bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -286,11 +324,11 @@ export function AgentStudioPanel({
             </details>
           )}
 
-          {/* Crisp Plan Diff Artifact */}
+          {/* 3-Block Transparent Plan Diff Artifact: Chẩn đoán → Phương án → Duyệt 1 chạm */}
           {activeChangeSet && (
             <article
               aria-label="Đề xuất lịch mới"
-              className="grid gap-3 rounded-lg border border-border border-l-2 border-l-primary bg-card p-4"
+              className="grid gap-4 rounded-lg border border-border border-l-2 border-l-primary bg-card p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
                 <div className="flex items-center gap-2">
@@ -311,39 +349,99 @@ export function AgentStudioPanel({
                 </div>
               </div>
 
-              <MarkdownRenderer content={activeChangeSet.plan.summaryMarkdown} promoteH3 />
+              {/* Block 01: Chẩn đoán & Tóm tắt */}
+              <section className="grid gap-2">
+                <span className="font-mono text-[11px] font-semibold tracking-wider text-primary uppercase">
+                  01 · Chẩn đoán &amp; Tóm tắt
+                </span>
+                <MarkdownRenderer content={activeChangeSet.plan.summaryMarkdown} promoteH3 />
+              </section>
 
-              <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border/70 pt-3">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                  <span>
-                    {activeChangeSet.plan.tasksToUpsert.length} đầu việc ·{' '}
-                    {activeChangeSet.plan.scheduleBlocksToReplace.length} khối lịch gợi ý
+              {/* Block 02: Phương án lịch đề xuất */}
+              <section className="grid gap-2 border-t border-border/60 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold tracking-wider text-primary uppercase">
+                    02 · Phương án lịch đề xuất
                   </span>
-                  {onNavigate && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('planner')}
-                      className="font-medium text-primary hover:underline cursor-pointer"
-                    >
-                      Mở Lịch ngày →
-                    </button>
-                  )}
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {activeChangeSet.plan.tasksToUpsert.length} đầu việc ·{' '}
+                    {activeChangeSet.plan.scheduleBlocksToReplace.length} khung giờ gợi ý
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {activeChangeSet.status === 'pending' && (
-                    <Button size="sm" disabled={mutating} onClick={() => void handleApprove(activeChangeSet)}>
-                      <StaticIcon name="check" size={14} />
-                      <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
-                    </Button>
-                  )}
-                  {activeChangeSet.status === 'applied' && (
-                    <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(activeChangeSet)}>
-                      <StaticIcon name="undo" size={14} />
-                      <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
-                    </Button>
-                  )}
+
+                {activeChangeSet.plan.scheduleBlocksToReplace.length > 0 && (
+                  <ul className="m-0 grid list-none gap-1.5 p-0">
+                    {activeChangeSet.plan.scheduleBlocksToReplace.map((blk, idx) => (
+                      <li
+                        key={`${blk.taskTempId}-${idx}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/75 bg-muted/25 px-3 py-2 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="shrink-0 font-mono text-[11px] font-medium text-primary tabular-nums">
+                            {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
+                          </span>
+                          <span className="truncate font-medium text-foreground">{blk.title}</span>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground">{blk.rationale}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {activeChangeSet.plan.tasksToUpsert.some(t => t.calibratedMinutes !== t.estimatedMinutes) && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {activeChangeSet.plan.tasksToUpsert
+                      .filter(t => t.calibratedMinutes !== t.estimatedMinutes)
+                      .slice(0, 4)
+                      .map(t => (
+                        <span
+                          key={t.tempId}
+                          className="inline-flex items-center gap-1 rounded border border-border/70 bg-background px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+                        >
+                          <span className="max-w-[160px] truncate text-foreground">{t.title}:</span>
+                          <span>
+                            {t.estimatedMinutes}p → <strong className="text-primary">{t.calibratedMinutes}p</strong> (theo tốc độ thật)
+                          </span>
+                        </span>
+                      ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Block 03: Duyệt 1 chạm & Hoàn tác */}
+              <section className="grid gap-2 border-t border-border/70 pt-3">
+                <span className="font-mono text-[11px] font-semibold tracking-wider text-primary uppercase">
+                  03 · Duyệt 1 chạm &amp; Hoàn tác
+                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>Lịch thật chỉ thay đổi khi bạn bấm Áp dụng và luôn hoàn tác được 1 chạm.</span>
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('planner')}
+                        className="font-medium text-primary hover:underline cursor-pointer"
+                      >
+                        Mở Lịch ngày →
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeChangeSet.status === 'pending' && (
+                      <Button size="sm" disabled={mutating} onClick={() => void handleApprove(activeChangeSet)}>
+                        <StaticIcon name="check" size={14} />
+                        <span>{mutating ? 'Đang lưu…' : 'Áp dụng ngay'}</span>
+                      </Button>
+                    )}
+                    {activeChangeSet.status === 'applied' && (
+                      <Button variant="secondary" size="sm" disabled={mutating} onClick={() => void handleUndo(activeChangeSet)}>
+                        <StaticIcon name="undo" size={14} />
+                        <span>{mutating ? 'Đang hoàn tác…' : 'Hoàn tác'}</span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </section>
             </article>
           )}
 
@@ -422,6 +520,10 @@ export function AgentStudioPanel({
               <span>{streaming ? 'Đang lập kế hoạch…' : 'Tạo đề xuất lịch'}</span>
             </Button>
           </div>
+          <p className="mt-2 mb-0 flex items-center gap-1.5 border-t border-border/40 px-1 pt-1.5 text-[11px] text-muted-foreground">
+            <StaticIcon name="shield" size={12} className="shrink-0 text-primary" />
+            <span>Trợ lý AI · Tự lọc thông tin nhạy cảm · Không dùng dữ liệu cá nhân huấn luyện mô hình chung.</span>
+          </p>
         </form>
       </div>
     </div>

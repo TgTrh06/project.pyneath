@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import httpx
 from .bayesian_calibrator import EmpiricalBayesCalibrator
 from .contracts import (
@@ -12,6 +13,7 @@ from .contracts import (
     TaskCategory,
 )
 from .cpsat_scheduler import parse_utc
+from .pii_redactor import redact_pii_text
 
 VALID_CATEGORIES: set[str] = {"coding", "reading", "writing", "deep_work", "admin"}
 VALID_PRIORITIES: set[str] = {"low", "medium", "high"}
@@ -64,6 +66,24 @@ def break_task_cycles(tasks: list[ProposedTaskMutation]) -> tuple[list[ProposedT
     return repaired, removed_edges
 
 
+def _extract_urgent_details(prompt: str) -> tuple[bool, int, str]:
+    lowered = prompt.lower()
+    is_urgent = any(kw in lowered for kw in ("chèn", "việc gấp", "phát sinh", "urgent", "thêm việc"))
+    if not is_urgent:
+        return False, 30, ""
+    dur_match = re.search(r"(\d{1,3})\s*(?:p\b|phút|min)", lowered)
+    minutes = int(dur_match.group(1)) if dur_match else 30
+    minutes = max(10, min(120, minutes))
+    cleaned = re.sub(
+        r"^(?:hãy\s+|giúp\s+mình\s+)?(?:chèn|thêm)\s*(?:việc\s+gấp|việc)?\s*(?:\d{1,3}\s*(?:p\b|phút|min))?\s*[:,-]?\s*",
+        "",
+        prompt.strip(),
+        flags=re.IGNORECASE,
+    ).strip()
+    title = cleaned[:140] if len(cleaned) >= 4 else f"Xử lý việc gấp ({minutes}p)"
+    return True, minutes, title
+
+
 def deterministic_decompose_tasks(
     snapshot: AgentWorkspaceSnapshot,
     calibrator: EmpiricalBayesCalibrator,
@@ -80,13 +100,40 @@ def deterministic_decompose_tasks(
 
     mutations: list[ProposedTaskMutation] = []
     prev_starts: dict[str, str | None] = {}
+    prompt_lower = snapshot.userPrompt.lower()
+    reduce_load = any(kw in prompt_lower for kw in ("đuối", "mệt", "giảm tải", "nhẹ nhàng", "offload"))
+    is_urgent, urgent_minutes, urgent_title = _extract_urgent_details(snapshot.userPrompt)
 
     if active_tasks:
+        target_project_id = snapshot.projectId or active_tasks[0].projectId
+        if is_urgent and target_project_id:
+            cal_urgent = calibrator.calibrate_minutes(urgent_minutes, "deep_work")
+            mutations.append(
+                ProposedTaskMutation(
+                    tempId="urgent-1",
+                    existingTaskId=None,
+                    projectId=target_project_id,
+                    title=urgent_title,
+                    description="Chèn theo yêu cầu ưu tiên từ người dùng.",
+                    category="deep_work",
+                    cognitiveLoad=2,
+                    estimatedMinutes=urgent_minutes,
+                    calibratedMinutes=cal_urgent,
+                    priority="high",
+                    deadline=None,
+                    dependsOnTempIds=[],
+                )
+            )
+            prev_starts["urgent-1"] = None
+
         active_ids = {t.id for t in active_tasks}
         for t in active_tasks:
             temp_id = f"existing-{t.id}"
             deps = [f"existing-{d}" for d in t.dependsOnTaskIds if d in active_ids]
             cal_mins = calibrator.calibrate_minutes(t.estimatedMinutes, t.category)
+            adjusted_priority: PlannerPriority = (
+                "low" if reduce_load and t.cognitiveLoad >= 3 else t.priority
+            )
             mutations.append(
                 ProposedTaskMutation(
                     tempId=temp_id,
@@ -98,7 +145,7 @@ def deterministic_decompose_tasks(
                     cognitiveLoad=t.cognitiveLoad,
                     estimatedMinutes=t.estimatedMinutes,
                     calibratedMinutes=cal_mins,
-                    priority=t.priority,
+                    priority=adjusted_priority,
                     deadline=t.deadline,
                     dependsOnTempIds=deps,
                 )
@@ -136,23 +183,24 @@ def deterministic_decompose_tasks(
                 prev_starts[temp_id] = None
         else:
             short_prompt = snapshot.userPrompt.strip()[:72]
-            est = min(25, horizon_mins)
+            est = urgent_minutes if is_urgent else min(25, horizon_mins)
             cal = calibrator.calibrate_minutes(est, "deep_work")
-            starter = ProposedTaskMutation(
-                tempId="task-1",
-                existingTaskId=None,
-                projectId=target_project_id,
-                title=f"Bước đầu: {short_prompt}",
-                description="Khởi tạo từ mô tả công việc và hiệu chỉnh theo Bayesian Calibrator.",
-                category="deep_work",
-                cognitiveLoad=2,
-                estimatedMinutes=est,
-                calibratedMinutes=cal,
-                priority="medium",
-                deadline=None,
-                dependsOnTempIds=[],
+            mutations.append(
+                ProposedTaskMutation(
+                    tempId="task-1",
+                    existingTaskId=None,
+                    projectId=target_project_id,
+                    title=urgent_title if is_urgent else f"Bước đầu: {short_prompt}",
+                    description="Khởi tạo từ yêu cầu của bạn và hiệu chỉnh theo tốc độ làm việc thực tế.",
+                    category="deep_work",
+                    cognitiveLoad=2,
+                    estimatedMinutes=est,
+                    calibratedMinutes=cal,
+                    priority="high" if is_urgent else "medium",
+                    deadline=None,
+                    dependsOnTempIds=[],
+                )
             )
-            mutations.append(starter)
             prev_starts["task-1"] = None
 
     if loop_iteration > 1 and critic_feedback and any("cycle" in msg.lower() for msg in critic_feedback):
@@ -235,13 +283,14 @@ def llm_or_fallback_decompose_tasks(
         "description (string or null), category (coding|reading|writing|deep_work|admin), cognitiveLoad (1|2|3), "
         "estimatedMinutes (int 5..240), priority (low|medium|high), dependsOnTempIds (list of tempId strings forming a strict DAG)."
     )
-    user_message = (
+    raw_user_message = (
         f"User prompt: {snapshot.userPrompt}\n"
         f"Horizon: {snapshot.horizonStart} .. {snapshot.horizonEnd}\n"
         f"Existing active tasks:\n{existing_summary or '(none)'}\n"
         f"RAG context:\n{rag_summary or '(none)'}"
         f"{feedback_section}"
     )
+    user_message, _ = redact_pii_text(raw_user_message)
 
     try:
         with httpx.Client(timeout=12.0) as client:

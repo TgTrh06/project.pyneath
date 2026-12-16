@@ -81,8 +81,29 @@ describe('AgentStudioPanel', () => {
     expect(html).toContain('6. Kiểm tra không trùng thói quen');
     expect(html).toContain('Phân tuyến xong');
     expect(html).toContain('0 vi phạm DAG/NoOverlap');
+    expect(html).toContain('01 · Chẩn đoán &amp; Tóm tắt');
+    expect(html).toContain('02 · Phương án lịch đề xuất');
+    expect(html).toContain('03 · Duyệt 1 chạm &amp; Hoàn tác');
+    expect(html).toContain('Giờ năng lượng cao');
+    expect(html).toContain('theo tốc độ thật');
+    expect(html).toContain('Trợ lý AI · Tự lọc thông tin nhạy cảm');
     expect(html).toContain('Áp dụng ngay');
     expect(html).toContain('Kế hoạch Tuần 4');
+  });
+
+  it('renders natural-language quick chips in empty state', () => {
+    const html = renderToStaticMarkup(
+      <AgentStudioPanel
+        projectId={null}
+        horizonStart="2026-12-10T08:00:00.000Z"
+        horizonEnd="2026-12-10T22:00:00.000Z"
+        onNotice={() => {}}
+        initialChangeSets={[]}
+      />,
+    );
+    expect(html).toContain('Gợi ý nhanh cho Marten');
+    expect(html).toContain('Chèn việc gấp 30p');
+    expect(html).toContain('Giảm tải buổi chiều');
   });
 
   it('switches CTA cleanly to Undo when ChangeSet is already applied', () => {

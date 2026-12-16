@@ -314,7 +314,7 @@ def test_full_week2_pipeline_with_existing_dag_and_telemetry() -> None:
     assert resp.plan.criticViolationsFixed == 0
     assert len(resp.plan.tasksToUpsert) == 2
     assert len(resp.plan.scheduleBlocksToReplace) >= 2
-    assert "Hiệu chỉnh Bayes" in resp.plan.summaryMarkdown
+    assert "Theo tốc độ thật" in resp.plan.summaryMarkdown
     # Verify t2 calibrated > estimated due to 1.4x coding telemetry ratio
     t2_mut = next(m for m in resp.plan.tasksToUpsert if m.existingTaskId == t2.id)
     assert t2_mut.calibratedMinutes > t2.estimatedMinutes

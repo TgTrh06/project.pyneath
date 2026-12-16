@@ -108,8 +108,8 @@ class EmpiricalBayesCalibrator:
                 recommendedWorkMinutes=25,
                 recommendedBreakMinutes=5,
                 note=(
-                    f"Chế độ chuẩn 25/5 phút (đang dùng tiền nghiệm Bayesian μ₀={PRIOR_MU_0:.2f} "
-                    f"do mới có {total} phiên telemetry)."
+                    f"Chế độ chuẩn 25/5 phút (sẽ tự điều chỉnh theo tốc độ thật sau vài phiên tập trung đầu tiên; "
+                    f"hiện có {total} phiên)."
                 ),
             )
 

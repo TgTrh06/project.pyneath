@@ -384,10 +384,14 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
     return route.fulfill({ json: {} });
   });
 
-  // 0. Hôm nay (Open Notebook Spread full-width, zero sidebar/topbar clutter, no ambient soundscape, Axe WCAG AA)
+  // 0. Hôm nay (Open Notebook Spread full-width, Morning Briefing card, zero sidebar/topbar clutter, Axe WCAG AA)
   await page.goto('/#return');
   await expect(page.getByRole('heading', { level: 1, name: 'Hôm nay' })).toBeVisible();
   await expect(page.locator('#main-content')).not.toContainText(/Âm thanh nền/i);
+  const briefingCard = page.getByRole('region', { name: 'Bản tin đầu ngày từ Marten' });
+  await expect(briefingCard).toBeVisible();
+  await expect(briefingCard.getByRole('button', { name: 'Chèn việc gấp 30p' })).toBeVisible();
+  await expect(briefingCard.getByRole('button', { name: 'Giảm tải buổi chiều' })).toBeVisible();
   const returnA11y = await new AxeBuilder({ page }).analyze();
   expect(returnA11y.violations).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
@@ -420,15 +424,27 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.keyboard.press('Escape');
   await expect(taskSheet).toHaveCount(0);
 
-  // 2. Lịch ngày
+  // 2. Lịch ngày (Sắp xếp lại lịch + Nhắn Marten quick popover)
   await page.goto('/#planner');
   await expect(page.getByRole('button', { name: '+ Thêm khối lịch' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Sắp xếp lại lịch/ })).toBeVisible();
+  const nhMartenBtn = page.getByRole('button', { name: 'Nhắn Marten' });
+  await expect(nhMartenBtn).toBeVisible();
+  await nhMartenBtn.click();
+  await expect(page.getByText('Điều phối nhanh với Marten')).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  // 3. Trợ lý Marten
+  // 3. Trợ lý Marten (Quick chips, AI Privacy disclosure & 3-block Chẩn đoán -> Phương án -> Duyệt 1 chạm)
   await page.goto('/#assistant');
+  await expect(page.getByRole('group', { name: 'Gợi ý nhanh cho Marten' })).toBeVisible();
+  await expect(page.getByText(/Trợ lý AI · Tự lọc thông tin nhạy cảm/)).toBeVisible();
   await page.getByLabel('Bạn muốn Marten lập kế hoạch gì?').fill('Tách bước và xếp lịch sáng nay giúp mình');
   await page.getByRole('button', { name: 'Tạo đề xuất lịch' }).click();
+  const proposalArticle = page.getByRole('article', { name: 'Đề xuất lịch mới' });
+  await expect(proposalArticle.getByText('01 · Chẩn đoán & Tóm tắt')).toBeVisible();
+  await expect(proposalArticle.getByText('02 · Phương án lịch đề xuất')).toBeVisible();
+  await expect(proposalArticle.getByText('03 · Duyệt 1 chạm & Hoàn tác')).toBeVisible();
+  await expect(proposalArticle.getByText('Giờ tập trung cao')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Áp dụng ngay' })).toBeVisible();
   await page.getByRole('button', { name: 'Áp dụng ngay' }).click();
   const undoBtn = page.getByRole('article', { name: 'Đề xuất lịch mới' }).getByRole('button', { name: 'Hoàn tác' });

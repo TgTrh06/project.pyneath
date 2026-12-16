@@ -26,6 +26,14 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _prompt_requests_new_or_urgent_task(prompt: str) -> bool:
+    lowered = prompt.lower()
+    return any(
+        kw in lowered
+        for kw in ("chèn", "thêm việc", "việc gấp", "phát sinh", "urgent", "insert", "tách bước", "chia nhỏ")
+    )
+
+
 def _route_after_supervisor(state: AgentGraphState) -> str:
     return "bayesian_calibrator" if state.get("route_mode") == "replan_existing" else "rag_decomposer"
 
@@ -48,16 +56,21 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
 
         route_mode: RouteMode = (
             "replan_existing"
-            if (decomposer_fn is None and len(active_tasks) > 0 and len(snapshot.ragChunks) == 0)
+            if (
+                decomposer_fn is None
+                and len(active_tasks) > 0
+                and len(snapshot.ragChunks) == 0
+                and not _prompt_requests_new_or_urgent_task(snapshot.userPrompt)
+            )
             else "decompose"
         )
-        route_label = "tái xếp lịch tác vụ sẵn có" if route_mode == "replan_existing" else "phân rã RAG/DAG"
+        route_label = "sắp xếp lại việc hiện có" if route_mode == "replan_existing" else "phân tách & lập lịch"
         event = AgentTraceEvent(
             node="supervisor",
             status="completed",
             summary=(
-                f"Phân tuyến ({route_label}): {len(active_tasks)} task chưa xong, "
-                f"{len(snapshot.ragChunks)} đoạn RAG, {len(snapshot.telemetry)} telemetry."
+                f"Đã đọc ngữ cảnh ({route_label}): {len(active_tasks)} đầu việc mở, "
+                f"{len(snapshot.ragChunks)} tài liệu tham khảo, {len(snapshot.telemetry)} phiên tập trung gần đây."
             ),
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -86,7 +99,7 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
         event = AgentTraceEvent(
             node="rag_decomposer",
             status="completed",
-            summary=f"Chuẩn hóa Task DAG gồm {len(tasks_to_upsert)} nút từ workspace và ngữ cảnh RAG.",
+            summary=f"Đã chuẩn hóa {len(tasks_to_upsert)} đầu việc theo thứ tự ưu tiên từ yêu cầu và tài liệu của bạn.",
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
             timestamp=_now_iso(),
@@ -127,8 +140,8 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
             node="bayesian_calibrator",
             status="completed",
             summary=(
-                f"Hiệu chỉnh Empirical Bayes từ {len(snapshot.telemetry)} phiên; "
-                f"giờ năng lượng cao nhất E({peak_hour:02d}h)={calibrator.hourly_energy[peak_hour]:.2f}."
+                f"Đã hiệu chỉnh thời lượng theo tốc độ thật từ {len(snapshot.telemetry)} phiên; "
+                f"khung giờ tỉnh táo nhất quanh {peak_hour:02d}:00."
             ),
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -177,8 +190,8 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
             node="cpsat_optimizer",
             status="completed",
             summary=(
-                f"OR-Tools CP-SAT ({solved.solver_status}): xếp {len(solved.scheduled_task_keys)}/{len(schedulable)} task "
-                f"thành {len(solved.blocks)} khối thời gian."
+                f"Đã sắp xếp {len(solved.scheduled_task_keys)}/{len(schedulable)} đầu việc "
+                f"thành {len(solved.blocks)} khung giờ hợp lý."
             ),
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -205,8 +218,8 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
             node="habit_focus_coach",
             status="completed",
             summary=(
-                f"Bảo vệ {hard_habits} khung giờ Habit cứng; "
-                f"đề xuất nhịp {pomodoro_advice.recommendedWorkMinutes}/{pomodoro_advice.recommendedBreakMinutes} phút."
+                f"Đã giữ nguyên {hard_habits} khung giờ thói quen cố định; "
+                f"gợi ý nhịp tập trung {pomodoro_advice.recommendedWorkMinutes}/{pomodoro_advice.recommendedBreakMinutes} phút."
             ),
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -240,7 +253,7 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
             event = AgentTraceEvent(
                 node="critic_verifier",
                 status="completed",
-                summary="Kiểm chứng thành công: 0 vi phạm DAG/NoOverlap/Habit.",
+                summary="Kiểm tra hoàn tất: lịch hợp lệ, không chồng chéo và bảo vệ trọn vẹn thói quen.",
                 loopIteration=loop_iter,
                 durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
                 timestamp=_now_iso(),
@@ -256,12 +269,12 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
         has_dag_cycle = any("cycle" in v.lower() for v in report.violations)
         if loop_iter < max_loops:
             target = "rag_decomposer" if has_dag_cycle else "cpsat_optimizer"
+            retry_note = "điều chỉnh lại thứ tự việc" if has_dag_cycle else "tối ưu lại khung giờ"
             event = AgentTraceEvent(
                 node="critic_verifier",
                 status="retry",
                 summary=(
-                    f"Vòng {loop_iter}: phát hiện {len(report.violations)} vi phạm "
-                    f"({'; '.join(report.violations[:2])}) -> tự sửa tại {target}."
+                    f"Lần rà soát {loop_iter}: phát hiện {len(report.violations)} điểm cần sửa -> tự {retry_note}."
                 ),
                 loopIteration=loop_iter,
                 durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -292,10 +305,9 @@ def build_agent_graph(decomposer_fn: DecomposerFn | None = None) -> Any:
             node="critic_verifier",
             status="completed" if repaired_report.passed else "failed",
             summary=(
-                f"Đã áp dụng sửa lỗi tất định sau {max_loops} vòng "
-                f"(xử lý {fixes_applied} vi phạm DAG/lịch)."
+                f"Đã tự động tháo gỡ {fixes_applied} vướng mắc thứ tự/lịch sau {max_loops} lần rà soát."
                 if repaired_report.passed
-                else f"Phát hiện vi phạm: {'; '.join(repaired_report.violations[:3])}"
+                else f"Cần lưu ý: {'; '.join(repaired_report.violations[:3])}"
             ),
             loopIteration=loop_iter,
             durationMs=max(1, int((time.perf_counter() - t0) * 1000)),
@@ -363,30 +375,30 @@ def build_plan_response_from_state(state: AgentGraphState) -> AgentPlanResponse:
     rows: list[str] = []
     block_by_key: dict[str, str] = {}
     for blk in blocks:
-        block_by_key.setdefault(blk.taskTempId, f"{blk.startAt[11:16]}–{blk.endAt[11:16]} UTC")
+        block_by_key.setdefault(blk.taskTempId, f"{blk.startAt[11:16]}–{blk.endAt[11:16]}")
     for task in tasks_to_upsert[:10]:
-        slot_label = block_by_key.get(task.tempId, "Chưa đủ chỗ trong horizon")
+        slot_label = block_by_key.get(task.tempId, "Chuyển sang phiên tiếp theo")
         rows.append(
             f"| {task.title[:48]} | {task.category} | {task.estimatedMinutes}p | **{task.calibratedMinutes}p** | {slot_label} |"
         )
     table_md = (
-        "\n\n| Đầu việc | Nhóm | Tự ước lượng | Hiệu chỉnh Bayes | Khung giờ CP-SAT |\n"
+        "\n\n| Đầu việc | Nhóm | Ước lượng gốc | Theo tốc độ thật | Khung giờ đề xuất |\n"
         "| --- | --- | --- | --- | --- |\n"
         + "\n".join(rows)
         if rows
         else ""
     )
     unsched_note = (
-        f"\n\n> **Lưu ý:** Có {len(unscheduled_keys)} công việc chưa đủ khoảng trống trong khung thời gian này."
+        f"\n\n> **Lưu ý:** Có {len(unscheduled_keys)} đầu việc chưa đủ khoảng trống trong khung giờ này và đã được giữ lại danh sách chờ."
         if unscheduled_keys
         else ""
     )
 
     plan = VerifiedAgentPlan(
         summaryMarkdown=(
-            "### Phân tích & Lập lịch Tối ưu (LangGraph + Bayesian + OR-Tools CP-SAT)\n"
-            f"- **Trạng thái bộ giải:** `{solver_status}` · Xếp được **{len(scheduled_keys)}/{len(tasks_to_upsert)}** công việc\n"
-            f"- **Nhịp Pomodoro đề xuất:** **{pomodoro_advice.recommendedWorkMinutes}/{pomodoro_advice.recommendedBreakMinutes} phút** — {pomodoro_advice.note}"
+            "### Chẩn đoán & Đề xuất lịch từ Marten\n"
+            f"- **Kết quả xếp lịch:** Đã xếp gọn **{len(scheduled_keys)}/{len(tasks_to_upsert)}** đầu việc, không trùng thói quen cố định\n"
+            f"- **Nhịp tập trung gợi ý:** **{pomodoro_advice.recommendedWorkMinutes}/{pomodoro_advice.recommendedBreakMinutes} phút** — {pomodoro_advice.note}"
             f"{table_md}{unsched_note}"
         ),
         tasksToUpsert=tasks_to_upsert,

@@ -15,6 +15,7 @@ import {
 } from '@pyneath/contracts';
 import type { TransactionContext, UnitOfWork } from '../src/shared/kernel/unit-of-work';
 import { AgentGatewayService } from '../src/modules/agent-gateway/application/agent-gateway.service';
+import { redactPiiText } from '../src/modules/agent-gateway/domain/pii-redactor';
 import { HttpAgentComputeClient } from '../src/modules/agent-gateway/infrastructure/http-agent-compute.client';
 import { CyclicTaskDependencyError, assertAcyclicTaskGraph } from '../src/modules/projects/domain/dag-validation';
 import { ProjectsNotFoundError, ProjectsService } from '../src/modules/projects/application/projects.service';
@@ -404,4 +405,147 @@ test('HttpAgentComputeClient and AgentGatewayService validate cross-service Zod 
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
+});
+
+test('redactPiiText and AgentGatewayService scrub sensitive PII before sending to external compute client', async () => {
+  const sampleId = '00000000-0000-4000-8000-000000000101';
+  const rawPrompt = `Gửi email cho minh.nguyen@example.com hoặc gọi 0912345678 / +84 987 654 321, CCCD 079123456789, thẻ 4111-1111-1111-1111, khóa sk-testsecretkey123456 lúc 14:30 cho task ${sampleId} ngày 2026-12-16T08:00:00Z`;
+  const { sanitized, redactedCount } = redactPiiText(rawPrompt);
+
+  assert.equal(redactedCount, 6);
+  assert.ok(!sanitized.includes('minh.nguyen@example.com'));
+  assert.ok(!sanitized.includes('0912345678'));
+  assert.ok(!sanitized.includes('987 654 321'));
+  assert.ok(!sanitized.includes('079123456789'));
+  assert.ok(!sanitized.includes('4111-1111-1111-1111'));
+  assert.ok(!sanitized.includes('sk-testsecretkey123456'));
+  assert.ok(sanitized.includes('[EMAIL_ẨN]'));
+  assert.ok(sanitized.includes('[SĐT_ẨN]'));
+  assert.ok(sanitized.includes('[CCCD_ẨN]'));
+  assert.ok(sanitized.includes('[THẺ_ẨN]'));
+  assert.ok(sanitized.includes('[TOKEN_ẨN]'));
+  assert.ok(sanitized.includes(sampleId));
+  assert.ok(sanitized.includes('14:30'));
+  assert.ok(sanitized.includes('2026-12-16T08:00:00Z'));
+
+  let forwardedSnapshotPrompt = '';
+  let forwardedTaskTitle = '';
+
+  const projectsAccess = {
+    listProjects: async () => [
+      {
+        id: '00000000-0000-4000-8000-000000000010',
+        title: 'Kế hoạch cá nhân',
+        goal: null,
+        deadline: null,
+        status: 'active' as const,
+        createdAt: '2026-12-10T00:00:00Z',
+        updatedAt: '2026-12-10T00:00:00Z',
+      },
+    ],
+    createProject: async () => { throw new Error('unused'); },
+    updateProject: async () => { throw new Error('unused'); },
+    removeProject: async () => {},
+    listTasks: async () => [
+      {
+        id: sampleId,
+        projectId: '00000000-0000-4000-8000-000000000010',
+        title: 'Gọi 0912345678 xác nhận lịch',
+        description: null,
+        category: 'admin' as const,
+        cognitiveLoad: 1 as const,
+        estimatedMinutes: 15,
+        calibratedMinutes: null,
+        priority: 'medium' as const,
+        status: 'todo' as const,
+        deadline: null,
+        dependsOnTaskIds: [],
+        createdAt: '2026-12-10T00:00:00Z',
+        updatedAt: '2026-12-10T00:00:00Z',
+      },
+    ],
+    createTask: async () => { throw new Error('unused'); },
+    updateTask: async () => { throw new Error('unused'); },
+    removeTask: async () => {},
+    listScheduleBlocks: async () => [],
+    createScheduleBlock: async () => { throw new Error('unused'); },
+    removeScheduleBlock: async () => {},
+    listHabitSlots: async () => [],
+    upsertHabitSlot: async () => { throw new Error('unused'); },
+    listTelemetry: async () => [],
+    recordTelemetry: async () => { throw new Error('unused'); },
+    applyAgentPlan: async () => ({
+      createdTaskIds: [],
+      updatedTasksBefore: [],
+      deletedScheduleBlocks: [],
+      createdScheduleBlockIds: [],
+    }),
+    revertAgentPlan: async () => {},
+  };
+
+  const gateway = new AgentGatewayService(
+    projectsAccess,
+    {
+      health: async () => ({
+        status: 'ok',
+        service: 'pyneath-agent-service',
+        contractVersion: '1.0.0',
+        capabilities: [],
+      }),
+      proposePlan: async snapshot => {
+        forwardedSnapshotPrompt = snapshot.userPrompt;
+        forwardedTaskTitle = snapshot.tasks[0]?.title ?? '';
+        return {
+          plan: {
+            summaryMarkdown: '### Kế hoạch\n- Đã sắp xếp gọn.',
+            tasksToUpsert: [],
+            scheduleBlocksToReplace: [],
+            pomodoroAdvice: { recommendedWorkMinutes: 25, recommendedBreakMinutes: 5, note: 'Nhịp vừa sức' },
+            criticPassed: true,
+            criticViolationsFixed: 0,
+          },
+          trace: [],
+        };
+      },
+      streamPlan: async () => {
+        throw new Error('unused');
+      },
+    },
+    {
+      list: async () => [],
+      findForUpdate: async () => null,
+      create: async input => ({
+        id: '00000000-0000-4000-8000-000000000599',
+        projectId: input.projectId,
+        userPrompt: input.userPrompt,
+        status: 'pending',
+        plan: input.response.plan,
+        trace: input.response.trace,
+        createdAt: '2026-12-10T08:00:00Z',
+        updatedAt: '2026-12-10T08:00:00Z',
+      }),
+      markApplied: async () => {
+        throw new Error('unused');
+      },
+      markUndone: async () => {
+        throw new Error('unused');
+      },
+    },
+    { run: work => work(Object.freeze({}) as TransactionContext) },
+  );
+
+  const created = await gateway.proposePlan(
+    '00000000-0000-4000-8000-000000000001',
+    {
+      projectId: null,
+      userPrompt: 'Gửi an.le@pyneath.vn rồi họp lúc 15:00',
+      horizonStart: '2026-12-10T08:00:00Z',
+      horizonEnd: '2026-12-10T12:00:00Z',
+    },
+    [],
+  );
+
+  assert.equal(forwardedSnapshotPrompt, 'Gửi [EMAIL_ẨN] rồi họp lúc 15:00');
+  assert.equal(forwardedTaskTitle, 'Gọi [SĐT_ẨN] xác nhận lịch');
+  assert.equal(created.userPrompt, 'Gửi [EMAIL_ẨN] rồi họp lúc 15:00');
 });
