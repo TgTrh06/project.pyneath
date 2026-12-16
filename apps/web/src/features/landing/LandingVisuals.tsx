@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import {
+  AnimatePresence,
   m,
   useMotionValue,
   useReducedMotion,
@@ -447,10 +448,63 @@ export function LandingParallaxForest({
   );
 }
 
+function PixelCloud({
+  x,
+  y,
+  scale = 1,
+  opacity = 0.14,
+}: {
+  x: number;
+  y: number;
+  scale?: number;
+  opacity?: number;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
+      <rect x="14" y="0" width="24" height="6" fill="var(--pine-light)" />
+      <rect x="6" y="6" width="44" height="8" fill="var(--pine-light)" />
+      <rect x="0" y="14" width="60" height="8" fill="var(--primary)" opacity="0.55" />
+      <rect x="8" y="22" width="46" height="4" fill="var(--canopy-glow)" opacity="0.9" />
+    </g>
+  );
+}
+
+function PixelBird({
+  x,
+  y,
+  scale = 1,
+  opacity = 0.55,
+}: {
+  x: number;
+  y: number;
+  scale?: number;
+  opacity?: number;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} opacity={opacity}>
+      {/* Bird body */}
+      <rect x="6" y="4" width="4" height="2" fill="var(--pine-mid)" />
+      <rect x="10" y="4" width="2" height="1" fill="var(--primary)" />
+      {/* Wing beat A: wings raised */}
+      <g className="pixel-bird-wing-a">
+        <rect x="2" y="0" width="3" height="2" fill="var(--pine-light)" />
+        <rect x="4" y="2" width="3" height="2" fill="var(--pine-mid)" />
+        <rect x="8" y="2" width="3" height="2" fill="var(--pine-mid)" />
+        <rect x="10" y="0" width="3" height="2" fill="var(--pine-light)" />
+      </g>
+      {/* Wing beat B: wings level */}
+      <g className="pixel-bird-wing-b">
+        <rect x="0" y="4" width="6" height="2" fill="var(--pine-light)" />
+        <rect x="10" y="4" width="5" height="2" fill="var(--pine-light)" />
+      </g>
+    </g>
+  );
+}
+
 /**
- * Misty side parallax pine groves drifting at opposing scroll speeds on Sections 2, 3, and 4.
+ * Dreamy layered pixel clouds, gliding pixel birds & fireflies on Sections 2, 3, and 4.
  */
-export function SectionParallaxGroves({
+export function SectionSkyParallax({
   targetRef,
   variant,
 }: {
@@ -463,80 +517,99 @@ export function SectionParallaxGroves({
     offset: ['start end', 'end start'],
   });
 
-  const leftY = useTransform(scrollYProgress, [0, 1], [-70, 78]);
-  const rightY = useTransform(scrollYProgress, [0, 1], [74, -64]);
-  const mistY = useTransform(scrollYProgress, [0, 1], [-36, 44]);
-
-  const leftScale = variant === 'bento' ? 2.45 : variant === 'marten' ? 2.6 : 2.3;
-  const rightScale = variant === 'bento' ? 2.35 : variant === 'marten' ? 2.5 : 2.65;
+  const leftY = useTransform(scrollYProgress, [0, 1], [-68, 76]);
+  const rightY = useTransform(scrollYProgress, [0, 1], [72, -62]);
+  const birdsY = useTransform(scrollYProgress, [0, 1], [-42, 48]);
 
   return (
     <div
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
       aria-hidden="true"
     >
-      {/* Opposing left misty pixel grove */}
+      {/* Opposing left stepped pixel cloud bank */}
       <m.div
         className="absolute inset-y-0 left-0 w-44 sm:w-64 will-change-transform"
         style={prefersReduced ? undefined : { y: leftY }}
       >
         <svg viewBox="0 0 240 480" fill="none" shapeRendering="crispEdges" className="h-full w-full">
-          <PixelTreeSilhouette
-            x={52}
-            y={variant === 'marten' ? 350 : 390}
-            scale={leftScale}
-            fill="var(--pine-mid)"
-            capFill="var(--pine-light)"
-            opacity={0.22}
-          />
-          <PixelTreeSilhouette
-            x={116}
-            y={variant === 'marten' ? 420 : 450}
-            scale={leftScale * 0.78}
-            fill="var(--pine-deep)"
-            capFill="var(--pine-mid)"
-            opacity={0.26}
-          />
-          <rect x="136" y="210" width="5" height="5" fill="var(--grass-tip)" className="ethereal-firefly" />
+          <g className="ethereal-mist-a">
+            <PixelCloud
+              x={14}
+              y={variant === 'marten' ? 92 : 120}
+              scale={1.45}
+              opacity={0.18}
+            />
+            <PixelCloud
+              x={34}
+              y={variant === 'faq' ? 320 : 340}
+              scale={1.15}
+              opacity={0.14}
+            />
+          </g>
+          <rect x="132" y="224" width="5" height="5" fill="var(--grass-tip)" className="ethereal-firefly" />
         </svg>
       </m.div>
 
-      {/* Opposing right misty pixel grove */}
+      {/* Opposing right stepped pixel cloud bank */}
       <m.div
         className="absolute inset-y-0 right-0 w-44 sm:w-64 will-change-transform"
         style={prefersReduced ? undefined : { y: rightY }}
       >
         <svg viewBox="0 0 240 480" fill="none" shapeRendering="crispEdges" className="h-full w-full">
-          <PixelTreeSilhouette
-            x={186}
-            y={variant === 'faq' ? 340 : 380}
-            scale={rightScale}
-            fill="var(--pine-mid)"
-            capFill="var(--pine-light)"
-            opacity={0.22}
-          />
-          <PixelTreeSilhouette
-            x={124}
-            y={435}
-            scale={rightScale * 0.76}
-            fill="var(--pine-deep)"
-            capFill="var(--pine-mid)"
-            opacity={0.26}
-          />
-          <rect x="86" y="190" width="5" height="5" fill="var(--pine-light)" className="ethereal-firefly" />
-          <rect x="150" y="310" width="4" height="4" fill="var(--grass-tip)" className="ethereal-firefly" />
+          <g className="ethereal-mist-b">
+            <PixelCloud
+              x={92}
+              y={variant === 'bento' ? 112 : 96}
+              scale={1.4}
+              opacity={0.18}
+            />
+            <PixelCloud
+              x={72}
+              y={variant === 'marten' ? 344 : 316}
+              scale={1.2}
+              opacity={0.14}
+            />
+          </g>
+          <rect x="86" y="196" width="5" height="5" fill="var(--pine-light)" className="ethereal-firefly" />
+          <rect x="148" y="294" width="4" height="4" fill="var(--grass-tip)" className="ethereal-firefly" />
         </svg>
       </m.div>
 
-      {/* Drifting pixel mist ribbon */}
+      {/* Gliding pixel birds high across the open sky margins */}
       <m.div
-        className="absolute inset-x-0 top-[42%] h-24 will-change-transform"
-        style={prefersReduced ? undefined : { y: mistY }}
+        className="absolute inset-x-0 top-6 h-44 will-change-transform"
+        style={prefersReduced ? undefined : { y: birdsY }}
       >
-        <div className="ethereal-mist-a mx-auto flex max-w-6xl justify-between px-12 opacity-60">
-          <div className="h-2.5 w-44 bg-[var(--pine-light)]/10" />
-          <div className="h-2.5 w-36 bg-[var(--grass-tip)]/10" />
-        </div>
+        <svg
+          viewBox="0 0 1200 180"
+          fill="none"
+          shapeRendering="crispEdges"
+          preserveAspectRatio="xMidYMin slice"
+          className="h-full w-full"
+        >
+          <g className="pixel-bird-glide">
+            <PixelBird
+              x={variant === 'marten' ? 156 : 120}
+              y={variant === 'faq' ? 54 : 38}
+              scale={1.45}
+              opacity={0.55}
+            />
+            <PixelBird
+              x={variant === 'marten' ? 194 : 158}
+              y={variant === 'faq' ? 72 : 56}
+              scale={1.1}
+              opacity={0.42}
+            />
+          </g>
+          <g className="pixel-bird-glide-slow">
+            <PixelBird
+              x={variant === 'bento' ? 1020 : 980}
+              y={variant === 'marten' ? 42 : 66}
+              scale={1.35}
+              opacity={0.5}
+            />
+          </g>
+        </svg>
       </m.div>
     </div>
   );
@@ -670,7 +743,7 @@ export function OrbitalHandoverMiniVisual() {
 }
 
 /**
- * Pixel-Modern glass Marten Sanctuary showcase featuring towering background pines, fireflies & floating chips.
+ * Pixel-Modern glass Marten Sanctuary showcase featuring outer edge pines, sky fireflies & crisp text clearance.
  */
 export function MartenSanctuaryStage({ className }: { className?: string }) {
   return (
@@ -682,24 +755,22 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
     >
       <PixelCornerTicks />
 
-      {/* Towering Pixel pines & fireflies framing the glass stage behind Marten */}
+      {/* Outer edge pixel pines & sky fireflies keeping center clear for caption text */}
       <svg
-        viewBox="0 0 360 116"
+        viewBox="0 0 360 90"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         shapeRendering="crispEdges"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full opacity-55 select-none"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 w-full opacity-35 select-none"
         preserveAspectRatio="xMidYMax slice"
         aria-hidden="true"
       >
-        <rect x="0" y="96" width="360" height="20" fill="var(--grass-mid)" opacity="0.28" />
-        <PixelTreeSilhouette x={42} y={102} scale={1.35} fill="var(--pine-mid)" capFill="var(--pine-light)" />
-        <PixelTreeSilhouette x={86} y={104} scale={0.95} fill="var(--pine-deep)" capFill="var(--pine-mid)" opacity={0.85} />
-        <PixelTreeSilhouette x={274} y={104} scale={0.95} fill="var(--pine-deep)" capFill="var(--pine-mid)" opacity={0.85} />
-        <PixelTreeSilhouette x={318} y={102} scale={1.35} fill="var(--pine-mid)" capFill="var(--pine-light)" />
-        <rect x="116" y="42" width="4" height="4" fill="var(--grass-tip)" className="ethereal-firefly" />
-        <rect x="242" y="34" width="4" height="4" fill="var(--pine-light)" className="ethereal-firefly" />
-        <rect x="180" y="22" width="3" height="3" fill="var(--grass-tip)" className="ethereal-firefly" />
+        <rect x="0" y="76" width="360" height="14" fill="var(--grass-mid)" opacity="0.24" />
+        <PixelTreeSilhouette x={24} y={78} scale={1.05} fill="var(--pine-mid)" capFill="var(--pine-light)" />
+        <PixelTreeSilhouette x={336} y={78} scale={1.05} fill="var(--pine-mid)" capFill="var(--pine-light)" />
+        <rect x="112" y="28" width="4" height="4" fill="var(--grass-tip)" className="ethereal-firefly" />
+        <rect x="248" y="22" width="4" height="4" fill="var(--pine-light)" className="ethereal-firefly" />
+        <rect x="180" y="20" width="3" height="3" fill="var(--grass-tip)" className="ethereal-firefly" />
       </svg>
 
       {/* Floating Pixel Glass Plan Diff Chips */}
@@ -720,9 +791,123 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
         <MartenMeadowCluster className="-mt-1.5" />
       </div>
 
-      <p className="relative z-10 m-0 max-w-xs text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+      <p className="relative z-10 m-0 max-w-[260px] pb-2 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
         Marten đồng hành trong Trợ lý AI lập lịch và từng chặng Pomodoro.
       </p>
     </div>
+  );
+}
+
+export type MiddleSectionId = 'how-it-works' | 'experience' | 'before-you-start';
+
+const DIGITAL_PINE_WAYPOINTS: Array<{
+  id: MiddleSectionId;
+  num: string;
+  label: string;
+}> = [
+  { id: 'how-it-works', num: '02', label: 'Cách hoạt động' },
+  { id: 'experience', num: '03', label: 'Trợ lý Marten' },
+  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp' },
+];
+
+/**
+ * Bespoke Digital Pine Trail right-edge scroll progress rail visible ONLY on Sections 2, 3, and 4.
+ */
+export function DigitalPineScrollRail({
+  visible,
+  activeId,
+  progress,
+}: {
+  visible: boolean;
+  activeId: MiddleSectionId | null;
+  progress: number;
+}) {
+  const prefersReduced = useReducedMotion();
+  const clampedProgress = Math.max(0, Math.min(1, progress));
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <m.nav
+          key="digital-pine-rail"
+          aria-label="Tiến độ trang giới thiệu"
+          data-testid="forest-scroll-rail"
+          initial={prefersReduced ? false : { opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={prefersReduced ? undefined : { opacity: 0, x: 14 }}
+          transition={{ duration: 0.22 }}
+          className="fixed top-1/2 right-3.5 z-30 hidden -translate-y-1/2 flex-col items-center xl:flex"
+        >
+          <div className="relative flex flex-col items-center gap-6 px-1.5 py-3">
+            {/* Terminal Pixel Nodes & Glowing Vertical Track */}
+            <span
+              className="pointer-events-none absolute top-1 left-1/2 h-1 w-1 -translate-x-1/2 bg-primary/70"
+              aria-hidden="true"
+            />
+            <span
+              className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 bg-primary/70"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute top-4 bottom-4 left-1/2 w-[2px] -translate-x-1/2 bg-border/85"
+              aria-hidden="true"
+            >
+              <div
+                className="w-full bg-primary transition-[height] duration-150 ease-out"
+                style={{ height: `${clampedProgress * 100}%` }}
+              />
+            </div>
+
+            {DIGITAL_PINE_WAYPOINTS.map(item => {
+              const isActive = activeId === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={item.label}
+                  aria-current={isActive ? 'location' : undefined}
+                  onClick={() => {
+                    document
+                      .getElementById(item.id)
+                      ?.scrollIntoView({
+                        behavior: prefersReduced ? 'auto' : 'smooth',
+                        block: 'start',
+                      });
+                  }}
+                  className={cn(
+                    'group relative z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+                    isActive
+                      ? 'border-primary bg-primary/15 text-primary shadow-[0_0_12px_color-mix(in_srgb,var(--primary)_35%,transparent)]'
+                      : 'border-border/80 bg-card/85 text-muted-foreground hover:border-primary/50 hover:text-foreground',
+                  )}
+                >
+                  {isActive && (
+                    <span
+                      className="ethereal-firefly pointer-events-none absolute -top-0.5 -right-0.5 h-1.5 w-1.5 bg-[var(--grass-tip)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <svg
+                    viewBox="0 0 14 14"
+                    fill="none"
+                    shapeRendering="crispEdges"
+                    className="h-3.5 w-3.5"
+                    aria-hidden="true"
+                  >
+                    <rect x="6" y="1" width="2" height="2" fill="currentColor" />
+                    <rect x="4" y="3" width="6" height="3" fill="currentColor" />
+                    <rect x="2" y="6" width="10" height="3" fill="currentColor" />
+                    <rect x="6" y="9" width="2" height="3" fill="currentColor" />
+                  </svg>
+                  <span className="pointer-events-none absolute right-full mr-2.5 whitespace-nowrap rounded-[2px] border border-border bg-popover px-2 py-1 font-mono text-[11px] font-medium text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    {item.num} · {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </m.nav>
+      )}
+    </AnimatePresence>
   );
 }

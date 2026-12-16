@@ -4,20 +4,21 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   CpsatScheduleMiniVisual,
+  DigitalPineScrollRail,
   FloatingLightMotes,
   LandingAmbientCanvas,
   LandingParallaxForest,
   MartenSanctuaryStage,
   OrbitalHandoverMiniVisual,
   RagDagMiniVisual,
-  SectionParallaxGroves,
+  SectionSkyParallax,
 } from './LandingVisuals';
 
 function ParallaxHarness() {
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div ref={ref}>
-      <SectionParallaxGroves targetRef={ref} variant="bento" />
+      <SectionSkyParallax targetRef={ref} variant="bento" />
       <LandingParallaxForest targetRef={ref} variant="hero" />
       <LandingParallaxForest targetRef={ref} variant="closing" />
     </div>
@@ -25,11 +26,12 @@ function ParallaxHarness() {
 }
 
 describe('LandingVisuals ethereal botanical components', () => {
-  it('renders ambient canvas, towering parallax forests, section groves, and live Bento mini-visuals cleanly', () => {
+  it('renders ambient canvas, towering parallax forests, sky clouds/birds, scroll rail, and live Bento mini-visuals', () => {
     const html = renderToStaticMarkup(
       <LazyMotion features={domMax}>
         <div>
           <LandingAmbientCanvas />
+          <DigitalPineScrollRail visible={true} activeId="experience" progress={0.5} />
           <FloatingLightMotes />
           <RagDagMiniVisual />
           <CpsatScheduleMiniVisual />
@@ -47,8 +49,13 @@ describe('LandingVisuals ethereal botanical components', () => {
     expect(html).toContain('Không trùng thói quen');
     expect(html).toContain('Mascot Marten của Pyneath');
     expect(html).toContain('data-testid="hero-forest"');
+    expect(html).toContain('data-testid="forest-scroll-rail"');
+    expect(html).toContain('Tiến độ trang giới thiệu');
+    expect(html).toContain('Cách hoạt động');
+    expect(html).toContain('Trợ lý Marten');
     expect(html).toContain('ethereal-mist-a');
     expect(html).toContain('ethereal-firefly');
+    expect(html).toContain('pixel-bird-glide');
     expect(html).toContain('rag-flow-line');
     expect(html).toContain('schedule-sweep');
     expect(html).toContain('orbital-breathe');

@@ -883,6 +883,49 @@
   animation: ambient-aurora-drift 18s ease-in-out infinite;
 }
 
+@keyframes pixel-bird-glide {
+  0%, 100% {
+    transform: translate3d(-14px, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, -8px, 0);
+  }
+}
+
+@keyframes pixel-bird-wing-a {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pixel-bird-wing-b {
+  0%, 49% {
+    opacity: 0;
+  }
+  50%, 100% {
+    opacity: 1;
+  }
+}
+
+.pixel-bird-glide {
+  animation: pixel-bird-glide 13s ease-in-out infinite;
+}
+
+.pixel-bird-glide-slow {
+  animation: pixel-bird-glide 17s ease-in-out -5s infinite;
+}
+
+.pixel-bird-wing-a {
+  animation: pixel-bird-wing-a 0.9s steps(1, end) infinite;
+}
+
+.pixel-bird-wing-b {
+  animation: pixel-bird-wing-b 0.9s steps(1, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,
@@ -909,7 +952,11 @@
   .rag-flow-line,
   .schedule-sweep,
   .orbital-breathe,
-  .ambient-aurora-drift {
+  .ambient-aurora-drift,
+  .pixel-bird-glide,
+  .pixel-bird-glide-slow,
+  .pixel-bird-wing-a,
+  .pixel-bird-wing-b {
     animation: none !important;
   }
   .toast-border-svg {

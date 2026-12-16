@@ -9,6 +9,7 @@ import { cn } from '../../shared/lib/cn';
 import { SOFT_EASE } from '../../shared/lib/motion';
 import {
   CpsatScheduleMiniVisual,
+  DigitalPineScrollRail,
   FloatingLightMotes,
   LandingAmbientCanvas,
   LandingParallaxForest,
@@ -16,7 +17,8 @@ import {
   OrbitalHandoverMiniVisual,
   PixelCornerTicks,
   RagDagMiniVisual,
-  SectionParallaxGroves,
+  SectionSkyParallax,
+  type MiddleSectionId,
 } from './LandingVisuals';
 import { TrailPreview } from './TrailPreview';
 
@@ -56,6 +58,61 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
   const [openFaqId, setOpenFaqId] = useState<string>('workspace');
+  const [railState, setRailState] = useState<{
+    visible: boolean;
+    activeId: MiddleSectionId | null;
+    progress: number;
+  }>({ visible: false, activeId: null, progress: 0 });
+
+  useEffect(() => {
+    let rafId = 0;
+    const updateRail = () => {
+      rafId = 0;
+      const howEl = howRef.current;
+      const expEl = experienceRef.current;
+      const faqEl = faqRef.current;
+      if (!howEl || !expEl || !faqEl) return;
+
+      const mid = window.innerHeight * 0.5;
+      const howRect = howEl.getBoundingClientRect();
+      const expRect = expEl.getBoundingClientRect();
+      const faqRect = faqEl.getBoundingClientRect();
+
+      let activeId: MiddleSectionId | null = null;
+      if (howRect.top <= mid && howRect.bottom > mid) {
+        activeId = 'how-it-works';
+      } else if (expRect.top <= mid && expRect.bottom > mid) {
+        activeId = 'experience';
+      } else if (faqRect.top <= mid && faqRect.bottom > mid) {
+        activeId = 'before-you-start';
+      }
+
+      const visible = activeId !== null;
+      const totalSpan = Math.max(1, faqRect.bottom - howRect.top - window.innerHeight * 0.6);
+      const rawProgress = (mid - howRect.top) / totalSpan;
+      const progress = Math.round(Math.max(0, Math.min(1, rawProgress)) * 100) / 100;
+
+      setRailState(prev =>
+        prev.visible === visible && prev.activeId === activeId && prev.progress === progress
+          ? prev
+          : { visible, activeId, progress },
+      );
+    };
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(updateRail);
+    };
+
+    updateRail();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, []);
 
   const { scrollYProgress: howProgress } = useScroll({
     target: howRef,
@@ -148,6 +205,11 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div className="public-page relative min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
       <LandingAmbientCanvas />
+      <DigitalPineScrollRail
+        visible={railState.visible}
+        activeId={railState.activeId}
+        progress={railState.progress}
+      />
 
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[2px] focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
@@ -248,7 +310,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           tabIndex={-1}
           aria-labelledby="lp-how-title"
         >
-          <SectionParallaxGroves targetRef={howRef} variant="bento" />
+          <SectionSkyParallax targetRef={howRef} variant="bento" />
           <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
             <m.div
               {...revealMotion}
@@ -296,7 +358,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           tabIndex={-1}
           aria-labelledby="lp-return-title"
         >
-          <SectionParallaxGroves targetRef={experienceRef} variant="marten" />
+          <SectionSkyParallax targetRef={experienceRef} variant="marten" />
           <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <m.div
               initial={prefersReduced ? undefined : { opacity: 0, x: -16 }}
@@ -315,21 +377,21 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                 Mọi đề xuất của Trợ lý Marten đều hiển thị rõ thay đổi để bạn xem trước, hỗ trợ Áp dụng 1 chạm và Hoàn tác tức thì trong khi dữ liệu luôn hoàn toàn riêng tư.
               </p>
-              <ul className="m-0 grid list-none gap-2 p-0 pt-1 text-sm text-foreground">
-                <li className="flex items-center gap-2">
-                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+              <ul className="m-0 grid list-none gap-2.5 p-0 pt-1 text-sm text-foreground">
+                <li className="flex items-start gap-2.5">
+                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
                   <span>Không tự ý sửa lịch — luôn xem trước mọi thay đổi trước khi áp dụng</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+                <li className="flex items-start gap-2.5">
+                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
                   <span>Bảo vệ cứng khung giờ Thói quen &amp; nhịp nghỉ phục hồi</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <StaticIcon name="check" size={14} className="shrink-0 text-primary" />
+                <li className="flex items-start gap-2.5">
+                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
                   <span>Tự học nhịp làm việc thật để ước lượng thời gian sát thực tế hơn mỗi tuần</span>
                 </li>
-                <li className="flex items-center gap-2">
-                  <StaticIcon name="shield" size={14} className="shrink-0 text-primary" />
+                <li className="flex items-start gap-2.5">
+                  <StaticIcon name="shield" size={14} className="mt-0.5 shrink-0 text-primary" />
                   <span>Riêng tư &amp; minh bạch chuẩn quản trị AI — dữ liệu thuộc riêng tài khoản của bạn, tự lọc thông tin cá nhân nhạy cảm và không dùng để huấn luyện mô hình chung</span>
                 </li>
               </ul>
@@ -361,7 +423,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           tabIndex={-1}
           aria-labelledby="lp-before-title"
         >
-          <SectionParallaxGroves targetRef={faqRef} variant="faq" />
+          <SectionSkyParallax targetRef={faqRef} variant="faq" />
           <m.div
             {...revealMotion}
             transition={{ duration: 0.36, ease: SOFT_EASE }}

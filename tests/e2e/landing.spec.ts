@@ -82,6 +82,15 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
     expect(Math.abs(barBox!.x + barBox!.width - (heroGridBox!.x + heroGridBox!.width))).toBeLessThanOrEqual(2);
     expect(logoBox!.x - barBox!.x).toBeLessThanOrEqual(24);
     expect(Math.abs(navBox!.x + navBox!.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThanOrEqual(2);
+
+    const rail = page.getByTestId('forest-scroll-rail');
+    await expect(rail).toHaveCount(0);
+    await page.locator('#experience').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await expect(rail).toBeVisible();
+    await expect(rail.getByRole('button', { name: 'Trợ lý Marten' })).toHaveAttribute('aria-current', 'location');
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(rail).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
   }
 
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
