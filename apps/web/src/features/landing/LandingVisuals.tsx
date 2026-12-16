@@ -804,14 +804,26 @@ const DIGITAL_PINE_WAYPOINTS: Array<{
   id: MiddleSectionId;
   num: string;
   label: string;
+  top: number;
+  beadX: number;
+  rightOffset: number;
 }> = [
-  { id: 'how-it-works', num: '02', label: 'Cách hoạt động' },
-  { id: 'experience', num: '03', label: 'Trợ lý Marten' },
-  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp' },
+  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 26, beadX: 20, rightOffset: 28 },
+  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 96, beadX: 12, rightOffset: 34 },
+  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 166, beadX: 20, rightOffset: 28 },
 ];
 
+const RULER_TICKS = [
+  { y: 40, x: 14, w: 4, at: 0.15 },
+  { y: 74, x: 6, w: 4, at: 0.38 },
+  { y: 118, x: 6, w: 4, at: 0.66 },
+  { y: 152, x: 14, w: 4, at: 0.86 },
+] as const;
+
+const STEPPED_RAIL_PATH = 'M 20 18 V 56 H 12 V 136 H 20 V 178';
+
 /**
- * Bespoke Digital Pine Trail right-edge scroll progress rail visible ONLY on Sections 2, 3, and 4.
+ * Refined 90-degree Stepped Pixel Canopy Ruler visible ONLY on Sections 2, 3, and 4.
  */
 export function DigitalPineScrollRail({
   visible,
@@ -836,28 +848,99 @@ export function DigitalPineScrollRail({
           animate={{ opacity: 1, x: 0 }}
           exit={prefersReduced ? undefined : { opacity: 0, x: 14 }}
           transition={{ duration: 0.22 }}
-          className="fixed top-1/2 right-3.5 z-30 hidden -translate-y-1/2 flex-col items-center xl:flex"
+          className="fixed top-1/2 right-3.5 z-30 hidden -translate-y-1/2 items-center xl:flex"
         >
-          <div className="relative flex flex-col items-center gap-6 px-1.5 py-3">
-            {/* Terminal Pixel Nodes & Glowing Vertical Track */}
-            <span
-              className="pointer-events-none absolute top-1 left-1/2 h-1 w-1 -translate-x-1/2 bg-primary/70"
-              aria-hidden="true"
-            />
-            <span
-              className="pointer-events-none absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 bg-primary/70"
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute top-4 bottom-4 left-1/2 w-[2px] -translate-x-1/2 bg-border/85"
+          <div className="relative h-[192px] w-[82px]">
+            {/* 90-degree Stepped Pixel Circuit Track, Ruler Ticks & Milestone Beads */}
+            <svg
+              width="28"
+              height="192"
+              viewBox="0 0 28 192"
+              fill="none"
+              shapeRendering="crispEdges"
+              className="pointer-events-none absolute top-0 right-0"
               aria-hidden="true"
             >
-              <div
-                className="w-full bg-primary transition-[height] duration-150 ease-out"
-                style={{ height: `${clampedProgress * 100}%` }}
-              />
-            </div>
+              {/* Miniature Pixel Pine Crest aligned at x=20 */}
+              <g fill="var(--primary)" opacity="0.88">
+                <rect x="19" y="2" width="2" height="2" />
+                <rect x="17" y="4" width="6" height="3" />
+                <rect x="15" y="7" width="10" height="3" />
+                <rect x="19" y="10" width="2" height="2" />
+              </g>
 
+              {/* Base 90-degree Stepped Path */}
+              <path
+                d={STEPPED_RAIL_PATH}
+                stroke="var(--border)"
+                strokeWidth="2"
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+                opacity="0.8"
+              />
+
+              {/* Glowing Active Progress Trace */}
+              <path
+                d={STEPPED_RAIL_PATH}
+                stroke="var(--primary)"
+                strokeWidth="2"
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+                pathLength={100}
+                strokeDasharray="100"
+                strokeDashoffset={100 - clampedProgress * 100}
+                className="transition-[stroke-dashoffset] duration-150 ease-out motion-reduce:transition-none"
+              />
+
+              {/* Fine 1.5px Horizontal Pixel Ruler Sub-ticks */}
+              {RULER_TICKS.map(tick => {
+                const passed = clampedProgress >= tick.at;
+                return (
+                  <rect
+                    key={tick.y}
+                    x={tick.x}
+                    y={tick.y}
+                    width={tick.w}
+                    height="1.5"
+                    fill={passed ? 'var(--primary)' : 'var(--border)'}
+                    opacity={passed ? 0.92 : 0.75}
+                  />
+                );
+              })}
+
+              {/* 3 Solid Pixel Milestone Beads centered ON the stepped circuit */}
+              {DIGITAL_PINE_WAYPOINTS.map(item => {
+                const isActive = activeId === item.id;
+                return (
+                  <g key={item.id}>
+                    {isActive && (
+                      <rect
+                        x={item.beadX - 5}
+                        y={item.top - 5}
+                        width="10"
+                        height="10"
+                        fill="var(--primary)"
+                        opacity="0.22"
+                      />
+                    )}
+                    <rect
+                      x={item.beadX - 3}
+                      y={item.top - 3}
+                      width="6"
+                      height="6"
+                      fill={isActive ? 'var(--primary)' : 'var(--card)'}
+                      stroke={isActive ? 'var(--primary)' : 'var(--border)'}
+                      strokeWidth="1.5"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Bottom Circuit Terminal Pixel */}
+              <rect x="19" y="182" width="2" height="2" fill="var(--primary)" opacity="0.6" />
+            </svg>
+
+            {/* Clean Typographic Milestone Triggers aligned next to each bead */}
             {DIGITAL_PINE_WAYPOINTS.map(item => {
               const isActive = activeId === item.id;
               return (
@@ -866,40 +949,35 @@ export function DigitalPineScrollRail({
                   type="button"
                   aria-label={item.label}
                   aria-current={isActive ? 'location' : undefined}
+                  style={{ top: `${item.top}px`, right: `${item.rightOffset}px` }}
                   onClick={() => {
-                    document
-                      .getElementById(item.id)
-                      ?.scrollIntoView({
-                        behavior: prefersReduced ? 'auto' : 'smooth',
-                        block: 'start',
-                      });
+                    document.getElementById(item.id)?.scrollIntoView({
+                      behavior: prefersReduced ? 'auto' : 'smooth',
+                      block: 'start',
+                    });
                   }}
-                  className={cn(
-                    'group relative z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-[2px] border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                    isActive
-                      ? 'border-primary bg-primary/15 text-primary shadow-[0_0_12px_color-mix(in_srgb,var(--primary)_35%,transparent)]'
-                      : 'border-border/80 bg-card/85 text-muted-foreground hover:border-primary/50 hover:text-foreground',
-                  )}
+                  className="group absolute inline-flex h-7 -translate-y-1/2 cursor-pointer items-center gap-1.5 rounded-[2px] px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
-                  {isActive && (
-                    <span
-                      className="ethereal-firefly pointer-events-none absolute -top-0.5 -right-0.5 h-1.5 w-1.5 bg-[var(--grass-tip)]"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <svg
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    shapeRendering="crispEdges"
-                    className="h-3.5 w-3.5"
-                    aria-hidden="true"
+                  <span
+                    className={cn(
+                      'font-mono text-[10px] tracking-wider tabular-nums transition-colors',
+                      isActive
+                        ? 'font-semibold text-primary'
+                        : 'text-muted-foreground group-hover:text-foreground',
+                    )}
                   >
-                    <rect x="6" y="1" width="2" height="2" fill="currentColor" />
-                    <rect x="4" y="3" width="6" height="3" fill="currentColor" />
-                    <rect x="2" y="6" width="10" height="3" fill="currentColor" />
-                    <rect x="6" y="9" width="2" height="3" fill="currentColor" />
-                  </svg>
-                  <span className="pointer-events-none absolute right-full mr-2.5 whitespace-nowrap rounded-[2px] border border-border bg-popover px-2 py-1 font-mono text-[11px] font-medium text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    {item.num}
+                  </span>
+                  <span
+                    className={cn(
+                      'h-[2px] transition-all duration-200 motion-reduce:transition-none',
+                      isActive
+                        ? 'w-4 bg-primary'
+                        : 'w-2 bg-border group-hover:w-3 group-hover:bg-primary/65',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="pointer-events-none absolute right-full mr-2 whitespace-nowrap rounded-[2px] border border-border bg-popover px-2 py-1 font-mono text-[11px] font-medium text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                     {item.num} · {item.label}
                   </span>
                 </button>

@@ -50,6 +50,10 @@ describe('LandingVisuals ethereal botanical components', () => {
     expect(html).toContain('Mascot Marten của Pyneath');
     expect(html).toContain('data-testid="hero-forest"');
     expect(html).toContain('data-testid="forest-scroll-rail"');
+    expect(html).toContain('M 20 18 V 56 H 12 V 136 H 20 V 178');
+    expect(html).toContain('>02<');
+    expect(html).toContain('>03<');
+    expect(html).toContain('>04<');
     expect(html).toContain('Tiến độ trang giới thiệu');
     expect(html).toContain('Cách hoạt động');
     expect(html).toContain('Trợ lý Marten');
