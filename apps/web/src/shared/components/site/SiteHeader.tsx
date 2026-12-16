@@ -72,8 +72,8 @@ export function SiteHeader({
   return (
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full px-3 pt-3 sm:px-6">
-        <div className="ethereal-glass-pixel pointer-events-auto relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5">
-          <span className="pointer-events-none select-none" aria-hidden="true">
+        <div className="ethereal-glass-pixel pointer-events-auto relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
             <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
             <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
             <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
@@ -81,7 +81,7 @@ export function SiteHeader({
           </span>
 
           <a
-            className="flex items-center gap-2 rounded-[2px] px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2 justify-self-start rounded-[2px] px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
             href="#home"
             aria-label="Pyneath, trang giới thiệu"
           >
@@ -97,7 +97,7 @@ export function SiteHeader({
             </span>
           </a>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex" aria-label="Trang giới thiệu">
+          <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
             <a className="transition-colors hover:text-foreground" href="#how-it-works">
               Cách hoạt động
             </a>
@@ -109,7 +109,7 @@ export function SiteHeader({
             </a>
           </nav>
 
-          <div className="hidden items-center gap-2.5 lg:flex">
+          <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
             {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
             {actions}
             <a className={cn(buttonVariants({ size: 'default' }), 'rounded-[2px]')} href={signedIn ? '#return' : '#register'}>

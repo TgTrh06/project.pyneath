@@ -40,6 +40,17 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.locator('header').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
+  if (testInfo.project.name === 'chromium-desktop') {
+    const barBox = await page.locator('header > div').boundingBox();
+    const logoBox = await page.locator('header a[href="#home"]').boundingBox();
+    const navBox = await page.locator('header nav[aria-label="Trang giới thiệu"]').boundingBox();
+    expect(barBox).not.toBeNull();
+    expect(logoBox).not.toBeNull();
+    expect(navBox).not.toBeNull();
+    expect(logoBox!.x - barBox!.x).toBeLessThanOrEqual(24);
+    expect(Math.abs(navBox!.x + navBox!.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThanOrEqual(2);
+  }
+
   const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
   expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.width);
 

@@ -39,6 +39,8 @@ describe('Pixel Sky-Window ThemeSelect & unified Landing CTA', () => {
     expect(html).toContain('href="#register"');
     expect(html).not.toContain('Đăng nhập');
     expect(html).toContain('viewBox="0 0 18 18"');
+    expect(html).toContain('lg:grid-cols-[1fr_auto_1fr]');
+    expect(html).toContain('absolute inset-0');
   });
 
   it('executes runThemeTransition synchronously when View Transitions are unavailable or reduced-motion is active', () => {
