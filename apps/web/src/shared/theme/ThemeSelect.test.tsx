@@ -39,7 +39,7 @@ describe('Pixel Sky-Window ThemeSelect & unified Landing CTA', () => {
     expect(html).toContain('href="#login"');
     expect(html).not.toContain('Bắt đầu ngay');
     expect(html).not.toContain('Đăng nhập');
-    expect(html).toContain('max-w-6xl px-5 sm:px-8');
+    expect(html).toContain('max-w-6xl px-2 sm:px-3');
     expect(html).toContain('viewBox="0 0 18 18"');
     expect(html).toContain('lg:grid-cols-[1fr_auto_1fr]');
     expect(html).toContain('absolute inset-0');

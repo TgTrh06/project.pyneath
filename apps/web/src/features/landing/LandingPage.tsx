@@ -530,7 +530,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             />
           </section>
 
-          <SiteFooter signedIn={signedIn} showTheme={true} />
+          <SiteFooter signedIn={signedIn} />
         </div>
       </main>
     </div>

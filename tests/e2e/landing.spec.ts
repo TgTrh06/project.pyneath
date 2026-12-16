@@ -69,18 +69,22 @@ test('landing supports its primary keyboard and responsive journey', async ({ pa
   await expect(page.locator('#landing-main').getByRole('link', { name: 'Bắt đầu ngay' }).first()).toHaveAttribute('href', '#register');
 
   if (testInfo.project.name === 'chromium-desktop') {
-    await expect(page.locator('header').getByRole('link', { name: 'Vào ứng dụng' }).first()).toHaveAttribute('href', '#login');
+    const navCta = page.locator('header').getByRole('link', { name: 'Vào ứng dụng' }).first();
+    await expect(navCta).toHaveAttribute('href', '#login');
     const barBox = await page.getByTestId('navbar-bar').boundingBox();
     const heroGridBox = await page.getByTestId('hero-grid').boundingBox();
     const logoBox = await page.locator('header a[href="#home"]').boundingBox();
+    const navCtaBox = await navCta.boundingBox();
     const navBox = await page.locator('header nav[aria-label="Trang giới thiệu"]').boundingBox();
     expect(barBox).not.toBeNull();
     expect(heroGridBox).not.toBeNull();
     expect(logoBox).not.toBeNull();
+    expect(navCtaBox).not.toBeNull();
     expect(navBox).not.toBeNull();
-    expect(Math.abs(barBox!.x - heroGridBox!.x)).toBeLessThanOrEqual(2);
-    expect(Math.abs(barBox!.x + barBox!.width - (heroGridBox!.x + heroGridBox!.width))).toBeLessThanOrEqual(2);
-    expect(logoBox!.x - barBox!.x).toBeLessThanOrEqual(24);
+    expect(Math.abs(logoBox!.x - heroGridBox!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(navCtaBox!.x + navCtaBox!.width - (heroGridBox!.x + heroGridBox!.width))).toBeLessThanOrEqual(2);
+    expect(barBox!.x).toBeLessThan(heroGridBox!.x - 10);
+    expect(barBox!.x + barBox!.width).toBeGreaterThan(heroGridBox!.x + heroGridBox!.width + 10);
     expect(Math.abs(navBox!.x + navBox!.width / 2 - (barBox!.x + barBox!.width / 2))).toBeLessThanOrEqual(2);
 
     const rail = page.getByTestId('forest-scroll-rail');
@@ -136,7 +140,4 @@ test('landing has no automated WCAG A or AA violations', async ({ page }, testIn
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(darkResult.violations, JSON.stringify(darkResult.violations, null, 2)).toEqual([]);
-
-  await page.locator('footer').getByRole('button', { name: /Dusk Berry/ }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'berry');
 });

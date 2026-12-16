@@ -72,10 +72,10 @@ export function SiteHeader({
   return (
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full pt-3">
-        <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <div className="mx-auto w-full max-w-6xl px-2 sm:px-3">
           <div
             data-testid="navbar-bar"
-            className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-4 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+            className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
           >
           <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
             <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
@@ -85,7 +85,7 @@ export function SiteHeader({
           </span>
 
           <a
-            className="flex items-center gap-2 justify-self-start rounded-[2px] px-1 py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
+            className="flex items-center gap-2 justify-self-start rounded-[2px] py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
             href="#home"
             aria-label="Pyneath, trang giới thiệu"
           >
