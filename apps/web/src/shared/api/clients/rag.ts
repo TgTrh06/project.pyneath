@@ -5,6 +5,7 @@ import {
   type CreateRagNote,
   type RagCitation,
   type RagDocument,
+  type RecordPlanTurn,
   type SendChatMessage,
 } from '@pyneath/contracts';
 import { expireSession, getCsrfToken } from '../../auth/auth';
@@ -43,6 +44,23 @@ export const listChatMessages = (threadId: string) =>
 
 export const sendChatMessage = (input: SendChatMessage) =>
   mutation<ChatReplyPayload>('/me/rag/chat', 'POST', input);
+
+export async function recordPlanTurn(input: RecordPlanTurn): Promise<ChatReplyPayload | null> {
+  try {
+    const res = await mutation<Partial<ChatReplyPayload>>('/me/rag/threads/record-plan', 'POST', {
+      userPrompt: input.userPrompt,
+      assistantContent: input.assistantContent,
+      ...(input.threadId ? { threadId: input.threadId } : {}),
+    });
+    if (!res || !res.thread?.id || !res.userMessage?.id || !res.assistantMessage?.id) {
+      return null;
+    }
+    return res as ChatReplyPayload;
+  } catch {
+    // Gracefully skip if mock/older endpoint has not rolled out record-plan yet
+    return null;
+  }
+}
 
 export async function streamChatMessage(
   input: SendChatMessage,

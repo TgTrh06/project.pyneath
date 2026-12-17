@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ChatMessage, ChatSuggestedAction, ChatThread, CreateRagNote, RagCitation, RagDocument, RagSourceType, SendChatMessage } from '@pyneath/contracts';
+import type { ChatMessage, ChatSuggestedAction, ChatThread, CreateRagNote, RagCitation, RagDocument, RagSourceType, RecordPlanTurn, SendChatMessage } from '@pyneath/contracts';
 import { redactPiiText } from '../../../shared/privacy/pii-redactor';
 import { chunkText, reciprocalRankFusion, type RankedChunkCandidate } from '../domain/chunker';
 import type { ChatLlmPort, ChatReplyResult, DocumentParserPort, EmbeddingProviderPort, RagAccess } from './rag.ports';
@@ -188,6 +188,36 @@ export class RagService implements RagAccess {
     });
 
     return { thread, userMessage, assistantMessage, citations };
+  }
+
+  async recordPlanTurn(accountId: string, input: RecordPlanTurn): Promise<ChatReplyResult> {
+    let thread: ChatThread | null = null;
+    if (input.threadId) {
+      thread = await this.repository.findThread(accountId, input.threadId);
+      if (!thread) throw new RagNotFoundError('Thread not found');
+    } else {
+      thread = await this.repository.createThread(accountId, input.userPrompt.slice(0, 72));
+    }
+
+    const userMessage = await this.repository.appendMessage({
+      accountId,
+      threadId: thread.id,
+      role: 'user',
+      content: input.userPrompt,
+      citations: [],
+      suggestedActions: [],
+    });
+
+    const assistantMessage = await this.repository.appendMessage({
+      accountId,
+      threadId: thread.id,
+      role: 'assistant',
+      content: input.assistantContent,
+      citations: [],
+      suggestedActions: [],
+    });
+
+    return { thread, userMessage, assistantMessage, citations: [] };
   }
 
   async streamChat(

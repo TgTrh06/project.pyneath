@@ -312,4 +312,13 @@ test('EnvChatLlmProvider fails over from HTTP 401 Beeknoee to OpenRouter and Rag
   const citations = await service.retrieve('owner', 'Tôi cần bắt tay vào làm báo cáo như tài liệu');
   assert.equal(citations.length, 1);
   assert.equal(citations[0]?.title, 'Ke-hoach-bao-cao.docx');
+
+  const recorded = await service.recordPlanTurn('owner', {
+    userPrompt: 'Xếp lại lịch hôm nay giúp mình',
+    assistantContent: '<!-- pyneath:plan:00000000-0000-4000-8000-000000000701 -->\nĐã sắp xếp gọn 2 khung giờ.',
+  });
+  assert.equal(recorded.thread.title, 'Xếp lại lịch hôm nay giúp mình');
+  assert.equal(recorded.userMessage.role, 'user');
+  assert.equal(recorded.assistantMessage.role, 'assistant');
+  assert.match(recorded.assistantMessage.content, /pyneath:plan:/);
 });

@@ -34,6 +34,18 @@ import { AppSelect, Badge, Button, ErrorMessage } from '../../shared/components/
 import { cn } from '../../shared/lib/cn';
 import { detectAssistantIntent } from './chatIntent';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import {
+  extractPlanIdFromMessage,
+  runMartenChat,
+  runMartenPlan,
+  setMartenError,
+  stopMartenStream,
+  syncMartenWorkspace,
+  threadKeyFor,
+  upsertMartenChangeset,
+  useMartenSession,
+  type InlinePlanEntry,
+} from './martenSessionStore';
 import { consumeReplanHandoff } from './replanHandoff';
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
@@ -127,13 +139,6 @@ const MARTEN_CAPABILITIES: Array<{
 
 export type HorizonPreset = 'today' | 'tomorrow' | '3days';
 
-interface InlinePlanEntry {
-  id: string;
-  afterMessageCount: number;
-  userPrompt: string;
-  changeset: AgentChangeSet;
-}
-
 export function MartenChatThread({
   compact = false,
   threadId,
@@ -158,7 +163,7 @@ export function MartenChatThread({
   compact?: boolean;
   threadId?: string;
   messages: ChatMessage[];
-  onMessagesUpdated: (payload: ChatReplyPayload) => void;
+  onMessagesUpdated?: (payload: ChatReplyPayload) => void;
   projects: Project[];
   selectedProjectId: string;
   onProjectChange: (projectId: string) => void;
@@ -175,26 +180,29 @@ export function MartenChatThread({
   undoPlanFn?: typeof undoAgentChangeSet;
   listPlansFn?: typeof listAgentChangeSets;
 }) {
+  const session = useMartenSession();
   const [input, setInput] = useState('');
   const [planMode, setPlanMode] = useState(false);
   const [horizonPreset, setHorizonPreset] = useState<HorizonPreset>('today');
-  const [streamingKind, setStreamingKind] = useState<'chat' | 'plan' | null>(null);
-  const [optimisticUserText, setOptimisticUserText] = useState('');
-  const [streamingText, setStreamingText] = useState('');
-  const [liveTrace, setLiveTrace] = useState<AgentTraceEvent[]>([]);
-  const [inlinePlans, setInlinePlans] = useState<InlinePlanEntry[]>([]);
   const [traceOpenIds, setTraceOpenIds] = useState<Record<string, boolean>>({});
   const [mutatingPlanId, setMutatingPlanId] = useState<string | null>(null);
   const [doneActionKeys, setDoneActionKeys] = useState<Record<string, true>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [error, setError] = useState('');
+  const [localError, setLocalError] = useState('');
 
-  const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handoffCheckedRef = useRef(false);
-  const prevThreadIdRef = useRef<string | undefined>(threadId);
+
+  const currentKey = threadKeyFor(threadId);
+  const inlinePlans = session.inlinePlansByThread[currentKey] ?? [];
+  const isCurrentStreaming = session.streamingKind !== null && session.streamingThreadKey === currentKey;
+  const streamingKind = isCurrentStreaming ? session.streamingKind : null;
+  const optimisticUserText = isCurrentStreaming ? session.optimisticUserText : '';
+  const streamingText = isCurrentStreaming ? session.streamingText : '';
+  const liveTrace = isCurrentStreaming ? session.liveTrace : [];
+  const error = localError || session.error;
 
   const horizon = useMemo(() => {
     const today = todayKey();
@@ -209,48 +217,9 @@ export function MartenChatThread({
     return { start: `${today}T08:00:00.000Z`, end: `${today}T22:00:00.000Z` };
   }, [horizonPreset]);
 
-  // Reset per-thread transient UI only when switching between loaded threads
   useEffect(() => {
-    if (prevThreadIdRef.current !== threadId) {
-      prevThreadIdRef.current = threadId;
-      setInlinePlans([]);
-    }
-  }, [threadId]);
-
-  // Load any pending schedule proposal from backend cleanly on mount
-  useEffect(() => {
-    let active = true;
-    void listPlansFn()
-      .then(res => {
-        if (!active) return;
-        const rows = Array.isArray(res.changesets) ? res.changesets : [];
-        const pendingOnly = rows.filter(cs => cs.status === 'pending').slice(0, 1);
-        if (pendingOnly.length > 0) {
-          setInlinePlans(prev =>
-            prev.length > 0
-              ? prev
-              : pendingOnly.map(cs => ({
-                  id: cs.id,
-                  afterMessageCount: messages.length,
-                  userPrompt: cs.userPrompt,
-                  changeset: cs,
-                })),
-          );
-        }
-      })
-      .catch(() => {
-        // Non-fatal
-      });
-    return () => {
-      active = false;
-    };
+    void syncMartenWorkspace({ listPlansFn });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-    };
   }, []);
 
   useEffect(() => {
@@ -260,94 +229,33 @@ export function MartenChatThread({
   }, [messages.length, inlinePlans.length, streamingKind, streamingText, liveTrace.length]);
 
   const runChat = async (promptText: string, overrideProjectId?: string | null) => {
-    const cleanPrompt = promptText.trim();
-    if (!cleanPrompt) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setStreamingKind('chat');
-    setOptimisticUserText(cleanPrompt);
-    setStreamingText('');
-    setLiveTrace([]);
-    setError('');
-
-    try {
-      const result = await streamChatFn(
-        {
-          threadId: threadId || undefined,
-          projectId: (overrideProjectId !== undefined ? overrideProjectId : selectedProjectId) || null,
-          message: cleanPrompt,
-        },
-        {
-          signal: controller.signal,
-          onDelta: delta => setStreamingText(prev => prev + delta),
-        },
-      );
+    setLocalError('');
+    setMartenError('');
+    const result = await runMartenChat({
+      promptText,
+      overrideProjectId,
+      streamChatFn,
+    });
+    if (result) {
       setInput('');
-      setOptimisticUserText('');
-      setStreamingText('');
-      onMessagesUpdated(result);
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setError(err instanceof Error ? err.message : 'Marten chưa thể trả lời lúc này.');
-        setOptimisticUserText('');
-        setStreamingText('');
-      }
-    } finally {
-      setStreamingKind(null);
+      onMessagesUpdated?.(result);
     }
   };
 
-  const runPlan = async (promptText: string, overrideProjectId?: string | null) => {
-    const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || streamingKind) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setStreamingKind('plan');
-    setOptimisticUserText(cleanPrompt);
-    setStreamingText('');
-    setLiveTrace([]);
-    setError('');
-
-    const payload: RequestAgentPlan = {
-      projectId: overrideProjectId !== undefined ? overrideProjectId : selectedProjectId || null,
-      userPrompt: cleanPrompt,
+  const runPlan = async (promptText: string, overrideProjectId?: string | null, forceNewThread = false) => {
+    setLocalError('');
+    setMartenError('');
+    await runMartenPlan({
+      promptText,
       horizonStart: horizon.start,
       horizonEnd: horizon.end,
-    };
-
-    try {
-      const created = await streamPlanFn(payload, {
-        signal: controller.signal,
-        onTrace: ev => setLiveTrace(prev => [...prev, ev]),
-      });
-      setInlinePlans(prev => [
-        ...prev.filter(p => p.id !== created.id),
-        {
-          id: created.id,
-          afterMessageCount: messages.length,
-          userPrompt: cleanPrompt,
-          changeset: created,
-        },
-      ]);
-      setInput('');
-      setOptimisticUserText('');
-      setLiveTrace([]);
-      setStreamingKind(null);
-      onNotice('Marten đã chuẩn bị xong đề xuất lịch mới ngay trong cuộc trò chuyện.');
-    } catch {
-      if (!controller.signal.aborted) {
-        setStreamingKind(null);
-        setLiveTrace([]);
-        onNotice('Bộ xếp lịch tự động đang khởi động, Marten chuyển sang gợi ý trực tiếp qua trò chuyện.');
-        await runChat(cleanPrompt, overrideProjectId);
-      }
-    }
+      overrideProjectId,
+      forceNewThread,
+      streamPlanFn,
+      streamChatFn,
+      onNotice,
+    });
+    setInput('');
   };
 
   useEffect(() => {
@@ -361,7 +269,7 @@ export function MartenChatThread({
     setPlanMode(true);
     setInput(handoff.prompt);
     if (handoff.autoRun) {
-      void runPlan(handoff.prompt, handoff.projectId ?? (selectedProjectId || null));
+      void runPlan(handoff.prompt, handoff.projectId ?? (selectedProjectId || null), true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -394,11 +302,11 @@ export function MartenChatThread({
     event.target.value = '';
     if (!file || !onUploadFile) return;
     setUploadingFile(true);
-    setError('');
+    setLocalError('');
     try {
       await onUploadFile(file);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể đọc tệp đính kèm.');
+      setLocalError(err instanceof Error ? err.message : 'Không thể đọc tệp đính kèm.');
     } finally {
       setUploadingFile(false);
     }
@@ -416,13 +324,13 @@ export function MartenChatThread({
 
   const handleApprovePlan = async (cs: AgentChangeSet) => {
     setMutatingPlanId(cs.id);
-    setError('');
+    setLocalError('');
     try {
       const { changeset } = await approvePlanFn(cs.id);
-      setInlinePlans(prev => prev.map(p => (p.id === changeset.id ? { ...p, changeset } : p)));
+      upsertMartenChangeset(changeset);
       onNotice('Đã áp dụng đề xuất vào Sổ dự án và Lịch ngày.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể áp dụng đề xuất.');
+      setLocalError(err instanceof Error ? err.message : 'Không thể áp dụng đề xuất.');
     } finally {
       setMutatingPlanId(null);
     }
@@ -430,13 +338,13 @@ export function MartenChatThread({
 
   const handleUndoPlan = async (cs: AgentChangeSet) => {
     setMutatingPlanId(cs.id);
-    setError('');
+    setLocalError('');
     try {
       const { changeset } = await undoPlanFn(cs.id);
-      setInlinePlans(prev => prev.map(p => (p.id === changeset.id ? { ...p, changeset } : p)));
+      upsertMartenChangeset(changeset);
       onNotice('Đã hoàn tác về lịch trước đó.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể hoàn tác.');
+      setLocalError(err instanceof Error ? err.message : 'Không thể hoàn tác.');
     } finally {
       setMutatingPlanId(null);
     }
@@ -444,7 +352,7 @@ export function MartenChatThread({
 
   const handleSuggestedAction = async (actionKey: string, action: ChatSuggestedAction) => {
     if (doneActionKeys[actionKey]) return;
-    setError('');
+    setLocalError('');
     try {
       if (action.kind === 'open_plan') {
         setDoneActionKeys(prev => ({ ...prev, [actionKey]: true }));
@@ -506,7 +414,7 @@ export function MartenChatThread({
         onSession?.(session.id);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa thể thực hiện hành động.');
+      setLocalError(err instanceof Error ? err.message : 'Chưa thể thực hiện hành động.');
     }
   };
 
@@ -831,15 +739,22 @@ export function MartenChatThread({
                     .find(m => m.role === 'user')
                 : undefined;
 
+            const { planId, cleanMarkdown } = msg.role === 'assistant' ? extractPlanIdFromMessage(msg.content) : { planId: null, cleanMarkdown: msg.content };
+            const persistedPlan = planId ? session.changesetsById[planId] : undefined;
+
             return (
               <div key={msg.id} className="grid gap-4">
                 {msg.role === 'user' ? (
                   renderUserBubble(msg.content)
                 ) : (
                   <article className="group flex items-start gap-3">
-                    <MartenMascot size="xs" pose="idle" className="mt-0.5 shrink-0" />
+                    <MartenMascot size="xs" pose={persistedPlan ? 'happy' : 'idle'} className="mt-0.5 shrink-0" />
                     <div className="grid min-w-0 flex-1 gap-2">
-                      <MarkdownRenderer content={msg.content} />
+                      {persistedPlan ? (
+                        renderPlanCard(persistedPlan, persistedPlan.trace)
+                      ) : (
+                        <MarkdownRenderer content={cleanMarkdown} />
+                      )}
 
                       {msg.citations.length > 0 && (
                         <div className="flex flex-wrap gap-1.5" aria-label="Tài liệu đã tham khảo">
@@ -1104,12 +1019,7 @@ export function MartenChatThread({
                 variant="secondary"
                 size="sm"
                 aria-label="Dừng phản hồi"
-                onClick={() => {
-                  abortRef.current?.abort();
-                  setStreamingKind(null);
-                  setStreamingText('');
-                  setOptimisticUserText('');
-                }}
+                onClick={() => stopMartenStream()}
               >
                 <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span>Dừng</span>

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Maximize2 } from 'lucide-react';
-import type { ChatMessage, Project } from '@pyneath/contracts';
-import { listProjects } from '../../shared/api/clients/projects';
-import { listChatMessages, listChatThreads, listRagDocuments, type ChatReplyPayload } from '../../shared/api/clients/rag';
 import { Button, Sheet } from '../../shared/components/ui';
 import { MartenChatThread } from './MartenChatThread';
+import {
+  setMartenProjectId,
+  startNewMartenThread,
+  syncMartenWorkspace,
+  useMartenSession,
+} from './martenSessionStore';
 
 export function MartenCopilotDrawer({
   open,
@@ -21,45 +24,12 @@ export function MartenCopilotDrawer({
   onSession: (id: string) => void;
   onNotice: (text: string) => void;
 }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState('');
-  const [threadId, setThreadId] = useState<string | undefined>(undefined);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [docCount, setDocCount] = useState(0);
-  const initializedThreadRef = useRef(false);
-
-  const loadContext = useCallback(async () => {
-    try {
-      const [projRes, threadRes, docRes] = await Promise.all([
-        listProjects().catch(() => ({ projects: [] as Project[] })),
-        listChatThreads().catch(() => ({ threads: [] })),
-        listRagDocuments().catch(() => ({ documents: [] })),
-      ]);
-      setProjects(Array.isArray(projRes.projects) ? projRes.projects.filter(p => p.status !== 'archived') : []);
-      setDocCount(Array.isArray(docRes.documents) ? docRes.documents.length : 0);
-      const firstThread = Array.isArray(threadRes.threads) ? threadRes.threads[0] : undefined;
-      if (!initializedThreadRef.current) {
-        initializedThreadRef.current = true;
-        if (firstThread) {
-          setThreadId(firstThread.id);
-          const msgRes = await listChatMessages(firstThread.id).catch(() => ({ messages: [] as ChatMessage[] }));
-          setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
-        }
-      }
-    } catch {
-      // Non-fatal in quick copilot mode
-    }
-  }, []);
+  const session = useMartenSession();
 
   useEffect(() => {
     if (!open) return;
-    void loadContext();
-  }, [open, loadContext]);
-
-  const handleMessagesUpdated = (payload: ChatReplyPayload) => {
-    setThreadId(payload.thread.id);
-    setMessages(prev => [...prev, payload.userMessage, payload.assistantMessage]);
-  };
+    void syncMartenWorkspace();
+  }, [open, session.selectedProjectId]);
 
   return (
     <Sheet
@@ -72,11 +42,7 @@ export function MartenCopilotDrawer({
         <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
           <button
             type="button"
-            onClick={() => {
-              initializedThreadRef.current = true;
-              setThreadId(undefined);
-              setMessages([]);
-            }}
+            onClick={() => startNewMartenThread()}
             className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             + Cuộc trò chuyện mới
@@ -89,13 +55,13 @@ export function MartenCopilotDrawer({
 
         <MartenChatThread
           compact
-          threadId={threadId}
-          messages={messages}
-          onMessagesUpdated={handleMessagesUpdated}
-          projects={projects}
-          selectedProjectId={selectedProjectId}
-          onProjectChange={setSelectedProjectId}
-          documentCount={docCount}
+          threadId={session.activeThreadId}
+          messages={session.messages}
+          projects={session.projects}
+          selectedProjectId={session.selectedProjectId}
+          onProjectChange={setMartenProjectId}
+          documents={session.documents}
+          documentCount={session.documents.length}
           onOpenDocs={onExpandFull}
           onNavigate={v => {
             onClose();

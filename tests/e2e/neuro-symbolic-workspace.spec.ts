@@ -520,8 +520,11 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.keyboard.press('Escape');
   await expect(taskSheet).toHaveCount(0);
 
-  // 2. Lịch ngày (Sắp xếp lại lịch + Nhắn Marten quick popover + Side Copilot Drawer Hỏi Marten)
+  // 2. Lịch ngày (24h Google Calendar, Hôm nay quick nav + Nhắn Marten + Side Copilot Drawer Hỏi Marten)
   await page.goto('/#planner');
+  await expect(page.getByText('00:00', { exact: true })).toBeAttached();
+  await expect(page.getByText('23:00', { exact: true })).toBeAttached();
+  await expect(page.locator('#main-content').getByRole('button', { name: 'Hôm nay', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '+ Thêm khối lịch' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Sắp xếp lại lịch/ })).toBeVisible();
   const nhMartenBtn = page.getByRole('button', { name: 'Nhắn Marten' });
@@ -659,7 +662,9 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await page.getByRole('button', { name: 'Bắt đầu tập trung' }).click();
 
   await expect(page.locator('.orbital-dial')).toBeVisible();
+  await expect(page.locator('[data-stage]')).toHaveCount(1);
   await expect(page.getByRole('timer', { name: 'Thời gian còn lại' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Ghi chú thoáng qua/ })).toBeVisible();
   await page.getByRole('button', { name: /\+1 Gián đoạn \(0\)/ }).click();
   await expect(page.getByRole('button', { name: /\+1 Gián đoạn \(1\)/ })).toBeVisible();
 

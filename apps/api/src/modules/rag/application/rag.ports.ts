@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSuggestedAction, ChatThread, CreateRagNote, RagCitation, RagDocument, SendChatMessage } from '@pyneath/contracts';
+import type { ChatMessage, ChatSuggestedAction, ChatThread, CreateRagNote, RagCitation, RagDocument, RecordPlanTurn, SendChatMessage } from '@pyneath/contracts';
 
 export const RAG_ACCESS = Symbol('RAG_ACCESS');
 
@@ -49,6 +49,7 @@ export interface RagAccess {
   listMessages(accountId: string, threadId: string): Promise<ChatMessage[]>;
   retrieve(accountId: string, query: string, limit?: number, projectId?: string | null): Promise<RagCitation[]>;
   chat(accountId: string, input: SendChatMessage): Promise<ChatReplyResult>;
+  recordPlanTurn(accountId: string, input: RecordPlanTurn): Promise<ChatReplyResult>;
   streamChat(
     accountId: string,
     input: SendChatMessage,

@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react';
-import type { ChatMessage, ChatThread, Project, RagDocument } from '@pyneath/contracts';
-import { listProjects } from '../../shared/api/clients/projects';
+import type { RagDocument } from '@pyneath/contracts';
 import {
   createRagNote,
-  deleteChatThread,
   deleteRagDocument,
-  listChatMessages,
-  listChatThreads,
   listRagDocuments,
   syncRagInternal,
   uploadRagFile,
-  type ChatReplyPayload,
 } from '../../shared/api/clients/rag';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
@@ -19,6 +14,17 @@ import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { Button, Dialog, ErrorMessage, Input, Sheet, Textarea } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { MartenChatThread } from './MartenChatThread';
+import {
+  deleteMartenThread,
+  prependMartenDocument,
+  selectMartenThread,
+  setMartenDocuments,
+  setMartenError,
+  setMartenProjectId,
+  startNewMartenThread,
+  syncMartenWorkspace,
+  useMartenSession,
+} from './martenSessionStore';
 
 export function AssistantChatView({
   onSession,
@@ -29,48 +35,20 @@ export function AssistantChatView({
   onNavigate?: (view: string) => void;
   onNotice: (text: string) => void;
 }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const session = useMartenSession();
+  const { activeThreadId, threads, messages, projects, documents, selectedProjectId, error } = session;
+
   const [historyOpen, setHistoryOpen] = useState(true);
   const [mobileThreadsOpen, setMobileThreadsOpen] = useState(false);
   const [docsDrawerOpen, setDocsDrawerOpen] = useState(false);
 
-  const [threads, setThreads] = useState<ChatThread[]>([]);
-  const [activeThreadId, setActiveThreadId] = useState<string | undefined>(undefined);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [documents, setDocuments] = useState<RagDocument[]>([]);
-
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState<RagDocument | null>(null);
-
   const [busyDoc, setBusyDoc] = useState(false);
-  const [error, setError] = useState('');
-  const initializedThreadRef = useRef(false);
 
   const loadWorkspace = useCallback(async () => {
-    try {
-      const [projRes, threadRes, docRes] = await Promise.all([
-        listProjects(),
-        listChatThreads(),
-        listRagDocuments(selectedProjectId || undefined),
-      ]);
-      setProjects(Array.isArray(projRes.projects) ? projRes.projects.filter(p => p.status !== 'archived') : []);
-      const threadList = Array.isArray(threadRes.threads) ? threadRes.threads : [];
-      setThreads(threadList);
-      setDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
-      if (!initializedThreadRef.current) {
-        initializedThreadRef.current = true;
-        if (threadList.length > 0) {
-          const firstId = threadList[0].id;
-          setActiveThreadId(firstId);
-          const msgRes = await listChatMessages(firstId);
-          setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu trợ lý.');
-    }
+    await syncMartenWorkspace({ projectId: selectedProjectId || undefined });
   }, [selectedProjectId]);
 
   useEffect(() => {
@@ -78,63 +56,36 @@ export function AssistantChatView({
   }, [loadWorkspace]);
 
   async function selectThread(id: string) {
-    setActiveThreadId(id);
     setMobileThreadsOpen(false);
-    setError('');
-    try {
-      const res = await listChatMessages(id);
-      setMessages(Array.isArray(res.messages) ? res.messages : []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được lịch sử trò chuyện.');
-    }
+    await selectMartenThread(id);
   }
 
   async function handleDeleteThread(threadId: string) {
-    setError('');
     try {
-      await deleteChatThread(threadId).catch(() => {});
-      const remaining = threads.filter(t => t.id !== threadId);
-      setThreads(remaining);
-      if (activeThreadId === threadId) {
-        if (remaining[0]) {
-          await selectThread(remaining[0].id);
-        } else {
-          setActiveThreadId(undefined);
-          setMessages([]);
-        }
-      }
+      await deleteMartenThread(threadId);
       onNotice('Đã xóa cuộc trò chuyện.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xóa cuộc trò chuyện.');
+      setMartenError(err instanceof Error ? err.message : 'Không thể xóa cuộc trò chuyện.');
     }
   }
 
   function handleNewChat() {
-    initializedThreadRef.current = true;
-    setActiveThreadId(undefined);
-    setMessages([]);
+    startNewMartenThread();
     setMobileThreadsOpen(false);
-    setError('');
   }
 
   async function handleQuickUploadFile(file: File) {
     setBusyDoc(true);
-    setError('');
+    setMartenError('');
     try {
       const { document } = await uploadRagFile(file, selectedProjectId || undefined);
-      setDocuments(prev => [document, ...prev]);
+      prependMartenDocument(document);
       onNotice(`Đã đính kèm "${document.title}" (${document.chunkCount} đoạn).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+      setMartenError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
     } finally {
       setBusyDoc(false);
     }
-  }
-
-  function handleMessagesUpdated(payload: ChatReplyPayload) {
-    setActiveThreadId(payload.thread.id);
-    setThreads(prev => [payload.thread, ...prev.filter(t => t.id !== payload.thread.id)]);
-    setMessages(prev => [...prev, payload.userMessage, payload.assistantMessage]);
   }
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
@@ -142,13 +93,13 @@ export function AssistantChatView({
     event.target.value = '';
     if (!file) return;
     setBusyDoc(true);
-    setError('');
+    setMartenError('');
     try {
       const { document } = await uploadRagFile(file, selectedProjectId || undefined);
-      setDocuments(prev => [document, ...prev]);
+      prependMartenDocument(document);
       onNotice(`Đã nạp tài liệu "${document.title}" (${document.chunkCount} đoạn).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+      setMartenError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
     } finally {
       setBusyDoc(false);
     }
@@ -158,18 +109,18 @@ export function AssistantChatView({
     event.preventDefault();
     if (!noteTitle.trim() || !noteContent.trim() || busyDoc) return;
     setBusyDoc(true);
-    setError('');
+    setMartenError('');
     try {
       const { document } = await createRagNote({
         projectId: selectedProjectId || undefined,
         title: noteTitle.trim(),
         content: noteContent.trim(),
       });
-      setDocuments(prev => [document, ...prev]);
+      prependMartenDocument(document);
       setNoteTitle('');
       setNoteContent('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không lưu được ghi chú.');
+      setMartenError(err instanceof Error ? err.message : 'Không lưu được ghi chú.');
     } finally {
       setBusyDoc(false);
     }
@@ -177,14 +128,14 @@ export function AssistantChatView({
 
   async function handleSyncInternal() {
     setBusyDoc(true);
-    setError('');
+    setMartenError('');
     try {
       const res = await syncRagInternal();
       onNotice(`Đã đồng bộ ${res.syncedDocuments} ghi chú nội bộ.`);
       const docRes = await listRagDocuments(selectedProjectId || undefined);
-      setDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
+      setMartenDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa thể đồng bộ ghi chú.');
+      setMartenError(err instanceof Error ? err.message : 'Chưa thể đồng bộ ghi chú.');
     } finally {
       setBusyDoc(false);
     }
@@ -321,10 +272,9 @@ export function AssistantChatView({
         <MartenChatThread
           threadId={activeThreadId}
           messages={messages}
-          onMessagesUpdated={handleMessagesUpdated}
           projects={projects}
           selectedProjectId={selectedProjectId}
-          onProjectChange={setSelectedProjectId}
+          onProjectChange={setMartenProjectId}
           documents={documents}
           documentCount={documents.length}
           onOpenDocs={() => setDocsDrawerOpen(true)}
@@ -443,10 +393,10 @@ export function AssistantChatView({
                   setBusyDoc(true);
                   try {
                     await deleteRagDocument(confirmDeleteDoc.id);
-                    setDocuments(prev => prev.filter(d => d.id !== confirmDeleteDoc.id));
+                    setMartenDocuments(documents.filter(d => d.id !== confirmDeleteDoc.id));
                     setConfirmDeleteDoc(null);
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Không thể xóa tài liệu.');
+                    setMartenError(err instanceof Error ? err.message : 'Không thể xóa tài liệu.');
                   } finally {
                     setBusyDoc(false);
                   }

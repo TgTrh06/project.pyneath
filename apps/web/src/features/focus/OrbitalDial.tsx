@@ -67,8 +67,15 @@ export function OrbitalDial({
     >
       <div
         className={cn(
-          'orbital-dial__aura pointer-events-none absolute inset-9 rounded-full opacity-25 blur-2xl transition-colors duration-700 motion-reduce:animate-none',
-          onBreak ? 'bg-amber-500/30' : 'bg-[var(--pine-light)]/25',
+          'orbital-dial__aura pointer-events-none absolute inset-7 animate-pulse rounded-full opacity-35 blur-2xl transition-colors duration-700 motion-reduce:animate-none',
+          onBreak ? 'bg-amber-500/35' : 'bg-primary/30',
+        )}
+        aria-hidden="true"
+      />
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-4 rounded-full border border-dashed transition-colors duration-500',
+          onBreak ? 'border-amber-500/20' : 'border-primary/20',
         )}
         aria-hidden="true"
       />
@@ -111,7 +118,7 @@ export function OrbitalDial({
           cy="160"
           r={radius}
           fill="none"
-          strokeWidth="3.5"
+          strokeWidth="4"
           strokeLinecap="round"
           className={cn(
             'orbital-dial__progress transition-[stroke-dashoffset,stroke] duration-500 ease-linear',
@@ -122,18 +129,49 @@ export function OrbitalDial({
           transform="rotate(-90 160 160)"
         />
         {progress > 0.005 && progress < 0.998 && (
-          <circle
-            cx={headX.toFixed(2)}
-            cy={headY.toFixed(2)}
-            r="4.5"
-            className={cn(
-              'orbital-dial__head transition-colors',
-              onBreak ? 'fill-amber-500 stroke-background' : 'fill-primary stroke-background',
-            )}
-            strokeWidth="2"
-          />
+          <g>
+            <circle
+              cx={headX.toFixed(2)}
+              cy={headY.toFixed(2)}
+              r="9"
+              className={cn('opacity-30 transition-colors', onBreak ? 'fill-amber-400' : 'fill-primary')}
+            />
+            <circle
+              cx={headX.toFixed(2)}
+              cy={headY.toFixed(2)}
+              r="4.5"
+              className={cn(
+                'orbital-dial__head transition-colors',
+                onBreak ? 'fill-amber-500 stroke-background' : 'fill-primary stroke-background',
+              )}
+              strokeWidth="2"
+            />
+          </g>
         )}
       </svg>
+
+      {/* Subtle Milestone Stepper under the center numbers */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-7 z-20 flex items-center gap-1.5"
+      >
+        {[0.25, 0.5, 0.75, 1].map(milestone => {
+          const reached = progress >= milestone - 0.01;
+          return (
+            <span
+              key={milestone}
+              className={cn(
+                'h-1.5 w-3 rounded-[1px] transition-colors duration-300',
+                reached
+                  ? onBreak
+                    ? 'bg-amber-500'
+                    : 'bg-primary'
+                  : 'bg-border/80',
+              )}
+            />
+          );
+        })}
+      </div>
 
       <div className="orbital-dial__center pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1 text-center">
         <span className="orbital-dial__status text-[11px] font-medium tracking-wider text-muted-foreground uppercase">

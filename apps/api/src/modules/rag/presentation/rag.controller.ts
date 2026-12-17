@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
-import { chatStreamEventSchema, createRagNoteSchema, idSchema, sendChatMessageSchema } from '@pyneath/contracts';
+import { chatStreamEventSchema, createRagNoteSchema, idSchema, recordPlanTurnSchema, sendChatMessageSchema } from '@pyneath/contracts';
 import { body, principal } from '../../../platform/http/request';
 import { RAG_ACCESS, type RagAccess } from '../application/rag.ports';
 import { RagNotFoundError } from '../application/rag.service';
@@ -102,6 +102,16 @@ export class RagController {
   async chat(@Req() req: Request) {
     try {
       return await this.rag.chat(principal(req).id, body(sendChatMessageSchema, req));
+    } catch (error) {
+      if (error instanceof RagNotFoundError) throw new NotFoundException('Thread not found');
+      throw error;
+    }
+  }
+
+  @Post('threads/record-plan')
+  async recordPlanTurn(@Req() req: Request) {
+    try {
+      return await this.rag.recordPlanTurn(principal(req).id, body(recordPlanTurnSchema, req));
     } catch (error) {
       if (error instanceof RagNotFoundError) throw new NotFoundException('Thread not found');
       throw error;

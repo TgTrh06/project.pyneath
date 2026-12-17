@@ -68,6 +68,13 @@ export const sendChatMessageSchema = z.object({
 }).strict();
 export type SendChatMessage = z.infer<typeof sendChatMessageSchema>;
 
+export const recordPlanTurnSchema = z.object({
+  threadId: idSchema.optional(),
+  userPrompt: z.string().trim().min(1).max(4000),
+  assistantContent: z.string().trim().min(1).max(16000),
+}).strict();
+export type RecordPlanTurn = z.infer<typeof recordPlanTurnSchema>;
+
 export const chatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delta'), text: z.string() }).strict(),
   z.object({

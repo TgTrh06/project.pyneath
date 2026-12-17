@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { StickyNote } from 'lucide-react';
 import type { FocusSession, StudyStepInput, TaskCategory } from '@pyneath/contracts';
 import { checkOut, getReturnState, getSession, recordStudyStep } from '../../shared/api/clients/focus';
 import { recordTelemetry } from '../../shared/api/clients/projects';
@@ -7,11 +8,28 @@ import { draftOwner, restoreStoredPrivateDraft } from '../../shared/auth/private
 import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
-import { SanctuaryPineMeadow } from '../../shared/components/botanical/PineGrassAccents';
+import {
+  MartenMeadowCluster,
+  PixelCornerTicks,
+  SanctuaryPineMeadow,
+} from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot, type MartenMascotPose } from '../../shared/components/marten/MartenMascot';
 import { MartenNote } from '../../shared/components/marten/MartenNote';
 import { ToastViewport } from '../../shared/components/toast/ToastViewport';
-import { AppSelect, Button, Card, CardContent, Dialog, ErrorMessage, Label, Textarea } from '../../shared/components/ui';
+import {
+  AppSelect,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  Dialog,
+  ErrorMessage,
+  Label,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Textarea,
+} from '../../shared/components/ui';
 import { clearActiveFocusSession, setActiveFocusSession } from '../../shared/focus/activeSessionStore';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 import { AssistanceCoach } from '../assistance/public-api';
@@ -220,6 +238,8 @@ export function SessionView({
 
   const studyStep = stepStatus ? { stepText: stepText.trim(), stepStatus, note: stepNote.trim() || null } : undefined;
   const [tool, setTool] = useState<'recovery' | null>(null);
+  const [scratchOpen, setScratchOpen] = useState(false);
+  const [scratchNote, setScratchNote] = useState('');
   useEffect(() => {
     if (!active) setTool(null);
   }, [active]);
@@ -236,6 +256,18 @@ export function SessionView({
     if (!active) return 1;
     return Math.max(0, Math.min(1, (totalSeconds - remaining) / Math.max(60, totalSeconds)));
   }, [active, remaining, totalSeconds]);
+
+  const sessionTimeSpan = useMemo(() => {
+    if (!session) return '';
+    const fmt = (iso: string) => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    const s = fmt(session.startedAt);
+    const e = fmt(session.endsAt);
+    return s && e ? `${s} → ${e}` : '';
+  }, [session]);
 
   const companion = useMemo<{ pose: MartenMascotPose; text: string }>(() => {
     if (!active) {
@@ -262,11 +294,23 @@ export function SessionView({
         text: 'Chỉ còn chưa đầy 2 phút nữa thôi — chuẩn bị khép lại chặng thật gọn nhé.',
       };
     }
+    if (sessionProgress >= 0.5) {
+      return {
+        pose: 'happy',
+        text: 'Đã đi qua nửa chặng đường rồi! Cây thông nhỏ phía dưới cũng vừa vươn thêm một tầng.',
+      };
+    }
+    if (sessionProgress >= 0.25) {
+      return {
+        pose: 'focus',
+        text: 'Nhịp tập trung đang vào guồng rất êm. Cứ giữ trọn sự chú ý vào đúng bước hiện tại nhé.',
+      };
+    }
     return {
       pose: 'focus',
-      text: 'Mình đang giữ nhịp đồng hồ cùng bạn. Tập trung trọn vẹn vào một bước nhỏ ngay trước mắt.',
+      text: 'Mình đang giữ nhịp đồng hồ cùng bạn. Bắt đầu từ một bước nhỏ ngay trước mắt nhé.',
     };
-  }, [active, breakUntil, recentInterruptCue, remaining]);
+  }, [active, breakUntil, recentInterruptCue, remaining, sessionProgress]);
 
   const logInterruption = () => {
     setInterruptions(c => c + 1);
@@ -276,27 +320,43 @@ export function SessionView({
 
   return (
     <div className="ethereal-sky relative flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground">
+      {/* Ambient square pixel fireflies floating softly in the sanctuary */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden motion-reduce:hidden">
+        <span className="ethereal-mote-a absolute top-[18%] left-[12%] h-1.5 w-1.5 bg-[var(--pine-light)] opacity-45" />
+        <span className="ethereal-mote-b absolute top-[28%] right-[16%] h-1 w-1 bg-primary opacity-55" />
+        <span className="ethereal-mote-c absolute top-[54%] left-[22%] h-1 w-1 bg-[var(--grass-tip)] opacity-45" />
+        <span className="ethereal-mote-a absolute top-[46%] right-[24%] h-1.5 w-1.5 bg-[var(--grass-tip)] opacity-40" />
+        <span className="ethereal-mote-b absolute bottom-[22%] left-[42%] h-1 w-1 bg-primary opacity-45" />
+      </div>
+
       <header
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/50 bg-background/70 px-4 backdrop-blur-md sm:px-6"
         aria-label="Điều khiển phiên"
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={busy}
-          onClick={onReturn}
-          title="Quay lại không gian làm việc (phiên vẫn tiếp tục chạy ở nền)"
-        >
-          <StaticIcon name="return" size={14} />
-          <span>Về không gian làm việc</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onReturn}
+            title="Quay lại không gian làm việc (phiên vẫn tiếp tục chạy ở nền)"
+          >
+            <StaticIcon name="return" size={14} />
+            <span>Về không gian làm việc</span>
+          </Button>
+          {session && sessionTimeSpan && (
+            <Badge variant={breakUntil !== null ? 'chestnut' : 'secondary'} className="hidden font-mono tabular-nums sm:inline-flex">
+              {sessionTimeSpan} · {breakUntil !== null ? 'Nghỉ ngắn' : active ? 'Tập trung' : 'Đã xong'}
+            </Badge>
+          )}
+        </div>
 
         <ThemeSelect />
       </header>
 
       <main
-        className="relative z-10 flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-24 sm:px-6"
+        className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-4 py-6 sm:px-6"
         id="main-content"
         tabIndex={-1}
       >
@@ -334,9 +394,13 @@ export function SessionView({
                   reconciling={remaining === 0}
                 />
 
-                <div className="flex max-w-md items-center justify-center gap-2.5 text-center">
-                  <MartenMascot size="xs" pose={companion.pose} />
-                  <p className="m-0 text-[13px] text-muted-foreground">{companion.text}</p>
+                <div className="ethereal-glass-pixel relative flex w-full max-w-md items-center gap-3 rounded-[2px] px-4 py-2.5">
+                  <PixelCornerTicks />
+                  <div className="flex shrink-0 flex-col items-center">
+                    <MartenMascot size="xs" pose={companion.pose} />
+                    <MartenMeadowCluster className="-mt-1.5 scale-75" />
+                  </div>
+                  <p className="m-0 text-left text-[13px] leading-relaxed text-foreground">{companion.text}</p>
                 </div>
 
                 {breakUntil !== null && (
@@ -370,7 +434,41 @@ export function SessionView({
                     <AnimatedActionIcon name="alertTriangle" size={15} />
                     <span className="tabular-nums">+1 Gián đoạn ({interruptions})</span>
                   </Button>
-                  <Button type="button" size="lg" disabled={remaining === 0} onClick={() => setCheckout(true)}>
+                  <Popover open={scratchOpen} onOpenChange={setScratchOpen}>
+                    <PopoverTrigger asChild>
+                      <Button type="button" variant="outline" size="lg">
+                        <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Ghi chú thoáng qua{scratchNote.trim() ? ' •' : ''}</span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="center" className="grid w-72 gap-2 p-3">
+                      <div className="grid gap-0.5">
+                        <strong className="text-xs font-semibold text-foreground">Ghi nhanh ý tưởng thoáng qua</strong>
+                        <p className="m-0 text-[11px] text-muted-foreground">
+                          Lưu tạm để bạn không bị phân tâm; sẽ gợi ý sẵn khi khép phiên.
+                        </p>
+                      </div>
+                      <Textarea
+                        rows={3}
+                        maxLength={400}
+                        aria-label="Nội dung ghi chú thoáng qua"
+                        placeholder="Ví dụ: Nhớ kiểm tra lại API endpoint sau phiên này…"
+                        value={scratchNote}
+                        onChange={e => setScratchNote(e.target.value)}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={remaining === 0}
+                    onClick={() => {
+                      if (scratchNote.trim() && !seed.trim()) {
+                        setSeed(scratchNote.trim());
+                      }
+                      setCheckout(true);
+                    }}
+                  >
                     <StaticIcon name="check" size={14} />
                     <span>Khép lại chặng này</span>
                   </Button>
@@ -379,8 +477,6 @@ export function SessionView({
                 <p className="m-0 text-center text-xs text-muted-foreground">
                   Đồng hồ đồng bộ theo máy chủ · Quay lại tab khác sẽ giữ Mini-Timer ở góc.
                 </p>
-
-                <SanctuaryPineMeadow progress={sessionProgress} onBreak={breakUntil !== null} className="mt-2" />
               </div>
             )}
 
@@ -587,7 +683,7 @@ export function SessionView({
           </>
         )}
       </main>
-      <SanctuaryPineMeadow progress={sessionProgress} className="pointer-events-none z-0" />
+      <SanctuaryPineMeadow progress={sessionProgress} onBreak={breakUntil !== null} className="pointer-events-none relative z-0 mt-auto w-full" />
       <ToastViewport />
     </div>
   );
