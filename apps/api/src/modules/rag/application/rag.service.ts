@@ -26,6 +26,7 @@ export interface RagRepositoryPort {
   removeDocument(accountId: string, id: string): Promise<boolean>;
   searchVector(accountId: string, embedding: number[], limit: number, projectId?: string | null): Promise<RankedChunkCandidate[]>;
   searchFts(accountId: string, query: string, limit: number, projectId?: string | null): Promise<RankedChunkCandidate[]>;
+  listRecentDocumentChunks?(accountId: string, limit: number, projectId?: string | null): Promise<RankedChunkCandidate[]>;
   readInternalSources(accountId: string): Promise<RagInternalSourceSnapshot[]>;
   listThreads(accountId: string): Promise<ChatThread[]>;
   createThread(accountId: string, title: string): Promise<ChatThread>;
@@ -236,12 +237,24 @@ export class RagService implements RagAccess {
       this.repository.searchFts(accountId, query, limit * 2, projectId),
     ]);
 
-    const fused = reciprocalRankFusion(vectorHits, ftsHits).slice(0, limit);
-    return fused.map(item => ({
+    const fused = reciprocalRankFusion(vectorHits, ftsHits);
+    const mentionsDocs = /(tài liệu|tệp|file|pdf|docx|báo cáo|tóm tắt|đọc|nội dung|đính kèm|chương|mục)/i.test(query);
+
+    if ((fused.length < 2 || mentionsDocs) && this.repository.listRecentDocumentChunks) {
+      const recentChunks = await this.repository.listRecentDocumentChunks(accountId, limit, projectId);
+      const seenIds = new Set(fused.map(item => item.chunkId));
+      for (const candidate of recentChunks) {
+        if (seenIds.has(candidate.chunkId)) continue;
+        seenIds.add(candidate.chunkId);
+        fused.push({ ...candidate, score: 0.5 });
+      }
+    }
+
+    return fused.slice(0, limit).map(item => ({
       documentId: item.documentId,
       title: item.title,
       sourceType: item.sourceType as RagSourceType,
-      excerpt: item.content.slice(0, 320),
+      excerpt: item.content.slice(0, 800),
       score: item.score,
     }));
   }

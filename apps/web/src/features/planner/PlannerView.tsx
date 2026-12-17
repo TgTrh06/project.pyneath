@@ -484,6 +484,15 @@ export function PlannerView({
         icon="planner"
         title="Lịch ngày"
         headingId="planner-heading"
+        guide={{
+          summary: 'Xem toàn bộ khối giờ trong ngày hoặc 7 ngày, thêm khối thủ công hoặc nhờ Marten tự xếp lịch quanh thói quen cố định.',
+          steps: [
+            'Chọn chế độ xem Ngày hoặc 7 ngày và ngày bạn muốn xem.',
+            'Bấm + Thêm khối lịch để chèn nhanh một khung giờ tự chọn.',
+            'Dùng Sắp xếp lại lịch hoặc Nhắn Marten khi lịch phát sinh thay đổi đột xuất.',
+          ],
+          tip: 'Mẹo: Bạn luôn có thể xem trước khung giờ đề xuất và Hoàn tác chỉ với 1 chạm.',
+        }}
         badge={<Badge variant="secondary">{blocks.length} khối lịch</Badge>}
         actions={
           <div className="flex flex-wrap items-center gap-2">

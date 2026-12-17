@@ -191,43 +191,44 @@ export function AssistantChatView({
   }
 
   const renderThreadList = () => (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <Button type="button" variant="secondary" size="sm" className="w-full justify-start" onClick={handleNewChat}>
-        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Cuộc trò chuyện mới</span>
-      </Button>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+      <div className="flex items-center justify-between px-1.5 pt-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Hội thoại ({threads.length})
+        </span>
+      </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         {threads.length === 0 ? (
           <p className="m-0 px-2 py-3 text-xs text-muted-foreground">
             Chưa có lịch sử trò chuyện. Hãy nhắn bất cứ điều gì với Marten!
           </p>
         ) : (
-          <ul className="m-0 grid list-none gap-1 p-0" aria-label="Danh sách cuộc trò chuyện">
+          <ul className="m-0 flex min-w-0 flex-col gap-1 list-none p-0" aria-label="Danh sách cuộc trò chuyện">
             {threads.map(thread => {
               const active = thread.id === activeThreadId;
               return (
                 <li
                   key={thread.id}
                   className={cn(
-                    'group flex items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors',
+                    'group flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[2px] px-2 py-1.5 text-xs transition-colors',
                     active ? 'bg-primary/12 text-foreground font-medium' : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => void selectThread(thread.id)}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left focus-visible:outline-none"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 overflow-hidden text-left focus-visible:outline-none"
                   >
                     <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
-                    <span className="truncate">{thread.title}</span>
+                    <span className="min-w-0 flex-1 truncate">{thread.title}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteThread(thread.id)}
                     aria-label={`Xóa hội thoại ${thread.title}`}
                     title="Xóa hội thoại"
-                    className="cursor-pointer rounded p-1 text-muted-foreground opacity-60 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+                    className="shrink-0 cursor-pointer rounded-[2px] p-1 text-muted-foreground opacity-60 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -249,6 +250,15 @@ export function AssistantChatView({
         icon="assistant"
         title="Trợ lý Marten"
         headingId="assistant-heading"
+        guide={{
+          summary: 'Trợ lý AI vừa trò chuyện tự do, vừa đọc tài liệu bạn tải lên để tóm tắt, chia việc và sắp lịch cho bạn.',
+          steps: [
+            'Nhắn câu hỏi bất kỳ hoặc bấm nút Tài liệu ở thanh nhập để tải lên PDF / DOCX / MD.',
+            'Khi muốn sắp xếp lại lịch trong ngày, gõ yêu cầu hoặc bật nút Lập lịch ngay dưới ô nhập.',
+            'Nếu Marten gợi ý thêm việc hay thói quen, bạn luôn có nút Xem trước / Áp dụng 1 chạm.',
+          ],
+          tip: 'Mẹo: Nếu đã tải tài liệu lên, hãy nhắc "dựa theo tài liệu..." để Marten trích đúng nội dung file của bạn.',
+        }}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -302,7 +312,7 @@ export function AssistantChatView({
         {historyOpen && (
           <aside
             aria-label="Lịch sử trò chuyện với Marten"
-            className="hidden w-64 shrink-0 flex-col border-r border-border bg-muted/20 p-3 lg:flex"
+            className="hidden w-64 shrink-0 overflow-hidden flex-col border-r border-border bg-muted/20 p-3 lg:flex"
           >
             {renderThreadList()}
           </aside>
@@ -315,6 +325,7 @@ export function AssistantChatView({
           projects={projects}
           selectedProjectId={selectedProjectId}
           onProjectChange={setSelectedProjectId}
+          documents={documents}
           documentCount={documents.length}
           onOpenDocs={() => setDocsDrawerOpen(true)}
           onUploadFile={handleQuickUploadFile}

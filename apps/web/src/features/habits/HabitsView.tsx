@@ -259,6 +259,15 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
         icon="habits"
         title="Thói quen"
         headingId="habits-heading"
+        guide={{
+          summary: 'Theo dõi nhịp duy trì thói quen hằng ngày qua bản đồ nhiệt và khóa khung giờ cố định để lịch làm việc không đè lên thời gian nghỉ.',
+          steps: [
+            'Bấm + Thói quen mới để tạo thói quen kèm giờ ưu tiên.',
+            'Tick hoàn thành mỗi ngày hoặc bấm trực tiếp vào ô trên bản đồ nhiệt để bổ sung ngày cũ.',
+            'Các khung giờ đã khóa sẽ luôn được Marten chừa trống khi sắp lịch.',
+          ],
+          tip: 'Mẹo: Dùng ô lọc trên bản đồ nhiệt để soi riêng từng thói quen trong 3 hoặc 6 tháng.',
+        }}
         badge={
           <Badge variant="secondary">
             Đã xong {completedTodayCount}/{habits.length} hôm nay

@@ -14,6 +14,7 @@ import { listHabits, toggleHabitLog } from '../../shared/api/clients/habits';
 import { getProfile, updateProfile } from '../../shared/api/clients/profile';
 import {
   listHabitSlots,
+  listProjects,
   listScheduleBlocks,
   listTasks,
   listTelemetry,
@@ -51,6 +52,7 @@ import { cn } from '../../shared/lib/cn';
 import { deviceTimezone, validTimezone } from '../../shared/time';
 import { setReplanHandoff } from '../assistance/public-api';
 import { MorningBriefingCard } from './MorningBriefingCard';
+import { QuickStartCard } from './QuickStartCard';
 import { PresetFocus } from './PresetFocus';
 import { StartHelp } from './StartHelp';
 
@@ -94,10 +96,12 @@ export function ReturnView({
   const seedEditTrigger = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
   const [todayTasks, setTodayTasks] = useState<TaskNode[]>([]);
+  const [hasProjects, setHasProjects] = useState(true);
   const [todayBlocks, setTodayBlocks] = useState<ScheduleBlock[]>([]);
   const [todayHabits, setTodayHabits] = useState<HabitWithStats[]>([]);
   const [todayHabitSlots, setTodayHabitSlots] = useState<HabitSlot[]>([]);
   const [recentTelemetry, setRecentTelemetry] = useState<PomodoroTelemetry[]>([]);
+  const [feedVersion, setFeedVersion] = useState(0);
 
   const today = todayKey();
   const todayLabel = useMemo(
@@ -121,14 +125,16 @@ export function ReturnView({
       listHabits(today).catch(() => ({ habits: [] as HabitWithStats[] })),
       listHabitSlots().catch(() => ({ slots: [] as HabitSlot[] })),
       listTelemetry(50).catch(() => ({ telemetry: [] as PomodoroTelemetry[] })),
+      listProjects().catch(() => ({ projects: [] })),
     ])
-      .then(([tRes, bRes, hRes, slotRes, telRes]) => {
+      .then(([tRes, bRes, hRes, slotRes, telRes, projRes]) => {
         if (!active) return;
         setTodayTasks(Array.isArray(tRes.tasks) ? tRes.tasks.filter(t => t.status !== 'done').slice(0, 8) : []);
         setTodayBlocks(Array.isArray(bRes.blocks) ? bRes.blocks.slice(0, 8) : []);
         setTodayHabits(Array.isArray(hRes.habits) ? hRes.habits.filter(h => !h.archived) : []);
         setTodayHabitSlots(Array.isArray(slotRes.slots) ? slotRes.slots : []);
         setRecentTelemetry(Array.isArray(telRes.telemetry) ? telRes.telemetry : []);
+        setHasProjects(Array.isArray(projRes.projects) && projRes.projects.length > 0);
       })
       .catch(() => {
         // Optional workspace quick-launch feed; manual focus remains available.
@@ -136,7 +142,7 @@ export function ReturnView({
     return () => {
       active = false;
     };
-  }, [today]);
+  }, [today, feedVersion]);
 
   useEffect(() => {
     if (!state) return;
@@ -268,6 +274,15 @@ export function ReturnView({
       <WorkspaceHeader
         icon="return"
         title="Hôm nay"
+        guide={{
+          summary: 'Bảng điều khiển cho biết hôm nay bạn cần làm gì, lịch nào sắp diễn ra và thói quen cần giữ.',
+          steps: [
+            'Xem nhanh Bản tin đầu ngày của Marten hoặc bấm Tạo dự án mẫu nếu tài khoản còn trống.',
+            'Gõ mục tiêu ở ô tập trung nhanh và nhấn Bắt đầu tập trung để mở đồng hồ Pomodoro.',
+            'Tick hoàn thành thói quen ở cột phải ngay khi xong.',
+          ],
+          tip: 'Mẹo: Nhấn phím F bất kỳ lúc nào để bắt đầu tập trung nhanh.',
+        }}
         badge={
           <Badge variant="secondary" className="capitalize">
             {todayLabel}
@@ -360,6 +375,21 @@ export function ReturnView({
               </div>
             </div>
           )}
+
+          {/* Quick-Start 3-Step Guide for New Workspaces */}
+          <QuickStartCard
+            hasProjects={hasProjects}
+            hasTasks={todayTasks.length > 0}
+            hasBlocks={todayBlocks.length > 0}
+            onOpenProjects={() => onNavigate('projects')}
+            onOpenAssistant={() => onNavigate('assistant')}
+            onFocusQuickInput={() => requestAnimationFrame(() => input.current?.focus())}
+            onSeeded={async () => {
+              await resource.reload();
+              setFeedVersion(v => v + 1);
+            }}
+            onNotice={onNotice}
+          />
 
           {/* Morning Briefing Card from Marten */}
           <MorningBriefingCard

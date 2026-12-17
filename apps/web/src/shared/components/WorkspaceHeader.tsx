@@ -1,12 +1,21 @@
 import type { ReactNode } from 'react';
+import { HelpCircle } from 'lucide-react';
 import { StaticIcon, type StaticIconName } from './icons/StaticIcons';
+import { Button, Popover, PopoverContent, PopoverTrigger } from './ui';
 import { cn } from '../lib/cn';
+
+export interface WorkspaceGuide {
+  summary: string;
+  steps: string[];
+  tip?: string;
+}
 
 export function WorkspaceHeader({
   icon,
   title,
   headingId,
   badge,
+  guide,
   center,
   actions,
   className,
@@ -15,6 +24,7 @@ export function WorkspaceHeader({
   title: string;
   headingId?: string;
   badge?: ReactNode;
+  guide?: WorkspaceGuide;
   center?: ReactNode;
   actions?: ReactNode;
   className?: string;
@@ -32,6 +42,38 @@ export function WorkspaceHeader({
           {title}
         </h1>
         {badge}
+        {guide && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={`Hướng dẫn nhanh: ${title}`}
+                title="Hướng dẫn nhanh"
+              >
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="grid w-80 max-w-[calc(100vw-2rem)] gap-2.5 p-3.5">
+              <div className="grid gap-1">
+                <strong className="text-xs font-semibold text-foreground">Cách dùng {title}</strong>
+                <p className="m-0 text-xs leading-relaxed text-muted-foreground">{guide.summary}</p>
+              </div>
+              <ol className="m-0 grid list-decimal gap-1 pl-4 text-xs leading-relaxed text-foreground">
+                {guide.steps.map(step => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              {guide.tip && (
+                <p className="m-0 rounded-[2px] border border-border/70 bg-muted/40 px-2.5 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                  {guide.tip}
+                </p>
+              )}
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
 
       {(center || actions) && (

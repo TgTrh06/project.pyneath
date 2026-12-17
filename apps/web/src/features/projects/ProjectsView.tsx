@@ -376,6 +376,15 @@ export function ProjectsView({
         icon="projects"
         title="Sổ dự án"
         headingId="projects-heading"
+        guide={{
+          summary: 'Quản lý từng dự án theo dạng tệp notepad, theo dõi đầu việc ưu tiên và lưu tài liệu tham khảo riêng cho dự án.',
+          steps: [
+            'Bấm + Dự án mới hoặc chọn tên dự án trên dải tab phía trên.',
+            'Thêm đầu việc vào danh sách hoặc chuyển sang chế độ Bảng / Sơ đồ phụ thuộc.',
+            'Đính kèm tài liệu hoặc ghi chú ở khung bên dưới để Trợ lý Marten đọc cùng.',
+          ],
+          tip: 'Mẹo: Bấm vào bất kỳ đầu việc nào để mở bảng chi tiết hoặc bắt đầu phiên tập trung ngay.',
+        }}
         badge={<Badge variant="secondary">{projects.length} dự án</Badge>}
         actions={
           <div className="flex items-center gap-2">

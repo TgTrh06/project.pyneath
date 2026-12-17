@@ -39,6 +39,15 @@ export function DashboardView({
         icon="dashboard"
         title="Nhìn lại"
         headingId="dashboard-heading"
+        guide={{
+          summary: 'Tổng hợp nhịp tập trung thực tế của bạn theo ngày, khung giờ tỉnh táo nhất và mức chênh giữa thời gian dự kiến so với thực tế.',
+          steps: [
+            'Xem biểu đồ cường độ tập trung để nhận ra khung giờ làm việc hiệu quả.',
+            'Mở bảng theo nhóm việc để biết loại việc nào thường kéo dài hơn dự kiến.',
+            'Chuyển sang tab Nhật ký phiên để xem lại lịch sử các chặng Pomodoro đã hoàn thành.',
+          ],
+          tip: 'Mẹo: Càng chạy nhiều phiên tập trung, ước lượng thời lượng công việc cho bạn sẽ càng sát.',
+        }}
         badge={<Badge variant="secondary">{telemetry.length} phiên</Badge>}
         actions={
           <div className="flex flex-wrap items-center gap-2">

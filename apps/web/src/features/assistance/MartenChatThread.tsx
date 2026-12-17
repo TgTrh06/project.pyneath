@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, Copy, Paperclip, RotateCcw, SendHorizontal, Square } from 'lucide-react';
+import { BookOpen, CalendarClock, Check, Copy, FileText, Paperclip, RotateCcw, SendHorizontal, Sparkles, Square } from 'lucide-react';
 import type {
   AgentChangeSet,
   AgentNodeName,
@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   ChatSuggestedAction,
   Project,
+  RagDocument,
   RequestAgentPlan,
 } from '@pyneath/contracts';
 import {
@@ -92,6 +93,38 @@ const WELCOME_SUGGESTIONS: Array<{ label: string; prompt: string }> = [
   },
 ];
 
+const MARTEN_CAPABILITIES: Array<{
+  title: string;
+  desc: string;
+  prompt: string;
+  icon: 'chat' | 'doc' | 'plan' | 'habit';
+}> = [
+  {
+    title: 'Trò chuyện & Giải đáp tự do',
+    desc: 'Hỏi đáp kiến thức, viết nháp, brainstorm ý tưởng hoặc gỡ vướng bài tập.',
+    prompt: 'Giúp mình brainstorm 5 cách chia nhỏ một mục tiêu lớn để dễ bắt tay vào làm hơn.',
+    icon: 'chat',
+  },
+  {
+    title: 'Đọc & Tóm tắt tài liệu',
+    desc: 'Tóm tắt PDF/DOCX/MD đã tải lên, rút ra các ý chính và việc cần làm.',
+    prompt: 'Hãy đọc tài liệu mình vừa tải lên, tóm tắt ý chính và gợi ý các bước bắt tay vào làm báo cáo.',
+    icon: 'doc',
+  },
+  {
+    title: 'Chia việc & Xếp lịch ngày',
+    desc: 'Biến mục tiêu hoặc biến cố trễ giờ thành lịch trình rõ ràng không đè thói quen.',
+    prompt: 'Hãy sắp xếp gọn các đầu việc còn mở hôm nay vào khung giờ tỉnh táo nhất mà vẫn giữ nguyên thói quen cố định.',
+    icon: 'plan',
+  },
+  {
+    title: 'Tạo thói quen & Phiên tập trung',
+    desc: 'Gợi ý tạo thói quen mới hoặc khởi động nhanh một chặng Pomodoro 25/50 phút.',
+    prompt: 'Mình muốn tạo thói quen đọc sách 20 phút mỗi tối lúc 21:30, gợi ý giúp mình.',
+    icon: 'habit',
+  },
+];
+
 export type HorizonPreset = 'today' | 'tomorrow' | '3days';
 
 interface InlinePlanEntry {
@@ -109,6 +142,7 @@ export function MartenChatThread({
   projects,
   selectedProjectId,
   onProjectChange,
+  documents = [],
   documentCount,
   onOpenDocs,
   onUploadFile,
@@ -128,6 +162,7 @@ export function MartenChatThread({
   projects: Project[];
   selectedProjectId: string;
   onProjectChange: (projectId: string) => void;
+  documents?: RagDocument[];
   documentCount: number;
   onOpenDocs?: () => void;
   onUploadFile?: (file: File) => Promise<void>;
@@ -734,6 +769,33 @@ export function MartenChatThread({
                 </div>
               </div>
 
+              <div className="grid gap-2 sm:grid-cols-2" aria-label="Bốn khả năng chính của Marten">
+                {MARTEN_CAPABILITIES.map(cap => {
+                  const CapIcon =
+                    cap.icon === 'doc'
+                      ? FileText
+                      : cap.icon === 'plan'
+                        ? CalendarClock
+                        : cap.icon === 'habit'
+                          ? Sparkles
+                          : BookOpen;
+                  return (
+                    <button
+                      key={cap.title}
+                      type="button"
+                      onClick={() => void submitMessage(cap.prompt)}
+                      className="flex cursor-pointer items-start gap-2.5 rounded-[2px] border border-border/80 bg-background/70 p-2.5 text-left transition-colors hover:border-primary/55 hover:bg-muted/40"
+                    >
+                      <CapIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="grid gap-0.5">
+                        <strong className="text-xs font-semibold text-foreground">{cap.title}</strong>
+                        <span className="text-[11px] leading-snug text-muted-foreground">{cap.desc}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Gợi ý nhanh cho Marten">
                 {WELCOME_SUGGESTIONS.map(item => (
                   <button
@@ -926,6 +988,36 @@ export function MartenChatThread({
               className="sr-only"
               onChange={e => void handleDirectFileChange(e)}
             />
+          )}
+
+          {documents.filter(d => d.sourceType === 'file' || d.sourceType === 'note').length > 0 && (
+            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 border-b border-border/50 px-1.5 pb-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">Đang đính kèm:</span>
+              {documents
+                .filter(d => d.sourceType === 'file' || d.sourceType === 'note')
+                .slice(0, 3)
+                .map(doc => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => onOpenDocs?.()}
+                    title={`Đang có trong ngữ cảnh: ${doc.title}`}
+                    className="inline-flex max-w-[190px] cursor-pointer items-center gap-1 rounded-[2px] border border-border/80 bg-muted/45 px-2 py-0.5 text-[11px] text-foreground transition-colors hover:border-primary/50"
+                  >
+                    <FileText className="h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="truncate">{doc.title}</span>
+                  </button>
+                ))}
+              {documents.filter(d => d.sourceType === 'file' || d.sourceType === 'note').length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDocs?.()}
+                  className="cursor-pointer rounded-[2px] border border-border/80 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  +{documents.filter(d => d.sourceType === 'file' || d.sourceType === 'note').length - 3} tệp
+                </button>
+              )}
+            </div>
           )}
 
           <textarea

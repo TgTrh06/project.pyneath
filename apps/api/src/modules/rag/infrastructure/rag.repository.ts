@@ -40,6 +40,21 @@ function toMessageDto(row: typeof chatMessages.$inferSelect): ChatMessage {
   };
 }
 
+const RAG_STOPWORDS = new Set([
+  'tôi', 'mình', 'bạn', 'anh', 'chị', 'em', 'cần', 'muốn', 'giúp', 'như', 'vào',
+  'cho', 'của', 'với', 'này', 'kia', 'hãy', 'làm', 'các', 'một', 'những', 'được',
+  'không', 'có', 'là', 'và', 'hay', 'để', 'về', 'trong', 'trên', 'theo', 'từ',
+  'khi', 'nếu', 'thì', 'nhé', 'nha', 'ạ', 'ơi', 'gì', 'nào', 'đâu', 'sao',
+  'bắt', 'tay', 'the', 'and', 'for', 'with', 'this', 'that',
+]);
+
+function buildFlexibleTsQuery(query: string): string | null {
+  const words = (query.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])
+    .filter(w => !RAG_STOPWORDS.has(w));
+  const unique = Array.from(new Set(words)).slice(0, 12);
+  return unique.length > 0 ? unique.join(' | ') : null;
+}
+
 @Injectable()
 export class DrizzleRagRepository implements RagRepositoryPort {
   constructor(private readonly transactions: PostgresUnitOfWork) {}
@@ -171,14 +186,37 @@ export class DrizzleRagRepository implements RagRepositoryPort {
     projectId?: string | null,
   ): Promise<RankedChunkCandidate[]> {
     const projectFilter = projectId ? sql`AND d.project_id = ${projectId}::uuid` : sql``;
+    const flexible = buildFlexibleTsQuery(query);
+    const tsQuerySql = flexible ? sql`to_tsquery('simple', ${flexible})` : sql`plainto_tsquery('simple', ${query})`;
     const result = await this.transactions.reader().execute(sql`
       SELECT c.id AS "chunkId", c.document_id AS "documentId", d.title, d.source_type AS "sourceType", c.content
       FROM rag_chunks c
       JOIN rag_documents d ON d.id = c.document_id
       WHERE c.account_id = ${accountId}::uuid
         ${projectFilter}
-        AND c.tsv @@ plainto_tsquery('simple', ${query})
-      ORDER BY ts_rank(c.tsv, plainto_tsquery('simple', ${query})) DESC
+        AND c.tsv @@ ${tsQuerySql}
+      ORDER BY (
+        ts_rank(c.tsv, ${tsQuerySql}) + CASE WHEN d.source_type IN ('file', 'note') THEN 0.25 ELSE 0 END
+      ) DESC
+      LIMIT ${limit}
+    `);
+    return (result.rows ?? []) as unknown as RankedChunkCandidate[];
+  }
+
+  async listRecentDocumentChunks(
+    accountId: string,
+    limit: number,
+    projectId?: string | null,
+  ): Promise<RankedChunkCandidate[]> {
+    const projectFilter = projectId ? sql`AND d.project_id = ${projectId}::uuid` : sql``;
+    const result = await this.transactions.reader().execute(sql`
+      SELECT c.id AS "chunkId", c.document_id AS "documentId", d.title, d.source_type AS "sourceType", c.content
+      FROM rag_chunks c
+      JOIN rag_documents d ON d.id = c.document_id
+      WHERE c.account_id = ${accountId}::uuid
+        AND d.source_type IN ('file', 'note')
+        ${projectFilter}
+      ORDER BY d.updated_at DESC, c.chunk_index ASC
       LIMIT ${limit}
     `);
     return (result.rows ?? []) as unknown as RankedChunkCandidate[];
@@ -402,7 +440,27 @@ export class DrizzleRagRepository implements RagRepositoryPort {
       // Non-fatal
     }
 
-    return sections.join('\n\n').slice(0, 2200);
+    try {
+      const docFilter = projectId ? sql`AND project_id = ${projectId}::uuid` : sql``;
+      const docRes = await db.execute(sql`
+        SELECT title, source_type, chunk_count
+        FROM rag_documents
+        WHERE account_id = ${accountId}::uuid
+          AND source_type IN ('file', 'note')
+          ${docFilter}
+        ORDER BY updated_at DESC
+        LIMIT 6
+      `);
+      const docRows = docRes.rows ?? [];
+      if (docRows.length > 0) {
+        const lines = docRows.map(r => `- [${r.source_type === 'file' ? 'Tệp tải lên' : 'Ghi chú'}] ${r.title} (${r.chunk_count} đoạn)`);
+        sections.push(`Tài liệu đã đính kèm trong Kho:\n${lines.join('\n')}`);
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    return sections.join('\n\n').slice(0, 2600);
   }
 
   async listMessages(accountId: string, threadId: string): Promise<ChatMessage[]> {

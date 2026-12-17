@@ -7,15 +7,20 @@ import type { ChatLlmPort, ChatSynthesisInput, ChatSynthesisOutput } from '../ap
 const ACTION_TAG_START = '<marten_actions>';
 const ACTION_TAG_END = '</marten_actions>';
 
-const SYSTEM_PROMPT = `Bạn là Marten — trợ lý AI thông minh, gần gũi và linh hoạt đồng hành cùng người dùng trong Pyneath.
+const SYSTEM_PROMPT = `Bạn là Marten — trợ lý AI thông minh, gần gũi và linh hoạt đồng hành cùng người dùng trong ứng dụng Pyneath.
+Khả năng chính của bạn trong Pyneath:
+- Trò chuyện & Giải đáp tự do như ChatGPT/Gemini về mọi chủ đề (hỏi đáp kiến thức, viết lách, code, brainstorm, phân tích, tâm sự).
+- Đọc, tóm tắt và làm việc dựa trên tài liệu PDF/DOCX/MD hoặc ghi chú người dùng đã tải vào Kho tài liệu (luôn ưu tiên trích đúng ý từ [Đoạn tài liệu liên quan đã tìm thấy] nếu có).
+- Chia nhỏ mục tiêu thành đầu việc cụ thể và sắp xếp Lịch ngày vừa sức mà vẫn bảo vệ thói quen cá nhân.
+- Tạo thói quen mới hoặc khởi động ngay một phiên tập trung Pomodoro (25/50 phút).
+
 Nguyên tắc giao tiếp:
 1. Trả lời bằng tiếng Việt tự nhiên (xưng "mình – bạn"), hoặc ngôn ngữ người dùng sử dụng. Giọng ấm áp, thông minh, rõ ràng và tôn trọng ngữ cảnh.
-2. Bạn trò chuyện tự do như ChatGPT hay Gemini về mọi chủ đề: hỏi đáp kiến thức, viết lách, giải thích khái niệm, code, brainstorm ý tưởng, học tập, công việc hay giải tỏa áp lực — tuyệt đối KHÔNG ép câu trả lời vào khuôn mẫu 3 mục cố định hay bảng biểu khi không cần thiết.
-3. Mỗi lượt có kèm ngữ cảnh Workspace hiện tại (lịch hôm nay, đầu việc, thói quen, ghi chú) và tài liệu liên quan. CHỈ dùng dữ liệu này khi câu hỏi thực sự liên quan tới công việc/lịch trình/tài liệu của bạn; khi bạn đang trò chuyện ngoài lề hay hỏi kiến thức chung, hãy bỏ qua hoàn toàn ngữ cảnh đó để trả lời tự nhiên. Không tự bịa thông tin không có trong ngữ cảnh.
-4. Định dạng Markdown sạch, độ dài linh hoạt theo câu hỏi (ngắn gọn khi hỏi nhanh; mạch lạc sâu sắc khi phân tích/hướng dẫn).
-5. Chỉ khi người dùng muốn thao tác trong Workspace (thêm đầu việc vào dự án, tạo thói quen, thêm lịch ngày, mở phiên tập trung, hoặc đề nghị xếp lại lịch), hãy đặt ĐÚNG 1 thẻ ở dòng cuối cùng:
+2. Tuyệt đối KHÔNG ép câu trả lời vào khuôn mẫu 3 mục cố định hay bảng biểu khi không cần thiết; trả lời thẳng vào câu hỏi với Markdown sạch, mạch lạc.
+3. Khi nhận được [Đoạn tài liệu liên quan đã tìm thấy], nếu người dùng nhắc đến tài liệu, file, báo cáo hoặc nội dung liên quan, hãy dựa trực tiếp vào các đoạn trích đó để trả lời và nêu rõ tên tài liệu. Với câu hỏi đời thường/kiến thức chung, bỏ qua dữ liệu Workspace để trò chuyện tự nhiên. Không tự bịa dữ liệu không có trong ngữ cảnh.
+4. Chỉ khi người dùng muốn thao tác trong Workspace (thêm đầu việc vào dự án, tạo thói quen, thêm lịch ngày, mở phiên tập trung, hoặc nhờ xếp lại lịch), mới đặt ĐÚNG 1 thẻ ở dòng cuối cùng:
 <marten_actions>[{"kind":"create_task|create_habit|add_to_planner|start_focus|open_plan","title":"...","durationMinutes":25,"reminderTime":"07:30","prompt":"..."}]</marten_actions>
-Nếu là trò chuyện thông thường không cần lưu gì vào Workspace, tuyệt đối KHÔNG thêm thẻ <marten_actions>.`;
+Nếu là trò chuyện thông thường hoặc giải đáp nội dung chưa cần lưu vào Workspace, tuyệt đối KHÔNG thêm thẻ <marten_actions>.`;
 
 function stripJsonCodeFence(raw: string): string {
   const trimmed = raw.trim();
@@ -87,34 +92,43 @@ function partialTagHoldbackLength(text: string): number {
   return 0;
 }
 
+type LlmProviderTarget = {
+  provider: 'beeknoee' | 'openrouter' | 'openai';
+  apiKey: string;
+  endpoint: string;
+  model: string;
+};
+
 export class EnvChatLlmProvider implements ChatLlmPort {
   private readonly logger = new Logger(EnvChatLlmProvider.name);
   constructor(private readonly config?: Partial<ApiConfig>) {}
 
-  private resolveTarget(): { provider: 'beeknoee' | 'openrouter' | 'openai'; apiKey: string; endpoint: string; model: string } | null {
+  private resolveTargets(): LlmProviderTarget[] {
     const read = <K extends keyof ApiConfig>(key: K): ApiConfig[K] | undefined =>
       this.config ? this.config[key] : (process.env[key] as ApiConfig[K] | undefined);
+
+    const targets: LlmProviderTarget[] = [];
 
     const beeknoeeKey = String(read('BEEKNOEE_API_KEY') ?? '').trim();
     if (beeknoeeKey) {
       const baseUrl = String(read('BEEKNOEE_BASE_URL') ?? 'https://platform.beeknoee.com/v1').trim().replace(/\/+$/, '');
       const model = String(read('BEEKNOEE_MODEL') ?? 'bee/gpt-6-luna').trim() || 'bee/gpt-6-luna';
-      return { provider: 'beeknoee', apiKey: beeknoeeKey, endpoint: `${baseUrl}/chat/completions`, model };
+      targets.push({ provider: 'beeknoee', apiKey: beeknoeeKey, endpoint: `${baseUrl}/chat/completions`, model });
     }
 
     const openRouterKey = String(read('OPENROUTER_API_KEY') ?? '').trim();
     if (openRouterKey) {
       const model = String(read('OPENROUTER_MODEL') ?? 'openai/gpt-4o-mini').trim() || 'openai/gpt-4o-mini';
-      return { provider: 'openrouter', apiKey: openRouterKey, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model };
+      targets.push({ provider: 'openrouter', apiKey: openRouterKey, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model });
     }
 
     const openAiKey = String(read('OPENAI_API_KEY') ?? '').trim();
     if (openAiKey) {
       const model = String(read('OPENAI_MODEL') ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
-      return { provider: 'openai', apiKey: openAiKey, endpoint: 'https://api.openai.com/v1/chat/completions', model };
+      targets.push({ provider: 'openai', apiKey: openAiKey, endpoint: 'https://api.openai.com/v1/chat/completions', model });
     }
 
-    return null;
+    return targets;
   }
 
   private buildMessages(input: ChatSynthesisInput) {
@@ -145,60 +159,13 @@ export class EnvChatLlmProvider implements ChatLlmPort {
     ];
   }
 
-  async synthesize(input: ChatSynthesisInput): Promise<ChatSynthesisOutput> {
-    const target = this.resolveTarget();
-    if (!target) {
-      return deterministicFallback(input);
-    }
-
-    try {
-      const response = await fetch(target.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${target.apiKey}`,
-          'User-Agent': 'Pyneath/0.1',
-        },
-        body: JSON.stringify({
-          model: target.model,
-          ...(target.provider !== 'beeknoee' ? { temperature: 0.55 } : {}),
-          messages: this.buildMessages(input),
-        }),
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (!response.ok) {
-        this.logger.warn(`Chat LLM (${target.provider}) returned HTTP ${response.status}`);
-        return deterministicFallback(input);
-      }
-      const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-      const raw = data.choices?.[0]?.message?.content;
-      if (!raw || !raw.trim()) return deterministicFallback(input);
-      const parsed = extractActionTagOutput(raw);
-      return parsed.content ? parsed : deterministicFallback(input);
-    } catch {
-      this.logger.warn(`Chat LLM (${target.provider}) request failed`);
-      return deterministicFallback(input);
-    }
-  }
-
-  async synthesizeStream(
-    input: ChatSynthesisInput,
-    onDelta: (chunk: string) => void | Promise<void>,
+  private async trySingleSynthesize(
+    target: LlmProviderTarget,
+    messages: ReturnType<EnvChatLlmProvider['buildMessages']>,
     signal?: AbortSignal,
-  ): Promise<ChatSynthesisOutput> {
-    const target = this.resolveTarget();
-    if (!target) {
-      const fb = deterministicFallback(input);
-      const chunks = fb.content.match(/.{1,18}(?:\s+|$)|.{1,18}/g) ?? [fb.content];
-      for (const piece of chunks) {
-        if (signal?.aborted) break;
-        await onDelta(piece);
-      }
-      return fb;
-    }
-
+  ): Promise<ChatSynthesisOutput | null> {
     try {
-      const timeoutSignal = AbortSignal.timeout(45_000);
+      const timeoutSignal = AbortSignal.timeout(30_000);
       const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
       const response = await fetch(target.endpoint, {
         method: 'POST',
@@ -210,105 +177,193 @@ export class EnvChatLlmProvider implements ChatLlmPort {
         body: JSON.stringify({
           model: target.model,
           ...(target.provider !== 'beeknoee' ? { temperature: 0.55 } : {}),
-          stream: true,
-          messages: this.buildMessages(input),
+          messages,
         }),
         signal: combinedSignal,
       });
-
-      if (!response.ok || !response.body) {
-        this.logger.warn(`Chat LLM stream (${target.provider}) HTTP ${response.status}; retrying non-stream`);
-        const fb = await this.synthesize(input);
-        await onDelta(fb.content);
-        return fb;
+      if (!response.ok) {
+        this.logger.warn(`Chat LLM (${target.provider}) returned HTTP ${response.status}`);
+        return null;
       }
-
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!contentType.includes('text/event-stream')) {
-        const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const raw = data.choices?.[0]?.message?.content ?? '';
-        const parsed = raw.trim() ? extractActionTagOutput(raw) : deterministicFallback(input);
-        await onDelta(parsed.content);
-        return parsed;
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let sseBuffer = '';
-      let fullRaw = '';
-      let emittedLength = 0;
-
-      const flushVisible = async () => {
-        const tagIdx = fullRaw.indexOf(ACTION_TAG_START);
-        const safeText =
-          tagIdx !== -1
-            ? fullRaw.slice(0, tagIdx)
-            : fullRaw.slice(0, fullRaw.length - partialTagHoldbackLength(fullRaw));
-        if (safeText.length > emittedLength) {
-          const nextSlice = safeText.slice(emittedLength);
-          emittedLength = safeText.length;
-          await onDelta(nextSlice);
-        }
-      };
-
-      const handleLine = async (rawLine: string) => {
-        const line = rawLine.trim();
-        if (!line.startsWith('data:')) return;
-        const data = line.slice(5).trimStart();
-        if (!data || data === '[DONE]') return;
-        try {
-          const chunk = JSON.parse(data) as {
-            choices?: Array<{ delta?: { content?: string } }>;
-          };
-          const piece = chunk.choices?.[0]?.delta?.content;
-          if (typeof piece === 'string' && piece.length > 0) {
-            fullRaw += piece;
-            await flushVisible();
-          }
-        } catch {
-          // Ignore malformed keepalive SSE chunk
-        }
-      };
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          sseBuffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-          let nl = sseBuffer.indexOf('\n');
-          while (nl !== -1) {
-            const line = sseBuffer.slice(0, nl);
-            sseBuffer = sseBuffer.slice(nl + 1);
-            await handleLine(line);
-            nl = sseBuffer.indexOf('\n');
-          }
-        }
-        if (sseBuffer.trim()) {
-          await handleLine(sseBuffer);
-        }
-      } finally {
-        reader.releaseLock();
-      }
-
-      if (!fullRaw.trim()) {
-        const fb = await this.synthesize(input);
-        await onDelta(fb.content);
-        return fb;
-      }
-
-      const parsed = extractActionTagOutput(fullRaw);
-      if (parsed.content.length > emittedLength) {
-        await onDelta(parsed.content.slice(emittedLength));
-      }
-      return parsed;
+      const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const raw = data.choices?.[0]?.message?.content;
+      if (!raw || !raw.trim()) return null;
+      const parsed = extractActionTagOutput(raw);
+      return parsed.content ? parsed : null;
     } catch {
+      this.logger.warn(`Chat LLM (${target.provider}) request failed`);
+      return null;
+    }
+  }
+
+  async synthesize(input: ChatSynthesisInput): Promise<ChatSynthesisOutput> {
+    const targets = this.resolveTargets();
+    if (targets.length === 0) {
+      return deterministicFallback(input);
+    }
+
+    const messages = this.buildMessages(input);
+    for (const target of targets) {
+      const result = await this.trySingleSynthesize(target, messages);
+      if (result) return result;
+    }
+    return deterministicFallback(input);
+  }
+
+  async synthesizeStream(
+    input: ChatSynthesisInput,
+    onDelta: (chunk: string) => void | Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<ChatSynthesisOutput> {
+    const targets = this.resolveTargets();
+    if (targets.length === 0) {
+      const fb = deterministicFallback(input);
+      const chunks = fb.content.match(/.{1,18}(?:\s+|$)|.{1,18}/g) ?? [fb.content];
+      for (const piece of chunks) {
+        if (signal?.aborted) break;
+        await onDelta(piece);
+      }
+      return fb;
+    }
+
+    const messages = this.buildMessages(input);
+
+    for (const target of targets) {
       if (signal?.aborted) {
         return { content: '', suggestedActions: [] };
       }
-      const fb = deterministicFallback(input);
-      await onDelta(fb.content);
-      return fb;
+      let emittedLength = 0;
+
+      try {
+        const timeoutSignal = AbortSignal.timeout(45_000);
+        const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+        const response = await fetch(target.endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${target.apiKey}`,
+            'User-Agent': 'Pyneath/0.1',
+          },
+          body: JSON.stringify({
+            model: target.model,
+            ...(target.provider !== 'beeknoee' ? { temperature: 0.55 } : {}),
+            stream: true,
+            messages,
+          }),
+          signal: combinedSignal,
+        });
+
+        if (!response.ok || !response.body) {
+          this.logger.warn(`Chat LLM stream (${target.provider}) HTTP ${response.status}`);
+          // Skip redundant non-stream call on auth/quota rejection and fail over immediately
+          if (response.status !== 401 && response.status !== 403 && response.status !== 429) {
+            const direct = await this.trySingleSynthesize(target, messages, signal);
+            if (direct) {
+              await onDelta(direct.content);
+              return direct;
+            }
+          }
+          continue;
+        }
+
+        const contentType = response.headers.get('content-type') ?? '';
+        if (!contentType.includes('text/event-stream')) {
+          const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+          const raw = data.choices?.[0]?.message?.content ?? '';
+          const parsed = raw.trim() ? extractActionTagOutput(raw) : null;
+          if (parsed?.content) {
+            await onDelta(parsed.content);
+            return parsed;
+          }
+          continue;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let sseBuffer = '';
+        let fullRaw = '';
+
+        const flushVisible = async () => {
+          const tagIdx = fullRaw.indexOf(ACTION_TAG_START);
+          const safeText =
+            tagIdx !== -1
+              ? fullRaw.slice(0, tagIdx)
+              : fullRaw.slice(0, fullRaw.length - partialTagHoldbackLength(fullRaw));
+          if (safeText.length > emittedLength) {
+            const nextSlice = safeText.slice(emittedLength);
+            emittedLength = safeText.length;
+            await onDelta(nextSlice);
+          }
+        };
+
+        const handleLine = async (rawLine: string) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const data = line.slice(5).trimStart();
+          if (!data || data === '[DONE]') return;
+          try {
+            const chunk = JSON.parse(data) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+            };
+            const piece = chunk.choices?.[0]?.delta?.content;
+            if (typeof piece === 'string' && piece.length > 0) {
+              fullRaw += piece;
+              await flushVisible();
+            }
+          } catch {
+            // Ignore malformed keepalive SSE chunk
+          }
+        };
+
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            sseBuffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+            let nl = sseBuffer.indexOf('\n');
+            while (nl !== -1) {
+              const line = sseBuffer.slice(0, nl);
+              sseBuffer = sseBuffer.slice(nl + 1);
+              await handleLine(line);
+              nl = sseBuffer.indexOf('\n');
+            }
+          }
+          if (sseBuffer.trim()) {
+            await handleLine(sseBuffer);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+
+        if (!fullRaw.trim()) {
+          const direct = await this.trySingleSynthesize(target, messages, signal);
+          if (direct) {
+            await onDelta(direct.content);
+            return direct;
+          }
+          continue;
+        }
+
+        const parsed = extractActionTagOutput(fullRaw);
+        if (parsed.content.length > emittedLength) {
+          await onDelta(parsed.content.slice(emittedLength));
+        }
+        return parsed;
+      } catch {
+        if (signal?.aborted) {
+          return { content: '', suggestedActions: [] };
+        }
+        if (emittedLength > 0) {
+          // Stream dropped mid-flight after partial output; avoid duplicate restart on backup target
+          break;
+        }
+        this.logger.warn(`Chat LLM stream (${target.provider}) failed; trying next provider`);
+      }
     }
+
+    const fb = deterministicFallback(input);
+    await onDelta(fb.content);
+    return fb;
   }
 }
 

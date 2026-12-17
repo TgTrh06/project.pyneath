@@ -221,8 +221,10 @@ def _strip_json_fence(raw: str) -> str:
     return text
 
 
-def _resolve_llm_target() -> tuple[str, str, str] | None:
-    """Resolve chat-completions endpoint, API key, and model (Beeknoee -> OpenRouter -> OpenAI)."""
+def _resolve_llm_targets() -> list[tuple[str, str, str, str]]:
+    """Resolve ordered chat-completions targets (Beeknoee -> OpenRouter -> OpenAI)."""
+    targets: list[tuple[str, str, str, str]] = []
+
     beeknoee_key = os.getenv("BEEKNOEE_API_KEY", "").strip()
     if beeknoee_key:
         base_url = os.getenv("BEEKNOEE_BASE_URL", "https://platform.beeknoee.com/v1").strip().rstrip("/")
@@ -231,19 +233,23 @@ def _resolve_llm_target() -> tuple[str, str, str] | None:
             or os.getenv("BEEKNOEE_MODEL", "bee/gpt-6-luna").strip()
             or "bee/gpt-6-luna"
         )
-        return f"{base_url}/chat/completions", beeknoee_key, model
+        targets.append(("beeknoee", f"{base_url}/chat/completions", beeknoee_key, model))
 
     openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if openrouter_key:
-        model = os.getenv("AGENT_LLM_MODEL", "openai/gpt-4o-mini").strip() or "openai/gpt-4o-mini"
-        return "https://openrouter.ai/api/v1/chat/completions", openrouter_key, model
+        model = (
+            os.getenv("OPENROUTER_MODEL", "").strip()
+            or os.getenv("AGENT_LLM_MODEL", "").strip()
+            or "openai/gpt-4o-mini"
+        )
+        targets.append(("openrouter", "https://openrouter.ai/api/v1/chat/completions", openrouter_key, model))
 
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
     if openai_key:
         model = os.getenv("AGENT_LLM_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
-        return "https://api.openai.com/v1/chat/completions", openai_key, model
+        targets.append(("openai", "https://api.openai.com/v1/chat/completions", openai_key, model))
 
-    return None
+    return targets
 
 
 def llm_or_fallback_decompose_tasks(
@@ -252,14 +258,12 @@ def llm_or_fallback_decompose_tasks(
     critic_feedback: list[str] | None = None,
     loop_iteration: int = 1,
 ) -> tuple[list[ProposedTaskMutation], dict[str, str | None]]:
-    """Use Beeknoee/OpenRouter/OpenAI structured JSON output when configured; otherwise deterministic fallback."""
-    target = _resolve_llm_target()
+    """Use Beeknoee/OpenRouter/OpenAI structured JSON output with automatic provider failover."""
+    targets = _resolve_llm_targets()
     target_project_id = snapshot.projectId or (snapshot.projects[0].id if snapshot.projects else None)
 
-    if target is None or not target_project_id:
+    if not targets or not target_project_id:
         return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
-
-    endpoint, api_key, model = target
 
     rag_summary = "\n".join(
         f"- [{c.title}] (score={c.score:.2f}): {c.content[:400]}"
@@ -292,86 +296,92 @@ def llm_or_fallback_decompose_tasks(
     )
     user_message, _ = redact_pii_text(raw_user_message)
 
-    try:
-        with httpx.Client(timeout=12.0) as client:
-            resp = client.post(
-                endpoint,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": model,
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.2,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_message},
-                    ],
-                },
-            )
-            resp.raise_for_status()
-            payload = resp.json()
-            raw_content = payload["choices"][0]["message"]["content"]
-            parsed = json.loads(_strip_json_fence(raw_content))
-            raw_tasks = parsed.get("tasks") if isinstance(parsed, dict) else None
-            if not isinstance(raw_tasks, list) or not raw_tasks:
-                return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
+    for provider, endpoint, api_key, model in targets:
+        try:
+            body_payload: dict[str, object] = {
+                "model": model,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message},
+                ],
+            }
+            if provider != "beeknoee":
+                body_payload["temperature"] = 0.2
 
-            known_existing_ids = {t.id for t in snapshot.tasks}
-            prev_start_by_task: dict[str, str | None] = {}
-            for blk in sorted(snapshot.scheduleBlocks, key=lambda b: b.startAt):
-                if blk.taskId and not blk.locked and blk.taskId not in prev_start_by_task:
-                    prev_start_by_task[blk.taskId] = blk.startAt
-
-            mutations: list[ProposedTaskMutation] = []
-            prev_starts: dict[str, str | None] = {}
-            seen_temp_ids: set[str] = set()
-
-            for idx, item in enumerate(raw_tasks[:12]):
-                if not isinstance(item, dict):
+            with httpx.Client(timeout=12.0) as client:
+                resp = client.post(
+                    endpoint,
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=body_payload,
+                )
+                resp.raise_for_status()
+                payload = resp.json()
+                raw_content = payload["choices"][0]["message"]["content"]
+                parsed = json.loads(_strip_json_fence(raw_content))
+                raw_tasks = parsed.get("tasks") if isinstance(parsed, dict) else None
+                if not isinstance(raw_tasks, list) or not raw_tasks:
                     continue
-                temp_id = str(item.get("tempId") or f"llm-task-{idx + 1}")[:64]
-                if temp_id in seen_temp_ids:
-                    temp_id = f"{temp_id[:56]}-{idx + 1}"
-                seen_temp_ids.add(temp_id)
 
-                existing_id_raw = item.get("existingTaskId")
-                existing_id = (
-                    existing_id_raw
-                    if isinstance(existing_id_raw, str) and existing_id_raw in known_existing_ids
-                    else None
-                )
-                cat_raw = str(item.get("category") or "deep_work")
-                cat: TaskCategory = cat_raw if cat_raw in VALID_CATEGORIES else "deep_work"  # type: ignore[assignment]
-                prio_raw = str(item.get("priority") or "medium")
-                prio: PlannerPriority = prio_raw if prio_raw in VALID_PRIORITIES else "medium"  # type: ignore[assignment]
-                load_raw = int(item.get("cognitiveLoad") or 2)
-                load: CognitiveLoad = 1 if load_raw <= 1 else (3 if load_raw >= 3 else 2)
-                est = max(5, min(600, int(item.get("estimatedMinutes") or 25)))
-                cal = calibrator.calibrate_minutes(est, cat)
-                deps = [str(d)[:64] for d in (item.get("dependsOnTempIds") or []) if isinstance(d, str)]
+                known_existing_ids = {t.id for t in snapshot.tasks}
+                prev_start_by_task: dict[str, str | None] = {}
+                for blk in sorted(snapshot.scheduleBlocks, key=lambda b: b.startAt):
+                    if blk.taskId and not blk.locked and blk.taskId not in prev_start_by_task:
+                        prev_start_by_task[blk.taskId] = blk.startAt
 
-                mutations.append(
-                    ProposedTaskMutation(
-                        tempId=temp_id,
-                        existingTaskId=existing_id,
-                        projectId=target_project_id,
-                        title=str(item.get("title") or f"Bước {idx + 1}")[:200],
-                        description=(str(item["description"])[:2000] if item.get("description") else None),
-                        category=cat,
-                        cognitiveLoad=load,
-                        estimatedMinutes=est,
-                        calibratedMinutes=cal,
-                        priority=prio,
-                        deadline=None,
-                        dependsOnTempIds=deps,
+                mutations: list[ProposedTaskMutation] = []
+                prev_starts: dict[str, str | None] = {}
+                seen_temp_ids: set[str] = set()
+
+                for idx, item in enumerate(raw_tasks[:12]):
+                    if not isinstance(item, dict):
+                        continue
+                    temp_id = str(item.get("tempId") or f"llm-task-{idx + 1}")[:64]
+                    if temp_id in seen_temp_ids:
+                        temp_id = f"{temp_id[:56]}-{idx + 1}"
+                    seen_temp_ids.add(temp_id)
+
+                    existing_id_raw = item.get("existingTaskId")
+                    existing_id = (
+                        existing_id_raw
+                        if isinstance(existing_id_raw, str) and existing_id_raw in known_existing_ids
+                        else None
                     )
-                )
-                prev_starts[temp_id] = prev_start_by_task.get(existing_id) if existing_id else None
+                    cat_raw = str(item.get("category") or "deep_work")
+                    cat: TaskCategory = cat_raw if cat_raw in VALID_CATEGORIES else "deep_work"  # type: ignore[assignment]
+                    prio_raw = str(item.get("priority") or "medium")
+                    prio: PlannerPriority = prio_raw if prio_raw in VALID_PRIORITIES else "medium"  # type: ignore[assignment]
+                    load_raw = int(item.get("cognitiveLoad") or 2)
+                    load: CognitiveLoad = 1 if load_raw <= 1 else (3 if load_raw >= 3 else 2)
+                    est = max(5, min(600, int(item.get("estimatedMinutes") or 25)))
+                    cal = calibrator.calibrate_minutes(est, cat)
+                    deps = [str(d)[:64] for d in (item.get("dependsOnTempIds") or []) if isinstance(d, str)]
 
-            if not mutations:
-                return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
-            return mutations, prev_starts
-    except Exception:
-        return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)
+                    mutations.append(
+                        ProposedTaskMutation(
+                            tempId=temp_id,
+                            existingTaskId=existing_id,
+                            projectId=target_project_id,
+                            title=str(item.get("title") or f"Bước {idx + 1}")[:200],
+                            description=(str(item["description"])[:2000] if item.get("description") else None),
+                            category=cat,
+                            cognitiveLoad=load,
+                            estimatedMinutes=est,
+                            calibratedMinutes=cal,
+                            priority=prio,
+                            deadline=None,
+                            dependsOnTempIds=deps,
+                        )
+                    )
+                    prev_starts[temp_id] = prev_start_by_task.get(existing_id) if existing_id else None
+
+                if not mutations:
+                    continue
+                return mutations, prev_starts
+        except Exception:
+            continue
+
+    return deterministic_decompose_tasks(snapshot, calibrator, critic_feedback, loop_iteration)

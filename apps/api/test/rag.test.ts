@@ -216,3 +216,100 @@ test('EnvChatLlmProvider replies naturally without rigid 3-section boilerplate a
   assert.match(scheduleReply.content, /Hoàn thành báo cáo/);
   assert.equal(scheduleReply.suggestedActions[0]?.kind, 'open_plan');
 });
+
+test('EnvChatLlmProvider fails over from HTTP 401 Beeknoee to OpenRouter and RagService includes recent uploaded files', async () => {
+  const originalFetch = globalThis.fetch;
+  const calledUrls: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calledUrls.push(url);
+    if (url.includes('beeknoee.com')) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: 'Đã đọc xong tài liệu báo cáo bạn tải lên.' } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const failoverProvider = new EnvChatLlmProvider({
+      BEEKNOEE_API_KEY: 'sk-bee-expired',
+      BEEKNOEE_BASE_URL: 'https://platform.beeknoee.com/v1',
+      BEEKNOEE_MODEL: 'bee/gpt-6-luna',
+      OPENROUTER_API_KEY: 'sk-or-backup',
+      OPENROUTER_MODEL: 'deepseek/deepseek-v4-flash-0731',
+    });
+
+    const deltas: string[] = [];
+    const streamed = await failoverProvider.synthesizeStream(
+      { userMessage: 'Tóm tắt báo cáo giúp mình', history: [], citations: [] },
+      chunk => {
+        deltas.push(chunk);
+      },
+    );
+    assert.equal(streamed.content, 'Đã đọc xong tài liệu báo cáo bạn tải lên.');
+    assert.equal(deltas.join(''), 'Đã đọc xong tài liệu báo cáo bạn tải lên.');
+    assert.deepEqual(calledUrls, [
+      'https://platform.beeknoee.com/v1/chat/completions',
+      'https://openrouter.ai/api/v1/chat/completions',
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const service = new RagService(
+    {
+      listDocuments: async () => [],
+      upsertDocument: async input => ({
+        id: '00000000-0000-4000-8000-000000000109',
+        sourceType: input.sourceType,
+        title: input.title,
+        mimeType: input.mimeType,
+        chunkCount: 1,
+        createdAt: '2026-12-17T00:00:00.000Z',
+        updatedAt: '2026-12-17T00:00:00.000Z',
+      }),
+      removeDocument: async () => true,
+      searchVector: async () => [],
+      searchFts: async () => [],
+      listRecentDocumentChunks: async () => [
+        {
+          chunkId: 'file-chunk-1',
+          documentId: '00000000-0000-4000-8000-000000000199',
+          title: 'Ke-hoach-bao-cao.docx',
+          sourceType: 'file',
+          content: 'Mục 1: Tổng quan tiến độ tuần này và danh sách đầu việc cần hoàn thành.',
+        },
+      ],
+      readInternalSources: async () => [],
+      listThreads: async () => [],
+      createThread: async (_acc, title) => ({
+        id: '00000000-0000-4000-8000-000000000299',
+        title,
+        createdAt: '2026-12-17T00:00:00.000Z',
+        updatedAt: '2026-12-17T00:00:00.000Z',
+      }),
+      findThread: async () => null,
+      listMessages: async () => [],
+      appendMessage: async input => ({
+        id: '00000000-0000-4000-8000-000000000399',
+        threadId: input.threadId,
+        role: input.role,
+        content: input.content,
+        citations: input.citations,
+        suggestedActions: input.suggestedActions,
+        createdAt: '2026-12-17T00:00:00.000Z',
+      }),
+    },
+    { embed: async texts => texts.map(() => null) },
+    { synthesize: async input => ({ content: input.citations.map(c => c.title).join(', '), suggestedActions: [] }) },
+    { extract: async (_f, b) => ({ text: b.toString('utf8'), mimeType: 'text/plain' }) },
+  );
+
+  const citations = await service.retrieve('owner', 'Tôi cần bắt tay vào làm báo cáo như tài liệu');
+  assert.equal(citations.length, 1);
+  assert.equal(citations[0]?.title, 'Ke-hoach-bao-cao.docx');
+});
