@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import type { ChatMessage, Project } from '@pyneath/contracts';
 import { listProjects } from '../../shared/api/clients/projects';
@@ -26,6 +26,7 @@ export function MartenCopilotDrawer({
   const [threadId, setThreadId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [docCount, setDocCount] = useState(0);
+  const initializedThreadRef = useRef(false);
 
   const loadContext = useCallback(async () => {
     try {
@@ -37,15 +38,18 @@ export function MartenCopilotDrawer({
       setProjects(Array.isArray(projRes.projects) ? projRes.projects.filter(p => p.status !== 'archived') : []);
       setDocCount(Array.isArray(docRes.documents) ? docRes.documents.length : 0);
       const firstThread = Array.isArray(threadRes.threads) ? threadRes.threads[0] : undefined;
-      if (firstThread && !threadId) {
-        setThreadId(firstThread.id);
-        const msgRes = await listChatMessages(firstThread.id).catch(() => ({ messages: [] as ChatMessage[] }));
-        setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
+      if (!initializedThreadRef.current) {
+        initializedThreadRef.current = true;
+        if (firstThread) {
+          setThreadId(firstThread.id);
+          const msgRes = await listChatMessages(firstThread.id).catch(() => ({ messages: [] as ChatMessage[] }));
+          setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
+        }
       }
     } catch {
       // Non-fatal in quick copilot mode
     }
-  }, [threadId]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -69,6 +73,7 @@ export function MartenCopilotDrawer({
           <button
             type="button"
             onClick={() => {
+              initializedThreadRef.current = true;
               setThreadId(undefined);
               setMessages([]);
             }}

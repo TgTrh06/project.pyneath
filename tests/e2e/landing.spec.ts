@@ -160,4 +160,18 @@ test('landing has no automated WCAG A or AA violations', async ({ page }, testIn
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(darkResult.violations, JSON.stringify(darkResult.violations, null, 2)).toEqual([]);
+
+  await page.goto('/#login');
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập vào Pyneath' })).toBeVisible();
+  const loginA11y = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(loginA11y.violations, JSON.stringify(loginA11y.violations, null, 2)).toEqual([]);
+
+  await page.goto('/#register');
+  await expect(page.getByRole('heading', { level: 1, name: 'Tạo tài khoản Pyneath' })).toBeVisible();
+  const registerA11y = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(registerA11y.violations, JSON.stringify(registerA11y.violations, null, 2)).toEqual([]);
 });

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Check, Copy, Paperclip, SendHorizontal, Square } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { Check, Copy, Paperclip, RotateCcw, SendHorizontal, Square } from 'lucide-react';
 import type {
   AgentChangeSet,
   AgentNodeName,
@@ -21,7 +21,11 @@ import { createPlannerItem } from '../../shared/api/clients/planner';
 import { createTask } from '../../shared/api/clients/projects';
 import { streamChatMessage, type ChatReplyPayload } from '../../shared/api/clients/rag';
 import { newRequestKey } from '../../shared/api/requestKey';
-import { MartenMeadowCluster } from '../../shared/components/botanical/PineGrassAccents';
+import {
+  MartenMeadowCluster,
+  PixelCornerTicks,
+  PixelGrassCtaAccent,
+} from '../../shared/components/botanical/PineGrassAccents';
 import { AnimatedActionIcon } from '../../shared/components/icons/AnimatedActionIcon';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
@@ -107,6 +111,7 @@ export function MartenChatThread({
   onProjectChange,
   documentCount,
   onOpenDocs,
+  onUploadFile,
   onNavigate,
   onSession,
   onNotice,
@@ -125,6 +130,7 @@ export function MartenChatThread({
   onProjectChange: (projectId: string) => void;
   documentCount: number;
   onOpenDocs?: () => void;
+  onUploadFile?: (file: File) => Promise<void>;
   onNavigate?: (view: string) => void;
   onSession?: (id: string) => void;
   onNotice: (text: string) => void;
@@ -146,10 +152,12 @@ export function MartenChatThread({
   const [mutatingPlanId, setMutatingPlanId] = useState<string | null>(null);
   const [doneActionKeys, setDoneActionKeys] = useState<Record<string, true>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [error, setError] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const handoffCheckedRef = useRef(false);
   const prevThreadIdRef = useRef<string | undefined>(threadId);
 
@@ -216,6 +224,47 @@ export function MartenChatThread({
     }
   }, [messages.length, inlinePlans.length, streamingKind, streamingText, liveTrace.length]);
 
+  const runChat = async (promptText: string, overrideProjectId?: string | null) => {
+    const cleanPrompt = promptText.trim();
+    if (!cleanPrompt) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStreamingKind('chat');
+    setOptimisticUserText(cleanPrompt);
+    setStreamingText('');
+    setLiveTrace([]);
+    setError('');
+
+    try {
+      const result = await streamChatFn(
+        {
+          threadId: threadId || undefined,
+          projectId: (overrideProjectId !== undefined ? overrideProjectId : selectedProjectId) || null,
+          message: cleanPrompt,
+        },
+        {
+          signal: controller.signal,
+          onDelta: delta => setStreamingText(prev => prev + delta),
+        },
+      );
+      setInput('');
+      setOptimisticUserText('');
+      setStreamingText('');
+      onMessagesUpdated(result);
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setError(err instanceof Error ? err.message : 'Marten chưa thể trả lời lúc này.');
+        setOptimisticUserText('');
+        setStreamingText('');
+      }
+    } finally {
+      setStreamingKind(null);
+    }
+  };
+
   const runPlan = async (promptText: string, overrideProjectId?: string | null) => {
     const cleanPrompt = promptText.trim();
     if (!cleanPrompt || streamingKind) return;
@@ -254,55 +303,15 @@ export function MartenChatThread({
       setInput('');
       setOptimisticUserText('');
       setLiveTrace([]);
+      setStreamingKind(null);
       onNotice('Marten đã chuẩn bị xong đề xuất lịch mới ngay trong cuộc trò chuyện.');
-    } catch (err) {
+    } catch {
       if (!controller.signal.aborted) {
-        setError(err instanceof Error ? err.message : 'Chưa thể lập kế hoạch lúc này.');
-        setOptimisticUserText('');
+        setStreamingKind(null);
+        setLiveTrace([]);
+        onNotice('Bộ xếp lịch tự động đang khởi động, Marten chuyển sang gợi ý trực tiếp qua trò chuyện.');
+        await runChat(cleanPrompt, overrideProjectId);
       }
-    } finally {
-      setStreamingKind(null);
-    }
-  };
-
-  const runChat = async (promptText: string, overrideProjectId?: string | null) => {
-    const cleanPrompt = promptText.trim();
-    if (!cleanPrompt || streamingKind) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setStreamingKind('chat');
-    setOptimisticUserText(cleanPrompt);
-    setStreamingText('');
-    setLiveTrace([]);
-    setError('');
-
-    try {
-      const result = await streamChatFn(
-        {
-          threadId: threadId || undefined,
-          projectId: (overrideProjectId !== undefined ? overrideProjectId : selectedProjectId) || null,
-          message: cleanPrompt,
-        },
-        {
-          signal: controller.signal,
-          onDelta: delta => setStreamingText(prev => prev + delta),
-        },
-      );
-      setInput('');
-      setOptimisticUserText('');
-      setStreamingText('');
-      onMessagesUpdated(result);
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setError(err instanceof Error ? err.message : 'Marten chưa thể trả lời lúc này.');
-        setOptimisticUserText('');
-        setStreamingText('');
-      }
-    } finally {
-      setStreamingKind(null);
     }
   };
 
@@ -342,6 +351,21 @@ export function MartenChatThread({
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
       e.preventDefault();
       void submitMessage();
+    }
+  };
+
+  const handleDirectFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !onUploadFile) return;
+    setUploadingFile(true);
+    setError('');
+    try {
+      await onUploadFile(file);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đọc tệp đính kèm.');
+    } finally {
+      setUploadingFile(false);
     }
   };
 
@@ -459,6 +483,13 @@ export function MartenChatThread({
 
     return (
       <div className="grid gap-3">
+        {!isPendingStream && (
+          <p className="m-0 text-[13px] leading-relaxed text-foreground">
+            Mình đã phân tích quỹ giờ và xếp gọn{' '}
+            <strong>{cs.plan.scheduleBlocksToReplace.length} khung giờ</strong> mà vẫn bảo vệ trọn vẹn thói quen cho bạn:
+          </p>
+        )}
+
         {(isPendingStream || trace.length > 0) && (
           <details
             open={isPendingStream || Boolean(traceOpenIds[cs.id])}
@@ -466,7 +497,7 @@ export function MartenChatThread({
               const isOpen = e.currentTarget.open;
               setTraceOpenIds(prev => ({ ...prev, [cs.id]: isOpen }));
             }}
-            className="rounded-lg border border-border bg-muted/20 px-3.5 py-2"
+            className="rounded-[2px] border border-border bg-muted/20 px-3.5 py-2"
           >
             <summary className="flex min-h-7 cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-2">
@@ -493,7 +524,7 @@ export function MartenChatThread({
                     key={item.node}
                     data-state={state}
                     className={cn(
-                      'grid gap-0.5 rounded-md border px-2.5 py-2 text-xs transition-colors',
+                      'grid gap-0.5 rounded-[2px] border px-2.5 py-2 text-xs transition-colors',
                       state === 'completed'
                         ? 'border-primary/30 bg-primary/[0.04]'
                         : state === 'retry'
@@ -528,8 +559,9 @@ export function MartenChatThread({
         {!isPendingStream && (
           <article
             aria-label="Đề xuất lịch mới"
-            className="grid gap-4 rounded-lg border border-border border-l-2 border-l-primary bg-card p-4"
+            className="relative grid gap-4 rounded-[2px] border border-border border-l-2 border-l-primary bg-card p-4"
           >
+            <PixelCornerTicks />
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2.5">
               <div className="flex items-center gap-2">
                 <MartenMascot size="xs" pose={pose} />
@@ -571,7 +603,7 @@ export function MartenChatThread({
                   {cs.plan.scheduleBlocksToReplace.map((blk, idx) => (
                     <li
                       key={`${blk.taskTempId}-${idx}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/75 bg-muted/25 px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-border/75 bg-muted/25 px-3 py-2 text-xs"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <span className="shrink-0 font-mono text-[11px] font-medium text-primary tabular-nums">
@@ -593,7 +625,7 @@ export function MartenChatThread({
                     .map(t => (
                       <span
                         key={t.tempId}
-                        className="inline-flex items-center gap-1 rounded border border-border/70 bg-background px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
+                        className="inline-flex items-center gap-1 rounded-[2px] border border-border/70 bg-background px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums"
                       >
                         <span className="max-w-[160px] truncate text-foreground">{t.title}:</span>
                         <span>
@@ -660,17 +692,33 @@ export function MartenChatThread({
     return map;
   }, [inlinePlans, messages.length]);
 
+  const lastAssistantIdx = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') return i;
+    }
+    return -1;
+  }, [messages]);
+
+  const renderUserBubble = (text: string) => (
+    <article className="relative ml-auto max-w-[82%] rounded-[2px] border border-primary/30 bg-primary/[0.08] px-3.5 py-2 text-[13px] text-foreground">
+      <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50" />
+      <span aria-hidden="true" className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50" />
+      <p className="m-0 whitespace-pre-wrap">{text}</p>
+    </article>
+  );
+
   const showWelcome = messages.length === 0 && inlinePlans.length === 0 && !streamingKind;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Unified Scrollable Chat Stream */}
+      {/* Unified Scrollable Editorial Pixel-Botanical Chat Stream */}
       <div className={cn('flex-1 overflow-y-auto', compact ? 'px-3 py-4' : 'px-4 py-5 sm:px-6')}>
         <div className={cn('mx-auto grid w-full gap-5', compact ? 'max-w-none' : 'max-w-3xl')}>
           <ErrorMessage message={error} />
 
           {showWelcome && (
-            <div className="grid gap-4 rounded-xl border border-border bg-muted/20 p-5">
+            <div className="ethereal-glass-pixel relative grid gap-4 rounded-[2px] p-5">
+              <PixelCornerTicks />
               <div className="flex items-center gap-4">
                 <div className="flex shrink-0 flex-col items-center">
                   <MartenMascot size="sm" pose="happy" />
@@ -692,7 +740,7 @@ export function MartenChatThread({
                     key={item.label}
                     type="button"
                     onClick={() => void submitMessage(item.prompt)}
-                    className="cursor-pointer rounded-md border border-border/80 bg-background px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                    className="cursor-pointer rounded-[2px] border border-border/85 bg-background/85 px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
                   >
                     {item.label}
                   </button>
@@ -701,12 +749,9 @@ export function MartenChatThread({
             </div>
           )}
 
-          {/* Render anchor-0 plans if any arrived before first chat message */}
           {(plansByAnchor.get(0) ?? []).map(entry => (
             <div key={entry.id} className="grid gap-3">
-              <article className="ml-auto max-w-[82%] rounded-2xl bg-muted px-3.5 py-2 text-[13px] text-foreground">
-                <p className="m-0 whitespace-pre-wrap">{entry.userPrompt}</p>
-              </article>
+              {renderUserBubble(entry.userPrompt)}
               <div className="flex items-start gap-3">
                 <MartenMascot size="xs" pose="happy" className="mt-1 shrink-0" />
                 <div className="min-w-0 flex-1">{renderPlanCard(entry.changeset, entry.changeset.trace)}</div>
@@ -714,95 +759,107 @@ export function MartenChatThread({
             </div>
           ))}
 
-          {/* Persisted Chat Messages + Anchored Inline Plan Cards */}
-          {messages.map((msg, idx) => (
-            <div key={msg.id} className="grid gap-4">
-              {msg.role === 'user' ? (
-                <article className="ml-auto max-w-[82%] rounded-2xl bg-muted px-3.5 py-2 text-[13px] text-foreground">
-                  <p className="m-0 whitespace-pre-wrap">{msg.content}</p>
-                </article>
-              ) : (
-                <article className="group flex items-start gap-3">
-                  <MartenMascot size="xs" pose="idle" className="mt-0.5 shrink-0" />
-                  <div className="grid min-w-0 flex-1 gap-2">
-                    <MarkdownRenderer content={msg.content} />
+          {messages.map((msg, idx) => {
+            const isLastAssistant = idx === lastAssistantIdx;
+            const prevUserMsg =
+              isLastAssistant && idx > 0
+                ? messages
+                    .slice(0, idx)
+                    .reverse()
+                    .find(m => m.role === 'user')
+                : undefined;
 
-                    {msg.citations.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5" aria-label="Tài liệu đã tham khảo">
-                        {msg.citations.map((c, cIdx) => (
-                          <Badge key={`${c.documentId}-${cIdx}`} variant="outline">
-                            [{cIdx + 1}] {c.title}
-                          </Badge>
-                        ))}
+            return (
+              <div key={msg.id} className="grid gap-4">
+                {msg.role === 'user' ? (
+                  renderUserBubble(msg.content)
+                ) : (
+                  <article className="group flex items-start gap-3">
+                    <MartenMascot size="xs" pose="idle" className="mt-0.5 shrink-0" />
+                    <div className="grid min-w-0 flex-1 gap-2">
+                      <MarkdownRenderer content={msg.content} />
+
+                      {msg.citations.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5" aria-label="Tài liệu đã tham khảo">
+                          {msg.citations.map((c, cIdx) => (
+                            <Badge key={`${c.documentId}-${cIdx}`} variant="outline">
+                              [{cIdx + 1}] {c.title}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                      {msg.suggestedActions.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {msg.suggestedActions.map((act, aIdx) => {
+                            const key = `${msg.id}:${aIdx}`;
+                            const done = Boolean(doneActionKeys[key]);
+                            return (
+                              <Button
+                                key={key}
+                                type="button"
+                                size="sm"
+                                disabled={done}
+                                variant={act.kind === 'start_focus' || act.kind === 'open_plan' ? 'default' : 'secondary'}
+                                onClick={() => void handleSuggestedAction(key, act)}
+                              >
+                                {done ? (
+                                  <>
+                                    <StaticIcon name="check" size={12} />
+                                    <span>Đã thực hiện ✓</span>
+                                  </>
+                                ) : (
+                                  <span>
+                                    {ACTION_LABEL[act.kind]}: {act.title}
+                                  </span>
+                                )}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 opacity-85">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(msg.id, msg.content)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          {copiedId === msg.id ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+                          <span>{copiedId === msg.id ? 'Đã chép' : 'Sao chép'}</span>
+                        </button>
+
+                        {isLastAssistant && prevUserMsg && !streamingKind && (
+                          <button
+                            type="button"
+                            onClick={() => void runChat(prevUserMsg.content)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                            <span>Tạo lại</span>
+                          </button>
+                        )}
                       </div>
-                    )}
+                    </div>
+                  </article>
+                )}
 
-                    {msg.suggestedActions.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {msg.suggestedActions.map((act, aIdx) => {
-                          const key = `${msg.id}:${aIdx}`;
-                          const done = Boolean(doneActionKeys[key]);
-                          return (
-                            <Button
-                              key={key}
-                              type="button"
-                              size="sm"
-                              disabled={done}
-                              variant={act.kind === 'start_focus' || act.kind === 'open_plan' ? 'default' : 'secondary'}
-                              onClick={() => void handleSuggestedAction(key, act)}
-                            >
-                              {done ? (
-                                <>
-                                  <StaticIcon name="check" size={12} />
-                                  <span>Đã thực hiện ✓</span>
-                                </>
-                              ) : (
-                                <span>
-                                  {ACTION_LABEL[act.kind]}: {act.title}
-                                </span>
-                              )}
-                            </Button>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 opacity-80">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(msg.id, msg.content)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        {copiedId === msg.id ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
-                        <span>{copiedId === msg.id ? 'Đã chép' : 'Sao chép'}</span>
-                      </button>
+                {(plansByAnchor.get(idx + 1) ?? []).map(entry => (
+                  <div key={entry.id} className="grid gap-3">
+                    {renderUserBubble(entry.userPrompt)}
+                    <div className="flex items-start gap-3">
+                      <MartenMascot size="xs" pose="happy" className="mt-1 shrink-0" />
+                      <div className="min-w-0 flex-1">{renderPlanCard(entry.changeset, entry.changeset.trace)}</div>
                     </div>
                   </div>
-                </article>
-              )}
+                ))}
+              </div>
+            );
+          })}
 
-              {(plansByAnchor.get(idx + 1) ?? []).map(entry => (
-                <div key={entry.id} className="grid gap-3">
-                  <article className="ml-auto max-w-[82%] rounded-2xl bg-muted px-3.5 py-2 text-[13px] text-foreground">
-                    <p className="m-0 whitespace-pre-wrap">{entry.userPrompt}</p>
-                  </article>
-                  <div className="flex items-start gap-3">
-                    <MartenMascot size="xs" pose="happy" className="mt-1 shrink-0" />
-                    <div className="min-w-0 flex-1">{renderPlanCard(entry.changeset, entry.changeset.trace)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
-
-          {/* Active Streaming Turn */}
           {streamingKind && (
             <div className="grid gap-3">
-              {optimisticUserText && (
-                <article className="ml-auto max-w-[82%] rounded-2xl bg-muted px-3.5 py-2 text-[13px] text-foreground">
-                  <p className="m-0 whitespace-pre-wrap">{optimisticUserText}</p>
-                </article>
-              )}
+              {optimisticUserText && renderUserBubble(optimisticUserText)}
               <div className="flex items-start gap-3">
                 <MartenMascot size="xs" pose="thinking" className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -834,9 +891,9 @@ export function MartenChatThread({
                       <span className="inline-block h-3 w-1.5 animate-pulse bg-primary" aria-hidden="true" />
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="inline-flex items-center gap-2 text-xs text-muted-foreground" role="status">
                       <AnimatedActionIcon name="loading2" size={14} autoplay />
-                      <span>Marten đang suy nghĩ…</span>
+                      <span>Marten đang đọc ngữ cảnh Workspace &amp; tài liệu…</span>
                     </div>
                   )}
                 </div>
@@ -848,15 +905,29 @@ export function MartenChatThread({
         </div>
       </div>
 
-      {/* ChatGPT / Gemini Composer Dock */}
+      {/* Pixel-Modern Frosted Glass Composer Dock */}
       <div className={cn('shrink-0 border-t border-border bg-background', compact ? 'px-3 py-2.5' : 'px-4 py-3 sm:px-6')}>
         <form
           onSubmit={handleSubmit}
           className={cn(
-            'mx-auto w-full rounded-xl border border-input bg-background p-2 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/15',
+            'ethereal-glass-pixel relative mx-auto w-full rounded-[2px] p-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20',
             compact ? 'max-w-none' : 'max-w-3xl',
           )}
         >
+          <PixelCornerTicks />
+
+          {onUploadFile && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.txt,.md,.doc,.docx"
+              aria-label="Tải lên tài liệu tham chiếu"
+              tabIndex={-1}
+              className="sr-only"
+              onChange={e => void handleDirectFileChange(e)}
+            />
+          )}
+
           <textarea
             aria-label="Nhắn gì đó cho Marten"
             rows={2}
@@ -874,17 +945,21 @@ export function MartenChatThread({
 
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              {onOpenDocs && (
+              {(onUploadFile || onOpenDocs) && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2 text-xs text-muted-foreground"
-                  onClick={onOpenDocs}
-                  title="Đính kèm & quản lý tài liệu"
+                  disabled={uploadingFile}
+                  className="h-7 rounded-[2px] px-2 text-xs text-muted-foreground"
+                  onClick={() => {
+                    if (onUploadFile) fileInputRef.current?.click();
+                    else onOpenDocs?.();
+                  }}
+                  title={onUploadFile ? 'Tải nhanh tài liệu PDF / DOCX / MD từ máy' : 'Mở kho tài liệu'}
                 >
                   <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Tài liệu ({documentCount})</span>
+                  <span>{uploadingFile ? 'Đang nạp…' : `Tài liệu (${documentCount})`}</span>
                 </Button>
               )}
 
@@ -893,7 +968,7 @@ export function MartenChatThread({
                   ariaLabel="Chọn dự án ngữ cảnh"
                   value={selectedProjectId}
                   onValueChange={onProjectChange}
-                  className="h-7 w-auto min-w-[126px] max-w-[180px] border-border/70 bg-muted/40 px-2 text-xs"
+                  className="h-7 w-auto min-w-[126px] max-w-[180px] rounded-[2px] border-border/70 bg-muted/40 px-2 text-xs"
                   options={[
                     { value: '', label: 'Toàn bộ dự án' },
                     ...projects.map(p => ({ value: p.id, label: p.title })),
@@ -907,7 +982,7 @@ export function MartenChatThread({
                 variant={planMode ? 'secondary' : 'ghost'}
                 aria-pressed={planMode}
                 className={cn(
-                  'h-7 px-2 text-xs',
+                  'h-7 rounded-[2px] px-2 text-xs',
                   planMode ? 'border border-primary/40 text-primary' : 'text-muted-foreground',
                 )}
                 onClick={() => setPlanMode(v => !v)}
@@ -921,7 +996,7 @@ export function MartenChatThread({
                   ariaLabel="Chọn khung thời gian lập lịch"
                   value={horizonPreset}
                   onValueChange={val => setHorizonPreset(val as HorizonPreset)}
-                  className="h-7 w-auto min-w-[106px] border-border/70 bg-muted/40 px-2 text-xs"
+                  className="h-7 w-auto min-w-[106px] rounded-[2px] border-border/70 bg-muted/40 px-2 text-xs"
                   options={[
                     { value: 'today', label: 'Hôm nay' },
                     { value: 'tomorrow', label: 'Ngày mai' },
@@ -948,9 +1023,16 @@ export function MartenChatThread({
                 <span>Dừng</span>
               </Button>
             ) : (
-              <Button type="submit" size="sm" disabled={!input.trim()} aria-label="Gửi tin nhắn cho Marten">
-                <SendHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Gửi</span>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!input.trim()}
+                aria-label="Gửi tin nhắn cho Marten"
+                className="group relative overflow-visible rounded-[2px]"
+              >
+                <PixelGrassCtaAccent />
+                <SendHorizontal className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                <span className="relative z-10">Gửi</span>
               </Button>
             )}
           </div>

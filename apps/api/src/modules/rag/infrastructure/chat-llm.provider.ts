@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { chatSuggestedActionSchema, type ChatSuggestedAction } from '@pyneath/contracts';
 import type { ApiConfig } from '../../../platform/config/api-config';
 import { redactPiiText } from '../../../shared/privacy/pii-redactor';
@@ -87,9 +88,10 @@ function partialTagHoldbackLength(text: string): number {
 }
 
 export class EnvChatLlmProvider implements ChatLlmPort {
+  private readonly logger = new Logger(EnvChatLlmProvider.name);
   constructor(private readonly config?: Partial<ApiConfig>) {}
 
-  private resolveTarget(): { apiKey: string; endpoint: string; model: string } | null {
+  private resolveTarget(): { provider: 'beeknoee' | 'openrouter' | 'openai'; apiKey: string; endpoint: string; model: string } | null {
     const read = <K extends keyof ApiConfig>(key: K): ApiConfig[K] | undefined =>
       this.config ? this.config[key] : (process.env[key] as ApiConfig[K] | undefined);
 
@@ -97,19 +99,19 @@ export class EnvChatLlmProvider implements ChatLlmPort {
     if (beeknoeeKey) {
       const baseUrl = String(read('BEEKNOEE_BASE_URL') ?? 'https://platform.beeknoee.com/v1').trim().replace(/\/+$/, '');
       const model = String(read('BEEKNOEE_MODEL') ?? 'bee/gpt-6-luna').trim() || 'bee/gpt-6-luna';
-      return { apiKey: beeknoeeKey, endpoint: `${baseUrl}/chat/completions`, model };
+      return { provider: 'beeknoee', apiKey: beeknoeeKey, endpoint: `${baseUrl}/chat/completions`, model };
     }
 
     const openRouterKey = String(read('OPENROUTER_API_KEY') ?? '').trim();
     if (openRouterKey) {
       const model = String(read('OPENROUTER_MODEL') ?? 'openai/gpt-4o-mini').trim() || 'openai/gpt-4o-mini';
-      return { apiKey: openRouterKey, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model };
+      return { provider: 'openrouter', apiKey: openRouterKey, endpoint: 'https://openrouter.ai/api/v1/chat/completions', model };
     }
 
     const openAiKey = String(read('OPENAI_API_KEY') ?? '').trim();
     if (openAiKey) {
       const model = String(read('OPENAI_MODEL') ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
-      return { apiKey: openAiKey, endpoint: 'https://api.openai.com/v1/chat/completions', model };
+      return { provider: 'openai', apiKey: openAiKey, endpoint: 'https://api.openai.com/v1/chat/completions', model };
     }
 
     return null;
@@ -155,21 +157,26 @@ export class EnvChatLlmProvider implements ChatLlmPort {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${target.apiKey}`,
+          'User-Agent': 'Pyneath/0.1',
         },
         body: JSON.stringify({
           model: target.model,
-          temperature: 0.55,
+          ...(target.provider !== 'beeknoee' ? { temperature: 0.55 } : {}),
           messages: this.buildMessages(input),
         }),
         signal: AbortSignal.timeout(30_000),
       });
-      if (!response.ok) return deterministicFallback(input);
+      if (!response.ok) {
+        this.logger.warn(`Chat LLM (${target.provider}) returned HTTP ${response.status}`);
+        return deterministicFallback(input);
+      }
       const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
       const raw = data.choices?.[0]?.message?.content;
       if (!raw || !raw.trim()) return deterministicFallback(input);
       const parsed = extractActionTagOutput(raw);
       return parsed.content ? parsed : deterministicFallback(input);
     } catch {
+      this.logger.warn(`Chat LLM (${target.provider}) request failed`);
       return deterministicFallback(input);
     }
   }
@@ -198,10 +205,11 @@ export class EnvChatLlmProvider implements ChatLlmPort {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${target.apiKey}`,
+          'User-Agent': 'Pyneath/0.1',
         },
         body: JSON.stringify({
           model: target.model,
-          temperature: 0.55,
+          ...(target.provider !== 'beeknoee' ? { temperature: 0.55 } : {}),
           stream: true,
           messages: this.buildMessages(input),
         }),
@@ -209,6 +217,7 @@ export class EnvChatLlmProvider implements ChatLlmPort {
       });
 
       if (!response.ok || !response.body) {
+        this.logger.warn(`Chat LLM stream (${target.provider}) HTTP ${response.status}; retrying non-stream`);
         const fb = await this.synthesize(input);
         await onDelta(fb.content);
         return fb;
@@ -282,7 +291,7 @@ export class EnvChatLlmProvider implements ChatLlmPort {
       }
 
       if (!fullRaw.trim()) {
-        const fb = deterministicFallback(input);
+        const fb = await this.synthesize(input);
         await onDelta(fb.content);
         return fb;
       }

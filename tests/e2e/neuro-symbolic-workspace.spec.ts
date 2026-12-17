@@ -27,7 +27,10 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   let savedEvaluation: Record<string, unknown> | null = null;
   let habitToggleCount = 0;
   let activeFocusSession: Record<string, unknown> | null = null;
+  let hasChatThread = false;
+  let lastChatPrompt = '';
   const FOCUS_SESSION_ID = '00000000-0000-4000-8000-000000000901';
+  const CHAT_THREAD_ID = '00000000-0000-4000-8000-000000000771';
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const yesterdayStr = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -296,12 +299,63 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
       return route.fulfill({ json: { tasks: filtered } });
     }
     if (path === '/me/rag/documents') return route.fulfill({ json: { documents: [] } });
-    if (path === '/me/rag/threads') return route.fulfill({ json: { threads: [] } });
+    if (path === '/me/rag/threads') {
+      return route.fulfill({
+        json: {
+          threads: hasChatThread
+            ? [
+                {
+                  id: CHAT_THREAD_ID,
+                  title: (lastChatPrompt || 'Hội thoại mới').slice(0, 60),
+                  createdAt: '2026-12-17T08:00:00.000Z',
+                  updatedAt: '2026-12-17T08:00:01.000Z',
+                },
+              ]
+            : [],
+        },
+      });
+    }
+    if (path === `/me/rag/threads/${CHAT_THREAD_ID}` && method === 'GET') {
+      return route.fulfill({
+        json: {
+          thread: {
+            id: CHAT_THREAD_ID,
+            title: (lastChatPrompt || 'Hội thoại mới').slice(0, 60),
+            createdAt: '2026-12-17T08:00:00.000Z',
+            updatedAt: '2026-12-17T08:00:01.000Z',
+          },
+          messages: hasChatThread
+            ? [
+                {
+                  id: '00000000-0000-4000-8000-000000000772',
+                  threadId: CHAT_THREAD_ID,
+                  role: 'user',
+                  content: lastChatPrompt,
+                  citations: [],
+                  suggestedActions: [],
+                  createdAt: '2026-12-17T08:00:00.000Z',
+                },
+                {
+                  id: '00000000-0000-4000-8000-000000000773',
+                  threadId: CHAT_THREAD_ID,
+                  role: 'assistant',
+                  content: 'Chào bạn! Pomodoro là nhịp tập trung 25 phút xen kẽ 5 phút nghỉ để giữ đầu óc tỉnh táo mà không kiệt sức.',
+                  citations: [],
+                  suggestedActions: [],
+                  createdAt: '2026-12-17T08:00:01.000Z',
+                },
+              ]
+            : [],
+        },
+      });
+    }
     if (path === '/me/rag/chat/stream' && method === 'POST') {
       const reqBody = JSON.parse(req.postData() ?? '{}') as { message?: string };
+      hasChatThread = true;
+      lastChatPrompt = reqBody.message ?? '';
       const replyText =
         'Chào bạn! Pomodoro là nhịp tập trung 25 phút xen kẽ 5 phút nghỉ để giữ đầu óc tỉnh táo mà không kiệt sức.';
-      const threadId = '00000000-0000-4000-8000-000000000771';
+      const threadId = CHAT_THREAD_ID;
       const donePayload = {
         type: 'done',
         thread: {
@@ -495,6 +549,12 @@ test('supports Botanical Notepad tabs, single-focus workspace, stealth routes, a
   await chatBox.fill('Giải thích ngắn gọn kỹ thuật Pomodoro giúp mình');
   await chatBox.press('Enter');
   await expect(page.getByText(/Pomodoro là nhịp tập trung 25 phút xen kẽ 5 phút nghỉ/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo lại' })).toBeVisible();
+
+  // Verify clicking Chat mới cleanly returns to welcome screen without snapping back
+  await page.getByRole('button', { name: 'Chat mới' }).click();
+  await expect(page.getByRole('heading', { name: 'Chào bạn, hôm nay mình có thể giúp gì?' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Gợi ý nhanh cho Marten' })).toBeVisible();
 
   await chatBox.fill('Tách bước và xếp lịch sáng nay giúp mình');
   await page.getByRole('button', { name: 'Gửi tin nhắn cho Marten' }).click();

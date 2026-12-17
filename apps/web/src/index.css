@@ -732,6 +732,13 @@
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.28) 70%, transparent 100%);
 }
 
+.workspace-pixel-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
 .ethereal-glass-pixel {
   background-color: color-mix(in srgb, var(--card) 86%, transparent);
   backdrop-filter: blur(18px);

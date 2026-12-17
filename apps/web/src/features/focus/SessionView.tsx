@@ -275,9 +275,10 @@ export function SessionView({
   };
 
   return (
-    <div className="botanical-mist flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="ethereal-sky relative flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground">
+      <div aria-hidden="true" className="workspace-pixel-grid pointer-events-none absolute inset-0 z-0" />
       <header
-        className="flex h-12 shrink-0 items-center justify-between gap-3 px-4 sm:px-6"
+        className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/50 bg-background/70 px-4 backdrop-blur-md sm:px-6"
         aria-label="Điều khiển phiên"
       >
         <Button
@@ -296,7 +297,7 @@ export function SessionView({
       </header>
 
       <main
-        className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-12 sm:px-6"
+        className="relative z-10 flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-24 sm:px-6"
         id="main-content"
         tabIndex={-1}
       >
@@ -407,7 +408,7 @@ export function SessionView({
                   {endedWhileEditing && (
                     <p
                       role="status"
-                      className="rounded-md border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-foreground"
+                      className="rounded-[2px] border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-medium text-foreground"
                     >
                       Chặng đã kết thúc. Ghi chú bàn giao ngữ cảnh của bạn vẫn ở đây.
                     </p>
@@ -587,6 +588,7 @@ export function SessionView({
           </>
         )}
       </main>
+      <SanctuaryPineMeadow progress={sessionProgress} className="pointer-events-none z-0" />
       <ToastViewport />
     </div>
   );

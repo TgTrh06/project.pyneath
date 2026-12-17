@@ -33,7 +33,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-[75] max-h-[calc(100dvh-2rem)] w-[min(480px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-xl focus-visible:outline-none',
+        'fixed left-1/2 top-1/2 z-[75] max-h-[calc(100dvh-2rem)] w-[min(480px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[2px] border border-border bg-popover p-5 text-popover-foreground shadow-xl focus-visible:outline-none',
         className,
       )}
       {...props}
@@ -102,7 +102,7 @@ export function Dialog({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

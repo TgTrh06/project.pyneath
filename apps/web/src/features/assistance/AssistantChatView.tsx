@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { MessageSquare, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from 'lucide-react';
 import type { ChatMessage, ChatThread, Project, RagDocument } from '@pyneath/contracts';
 import { listProjects } from '../../shared/api/clients/projects';
@@ -46,6 +46,7 @@ export function AssistantChatView({
 
   const [busyDoc, setBusyDoc] = useState(false);
   const [error, setError] = useState('');
+  const initializedThreadRef = useRef(false);
 
   const loadWorkspace = useCallback(async () => {
     try {
@@ -58,16 +59,19 @@ export function AssistantChatView({
       const threadList = Array.isArray(threadRes.threads) ? threadRes.threads : [];
       setThreads(threadList);
       setDocuments(Array.isArray(docRes.documents) ? docRes.documents : []);
-      if (threadList.length > 0 && !activeThreadId) {
-        const firstId = threadList[0].id;
-        setActiveThreadId(firstId);
-        const msgRes = await listChatMessages(firstId);
-        setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
+      if (!initializedThreadRef.current) {
+        initializedThreadRef.current = true;
+        if (threadList.length > 0) {
+          const firstId = threadList[0].id;
+          setActiveThreadId(firstId);
+          const msgRes = await listChatMessages(firstId);
+          setMessages(Array.isArray(msgRes.messages) ? msgRes.messages : []);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu trợ lý.');
     }
-  }, [activeThreadId, selectedProjectId]);
+  }, [selectedProjectId]);
 
   useEffect(() => {
     void loadWorkspace();
@@ -106,10 +110,25 @@ export function AssistantChatView({
   }
 
   function handleNewChat() {
+    initializedThreadRef.current = true;
     setActiveThreadId(undefined);
     setMessages([]);
     setMobileThreadsOpen(false);
     setError('');
+  }
+
+  async function handleQuickUploadFile(file: File) {
+    setBusyDoc(true);
+    setError('');
+    try {
+      const { document } = await uploadRagFile(file, selectedProjectId || undefined);
+      setDocuments(prev => [document, ...prev]);
+      onNotice(`Đã đính kèm "${document.title}" (${document.chunkCount} đoạn).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đọc tệp tải lên.');
+    } finally {
+      setBusyDoc(false);
+    }
   }
 
   function handleMessagesUpdated(payload: ChatReplyPayload) {
@@ -298,6 +317,7 @@ export function AssistantChatView({
           onProjectChange={setSelectedProjectId}
           documentCount={documents.length}
           onOpenDocs={() => setDocsDrawerOpen(true)}
+          onUploadFile={handleQuickUploadFile}
           onNavigate={onNavigate}
           onSession={onSession}
           onNotice={onNotice}

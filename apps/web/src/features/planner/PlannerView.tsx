@@ -414,7 +414,7 @@ export function PlannerView({
               key={blk.id}
               style={{ top: `${top}px`, height: `${height}px` }}
               className={cn(
-                'group absolute inset-x-1.5 z-10 flex flex-col justify-between overflow-hidden rounded-md border px-2.5 py-1 text-xs transition-colors',
+                'group absolute inset-x-1.5 z-10 flex flex-col justify-between overflow-hidden rounded-[2px] border px-2.5 py-1 text-xs transition-colors',
                 willBeReplaced
                   ? 'border-dashed border-[var(--diff-remove-border)] bg-[var(--diff-remove-bg)] opacity-70'
                   : blk.locked
@@ -465,7 +465,7 @@ export function PlannerView({
             <article
               key={`diff-${prop.taskTempId}-${prop.startAt}-${idx}`}
               style={{ top: `${top}px`, height: `${height}px` }}
-              className="absolute inset-x-2 z-15 overflow-hidden rounded-md border border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] px-2.5 py-1 text-xs"
+              className="absolute inset-x-2 z-15 overflow-hidden rounded-[2px] border border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] px-2.5 py-1 text-xs"
             >
               <strong className="block truncate font-medium text-primary">+ {prop.title}</strong>
               <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
@@ -488,7 +488,7 @@ export function PlannerView({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex gap-0.5 rounded-md border border-border bg-muted/60 p-0.5"
+              className="inline-flex gap-0.5 rounded-[2px] border border-border bg-muted/60 p-0.5"
               role="tablist"
               aria-label="Chế độ xem lịch"
             >
@@ -507,7 +507,7 @@ export function PlannerView({
                     aria-selected={selected}
                     onClick={() => startTransition(() => setCalendarMode(modeItem.id))}
                     className={cn(
-                      'inline-flex h-7 items-center rounded-[5px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      'inline-flex h-7 items-center rounded-[2px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
                       selected ? 'border border-border bg-background text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -570,7 +570,7 @@ export function PlannerView({
                         if (onNavigate) onNavigate('assistant');
                         else location.hash = 'assistant';
                       }}
-                      className="cursor-pointer rounded-md border border-border/80 bg-muted/35 px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted/70"
+                      className="cursor-pointer rounded-[2px] border border-border/80 bg-muted/35 px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted/70"
                     >
                       {option.label}
                     </button>

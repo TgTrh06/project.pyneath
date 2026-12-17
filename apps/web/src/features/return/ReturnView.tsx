@@ -24,7 +24,11 @@ import { newRequestKey, stableRequestKey } from '../../shared/api/requestKey';
 import { useResource } from '../../shared/api/useResource';
 import { draftOwner, writePrivateDraft } from '../../shared/auth/privateDrafts';
 import { usePrivateDraft } from '../../shared/auth/usePrivateDraft';
-import { BotanicalGreetingStrip } from '../../shared/components/botanical/PineGrassAccents';
+import {
+  BotanicalGreetingStrip,
+  PixelCornerTicks,
+  PixelGrassCtaAccent,
+} from '../../shared/components/botanical/PineGrassAccents';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import {
@@ -323,7 +327,7 @@ export function ReturnView({
         <div className="mx-auto grid w-full max-w-[1360px] gap-5 px-4 py-5 sm:px-6">
           {/* Slim Context Handover Strip */}
           {state.openSeed && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.045] px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-primary/25 bg-primary/[0.045] px-4 py-3 text-sm">
               <div className="flex min-w-0 flex-1 items-baseline gap-2">
                 <span className="shrink-0 font-medium text-primary">Ghi chú tiếp nối:</span>
                 <span className="truncate text-foreground">{state.openSeed.text}</span>
@@ -376,7 +380,8 @@ export function ReturnView({
           />
 
           {/* Quick-Focus Hero Card (Greeting + Living Pine/Grass + Quick-Focus Launcher) */}
-          <div className="botanical-mist grid gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+          <div className="botanical-mist relative grid gap-4 rounded-[2px] border border-border bg-card p-4 sm:p-5">
+            <PixelCornerTicks />
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="m-0 text-sm font-semibold text-foreground">
@@ -392,7 +397,7 @@ export function ReturnView({
             </div>
 
             {state.activeSession ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/[0.06] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-primary/25 bg-primary/[0.06] px-4 py-3">
                 <div className="grid gap-0.5">
                   <strong className="text-sm font-semibold text-foreground">
                     Bạn đang có một phiên tập trung đang chạy.
@@ -491,7 +496,8 @@ export function ReturnView({
                 </PopoverContent>
               </Popover>
 
-              <Button type="submit" disabled={busy || !intention.trim()}>
+              <Button type="submit" disabled={busy || !intention.trim()} className="group relative overflow-visible">
+                <PixelGrassCtaAccent />
                 {busy ? 'Đang mở…' : 'Bắt đầu tập trung'}
               </Button>
             </form>
@@ -502,7 +508,7 @@ export function ReturnView({
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)] lg:items-start">
             {/* Left Card: Today's Blocks + Tasks */}
             <section
-              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
+              className="flex min-w-0 flex-col overflow-hidden rounded-[2px] border border-border bg-card"
               aria-label="Việc và lịch hôm nay"
             >
               {todayBlocks.length > 0 && (
@@ -601,7 +607,7 @@ export function ReturnView({
                     ))}
                   </ul>
                 ) : todayBlocks.length === 0 ? (
-                  <div className="m-5 grid gap-3 rounded-lg border border-dashed border-border p-5">
+                  <div className="m-5 grid gap-3 rounded-[2px] border border-dashed border-border p-5">
                     <p className="m-0 text-sm text-muted-foreground">
                       Chưa có lịch hay công việc nào cho hôm nay. Gõ trực tiếp mục tiêu ở thanh trên để bắt đầu ngay.
                     </p>
@@ -620,14 +626,14 @@ export function ReturnView({
 
             {/* Right Card: Day Summary + Quick Habit Check-in */}
             <aside
-              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card"
+              className="flex min-w-0 flex-col overflow-hidden rounded-[2px] border border-border bg-card"
               aria-label="Thói quen và nhịp hôm nay"
             >
               <div className="border-b border-border p-4 sm:p-5">
                 <h2 className="m-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Nhịp trong ngày
                 </h2>
-                <div className="mt-3 grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-background">
+                <div className="mt-3 grid grid-cols-3 divide-x divide-border rounded-[2px] border border-border bg-background">
                   <div className="px-3 py-2.5">
                     <span className="block text-xs text-muted-foreground">Khối lịch</span>
                     <strong className="font-mono text-lg font-semibold tabular-nums">{todayBlocks.length}</strong>
@@ -664,7 +670,7 @@ export function ReturnView({
                     Chưa có thói quen nào. Thêm thói quen để tick nhanh tại đây mỗi ngày.
                   </p>
                 ) : (
-                  <ul className="m-0 divide-y divide-border/60 rounded-lg border border-border bg-background list-none p-0">
+                  <ul className="m-0 divide-y divide-border/60 rounded-[2px] border border-border bg-background list-none p-0">
                     {todayHabits.map(habit => (
                       <m.li
                         key={habit.id}

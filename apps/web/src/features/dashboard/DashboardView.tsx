@@ -43,7 +43,7 @@ export function DashboardView({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex gap-0.5 rounded-md border border-border bg-muted/60 p-0.5"
+              className="inline-flex gap-0.5 rounded-[2px] border border-border bg-muted/60 p-0.5"
               role="tablist"
               aria-label="Góc nhìn tổng kết"
             >
@@ -62,7 +62,7 @@ export function DashboardView({
                     aria-selected={selected}
                     onClick={() => startTransition(() => setTab(tabItem.id))}
                     className={cn(
-                      'inline-flex h-7 items-center rounded-[5px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      'inline-flex h-7 items-center rounded-[2px] px-2.5 text-xs font-medium transition-colors cursor-pointer',
                       selected
                         ? 'border border-border bg-background text-foreground shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground',

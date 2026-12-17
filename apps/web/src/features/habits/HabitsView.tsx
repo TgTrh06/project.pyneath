@@ -282,7 +282,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
           Đang tải thói quen…
         </p>
       ) : habits.length === 0 ? (
-        <div className="mx-auto my-5 flex w-full max-w-[1360px] items-center gap-4 rounded-xl border border-dashed border-border p-6">
+        <div className="mx-auto my-5 flex w-full max-w-[1360px] items-center gap-4 rounded-[2px] border border-dashed border-border p-6">
           <div className="flex flex-col items-center">
             <MartenMascot size="sm" pose="happy" />
             <MartenMeadowCluster className="-mt-1.5" />
@@ -348,7 +348,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                         <button
                           type="button"
                           onClick={() => openHabitSheet(habit.id)}
-                          className="inline-flex items-center gap-1 rounded-[5px] border border-border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-[2px] border border-border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <StaticIcon name="shield" size={11} />
                           <span className="font-mono tabular-nums">
@@ -379,7 +379,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                               disabled={busy}
                               onClick={() => void handleToggleDate(habit, day.dateStr)}
                               className={cn(
-                                'inline-flex h-6 w-6 items-center justify-center rounded-[5px] border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                                'inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                                 checked
                                   ? 'border-primary bg-primary text-primary-foreground'
                                   : 'border-border bg-background text-transparent hover:border-foreground/30',
@@ -406,7 +406,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
 
           {/* Bottom Section: Summary Strip + Full-Width Habit Heatmap */}
           <div className="grid gap-4">
-            <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-background">
+            <div className="grid grid-cols-3 divide-x divide-border rounded-[2px] border border-border bg-background">
               <div className="px-4 py-3">
                 <span className="block text-xs text-muted-foreground">Hoàn thành hôm nay</span>
                 <strong className="font-mono text-lg font-semibold tabular-nums">
@@ -522,7 +522,7 @@ export function HabitsView({ onNotice }: { onNotice?: (text: string) => void } =
                         setSlotDays(prev => (active ? prev.filter(d => d !== day) : [...prev, day]))
                       }
                       className={cn(
-                        'inline-flex h-8 min-w-9 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors cursor-pointer',
+                        'inline-flex h-8 min-w-9 items-center justify-center rounded-[2px] border px-2 text-xs font-medium transition-colors cursor-pointer',
                         active
                           ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-background text-foreground hover:bg-muted',

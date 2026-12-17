@@ -447,3 +447,77 @@ export function MartenMeadowCluster({ className }: { className?: string }) {
     </span>
   );
 }
+
+/**
+ * Shared 16-bit Pixel Pine logo matching the Landing Page header & footer.
+ */
+export function PixelPineLogo({ className = 'h-5 w-5 text-primary' }: { className?: string }) {
+  return (
+    <svg
+      className={cn(className, 'shrink-0')}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      shapeRendering="crispEdges"
+    >
+      <rect x="11" y="18" width="2" height="4" fill="currentColor" />
+      <rect x="4" y="14" width="16" height="4" fill="currentColor" />
+      <rect x="6" y="10" width="12" height="4" fill="currentColor" />
+      <rect x="8" y="6" width="8" height="4" fill="currentColor" />
+      <rect x="10" y="3" width="4" height="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Tiny 3x3px pixel markers placed at corners of Pixel-Modern glass & focus cards.
+ */
+export function PixelCornerTicks({ className }: { className?: string }) {
+  return (
+    <span className={cn('pointer-events-none absolute inset-0 select-none', className)} aria-hidden="true">
+      <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+      <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
+      <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+      <span className="absolute right-1 bottom-1 h-[3px] w-[3px] bg-primary/55" />
+    </span>
+  );
+}
+
+/**
+ * Subtle palette-adaptive pixel-grass tufts perched along the outer top rim of primary CTA buttons.
+ */
+export function PixelGrassCtaAccent() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none select-none">
+      {/* Left 2-blade pixel sprout */}
+      <svg
+        viewBox="0 0 14 6"
+        fill="none"
+        shapeRendering="crispEdges"
+        className="pixel-grass-tuft pointer-events-none absolute -top-[5px] left-2.5 h-[6px] w-[14px]"
+      >
+        <rect x="2" y="4" width="10" height="2" fill="var(--grass-deep)" />
+        <rect x="3" y="2" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="4" y="0" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="8" y="2" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="9" y="1" width="2" height="1" fill="var(--grass-tip)" />
+      </svg>
+
+      {/* Right fuller pixel-grass tuft */}
+      <svg
+        viewBox="0 0 22 8"
+        fill="none"
+        shapeRendering="crispEdges"
+        className="pixel-grass-tuft pointer-events-none absolute -top-[7px] right-2.5 h-[8px] w-[22px]"
+      >
+        <rect x="2" y="6" width="18" height="2" fill="var(--grass-deep)" />
+        <rect x="4" y="4" width="2" height="2" fill="var(--pine-mid)" />
+        <rect x="5" y="2" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="9" y="3" width="2" height="3" fill="var(--grass-mid)" />
+        <rect x="10" y="1" width="2" height="2" fill="var(--grass-tip)" />
+        <rect x="14" y="4" width="2" height="2" fill="var(--grass-mid)" />
+        <rect x="15" y="2" width="2" height="2" fill="var(--grass-tip)" />
+      </svg>
+    </span>
+  );
+}

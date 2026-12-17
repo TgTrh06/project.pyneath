@@ -9,7 +9,12 @@ import {
   useActiveFocusSession,
 } from '../shared/focus/activeSessionStore';
 import { navigationItems, primaryNavigationItems } from './router';
-import { SidebarPineHorizon } from '../shared/components/botanical/PineGrassAccents';
+import {
+  PixelCornerTicks,
+  PixelGrassCtaAccent,
+  PixelPineLogo,
+  SidebarPineHorizon,
+} from '../shared/components/botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../shared/components/ui';
@@ -222,7 +227,7 @@ export function AppLayout({
         key={item.view}
         type="button"
         className={cn(
-          'relative flex items-center rounded-md text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+          'relative flex items-center rounded-[2px] text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
           rail ? 'h-9 w-9 justify-center p-0' : 'h-9 w-full gap-2.5 px-2.5 text-left',
           active
             ? 'text-[var(--sidebar-active-fg)]'
@@ -237,7 +242,7 @@ export function AppLayout({
             layoutId="sidebar-active-pill"
             transition={UI_SPRING}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-md bg-[var(--sidebar-active-bg)]"
+            className="pointer-events-none absolute inset-0 rounded-[2px] bg-[var(--sidebar-active-bg)]"
           />
         )}
         {active && !rail && (
@@ -290,7 +295,7 @@ export function AppLayout({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-[var(--sidebar-hover)] cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] text-foreground hover:bg-[var(--sidebar-hover)] cursor-pointer"
             aria-label={sidebarOpen ? 'Đóng thanh chức năng' : 'Mở thanh chức năng'}
             aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(open => !open)}
@@ -303,9 +308,7 @@ export function AppLayout({
             onClick={() => onNavigate('return')}
             aria-label="Pyneath, về hôm nay"
           >
-            <svg width="16" height="18" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-primary">
-              <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.4" />
-            </svg>
+            <PixelPineLogo className="h-[18px] w-[18px] text-primary" />
             <span>Pyneath.</span>
           </button>
         </div>
@@ -313,7 +316,7 @@ export function AppLayout({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
             aria-label="Mở bảng lệnh nhanh"
             onClick={() => setPaletteOpen(true)}
           >
@@ -321,7 +324,7 @@ export function AppLayout({
           </button>
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] text-muted-foreground hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer"
             aria-label="Cài đặt"
             aria-current={view === 'settings' ? 'page' : undefined}
             onClick={() => onNavigate('settings')}
@@ -362,11 +365,9 @@ export function AppLayout({
                   type="button"
                   onClick={() => onNavigate('return')}
                   aria-label="Pyneath, về hôm nay"
-                  className="inline-flex h-9 items-center gap-2 rounded-md px-1.5 text-[15px] font-semibold tracking-tight text-foreground transition-colors hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="inline-flex h-9 items-center gap-2 rounded-[2px] px-1.5 text-[15px] font-semibold tracking-tight text-foreground transition-colors hover:bg-[var(--sidebar-hover)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 >
-                  <svg width="17" height="19" viewBox="0 0 32 36" fill="none" aria-hidden="true" className="text-primary">
-                    <path d="M16 31V5M16 5 8 15h5L5 25h22l-8-10h5L16 5Z" stroke="currentColor" strokeWidth="2.4" />
-                  </svg>
+                  <PixelPineLogo className="h-[19px] w-[19px] text-primary" />
                   <span>Pyneath.</span>
                 </button>
               )}
@@ -376,7 +377,7 @@ export function AppLayout({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="hidden h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                      className="hidden h-9 w-9 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                       aria-label="Mở rộng thanh bên"
                       aria-pressed={sidebarCollapsed}
                       onClick={toggleSidebarCollapsed}
@@ -389,7 +390,7 @@ export function AppLayout({
               ) : (
                 <button
                   type="button"
-                  className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground lg:inline-flex cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                   aria-label="Thu gọn thanh bên"
                   aria-pressed={sidebarCollapsed}
                   title="Thu gọn thanh bên ([)"
@@ -405,7 +406,7 @@ export function AppLayout({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-[var(--sidebar-hover)] hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                     aria-label="Tìm nhanh (Ctrl+K)"
                     onClick={() => setPaletteOpen(true)}
                   >
@@ -417,7 +418,7 @@ export function AppLayout({
             ) : (
               <button
                 type="button"
-                className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border/80 bg-background/70 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="flex h-9 w-full items-center justify-between gap-2 rounded-[2px] border border-border/80 bg-background/70 px-2.5 text-[13px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 onClick={() => setPaletteOpen(true)}
               >
                 <span className="inline-flex min-w-0 items-center gap-2">
@@ -484,7 +485,7 @@ export function AppLayout({
         {/* Linear Subtle Inset Workspace Panel */}
         <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 lg:py-1.5 lg:pr-1.5">
           <main className="flex min-w-0 flex-1 flex-col" id="main-content" ref={contentRef} tabIndex={-1}>
-            <div className="flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-lg lg:border lg:border-border">
+            <div className="workspace-pixel-grid flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-[2px] lg:border lg:border-border">
               <m.div
                 key={view}
                 className="flex min-w-0 flex-1 flex-col"
@@ -517,7 +518,7 @@ export function AppLayout({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(item.view)}
                 className={cn(
-                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[2px] px-1 py-1 text-[11px] font-medium transition-colors cursor-pointer',
                   active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -538,10 +539,12 @@ export function AppLayout({
           onClick={() => setCopilotOpen(true)}
           title="Mở khung trò chuyện nhanh với Marten (M)"
           className={cn(
-            'fixed right-4 z-25 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-popover/95 px-3.5 text-xs font-semibold text-popover-foreground shadow-md backdrop-blur-sm transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
+            'group fixed right-4 z-25 inline-flex h-10 cursor-pointer items-center gap-2 overflow-visible rounded-[2px] border border-border bg-popover/95 px-3.5 text-xs font-semibold text-popover-foreground shadow-md backdrop-blur-sm transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
             hasLiveFocusPill ? 'hidden md:inline-flex md:bottom-16' : 'bottom-20 md:bottom-4',
           )}
         >
+          <PixelCornerTicks />
+          <PixelGrassCtaAccent />
           <StaticIcon name="assistant" size={15} className="text-primary" />
           <span>Hỏi Marten</span>
         </button>

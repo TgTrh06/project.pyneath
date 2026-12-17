@@ -403,7 +403,7 @@ export function ProjectsView({
         </p>
       ) : visibleProjects.length === 0 ? (
         <div className="mx-auto my-5 grid w-full max-w-[1360px] px-4 sm:px-6">
-          <div className="grid max-w-lg justify-items-start gap-3 rounded-xl border border-dashed border-border p-6">
+          <div className="grid max-w-lg justify-items-start gap-3 rounded-[2px] border border-dashed border-border p-6">
             <div className="flex flex-col items-start gap-1">
               <h2 className="m-0 text-sm font-semibold">Chưa có dự án nào</h2>
               <MartenMeadowCluster />
@@ -433,7 +433,7 @@ export function ProjectsView({
                       aria-selected={selected}
                       onClick={() => void selectProject(proj.id)}
                       className={cn(
-                        'relative inline-flex h-8 max-w-[220px] shrink-0 items-center gap-2 rounded-t-md border-x border-t px-3 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                        'relative inline-flex h-8 max-w-[220px] shrink-0 items-center gap-2 rounded-t-[2px] border-x border-t px-3 text-[13px] font-medium whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                         selected
                           ? '-mb-px z-10 border-border border-b-background bg-background text-foreground'
                           : 'border-transparent bg-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -497,7 +497,7 @@ export function ProjectsView({
                           aria-selected={selected}
                           onClick={() => startTransition(() => setViewMode(tabItem.id))}
                           className={cn(
-                            'relative inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                            'relative inline-flex h-8 items-center rounded-[2px] px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                             selected
                               ? 'text-foreground'
                               : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -508,7 +508,7 @@ export function ProjectsView({
                               layoutId="project-mode-pill"
                               transition={UI_SPRING}
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 rounded-md bg-muted"
+                              className="pointer-events-none absolute inset-0 rounded-[2px] bg-muted"
                             />
                           )}
                           <span className="relative z-10">{tabItem.label}</span>
@@ -582,7 +582,7 @@ export function ProjectsView({
               {viewMode === 'list' && (
                 <div className="mx-auto w-full max-w-[1360px] flex-1 min-w-0">
                   {tasks.length === 0 ? (
-                    <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-5">
+                    <div className="m-5 flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-dashed border-border p-5">
                       <div className="flex items-center gap-3">
                         <MartenMeadowCluster />
                         <p className="m-0 text-sm text-muted-foreground">Dự án này chưa có công việc nào.</p>
@@ -705,7 +705,7 @@ export function ProjectsView({
                         {colTasks.map(t => (
                           <article
                             key={t.id}
-                            className="grid gap-2 rounded-md border border-border bg-card p-3 transition-colors hover:border-foreground/20"
+                            className="grid gap-2 rounded-[2px] border border-border bg-card p-3 transition-colors hover:border-foreground/20"
                           >
                             <button
                               type="button"
@@ -741,7 +741,7 @@ export function ProjectsView({
                       Đính kèm PDF, DOCX, TXT, MD hoặc ghi chú để Marten tham chiếu khi lập lịch và hỏi đáp.
                     </p>
                     <div className="flex items-center gap-2">
-                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/70">
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted/70">
                         <StaticIcon name="upload" size={14} />
                         <span>{busy ? 'Đang xử lý…' : 'Tải tệp lên'}</span>
                         <input
@@ -897,7 +897,7 @@ export function ProjectsView({
                             )
                           }
                           className={cn(
-                            'inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                            'inline-flex h-7 items-center rounded-[2px] border px-2.5 text-xs font-medium transition-colors cursor-pointer',
                             pressed
                               ? 'border-primary bg-primary/10 text-primary'
                               : 'border-border bg-background text-muted-foreground hover:bg-muted',
@@ -1053,7 +1053,7 @@ export function ProjectsView({
                           )
                         }
                         className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors cursor-pointer',
+                          'inline-flex h-7 items-center gap-1 rounded-[2px] border px-2.5 text-xs font-medium transition-colors cursor-pointer',
                           pressed
                             ? 'border-primary bg-primary/10 text-primary'
                             : 'border-border bg-background text-muted-foreground hover:bg-muted',

@@ -52,6 +52,11 @@ export async function streamChatMessage(
   } = {},
 ): Promise<ChatReplyPayload> {
   const csrf = await getCsrfToken();
+  const bodyPayload: SendChatMessage = {
+    message: input.message,
+    ...(input.threadId ? { threadId: input.threadId } : {}),
+    ...(input.projectId ? { projectId: input.projectId } : {}),
+  };
   const response = await fetch(`${apiUrl}/me/rag/chat/stream`, {
     method: 'POST',
     credentials: 'include',
@@ -60,13 +65,17 @@ export async function streamChatMessage(
       Accept: 'text/event-stream',
       ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
     },
-    body: JSON.stringify(input),
+    body: JSON.stringify(bodyPayload),
     signal: options.signal,
   });
 
   // Backwards-compatible fallback if live API has not rolled out /me/rag/chat/stream yet
   if (response.status === 404 || response.status === 405) {
-    const res = await sendChatMessage(input);
+    const legacyPayload: SendChatMessage = {
+      message: input.message,
+      ...(input.threadId ? { threadId: input.threadId } : {}),
+    };
+    const res = await sendChatMessage(legacyPayload);
     options.onDelta?.(res.assistantMessage.content);
     return res;
   }

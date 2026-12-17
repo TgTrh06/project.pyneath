@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { HabitSlot, HabitWithStats, PomodoroTelemetry, ScheduleBlock, TaskNode } from '@pyneath/contracts';
+import { PixelCornerTicks } from '../../shared/components/botanical/PineGrassAccents';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { Badge, Button } from '../../shared/components/ui';
@@ -132,18 +133,21 @@ export function MorningBriefingCard({
   return (
     <section
       aria-label="Bản tin đầu ngày từ Marten"
-      className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:p-4.5"
+      className="relative grid gap-2.5 rounded-[2px] border border-border bg-card px-4 py-3"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <PixelCornerTicks />
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <MartenMascot
-            size="sm"
+            size="xs"
             pose={briefing.overdueCount > 0 ? 'thinking' : 'happy'}
-            className="mt-0.5 shrink-0"
+            className="shrink-0"
           />
-          <div className="grid min-w-0 gap-1">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="m-0 text-sm font-semibold text-foreground">Bản tin đầu ngày · Trợ lý Marten</h2>
+              <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-foreground">
+                Bản tin đầu ngày · Trợ lý Marten
+              </h2>
               <Badge variant={briefing.overdueCount > 0 ? 'chestnut' : 'secondary'}>
                 {briefing.overdueCount > 0
                   ? `${briefing.overdueCount} khối trễ giờ`
@@ -152,15 +156,15 @@ export function MorningBriefingCard({
                     : 'Nhịp ngày cân bằng'}
               </Badge>
             </div>
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              Khung giờ tỉnh táo nhất của bạn quanh{' '}
-              <strong className="font-medium text-foreground">{briefing.peakWindowLabel}</strong> · đang bảo vệ{' '}
+            <p className="m-0 mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Khung giờ tỉnh táo nhất quanh{' '}
+              <strong className="font-medium text-foreground">{briefing.peakWindowLabel}</strong> · bảo vệ{' '}
               <strong className="font-medium text-foreground">{briefing.protectedHabitCount} thói quen cố định</strong>
               {briefing.overdueCount > 0
-                ? ' — nên xếp lại nhẹ các khung đã trễ để không dồn ứ cuối ngày.'
+                ? ' — nên xếp lại nhẹ các khung đã trễ.'
                 : briefing.openTaskCount > 0
-                  ? ` · hiện có ${briefing.openTaskCount} đầu việc mở (~${briefing.plannedMinutes}p).`
-                  : ' · bạn có thể chọn nhanh một hành động bên dưới khi cần Marten phụ sắp lịch.'}
+                  ? ` · ${briefing.openTaskCount} đầu việc mở (~${briefing.plannedMinutes}p).`
+                  : ' · chọn nhanh một thao tác bên phải khi cần Marten phụ sắp lịch.'}
             </p>
           </div>
         </div>
@@ -177,7 +181,7 @@ export function MorningBriefingCard({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
         <Button size="sm" variant="secondary" onClick={() => onQuickPrompt(replanPrompt, true)}>
           <StaticIcon name="sparkle" size={13} />
           <span>{briefing.overdueCount > 0 ? 'Xếp lại lịch trễ' : 'Xếp lịch hôm nay'}</span>

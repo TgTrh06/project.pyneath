@@ -45,7 +45,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       }}
     >
       <m.div
-        className="flex w-[min(490px,100%)] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
+        className="flex w-[min(490px,100%)] flex-col overflow-hidden rounded-[2px] border border-border bg-popover text-popover-foreground shadow-2xl"
         initial={{ opacity: 0, y: -8, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
@@ -74,7 +74,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
               className="flex items-center justify-between gap-3.5 border-b border-border py-2 text-sm last:border-b-0"
             >
               <span className="text-foreground">{item.desc}</span>
-              <kbd className="shrink-0 whitespace-nowrap rounded-md border border-border bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+              <kbd className="shrink-0 whitespace-nowrap rounded-[2px] border border-border bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground">
                 {item.keys}
               </kbd>
             </li>

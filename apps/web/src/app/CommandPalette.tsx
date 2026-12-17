@@ -276,7 +276,7 @@ export function CommandPalette({
       }}
     >
       <m.div
-        className="flex max-h-[min(74vh,560px)] w-[min(580px,100%)] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl"
+        className="flex max-h-[min(74vh,560px)] w-[min(580px,100%)] flex-col overflow-hidden rounded-[2px] border border-border bg-popover text-popover-foreground shadow-2xl"
         initial={{ opacity: 0, y: -10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
@@ -320,7 +320,7 @@ export function CommandPalette({
                       role="option"
                       aria-selected={selected}
                       className={cn(
-                        'flex min-h-10 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer',
+                        'flex min-h-10 w-full items-center justify-between gap-3 rounded-[2px] border px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer',
                         selected
                           ? 'border-border bg-secondary text-foreground'
                           : 'border-transparent bg-transparent text-foreground hover:bg-secondary/60',
@@ -331,7 +331,7 @@ export function CommandPalette({
                       <span className="inline-flex min-w-0 items-center gap-2.5">
                         {cmd.swatch ? (
                           <span
-                            className="h-4 w-4 shrink-0 rounded-full border-2 border-background ring-1 ring-input"
+                            className="h-4 w-4 shrink-0 rounded-[2px] border-2 border-background ring-1 ring-input"
                             style={{ backgroundColor: cmd.swatch }}
                             aria-hidden="true"
                           />
@@ -342,7 +342,7 @@ export function CommandPalette({
                         {cmd.active && <Badge variant="default">Đang dùng</Badge>}
                       </span>
                       {cmd.shortcut && (
-                        <kbd className="shrink-0 whitespace-nowrap rounded-md border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                        <kbd className="shrink-0 whitespace-nowrap rounded-[2px] border border-border bg-card px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                           {cmd.shortcut}
                         </kbd>
                       )}
@@ -356,14 +356,14 @@ export function CommandPalette({
 
         <footer className="flex flex-wrap gap-3.5 border-t border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
           <span>
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↑</kbd>{' '}
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↓</kbd> Di chuyển
+            <kbd className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↑</kbd>{' '}
+            <kbd className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">↓</kbd> Di chuyển
           </span>
           <span>
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Enter</kbd> Chọn
+            <kbd className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Enter</kbd> Chọn
           </span>
           <span>
-            <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Esc</kbd> Đóng
+            <kbd className="rounded-[2px] border border-border bg-background px-1.5 py-0.5 font-semibold text-foreground">Esc</kbd> Đóng
           </span>
         </footer>
       </m.div>
