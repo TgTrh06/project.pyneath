@@ -61,7 +61,7 @@ export function OrbitalDial({
   return (
     <div
       className={cn(
-        'orbital-dial relative mx-auto grid h-[290px] w-[290px] place-items-center select-none sm:h-[310px] sm:w-[310px]',
+        'orbital-dial relative mx-auto grid h-[248px] w-[248px] place-items-center select-none sm:h-[268px] sm:w-[268px]',
         onBreak && 'is-break',
       )}
     >
@@ -150,35 +150,12 @@ export function OrbitalDial({
         )}
       </svg>
 
-      {/* Subtle Milestone Stepper under the center numbers */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-7 z-20 flex items-center gap-1.5"
-      >
-        {[0.25, 0.5, 0.75, 1].map(milestone => {
-          const reached = progress >= milestone - 0.01;
-          return (
-            <span
-              key={milestone}
-              className={cn(
-                'h-1.5 w-3 rounded-[1px] transition-colors duration-300',
-                reached
-                  ? onBreak
-                    ? 'bg-amber-500'
-                    : 'bg-primary'
-                  : 'bg-border/80',
-              )}
-            />
-          );
-        })}
-      </div>
-
       <div className="orbital-dial__center pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1 text-center">
         <span className="orbital-dial__status text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
           {statusText}
         </span>
         <div
-          className="focus-room__timer orbital-dial__time font-mono text-5xl font-semibold tracking-tight text-foreground tabular-nums sm:text-[3.4rem]"
+          className="focus-room__timer orbital-dial__time font-mono text-4xl font-semibold tracking-tight text-foreground tabular-nums sm:text-[3rem]"
           role="timer"
           aria-live="off"
           aria-label="Thời gian còn lại"
@@ -188,6 +165,24 @@ export function OrbitalDial({
         <span className="orbital-dial__meta font-mono text-xs text-muted-foreground tabular-nums">
           {percent}% · Chặng {totalMinutes} phút
         </span>
+        <div aria-hidden="true" className="mt-1 flex items-center gap-1.5">
+          {[0.25, 0.5, 0.75, 1].map(milestone => {
+            const reached = progress >= milestone - 0.01;
+            return (
+              <span
+                key={milestone}
+                className={cn(
+                  'h-1 w-2.5 rounded-[1px] transition-colors duration-300',
+                  reached
+                    ? onBreak
+                      ? 'bg-amber-500'
+                      : 'bg-primary'
+                    : 'bg-border/80',
+                )}
+              />
+            );
+          })}
+        </div>
       </div>
     </div>
   );

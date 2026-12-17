@@ -222,7 +222,7 @@ export function PlannerView({
     if (loading) return;
     const container = scrollContainerRef.current;
     if (!container) return;
-    const targetHour = selectedDate === todayKey() ? Math.max(0, new Date().getUTCHours() - 1) : 7;
+    const targetHour = selectedDate === todayKey() ? Math.max(0, new Date().getHours() - 1) : 7;
     container.scrollTop = targetHour * HOUR_HEIGHT;
   }, [loading, selectedDate, calendarMode]);
 
@@ -407,7 +407,7 @@ export function PlannerView({
   }, [calendarMode, selectedDate]);
 
   const nowDate = new Date();
-  const nowMinutes = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
+  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
   const showNowNeedle = nowMinutes >= GRID_MIN_MINUTES && nowMinutes <= GRID_MAX_MINUTES;
   const nowTop = ((nowMinutes - GRID_MIN_MINUTES) / 60) * HOUR_HEIGHT;
   const isTwoLaneDiff = calendarMode === 'day' && Boolean(pendingChangeSet && showDiffPreview);
@@ -420,6 +420,7 @@ export function PlannerView({
   };
 
   type LaneItem =
+    | { kind: 'habit'; slot: HabitSlot; startMin: number; endMin: number }
     | { kind: 'existing'; block: ScheduleBlock; startMin: number; endMin: number }
     | { kind: 'proposed'; prop: NonNullable<typeof pendingChangeSet>['plan']['scheduleBlocksToReplace'][number]; idx: number; startMin: number; endMin: number };
 
@@ -438,6 +439,14 @@ export function PlannerView({
     );
 
     const laneItems: LaneItem[] = [];
+    for (const slot of activeSlots) {
+      const startMin = hhmmToMinutes(slot.preferredStartTime ?? '07:00');
+      const endMin = Math.min(GRID_MAX_MINUTES, startMin + Math.max(25, slot.durationMinutes));
+      if (startMin >= GRID_MIN_MINUTES && startMin < GRID_MAX_MINUTES) {
+        laneItems.push({ kind: 'habit', slot, startMin, endMin });
+      }
+    }
+
     if (laneMode !== 'proposed_only') {
       for (const block of dayBlocks) {
         laneItems.push({ kind: 'existing', block, ...blockSpanMinutes(block.startAt, block.endAt) });
@@ -481,27 +490,6 @@ export function PlannerView({
           </div>
         ))}
 
-        {/* Habit Protected Time Slot Bands */}
-        {activeSlots.map(slot => {
-          const startMin = hhmmToMinutes(slot.preferredStartTime ?? '07:00');
-          if (startMin < GRID_MIN_MINUTES || startMin >= GRID_MAX_MINUTES) return null;
-          const top = ((startMin - GRID_MIN_MINUTES) / 60) * HOUR_HEIGHT;
-          const height = Math.max(24, (slot.durationMinutes / 60) * HOUR_HEIGHT);
-          return (
-            <div
-              key={`slot-${slot.id}`}
-              className="pointer-events-none absolute inset-x-1 rounded-[2px] border border-dashed border-chestnut/40 bg-chestnut/[0.07] px-2 py-0.5 text-[11px] text-chestnut"
-              style={{ top: `${top}px`, height: `${height}px` }}
-              title="Khung giờ thói quen được bảo vệ"
-            >
-              <span className="inline-flex items-center gap-1 font-medium">
-                <StaticIcon name="shield" size={11} />
-                <span className="truncate font-mono">{slot.preferredStartTime} · Bảo vệ thói quen</span>
-              </span>
-            </div>
-          );
-        })}
-
         {/* Current Time Indicator */}
         {showNowNeedle && dayStr === todayKey() && (
           <div
@@ -514,11 +502,29 @@ export function PlannerView({
           </div>
         )}
 
-        {/* Non-overlapping Side-by-Side Blocks (Google Calendar column layout) */}
+        {/* Non-overlapping Side-by-Side Blocks + Protected Habit Slots */}
         {laidOut.map(entry => {
           const { top, height } = spanGeometry(entry.startMin, entry.endMin);
           const leftExpr = `calc(${((entry.colIndex / entry.colCount) * 100).toFixed(3)}% + 3px)`;
           const widthExpr = `calc(${((1 / entry.colCount) * 100).toFixed(3)}% - 6px)`;
+          const isShort = height < 48;
+
+          if (entry.kind === 'habit') {
+            const { slot } = entry;
+            return (
+              <div
+                key={`slot-${slot.id}`}
+                style={{ top: `${top}px`, height: `${height}px`, left: leftExpr, width: widthExpr }}
+                className="pointer-events-none absolute z-10 flex items-center overflow-hidden rounded-[2px] border border-dashed border-chestnut/45 bg-chestnut/[0.08] px-2 py-0.5 text-[11px] text-chestnut"
+                title="Khung giờ thói quen được bảo vệ"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1 font-medium">
+                  <StaticIcon name="shield" size={11} className="shrink-0" />
+                  <span className="truncate font-mono">{slot.preferredStartTime} · Bảo vệ thói quen</span>
+                </span>
+              </div>
+            );
+          }
 
           if (entry.kind === 'proposed') {
             const { prop, idx } = entry;
@@ -526,13 +532,16 @@ export function PlannerView({
               <article
                 key={`diff-${prop.taskTempId}-${prop.startAt}-${idx}`}
                 style={{ top: `${top}px`, height: `${height}px`, left: leftExpr, width: widthExpr }}
-                className="absolute z-15 flex flex-col justify-between overflow-hidden rounded-[2px] border border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] px-2 py-1 text-xs shadow-2xs"
+                className={cn(
+                  'absolute z-15 flex overflow-hidden rounded-[2px] border border-dashed border-[var(--diff-add-border)] bg-[var(--diff-add-bg)] px-2 text-xs shadow-2xs',
+                  isShort ? 'flex-row items-center justify-between gap-2 py-0.5' : 'flex-col justify-between py-1',
+                )}
               >
-                <div className="flex items-start justify-between gap-1">
-                  <strong className="block truncate font-medium text-primary">+ {prop.title}</strong>
-                  <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">Đề xuất</span>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                  <strong className="min-w-0 flex-1 truncate font-medium text-primary">+ {prop.title}</strong>
+                  {!isShort && <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">Đề xuất</span>}
                 </div>
-                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
                   {prop.startAt.slice(11, 16)}–{prop.endAt.slice(11, 16)}
                 </span>
               </article>
@@ -547,7 +556,8 @@ export function PlannerView({
               key={blk.id}
               style={{ top: `${top}px`, height: `${height}px`, left: leftExpr, width: widthExpr }}
               className={cn(
-                'group absolute z-10 flex flex-col justify-between overflow-hidden rounded-[2px] border px-2 py-1 text-xs transition-colors',
+                'group absolute z-10 flex overflow-hidden rounded-[2px] border px-2 text-xs transition-colors',
+                isShort ? 'flex-row items-center justify-between gap-1.5 py-0.5' : 'flex-col justify-between py-1',
                 willBeReplaced
                   ? 'border-dashed border-[var(--diff-remove-border)] bg-[var(--diff-remove-bg)] opacity-70'
                   : blk.locked
@@ -557,35 +567,33 @@ export function PlannerView({
                       : 'border-border border-l-2 border-l-foreground/60 bg-muted/75',
               )}
             >
-              <div className="flex items-start justify-between gap-1">
-                <div className="min-w-0">
-                  <strong className={cn('block truncate font-medium text-foreground', willBeReplaced && 'line-through')}>
-                    {blk.title}
-                  </strong>
-                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                    {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity group-hover:opacity-100">
-                  <button
-                    type="button"
-                    aria-label={`Tập trung ${blk.title}`}
-                    disabled={busy}
-                    onClick={() => void handleStartFocus(blk.title, durMins)}
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-[2px] text-primary hover:bg-background cursor-pointer"
-                  >
-                    <StaticIcon name="play" size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Xóa khối ${blk.title}`}
-                    disabled={busy}
-                    onClick={() => void handleDeleteBlock(blk.id)}
-                    className="inline-flex h-5 w-5 items-center justify-center rounded-[2px] text-muted-foreground hover:bg-background hover:text-destructive cursor-pointer"
-                  >
-                    <AnimatedActionIcon name="trash2" size={11} />
-                  </button>
-                </div>
+              <div className={cn('min-w-0 flex-1', isShort ? 'flex items-center gap-2' : 'grid gap-0')}>
+                <strong className={cn('truncate font-medium text-foreground', isShort && 'min-w-0 flex-1', willBeReplaced && 'line-through')}>
+                  {blk.title}
+                </strong>
+                <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                  {blk.startAt.slice(11, 16)}–{blk.endAt.slice(11, 16)}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity group-hover:opacity-100">
+                <button
+                  type="button"
+                  aria-label={`Tập trung ${blk.title}`}
+                  disabled={busy}
+                  onClick={() => void handleStartFocus(blk.title, durMins)}
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-[2px] text-primary hover:bg-background cursor-pointer"
+                >
+                  <StaticIcon name="play" size={11} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Xóa khối ${blk.title}`}
+                  disabled={busy}
+                  onClick={() => void handleDeleteBlock(blk.id)}
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-[2px] text-muted-foreground hover:bg-background hover:text-destructive cursor-pointer"
+                >
+                  <AnimatedActionIcon name="trash2" size={11} />
+                </button>
               </div>
             </article>
           );
@@ -595,7 +603,7 @@ export function PlannerView({
   };
 
   return (
-    <section className="flex flex-1 flex-col min-w-0 lg:h-[calc(100dvh-16px)] lg:overflow-hidden" aria-labelledby="planner-heading">
+    <section className="flex min-h-0 flex-1 flex-col min-w-0 lg:h-full lg:overflow-hidden" aria-labelledby="planner-heading">
       <WorkspaceHeader
         icon="planner"
         title="Lịch ngày"
@@ -818,45 +826,47 @@ export function PlannerView({
         </p>
       ) : (
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_310px]">
-          {/* Left 68%: Real-Hour 24h Google Calendar Time Grid */}
+          {/* Left 68%: Single Unified Scrollable 24h Calendar Grid with Sticky Header */}
           <div className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-            {calendarMode === 'week' && (
-              <div className="grid shrink-0 min-w-[680px] grid-cols-[56px_repeat(7,minmax(90px,1fr))] border-b border-border bg-muted/25">
-                <div className="h-8 border-r border-border" />
-                {weekDays.map(dayStr => (
-                  <div
-                    key={dayStr}
-                    className={cn(
-                      'flex h-8 items-center justify-center border-l border-border/70 first:border-l-0 font-mono text-[11px] font-medium tabular-nums',
-                      dayStr === selectedDate ? 'bg-primary/8 text-primary' : 'text-muted-foreground',
-                    )}
-                  >
-                    {dayStr.slice(5)}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {isTwoLaneDiff && (
-              <div className="grid shrink-0 grid-cols-[56px_minmax(0,1fr)_minmax(0,1fr)] border-b border-border bg-muted/30 text-[11px] font-medium">
-                <div className="flex h-8 items-center justify-center border-r border-border text-muted-foreground">Giờ</div>
-                <div className="flex h-8 items-center justify-between border-r border-border px-3 text-muted-foreground">
-                  <span>Lịch hiện tại ({blocks.filter(b => b.startAt.slice(0, 10) === selectedDate).length})</span>
-                </div>
-                <div className="flex h-8 items-center justify-between px-3 text-primary">
-                  <span>
-                    Đề xuất mới (+
-                    {pendingChangeSet?.plan.scheduleBlocksToReplace.filter(b => b.startAt.slice(0, 10) === selectedDate).length ?? 0}{' '}
-                    khối)
-                  </span>
-                </div>
-              </div>
-            )}
-
             <div
               ref={scrollContainerRef}
               className="min-h-0 flex-1 overflow-auto max-h-[calc(100dvh-160px)] lg:max-h-none"
             >
+              {calendarMode === 'week' && (
+                <div className="sticky top-0 z-30 grid min-w-[680px] grid-cols-[56px_repeat(7,minmax(90px,1fr))] border-b border-border bg-card/95 backdrop-blur-xs">
+                  <div className="flex h-8 items-center justify-center border-r border-border text-[11px] font-medium text-muted-foreground">
+                    Giờ
+                  </div>
+                  {weekDays.map(dayStr => (
+                    <div
+                      key={dayStr}
+                      className={cn(
+                        'flex h-8 items-center justify-center border-l border-border/70 first:border-l-0 font-mono text-[11px] font-medium tabular-nums',
+                        dayStr === selectedDate ? 'bg-primary/8 text-primary' : 'text-muted-foreground',
+                      )}
+                    >
+                      {dayStr.slice(5)}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {isTwoLaneDiff && (
+                <div className="sticky top-0 z-30 grid grid-cols-[56px_minmax(0,1fr)_minmax(0,1fr)] border-b border-border bg-card/95 text-[11px] font-medium backdrop-blur-xs">
+                  <div className="flex h-8 items-center justify-center border-r border-border text-muted-foreground">Giờ</div>
+                  <div className="flex h-8 items-center justify-between border-r border-border/70 px-3 text-muted-foreground">
+                    <span>Lịch hiện tại ({blocks.filter(b => b.startAt.slice(0, 10) === selectedDate).length})</span>
+                  </div>
+                  <div className="flex h-8 items-center justify-between border-l border-border/70 px-3 text-primary">
+                    <span>
+                      Đề xuất mới (+
+                      {pendingChangeSet?.plan.scheduleBlocksToReplace.filter(b => b.startAt.slice(0, 10) === selectedDate).length ?? 0}{' '}
+                      khối)
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div
                 className={cn(
                   'grid',

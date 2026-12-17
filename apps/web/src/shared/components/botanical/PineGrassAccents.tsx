@@ -303,7 +303,7 @@ export function SanctuaryPineMeadow({
         xmlns="http://www.w3.org/2000/svg"
         preserveAspectRatio="xMidYMax slice"
         shapeRendering="crispEdges"
-        className="block h-28 w-full sm:h-36"
+        className="block h-24 w-full sm:h-28"
       >
         {/* Distant stepped botanical horizon band */}
         <rect x="0" y="120" width="1440" height="40" fill={onBreak ? 'var(--chestnut)' : 'var(--pine-mid)'} opacity="0.1" />

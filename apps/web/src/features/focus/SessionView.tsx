@@ -319,7 +319,11 @@ export function SessionView({
   };
 
   return (
-    <div className="ethereal-sky relative flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground">
+    <div
+      className={`ethereal-sky relative flex flex-col overflow-x-hidden bg-background text-foreground ${
+        active ? 'min-h-dvh lg:h-dvh lg:overflow-hidden' : 'min-h-dvh'
+      }`}
+    >
       {/* Ambient square pixel fireflies floating softly in the sanctuary */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden motion-reduce:hidden">
         <span className="ethereal-mote-a absolute top-[18%] left-[12%] h-1.5 w-1.5 bg-[var(--pine-light)] opacity-45" />
@@ -356,7 +360,7 @@ export function SessionView({
       </header>
 
       <main
-        className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 px-4 py-6 sm:px-6"
+        className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3.5 px-4 py-3 sm:px-6"
         id="main-content"
         tabIndex={-1}
       >
@@ -386,7 +390,7 @@ export function SessionView({
             </h1>
 
             {active && (
-              <div className="flex w-full max-w-xl flex-col items-center gap-5">
+              <div className="flex w-full max-w-2xl flex-col items-center gap-3.5">
                 <OrbitalDial
                   remaining={remaining}
                   totalSeconds={totalSeconds}
@@ -394,7 +398,7 @@ export function SessionView({
                   reconciling={remaining === 0}
                 />
 
-                <div className="ethereal-glass-pixel relative flex w-full max-w-md items-center gap-3 rounded-[2px] px-4 py-2.5">
+                <div className="ethereal-glass-pixel relative flex w-full max-w-md items-center gap-3 rounded-[2px] px-4 py-2">
                   <PixelCornerTicks />
                   <div className="flex shrink-0 flex-col items-center">
                     <MartenMascot size="xs" pose={companion.pose} />
@@ -423,20 +427,19 @@ export function SessionView({
                   <Button
                     type="button"
                     variant="outline"
-                    size="lg"
                     aria-haspopup="dialog"
                     onClick={() => setTool('recovery')}
                   >
                     <StaticIcon name="sparkle" size={14} />
                     <span>Đang mắc kẹt?</span>
                   </Button>
-                  <Button type="button" variant="outline" size="lg" onClick={logInterruption}>
-                    <AnimatedActionIcon name="alertTriangle" size={15} />
+                  <Button type="button" variant="outline" onClick={logInterruption}>
+                    <AnimatedActionIcon name="alertTriangle" size={14} />
                     <span className="tabular-nums">+1 Gián đoạn ({interruptions})</span>
                   </Button>
                   <Popover open={scratchOpen} onOpenChange={setScratchOpen}>
                     <PopoverTrigger asChild>
-                      <Button type="button" variant="outline" size="lg">
+                      <Button type="button" variant="outline">
                         <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Ghi chú thoáng qua{scratchNote.trim() ? ' •' : ''}</span>
                       </Button>
@@ -460,7 +463,6 @@ export function SessionView({
                   </Popover>
                   <Button
                     type="button"
-                    size="lg"
                     disabled={remaining === 0}
                     onClick={() => {
                       if (scratchNote.trim() && !seed.trim()) {

@@ -97,6 +97,7 @@ export function AppLayout({
   const [copilotOpen, setCopilotOpen] = useState(false);
   const activeSession = useActiveFocusSession();
   const hasLiveFocusPill = Boolean(activeSession && computeActiveRemainingSeconds(activeSession, Date.now()) > 0);
+  const lockDesktopViewport = view === 'planner' || view === 'assistant';
   const gChordTimerRef = useRef<number | null>(null);
   const gChordActiveRef = useRef(false);
 
@@ -334,7 +335,12 @@ export function AppLayout({
         </div>
       </header>
 
-      <div className="flex min-h-[calc(100dvh-48px)] w-full flex-1 lg:min-h-dvh">
+      <div
+        className={cn(
+          'flex min-h-[calc(100dvh-48px)] w-full flex-1 lg:min-h-dvh',
+          lockDesktopViewport && 'lg:h-dvh lg:overflow-hidden',
+        )}
+      >
         {sidebarOpen && (
           <div
             className="fixed inset-x-0 top-12 bottom-0 z-34 bg-black/35 lg:hidden"
@@ -483,12 +489,12 @@ export function AppLayout({
         </aside>
 
         {/* Linear Subtle Inset Workspace Panel */}
-        <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 lg:py-1.5 lg:pr-1.5">
-          <main className="flex min-w-0 flex-1 flex-col" id="main-content" ref={contentRef} tabIndex={-1}>
-            <div className="workspace-canopy-aura flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-[2px] lg:border lg:border-border">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-16 md:pb-0 lg:py-1.5 lg:pr-1.5">
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col" id="main-content" ref={contentRef} tabIndex={-1}>
+            <div className="workspace-canopy-aura flex min-h-0 min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-[2px] lg:border lg:border-border">
               <m.div
                 key={view}
-                className="flex min-w-0 flex-1 flex-col"
+                className="flex min-h-0 min-w-0 flex-1 flex-col"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={VIEW_TRANSITION}
