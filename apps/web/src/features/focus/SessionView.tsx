@@ -276,7 +276,6 @@ export function SessionView({
 
   return (
     <div className="ethereal-sky relative flex min-h-dvh flex-col overflow-x-hidden bg-background text-foreground">
-      <div aria-hidden="true" className="workspace-pixel-grid pointer-events-none absolute inset-0 z-0" />
       <header
         className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/50 bg-background/70 px-4 backdrop-blur-md sm:px-6"
         aria-label="Điều khiển phiên"

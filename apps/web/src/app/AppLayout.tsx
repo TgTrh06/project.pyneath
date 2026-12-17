@@ -485,7 +485,7 @@ export function AppLayout({
         {/* Linear Subtle Inset Workspace Panel */}
         <div className="flex min-w-0 flex-1 flex-col pb-16 md:pb-0 lg:py-1.5 lg:pr-1.5">
           <main className="flex min-w-0 flex-1 flex-col" id="main-content" ref={contentRef} tabIndex={-1}>
-            <div className="workspace-pixel-grid flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-[2px] lg:border lg:border-border">
+            <div className="workspace-canopy-aura flex min-w-0 flex-1 flex-col overflow-x-clip bg-background text-foreground lg:rounded-[2px] lg:border lg:border-border">
               <m.div
                 key={view}
                 className="flex min-w-0 flex-1 flex-col"

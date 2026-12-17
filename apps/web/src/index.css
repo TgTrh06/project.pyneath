@@ -732,11 +732,13 @@
   -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.28) 70%, transparent 100%);
 }
 
-.workspace-pixel-grid {
+.workspace-canopy-aura {
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--border) 24%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
+    radial-gradient(ellipse 64% 280px at 78% -40px, color-mix(in srgb, var(--primary) 7%, transparent), transparent 72%),
+    radial-gradient(ellipse 46% 240px at 22% -30px, color-mix(in srgb, var(--pine-light) 6%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+  background-size: 100% 320px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .ethereal-glass-pixel {
