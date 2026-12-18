@@ -6,10 +6,12 @@ import { ThemeSelect } from '../../theme/ThemeSelect';
 
 export function SiteHeader({
   signedIn = false,
+  signedInHref = '#today',
   showTheme = true,
   actions,
 }: {
   signedIn?: boolean;
+  signedInHref?: string;
   showTheme?: boolean;
   actions?: ReactNode;
 }) {
@@ -69,6 +71,8 @@ export function SiteHeader({
     };
   }, [menuOpen]);
 
+  const targetHref = signedIn ? signedInHref : '#login';
+
   return (
     <>
       <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full pt-3">
@@ -103,10 +107,10 @@ export function SiteHeader({
 
             <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
               <a className="transition-colors hover:text-foreground" href="#how-it-works">
-                Kiến trúc
+                Phương pháp
               </a>
               <a className="transition-colors hover:text-foreground" href="#experience">
-                KG &amp; BKT
+                Lộ trình
               </a>
               <a className="transition-colors hover:text-foreground" href="#before-you-start">
                 Hỏi đáp
@@ -122,9 +126,9 @@ export function SiteHeader({
                   'rounded-[2px]',
                   !signedIn && 'border-border/90 bg-background/75',
                 )}
-                href="#studio"
+                href={targetHref}
               >
-                {signedIn ? 'Mở Studio' : 'Vào Studio'}
+                {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
               </a>
             </div>
 
@@ -188,7 +192,7 @@ export function SiteHeader({
               closeMenu('#how-it-works');
             }}
           >
-            Kiến trúc
+            Phương pháp
           </a>
           <a
             className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -198,7 +202,7 @@ export function SiteHeader({
               closeMenu('#experience');
             }}
           >
-            KG &amp; BKT
+            Lộ trình
           </a>
           <a
             className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -215,13 +219,13 @@ export function SiteHeader({
               buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
               'mt-1.5 w-full justify-center rounded-[2px]',
             )}
-            href="#studio"
+            href={targetHref}
             onClick={event => {
               event.preventDefault();
-              closeMenu('#studio');
+              closeMenu(targetHref);
             }}
           >
-            {signedIn ? 'Mở Studio' : 'Vào Studio'}
+            {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
           </a>
         </nav>
 

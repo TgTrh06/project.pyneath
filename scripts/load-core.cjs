@@ -92,11 +92,11 @@ class LoadUser {
       });
       await this.request('/me/profile', { method: 'PATCH', measured: false, body: { timezone: 'Asia/Ho_Chi_Minh' } });
     }
-    const result = await this.request('/socratic/sessions', {
+    const result = await this.request('/chess/sessions', {
       method: 'POST',
       measured: false,
       idempotency: randomUUID(),
-      body: { conceptId: 'alg_linear_eq', language: 'vi' },
+      body: { mode: 'puzzle', skillId: 'chess_hanging_piece', language: 'vi' },
     });
     this.sessionId = result.id ?? result.session?.id ?? '';
   }
@@ -104,11 +104,11 @@ class LoadUser {
   async measuredAction(index) {
     const slot = workloadSlot(index);
     if (slot === 'read') {
-      const paths = ['/socratic/kg', '/socratic/problems', '/socratic/sessions', '/me/preferences'];
+      const paths = ['/chess/path', '/chess/puzzles', '/chess/sessions', '/me/preferences'];
       return this.request(paths[index % paths.length], { label: 'core-read' });
     }
     if (slot === 'workspace') {
-      const path = this.sessionId && index % 2 === 0 ? `/socratic/sessions/${this.sessionId}` : '/socratic/sessions';
+      const path = this.sessionId && index % 2 === 0 ? `/chess/sessions/${this.sessionId}` : '/chess/sessions';
       return this.request(path, { label: 'workspace-read' });
     }
     if (slot === 'mutation') {
@@ -124,7 +124,7 @@ class LoadUser {
 
   async finish() {
     if (this.sessionId) {
-      await this.request(`/socratic/sessions/${this.sessionId}`, { measured: false }).catch(() => undefined);
+      await this.request(`/chess/sessions/${this.sessionId}`, { measured: false }).catch(() => undefined);
     }
   }
 }

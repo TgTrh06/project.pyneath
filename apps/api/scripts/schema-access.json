@@ -24,6 +24,6 @@
       "accounts"
     ],
     "kind": "foreign_key",
-    "reason": "Account ownership and cascade/null handling for socratic problems, mastery states, sessions, audits, HITL notes, and benchmark runs."
+    "reason": "Account ownership and cascade/null handling for chess puzzles, learner profiles, mastery states, sessions, audits, HITL notes, and benchmark runs."
   }
 ]

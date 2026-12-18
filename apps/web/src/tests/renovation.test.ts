@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { resolveHashRoute } from '../app/routePaths';
-import { parseSocraticSseFrame } from '../shared/api/clients/socratic';
+import { parseChessSseFrame } from '../shared/api/clients/chess';
 import { requestKeyStore, stableRequestKey } from '../shared/api/requestKey';
 import { safeFrontendErrorRecord } from '../shared/logging/logger';
 import { resolveTheme, validTheme } from '../shared/theme/theme';
 import { localToIso } from '../shared/time';
 
-describe('theme, routes, and SSE parser', () => {
+describe('theme, routes, and chess SSE parser', () => {
   it('keeps a manual theme despite system preference and handles unknown storage', () => {
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
@@ -15,15 +15,15 @@ describe('theme, routes, and SSE parser', () => {
 
   it('allows only local application routes and redacts sensitive tokens from logs', () => {
     const token = 'a'.repeat(64);
-    expect(resolveHashRoute('#https://evil.example').view).toBe('studio');
-    expect(resolveHashRoute('#invite/' + token).view).toBe('studio');
-    const record = safeFrontendErrorRecord({ event: 'failure', area: 'api', path: '/socratic/sessions/' + token + '/turns' });
-    expect(record.path).toBe('/socratic/sessions/[redacted]/turns');
+    expect(resolveHashRoute('#https://evil.example').view).toBe('today');
+    expect(resolveHashRoute('#invite/' + token).view).toBe('today');
+    const record = safeFrontendErrorRecord({ event: 'failure', area: 'api', path: '/chess/sessions/' + token + '/move' });
+    expect(record.path).toBe('/chess/sessions/[redacted]/move');
     expect(JSON.stringify(record)).not.toContain(token);
   });
 
-  it('parses SSE stage and token frames strictly against socraticStreamEventSchema', () => {
-    const stage = parseSocraticSseFrame(
+  it('parses SSE stage and token frames strictly against chessStreamEventSchema', () => {
+    const stage = parseChessSseFrame(
       'event: stage\ndata: {"type":"stage","stage":"bkt_update","status":"completed","label":"BKT updated"}',
     );
     expect(stage).toEqual({
@@ -33,7 +33,7 @@ describe('theme, routes, and SSE parser', () => {
       label: 'BKT updated',
     });
 
-    const tokenEvent = parseSocraticSseFrame('data: {"type":"token","delta":"Hãy thử "}');
+    const tokenEvent = parseChessSseFrame('data: {"type":"token","delta":"Hãy thử "}');
     expect(tokenEvent).toEqual({ type: 'token', delta: 'Hãy thử ' });
   });
 });
@@ -42,17 +42,17 @@ describe('durable keys and timezone', () => {
   it('retains a key on retry but changes it for a different payload', () => {
     let n = 0;
     const keys = requestKeyStore(() => String(++n));
-    expect(keys.for({ action: 'turn', message: 'step 1' })).toBe('1');
-    expect(keys.for({ action: 'turn', message: 'step 1' })).toBe('1');
-    expect(keys.for({ action: 'turn', message: 'step 2' })).toBe('2');
+    expect(keys.for({ action: 'move', uci: 'e2e4' })).toBe('1');
+    expect(keys.for({ action: 'move', uci: 'e2e4' })).toBe('1');
+    expect(keys.for({ action: 'move', uci: 'd2d4' })).toBe('2');
     keys.clear();
-    expect(keys.for({ action: 'turn', message: 'step 2' })).toBe('3');
+    expect(keys.for({ action: 'move', uci: 'd2d4' })).toBe('3');
   });
 
   it('restores a serializable start key for the same payload', () => {
     let n = 0;
     const create = () => String(++n);
-    const payload = { conceptId: 'calc_chain_rule', language: 'vi' };
+    const payload = { skillId: 'chess_knight_fork', language: 'vi' };
     const saved = stableRequestKey(null, payload, create);
     expect(stableRequestKey(JSON.parse(JSON.stringify(saved)), payload, create)).toEqual(saved);
     expect(stableRequestKey(saved, { ...payload, language: 'en' }, create)).toEqual({

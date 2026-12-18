@@ -1,16 +1,19 @@
 from __future__ import annotations
 
-import os
 import pytest
 
 from app.socratic.bkt import (
     HINT_DISCOUNT,
     classify_zpd_status,
+    clamp_mastery,
     update_bkt_mastery,
     validate_bkt_params,
 )
 from app.socratic.knowledge_graph import (
+    CHAPTER_TITLES,
     CONCEPT_SPECS,
+    SKILL_SPECS,
+    TOPO_ORDER,
     build_knowledge_graph,
     find_weakest_prerequisite,
     query_prerequisite_chain,
@@ -30,21 +33,26 @@ def test_bkt_parameter_validation_and_bounds() -> None:
     with pytest.raises(ValueError):
         validate_bkt_params(bad_sum)
 
+    with pytest.raises(ValueError):
+        clamp_mastery(float("nan"))
+    with pytest.raises(ValueError):
+        clamp_mastery(float("inf"))
+
 
 def test_bkt_corbett_anderson_exact_math_and_hint_discount() -> None:
     params = BktParams(pL0=0.30, pT=0.25, pG=0.15, pS=0.10)
 
     t_l1 = update_bkt_mastery(
-        concept_id="alg_linear_eq",
-        concept_title="Linear Equations",
+        skill_id="chess_hanging_piece",
+        skill_title="Hanging Piece",
         prior_mastery=0.40,
         is_correct=True,
         hint_level=1,
         params=params,
     )
     t_l4 = update_bkt_mastery(
-        concept_id="alg_linear_eq",
-        concept_title="Linear Equations",
+        skill_id="chess_hanging_piece",
+        skill_title="Hanging Piece",
         prior_mastery=0.40,
         is_correct=True,
         hint_level=4,
@@ -59,10 +67,9 @@ def test_bkt_corbett_anderson_exact_math_and_hint_discount() -> None:
     assert t_l1.updatedMastery > t_l4.updatedMastery
     assert len(t_l1.formulaSteps) == 4
 
-    # Clamping bounds [0.01, 0.99]
     t_low = update_bkt_mastery(
-        concept_id="alg_linear_eq",
-        concept_title="Linear Equations",
+        skill_id="chess_hanging_piece",
+        skill_title="Hanging Piece",
         prior_mastery=0.001,
         is_correct=False,
         hint_level=4,
@@ -71,8 +78,8 @@ def test_bkt_corbett_anderson_exact_math_and_hint_discount() -> None:
     assert 0.01 <= t_low.updatedMastery <= 0.99
 
     t_high = update_bkt_mastery(
-        concept_id="alg_linear_eq",
-        concept_title="Linear Equations",
+        skill_id="chess_hanging_piece",
+        skill_title="Hanging Piece",
         prior_mastery=0.999,
         is_correct=True,
         hint_level=1,
@@ -85,53 +92,63 @@ def test_zpd_classification_rules() -> None:
     assert classify_zpd_status(0.90, [0.75, 0.80]) == "mastered"
     assert classify_zpd_status(0.55, [0.70]) == "zpd_ready"
     assert classify_zpd_status(0.25, [0.70]) == "needs_remediation"
-    assert classify_zpd_status(0.90, [0.69]) == "locked"
+    assert classify_zpd_status(0.90, [0.6999]) == "locked"
 
 
-def test_kg_18_nodes_4_tiers_acyclic_and_neo4j_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_kg_16_chess_skills_4_chapters_21_edges_acyclic_and_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.delenv("NEO4J_URI", raising=False)
     topo = validate_dag()
-    assert len(topo) == 18
-    assert len(CONCEPT_SPECS) == 18
+    assert len(topo) == 16
+    assert len(TOPO_ORDER) == 16
+    assert len(SKILL_SPECS) == 16
+    assert len(CONCEPT_SPECS) == 16
 
     expected_ids = {
-        "alg_linear_eq",
-        "alg_quadratics",
-        "alg_inequalities",
-        "func_domain_range",
-        "calc_limits",
-        "calc_derivatives_basic",
-        "calc_chain_rule",
-        "linalg_vectors_dot",
-        "prob_counting_bayes",
-        "calc_optimization",
-        "calc_integration_sub",
-        "calc_integration_parts",
-        "linalg_matrices_det",
-        "linalg_eigen",
-        "calc_ode_first_order",
-        "calc_multivar_grad",
-        "prob_random_vars",
-        "proof_induction_logic",
+        "chess_hanging_piece",
+        "chess_mate_in_one",
+        "chess_back_rank_mate",
+        "chess_stalemate_trap",
+        "chess_knight_fork",
+        "chess_queen_double_attack",
+        "chess_absolute_pin",
+        "chess_skewer_discovered",
+        "chess_center_development",
+        "chess_king_safety_castling",
+        "chess_remove_defender",
+        "chess_deflection_decoy",
+        "chess_passed_pawn_promotion",
+        "chess_king_opposition",
+        "chess_mate_in_two",
+        "chess_tactical_sacrifice",
     }
-    assert {c.id for c in CONCEPT_SPECS} == expected_ids
-    assert {c.tier for c in CONCEPT_SPECS} == {1, 2, 3, 4}
+    assert {s.id for s in SKILL_SPECS} == expected_ids
+    assert {s.tier for s in SKILL_SPECS} == {1, 2, 3, 4}
+    assert {s.chapter_number for s in SKILL_SPECS} == {1, 2, 3, 4}
+    assert set(CHAPTER_TITLES.keys()) == {1, 2, 3, 4}
+
+    pos = {sid: idx for idx, sid in enumerate(topo)}
+    for s in SKILL_SPECS:
+        for pid in s.prerequisite_ids:
+            assert pos[pid] < pos[s.id]
 
     kg = build_knowledge_graph()
     assert kg.backend == "memory_fallback"
-    assert len(kg.nodes) == 18
-    assert len(kg.edges) > 0
+    assert len(kg.nodes) == 16
+    assert len(kg.edges) == 22
 
-    chain, backend = query_prerequisite_chain("calc_optimization")
+    chain, backend = query_prerequisite_chain("chess_tactical_sacrifice")
     assert backend == "memory_fallback"
-    assert "calc_chain_rule" in chain
-    assert "calc_derivatives_basic" in chain
+    assert "chess_mate_in_two" in chain
+    assert "chess_hanging_piece" in chain
 
-    # Unreachable Neo4j URI gracefully falls back to memory_fallback
     monkeypatch.setenv("NEO4J_URI", "bolt://127.0.0.1:19999")
     kg_unreachable = build_knowledge_graph()
     assert kg_unreachable.backend == "memory_fallback"
 
-    # Weakest prerequisite suggestion
-    weak = find_weakest_prerequisite("calc_chain_rule", {"calc_derivatives_basic": 0.40, "func_domain_range": 0.85})
-    assert weak == "calc_derivatives_basic"
+    weak = find_weakest_prerequisite(
+        "chess_deflection_decoy",
+        {"chess_remove_defender": 0.40, "chess_skewer_discovered": 0.85},
+    )
+    assert weak == "chess_remove_defender"

@@ -64,8 +64,8 @@ def classify_zpd_status(
 
 def update_bkt_mastery(
     *,
-    concept_id: str,
-    concept_title: str,
+    skill_id: str,
+    skill_title: str,
     prior_mastery: float,
     is_correct: bool,
     hint_level: HintLevel,
@@ -119,8 +119,8 @@ def update_bkt_mastery(
     ]
 
     return BktMathTrace(
-        conceptId=concept_id,
-        conceptTitle=concept_title,
+        skillId=skill_id,
+        skillTitle=skill_title,
         isCorrect=is_correct,
         hintLevelUsed=hint_level,
         hintDiscount=discount,

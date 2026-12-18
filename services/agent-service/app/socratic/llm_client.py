@@ -90,6 +90,7 @@ class SocraticLlmClient:
         *,
         system_prompt: str,
         user_prompt: str,
+        history_messages: list[dict[str, str]] | None = None,
         temperature: float = 0.25,
         max_tokens: int = 420,
         json_mode: bool = False,
@@ -103,14 +104,21 @@ class SocraticLlmClient:
         if not providers:
             return None, "deterministic"
 
+        messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+        if history_messages:
+            for item in history_messages[-10:]:
+                role = item.get("role", "user")
+                mapped_role = "assistant" if role in ("tutor", "assistant") else ("system" if role == "system" else "user")
+                content = (item.get("content") or "").strip()
+                if content:
+                    messages.append({"role": mapped_role, "content": content})
+        messages.append({"role": "user", "content": user_prompt})
+
         for target in providers:
             try:
                 payload: dict[str, Any] = {
                     "model": target.model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
+                    "messages": messages,
                     "temperature": temperature,
                     "max_tokens": max_tokens,
                 }
@@ -123,7 +131,7 @@ class SocraticLlmClient:
                 }
                 if target.name == "openrouter":
                     headers["HTTP-Referer"] = "https://pyneath.vercel.app"
-                    headers["X-Title"] = "Pyneath Socratic Studio"
+                    headers["X-Title"] = "Pyneath Chess Socratic Coach"
 
                 with httpx.Client(timeout=self.timeout_seconds) as client:
                     resp = client.post(
@@ -150,6 +158,7 @@ class SocraticLlmClient:
         *,
         system_prompt: str,
         user_prompt: str,
+        history_messages: list[dict[str, str]] | None = None,
         temperature: float = 0.1,
         max_tokens: int = 500,
         allow_live: bool = True,
@@ -157,6 +166,7 @@ class SocraticLlmClient:
         text, provider = self.chat_completion(
             system_prompt=system_prompt,
             user_prompt=user_prompt,
+            history_messages=history_messages,
             temperature=temperature,
             max_tokens=max_tokens,
             json_mode=True,

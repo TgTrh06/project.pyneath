@@ -8,7 +8,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import type { SocraticSessionView } from '@pyneath/contracts';
+import type { ChessSessionView } from '@pyneath/contracts';
 import { sessionTokenFromCookie } from '../../../platform/http/session-cookie';
 import { IDENTITY_ACCESS, type AccountIdentity, type IdentityAccess } from '../../identity/public-api';
 import {
@@ -18,7 +18,7 @@ import {
 } from '../application/socratic.ports';
 
 @Injectable()
-@WebSocketGateway({ namespace: '/socratic', cors: { origin: true, credentials: true } })
+@WebSocketGateway({ namespace: '/chess', cors: { origin: true, credentials: true } })
 export class SocraticGateway implements OnGatewayConnection, SocraticRealtimeEvents {
   @WebSocketServer()
   server?: Server;
@@ -63,24 +63,29 @@ export class SocraticGateway implements OnGatewayConnection, SocraticRealtimeEve
     return { ok: true, sessionId: session.id };
   }
 
-  emitSessionUpdated(session: SocraticSessionView): void {
-    // Strip problem defensively even though SocraticSessionView uses StudentProblemView.
-    const safePayload: SocraticSessionView = {
+  emitSessionUpdated(session: ChessSessionView): void {
+    // Strip puzzle defensively even though ChessSessionView uses StudentPuzzleView.
+    const safePayload: ChessSessionView = {
       ...session,
-      problem: {
-        id: session.problem.id,
-        slug: session.problem.slug,
-        conceptId: session.problem.conceptId,
-        conceptTitleVi: session.problem.conceptTitleVi,
-        conceptTitleEn: session.problem.conceptTitleEn,
-        difficulty: session.problem.difficulty,
-        titleVi: session.problem.titleVi,
-        titleEn: session.problem.titleEn,
-        promptVi: session.problem.promptVi,
-        promptEn: session.problem.promptEn,
-        prerequisiteConceptIds: [...session.problem.prerequisiteConceptIds],
-        isCustom: session.problem.isCustom,
-      },
+      puzzle: session.puzzle
+        ? {
+            id: session.puzzle.id,
+            slug: session.puzzle.slug,
+            skillId: session.puzzle.skillId,
+            skillTitleVi: session.puzzle.skillTitleVi,
+            skillTitleEn: session.puzzle.skillTitleEn,
+            chapterNumber: session.puzzle.chapterNumber,
+            difficulty: session.puzzle.difficulty,
+            titleVi: session.puzzle.titleVi,
+            titleEn: session.puzzle.titleEn,
+            promptVi: session.puzzle.promptVi,
+            promptEn: session.puzzle.promptEn,
+            fen: session.puzzle.fen,
+            sideToMove: session.puzzle.sideToMove,
+            prerequisiteSkillIds: [...session.puzzle.prerequisiteSkillIds],
+            isCustom: session.puzzle.isCustom,
+          }
+        : null,
     };
     this.server?.to(`session:${session.id}`).emit('session:updated', safePayload);
   }

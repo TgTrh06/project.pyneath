@@ -24,14 +24,14 @@ export function UserMenuPopover({
   const initial = displayName.trim().charAt(0).toUpperCase() || 'P';
 
   const roleSubtitle = guest
-    ? 'Phiên Học Nhanh (lưu qua cookie)'
+    ? 'Phiên Chơi Nhanh (lưu qua trình duyệt)'
     : session?.role === 'instructor'
-      ? `Giảng viên · ${session.email}`
+      ? `Huấn luyện viên · ${session.email}`
       : session?.role === 'admin'
         ? `Quản trị viên · ${session.email}`
         : session
-          ? `Sinh viên · ${session.email}`
-          : 'Sinh viên Pyneath';
+          ? `Học viên · ${session.email}`
+          : 'Học viên Pyneath';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -49,9 +49,9 @@ export function UserMenuPopover({
             {initial}
           </span>
           <span className="truncate text-xs font-semibold text-foreground">{displayName}</span>
-          {session?.role === 'instructor' && (
+          {(session?.role === 'instructor' || session?.role === 'admin') && (
             <span className="hidden rounded-[2px] bg-primary/12 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-primary sm:inline">
-              GV
+              HLV
             </span>
           )}
           {guest && (

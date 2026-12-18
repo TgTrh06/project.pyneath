@@ -14,7 +14,7 @@ import { Button, Input, Label } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
 
-const RANDOM_STUDENT_NAMES = ['Minh Anh', 'Gia Bảo', 'Thảo Nguyên', 'Quốc Huy', 'Khánh Linh', 'Tuấn Kiệt'] as const;
+const RANDOM_PLAYER_NAMES = ['Minh Anh', 'Gia Bảo', 'Thảo Nguyên', 'Quốc Huy', 'Khánh Linh', 'Tuấn Kiệt'] as const;
 
 export function AuthView({
   mode,
@@ -25,7 +25,7 @@ export function AuthView({
   mode: 'guest' | 'login' | 'register';
   connectionError: string;
   onRetry: () => void;
-  onSuccess: (preferredDestination?: string) => void;
+  onSuccess: (preferredDestination?: string, options?: { isNewRegistration?: boolean }) => void;
 }) {
   const [activeTab, setActiveTab] = useState<'guest' | 'login' | 'register'>(mode);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -53,7 +53,7 @@ export function AuthView({
     setMessage('');
     setShowPassword(false);
     formRef.current?.reset();
-    document.title = `${isGuest ? 'Học nhanh' : creating ? 'Đăng ký' : 'Đăng nhập'} — Pyneath`;
+    document.title = `${isGuest ? 'Chơi nhanh' : creating ? 'Đăng ký' : 'Đăng nhập'} — Pyneath`;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [activeTab, creating, isGuest]);
@@ -66,11 +66,11 @@ export function AuthView({
     try {
       await demoLogin(role);
       if (generation === submissionGeneration.current) {
-        onSuccess(role === 'instructor' ? 'instructor' : 'studio');
+        onSuccess(role === 'instructor' ? 'coach' : 'today');
       }
     } catch (error) {
       if (generation === submissionGeneration.current) {
-        setMessage(error instanceof Error ? error.message : 'Chưa thể khởi tạo phiên Demo.');
+        setMessage(error instanceof Error ? error.message : 'Chưa thể khởi tạo phiên trải nghiệm.');
       }
     } finally {
       if (generation === submissionGeneration.current) setDemoBusyRole(null);
@@ -97,7 +97,8 @@ export function AuthView({
         : login({ email: String(data.get('email')), password }));
       if (generation === submissionGeneration.current) {
         form.reset();
-        onSuccess(session.role === 'instructor' || session.role === 'admin' ? 'instructor' : undefined);
+        const isCoach = session.role === 'instructor' || session.role === 'admin';
+        onSuccess(isCoach ? 'coach' : creating ? 'onboarding' : undefined, { isNewRegistration: creating });
       }
     } catch (error) {
       if (generation === submissionGeneration.current) {
@@ -127,11 +128,11 @@ export function AuthView({
         // Best-effort profile name sync
       }
       if (generation === submissionGeneration.current) {
-        onSuccess('studio');
+        onSuccess('today');
       }
     } catch (error) {
       if (generation === submissionGeneration.current) {
-        setMessage(error instanceof Error ? error.message : 'Không thể tạo phiên học nhanh lúc này.');
+        setMessage(error instanceof Error ? error.message : 'Không thể tạo phiên chơi nhanh lúc này.');
       }
     } finally {
       if (generation === submissionGeneration.current) setBusy(false);
@@ -181,7 +182,7 @@ export function AuthView({
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 pb-20" id="auth-main" tabIndex={-1}>
-        <div className="ethereal-glass-pixel relative grid w-full max-w-[464px] gap-5 rounded-[2px] p-6 sm:p-7">
+        <div className="ethereal-glass-pixel relative grid w-full max-w-[448px] gap-4 rounded-[2px] p-6 sm:p-7">
           <PixelCornerTicks />
 
           <div className="grid gap-1.5">
@@ -190,46 +191,14 @@ export function AuthView({
                 <MartenMascot size="xs" pose="guiding" />
                 <MartenMeadowCluster className="-mt-1 scale-75" />
               </div>
-              <span className="font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                VIN-02 · Pyneath Socratic Studio
+              <span className="text-xs font-semibold text-primary">
+                Pyneath · Cờ Vua Chiến thuật
               </span>
             </div>
 
-            {/* One-Click Demo Access Section */}
-            <div className="mt-2 grid gap-2 rounded-[2px] border border-primary/30 bg-primary/[0.06] p-3">
-              <p className="m-0 font-mono text-[10.5px] font-semibold tracking-wider text-primary uppercase">
-                Trải nghiệm tức thì (1 chạm)
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  data-testid="demo-student-btn"
-                  disabled={busy || demoBusyRole !== null}
-                  onClick={() => void handleDemoLogin('student')}
-                  className="h-9 justify-center gap-1.5 rounded-[2px] text-xs font-semibold"
-                >
-                  <StaticIcon name="dag" size={13} />
-                  <span>{demoBusyRole === 'student' ? 'Đang vào Studio…' : 'Vào Demo Sinh Viên'}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-testid="demo-instructor-btn"
-                  disabled={busy || demoBusyRole !== null}
-                  onClick={() => void handleDemoLogin('instructor')}
-                  className="h-9 justify-center gap-1.5 rounded-[2px] border-primary/40 bg-background/85 text-xs font-semibold"
-                >
-                  <StaticIcon name="shield" size={13} className="text-primary" />
-                  <span>{demoBusyRole === 'instructor' ? 'Đang mở Bảng GV…' : 'Vào Demo Giảng Viên'}</span>
-                </Button>
-              </div>
-            </div>
-
             <nav
-              aria-label="Chế độ tài khoản"
-              className="mt-1 mb-1 grid grid-cols-3 gap-1 rounded-[2px] border border-border bg-muted/60 p-1"
+              aria-label="Chọn hình thức tài khoản"
+              className="mt-1 mb-1 grid grid-cols-2 gap-1 rounded-[2px] border border-border bg-muted/60 p-1"
             >
               <a
                 href="#login"
@@ -257,19 +226,6 @@ export function AuthView({
               >
                 Tạo tài khoản
               </a>
-              <button
-                type="button"
-                aria-current={isGuest ? 'page' : undefined}
-                onClick={() => setActiveTab('guest')}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center justify-center rounded-[2px] px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
-                  isGuest
-                    ? 'border border-border bg-background text-foreground shadow-2xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Học nhanh
-              </button>
             </nav>
 
             <h1
@@ -277,14 +233,14 @@ export function AuthView({
               tabIndex={-1}
               className="m-0 text-xl font-semibold tracking-tight text-foreground focus:outline-none"
             >
-              {isGuest ? 'Học nhanh không cần mật khẩu' : creating ? 'Tạo tài khoản Pyneath' : 'Đăng nhập Pyneath Studio'}
+              {isGuest ? 'Chơi nhanh không cần mật khẩu' : creating ? 'Tạo tài khoản học viên' : 'Đăng nhập Pyneath'}
             </h1>
             <p className="m-0 text-sm text-muted-foreground">
               {isGuest
-                ? 'Nhập tên hiển thị để mở ngay Studio Toán Socratic và lưu tiến trình BKT qua cookie.'
+                ? 'Nhập tên hiển thị để vào ngay bàn cờ luyện tập và lưu tiến trình qua trình duyệt.'
                 : creating
-                  ? 'Đăng ký tài khoản Sinh viên để lưu lịch sử làm chủ tri thức BKT. Muốn đánh giá giao diện Giảng viên, hãy dùng nút "Vào Demo Giảng Viên" ở trên.'
-                  : 'Đăng nhập để tiếp tục lộ trình Socratic Studio, Đồ thị KG và Benchmark Lab.'}
+                  ? 'Đăng ký miễn phí để lưu chuỗi ngày luyện tập, lộ trình 4 chương và ước lượng Elo của bạn.'
+                  : 'Đăng nhập để tiếp tục lộ trình chiến thuật và các ván cờ đang luyện dở.'}
             </p>
           </div>
 
@@ -309,7 +265,7 @@ export function AuthView({
                     type="button"
                     className="cursor-pointer font-mono text-[11px] font-medium text-primary hover:underline"
                     onClick={() => {
-                      const next = RANDOM_STUDENT_NAMES[Math.floor(Math.random() * RANDOM_STUDENT_NAMES.length)];
+                      const next = RANDOM_PLAYER_NAMES[Math.floor(Math.random() * RANDOM_PLAYER_NAMES.length)];
                       setGuestName(next);
                     }}
                   >
@@ -336,7 +292,7 @@ export function AuthView({
               >
                 <PixelGrassCtaAccent />
                 <span className="relative z-10">
-                  {busy ? 'Đang mở Studio…' : 'Vào Studio ngay (Không cần mật khẩu)'}
+                  {busy ? 'Đang vào bàn cờ…' : 'Vào bàn cờ ngay'}
                 </span>
               </Button>
             </form>
@@ -389,30 +345,25 @@ export function AuthView({
                 </div>
 
                 {creating && (
-                  <>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="auth-confirm">Nhập lại mật khẩu</Label>
-                      <Input
-                        id="auth-confirm"
-                        name="confirm"
-                        type={showPassword ? 'text' : 'password'}
-                        aria-invalid={message === 'Mật khẩu xác nhận chưa khớp.'}
-                        aria-describedby={message ? 'auth-error' : undefined}
-                        required
-                        minLength={12}
-                        maxLength={64}
-                        autoComplete="new-password"
-                      />
-                    </div>
-                    <p className="m-0 rounded-[2px] border border-border/80 bg-secondary/45 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                      Tài khoản đăng ký mới mặc định thuộc vai trò <strong className="text-foreground">Sinh viên</strong>. Để kiểm thử bảng điều khiển Giảng viên (RBAC), vui lòng dùng nút <strong className="text-foreground">Vào Demo Giảng Viên</strong> phía trên.
-                    </p>
-                  </>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="auth-confirm">Nhập lại mật khẩu</Label>
+                    <Input
+                      id="auth-confirm"
+                      name="confirm"
+                      type={showPassword ? 'text' : 'password'}
+                      aria-invalid={message === 'Mật khẩu xác nhận chưa khớp.'}
+                      aria-describedby={message ? 'auth-error' : undefined}
+                      required
+                      minLength={12}
+                      maxLength={64}
+                      autoComplete="new-password"
+                    />
+                  </div>
                 )}
 
                 <Button className="group relative mt-1 h-10 w-full overflow-visible rounded-[2px]" type="submit">
                   <PixelGrassCtaAccent />
-                  <span className="relative z-10">{busy ? 'Đang xử lý…' : creating ? 'Tạo tài khoản' : 'Đăng nhập'}</span>
+                  <span className="relative z-10">{busy ? 'Đang xử lý…' : creating ? 'Tạo tài khoản miễn phí' : 'Đăng nhập'}</span>
                 </Button>
               </fieldset>
             </form>
@@ -426,6 +377,54 @@ export function AuthView({
             >
               {message}
             </p>
+          )}
+
+          {/* Subtle collapsible Demo / Guest Access at bottom of #login */}
+          {!creating && !isGuest && (
+            <details
+              data-testid="quick-demo-details"
+              className="mt-1 rounded-[2px] border border-border/80 bg-muted/35 px-3 py-2 text-xs"
+            >
+              <summary className="cursor-pointer select-none font-medium text-muted-foreground transition-colors hover:text-foreground">
+                Trải nghiệm nhanh không cần tài khoản
+              </summary>
+              <div className="mt-2.5 grid gap-2 border-t border-border/70 pt-2.5">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="demo-student-btn"
+                    disabled={busy || demoBusyRole !== null}
+                    onClick={() => void handleDemoLogin('student')}
+                    className="h-8 justify-center gap-1.5 rounded-[2px] text-xs font-semibold"
+                  >
+                    <StaticIcon name="play" size={12} />
+                    <span>{demoBusyRole === 'student' ? 'Đang vào…' : 'Demo Học viên'}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="demo-instructor-btn"
+                    disabled={busy || demoBusyRole !== null}
+                    onClick={() => void handleDemoLogin('instructor')}
+                    className="h-8 justify-center gap-1.5 rounded-[2px] text-xs font-semibold"
+                  >
+                    <StaticIcon name="shield" size={12} className="text-primary" />
+                    <span>{demoBusyRole === 'instructor' ? 'Đang mở…' : 'Demo Huấn luyện viên'}</span>
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  data-testid="open-guest-mode-btn"
+                  onClick={() => setActiveTab('guest')}
+                  className="cursor-pointer text-left text-[11px] font-medium text-primary hover:underline"
+                >
+                  Hoặc nhập tên chơi nhanh với tư cách khách →
+                </button>
+              </div>
+            </details>
           )}
         </div>
       </main>

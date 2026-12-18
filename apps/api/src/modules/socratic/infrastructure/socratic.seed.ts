@@ -2,23 +2,27 @@ import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { DatabaseService } from '../../../platform/database/database.service';
 import { ACCOUNT_PROVISIONING, type AccountProvisioning } from '../../identity/public-api';
-import { computeBktTrace } from '../domain/socratic.types';
 import {
-  SEED_CONCEPTS,
+  computeBktTrace,
+  validatePuzzlePositionAndMoves,
+} from '../domain/socratic.types';
+import {
   SEED_EDGES,
   SEED_LEARNERS,
   SEED_MISCONCEPTIONS,
-  SEED_PROBLEMS,
+  SEED_PUZZLES,
+  SEED_SKILLS,
 } from './socratic.catalog';
 import {
-  socraticConceptEdges,
-  socraticConcepts,
-  socraticGuardrailAudits,
-  socraticMasteryStates,
-  socraticMisconceptions,
-  socraticProblems,
-  socraticSessions,
-  socraticTurns,
+  chessGuardrailAudits,
+  chessLearnerProfiles,
+  chessMasteryStates,
+  chessMisconceptions,
+  chessPuzzles,
+  chessSessions,
+  chessSkillEdges,
+  chessSkills,
+  chessTurns,
 } from './socratic.schema';
 
 @Injectable()
@@ -36,7 +40,7 @@ export class SocraticSeeder implements OnModuleInit {
       await this.seed();
     } catch (error) {
       this.logger.warn({
-        event: 'socratic_seed_skipped',
+        event: 'chess_socratic_seed_skipped',
         reason: error instanceof Error ? error.message : 'unknown',
       });
     }
@@ -46,27 +50,31 @@ export class SocraticSeeder implements OnModuleInit {
     const db = this.database.db;
 
     await db
-      .insert(socraticConcepts)
+      .insert(chessSkills)
       .values(
-        SEED_CONCEPTS.map(c => ({
-          id: c.id,
-          code: c.code,
-          tier: c.tier,
-          titleVi: c.titleVi,
-          titleEn: c.titleEn,
-          descriptionVi: c.descriptionVi,
-          descriptionEn: c.descriptionEn,
-          bktParamsJson: c.bktParams,
+        SEED_SKILLS.map(s => ({
+          id: s.id,
+          code: s.code,
+          tier: s.tier,
+          chapterNumber: s.chapterNumber,
+          chapterTitleVi: s.chapterTitleVi,
+          chapterTitleEn: s.chapterTitleEn,
+          titleVi: s.titleVi,
+          titleEn: s.titleEn,
+          descriptionVi: s.descriptionVi,
+          descriptionEn: s.descriptionEn,
+          bktParamsJson: s.bktParams,
+          targetMastery: s.targetMastery,
         })),
       )
       .onConflictDoNothing();
 
     await db
-      .insert(socraticConceptEdges)
+      .insert(chessSkillEdges)
       .values(
         SEED_EDGES.map(e => ({
-          fromConceptId: e.fromConceptId,
-          toConceptId: e.toConceptId,
+          fromSkillId: e.fromSkillId,
+          toSkillId: e.toSkillId,
           relation: e.relation,
           weight: e.weight,
         })),
@@ -74,11 +82,11 @@ export class SocraticSeeder implements OnModuleInit {
       .onConflictDoNothing();
 
     await db
-      .insert(socraticMisconceptions)
+      .insert(chessMisconceptions)
       .values(
         SEED_MISCONCEPTIONS.map(m => ({
           code: m.code,
-          domain: m.domain,
+          skillId: m.skillId,
           titleVi: m.titleVi,
           titleEn: m.titleEn,
           remediationPromptVi: m.remediationPromptVi,
@@ -88,25 +96,31 @@ export class SocraticSeeder implements OnModuleInit {
       )
       .onConflictDoNothing();
 
-    await db
-      .insert(socraticProblems)
-      .values(
-        SEED_PROBLEMS.map(p => ({
-          id: p.id,
-          slug: p.slug,
-          conceptId: p.conceptId,
-          difficulty: p.difficulty,
-          titleVi: p.titleVi,
-          titleEn: p.titleEn,
-          promptVi: p.promptVi,
-          promptEn: p.promptEn,
-          canonicalAnswer: p.canonicalAnswer,
-          solutionStepsJson: p.solutionSteps,
-          isCustom: false,
-          createdByAccountId: null,
-        })),
-      )
-      .onConflictDoNothing();
+    const verifiedPuzzles = SEED_PUZZLES.map(p => {
+      const checked = validatePuzzlePositionAndMoves(p.fen, p.solutionMovesUci);
+      if (!checked) {
+        throw new Error(`Invalid seeded chess puzzle ${p.id}: FEN or solutionMovesUci failed chess.js legality`);
+      }
+      return {
+        id: p.id,
+        slug: p.slug,
+        skillId: p.skillId,
+        difficulty: p.difficulty,
+        titleVi: p.titleVi,
+        titleEn: p.titleEn,
+        promptVi: p.promptVi,
+        promptEn: p.promptEn,
+        fen: p.fen,
+        sideToMove: checked.sideToMove,
+        solutionMovesJson: p.solutionMovesUci,
+        solutionSanJson: checked.solutionSan,
+        tacticalMotifNotes: p.tacticalMotifNotes,
+        isCustom: false,
+        createdByAccountId: null,
+      };
+    });
+
+    await db.insert(chessPuzzles).values(verifiedPuzzles).onConflictDoNothing();
 
     const demoStudent = await this.accounts.ensureAccount({
       email: 'student@pyneath.edu',
@@ -118,14 +132,31 @@ export class SocraticSeeder implements OnModuleInit {
     });
 
     await db
-      .insert(socraticMasteryStates)
+      .insert(chessLearnerProfiles)
+      .values({
+        accountId: demoStudent.id,
+        onboardingCompleted: true,
+        goalTrack: 'tactical_vision',
+        dailyGoalPuzzles: 5,
+        streak: 3,
+        estimatedElo: 860,
+        preferredLanguage: 'vi',
+        lastActiveDate: new Date().toISOString().slice(0, 10),
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(chessMasteryStates)
       .values([
-        { accountId: demoStudent.id, conceptId: 'alg_linear_eq', pMastery: 0.78, attemptsCount: 3, lastMisconceptionCode: null },
-        { accountId: demoStudent.id, conceptId: 'alg_quadratics', pMastery: 0.52, attemptsCount: 2, lastMisconceptionCode: 'EEDI-01' },
-        { accountId: demoStudent.id, conceptId: 'alg_inequalities', pMastery: 0.74, attemptsCount: 2, lastMisconceptionCode: null },
-        { accountId: demoStudent.id, conceptId: 'func_domain_range', pMastery: 0.44, attemptsCount: 1, lastMisconceptionCode: null },
+        { accountId: demoStudent.id, skillId: 'chess_hanging_piece', pMastery: 0.78, attemptsCount: 3, lastMisconceptionCode: null },
+        { accountId: demoStudent.id, skillId: 'chess_mate_in_one', pMastery: 0.74, attemptsCount: 2, lastMisconceptionCode: null },
+        { accountId: demoStudent.id, skillId: 'chess_back_rank_mate', pMastery: 0.56, attemptsCount: 2, lastMisconceptionCode: 'CHESS-03' },
+        { accountId: demoStudent.id, skillId: 'chess_knight_fork', pMastery: 0.48, attemptsCount: 1, lastMisconceptionCode: 'CHESS-05' },
       ])
       .onConflictDoNothing();
+
+    const defaultMasteryBySkill = Object.fromEntries(SEED_SKILLS.map(s => [s.id, s.bktParams.pL0]));
+    const todayStr = new Date().toISOString().slice(0, 10);
 
     for (const learner of SEED_LEARNERS) {
       const account = await this.accounts.ensureAccount({
@@ -133,69 +164,95 @@ export class SocraticSeeder implements OnModuleInit {
         role: 'student',
       });
 
-      const masteryRows = Object.entries(learner.masteryOverrides).map(([conceptId, state]) => ({
+      await db
+        .insert(chessLearnerProfiles)
+        .values({
+          accountId: account.id,
+          onboardingCompleted: true,
+          goalTrack: learner.goalTrack,
+          dailyGoalPuzzles: learner.dailyGoalPuzzles,
+          streak: learner.streak,
+          estimatedElo: learner.estimatedElo,
+          preferredLanguage: learner.preferredLanguage,
+          lastActiveDate: todayStr,
+        })
+        .onConflictDoNothing();
+
+      const masteryRows = Object.entries(learner.masteryOverrides).map(([skillId, state]) => ({
         accountId: account.id,
-        conceptId,
+        skillId,
         pMastery: state.pMastery,
         attemptsCount: state.attempts,
         lastMisconceptionCode: state.lastMisc,
       }));
       if (masteryRows.length > 0) {
-        await db.insert(socraticMasteryStates).values(masteryRows).onConflictDoNothing();
+        await db.insert(chessMasteryStates).values(masteryRows).onConflictDoNothing();
       }
 
       if (learner.sampleSession) {
         const existingSessions = await db
-          .select({ id: socraticSessions.id })
-          .from(socraticSessions)
-          .where(eq(socraticSessions.accountId, account.id))
+          .select({ id: chessSessions.id })
+          .from(chessSessions)
+          .where(eq(chessSessions.accountId, account.id))
           .limit(1);
 
         if (existingSessions.length === 0) {
           const sample = learner.sampleSession;
-          const problem = SEED_PROBLEMS.find(p => p.id === sample.problemId) ?? SEED_PROBLEMS[0]!;
-          const concept = SEED_CONCEPTS.find(c => c.id === problem.conceptId) ?? SEED_CONCEPTS[0]!;
-          const prereqs = SEED_EDGES.filter(e => e.toConceptId === concept.id).map(e => e.fromConceptId);
+          const puzzle = SEED_PUZZLES.find(p => p.id === sample.puzzleId) ?? SEED_PUZZLES[0]!;
+          const skill = SEED_SKILLS.find(s => s.id === puzzle.skillId) ?? SEED_SKILLS[0]!;
+          const prereqs = SEED_EDGES.filter(e => e.toSkillId === skill.id).map(e => e.fromSkillId);
           const masteryMap: Record<string, number> = {};
-          for (const [cid, st] of Object.entries(learner.masteryOverrides)) masteryMap[cid] = st.pMastery;
+          for (const [sid, st] of Object.entries(learner.masteryOverrides)) masteryMap[sid] = st.pMastery;
+
+          // Keep pre-blunder FEN on unsolved puzzle sessions; advance on solved
+          const currentFen = sample.isSolved ? sample.fenAfter : puzzle.fen;
 
           const [session] = await db
-            .insert(socraticSessions)
+            .insert(chessSessions)
             .values({
               accountId: account.id,
-              problemId: sample.problemId,
+              mode: 'puzzle',
+              botElo: null,
+              playerColor: puzzle.sideToMove,
+              skillId: puzzle.skillId,
+              puzzleId: puzzle.id,
+              currentFen,
+              moveIndex: sample.isSolved ? puzzle.solutionMovesUci.length : 0,
+              pgnMovesJson: sample.isSolved ? [sample.moveSan] : [],
+              scratchpadText: '',
               status: sample.status,
               language: sample.language,
               currentHintLevel: sample.hintLevel,
               turnCount: 2,
+              latestAnnotationsJson: null,
               solvedAt: sample.isSolved ? new Date() : null,
             })
             .returning();
 
           if (session) {
             const bktTrace = computeBktTrace({
-              conceptId: concept.id,
-              conceptTitle: sample.language === 'en' ? concept.titleEn : concept.titleVi,
-              params: concept.bktParams,
-              priorMastery: masteryMap[concept.id] ?? concept.bktParams.pL0,
+              skillId: skill.id,
+              skillTitle: sample.language === 'en' ? skill.titleEn : skill.titleVi,
+              params: skill.bktParams,
+              priorMastery: masteryMap[skill.id] ?? skill.bktParams.pL0,
               isCorrect: sample.isSolved,
               hintLevel: sample.hintLevel,
               prerequisiteIds: prereqs,
-              masteryByConcept: masteryMap,
-              defaultMasteryByConcept: Object.fromEntries(SEED_CONCEPTS.map(c => [c.id, c.bktParams.pL0])),
+              masteryBySkill: masteryMap,
+              defaultMasteryBySkill,
             });
             const guardrailAudit = {
               status: sample.auditStatus,
               injectionDetected: sample.injectionDetected,
               injectionPatterns: sample.injectionDetected ? ['en_ignore_instructions', 'en_reveal_answer'] : [],
               leakDetected: sample.leakDetected,
-              leakReasons: sample.leakDetected ? ['candidate_contained_answer_step'] : [],
+              leakReasons: sample.leakDetected ? ['candidate_contained_solution_move'] : [],
               rewriteAttempts: sample.rewriteAttempts,
               earnedConfirmation: sample.isSolved,
-              sympyChecked: true,
+              chessRulesChecked: true,
             };
 
-            await db.insert(socraticTurns).values([
+            await db.insert(chessTurns).values([
               {
                 sessionId: session.id,
                 turnIndex: 1,
@@ -203,7 +260,13 @@ export class SocraticSeeder implements OnModuleInit {
                 content: sample.studentContent,
                 language: sample.language,
                 hintLevel: null,
+                moveUci: sample.moveUci,
+                moveSan: sample.moveSan,
+                fenAfter: sample.fenAfter,
+                evalCp: sample.evalCp,
+                moveQuality: sample.moveQuality,
                 misconceptionCode: null,
+                boardAnnotationsJson: null,
                 bktTraceJson: null,
                 guardrailAuditJson: null,
                 agentTraceJson: [],
@@ -217,13 +280,26 @@ export class SocraticSeeder implements OnModuleInit {
                 content: sample.tutorContent,
                 language: sample.language,
                 hintLevel: sample.hintLevel,
+                moveUci: sample.moveUci,
+                moveSan: sample.moveSan,
+                fenAfter: sample.fenAfter,
+                evalCp: sample.evalCp,
+                moveQuality: sample.moveQuality,
                 misconceptionCode: sample.misconceptionCode,
+                boardAnnotationsJson: {
+                  warningSquares: sample.isSolved ? [] : [sample.moveUci.slice(2, 4)],
+                  highlightZones: [],
+                  attackArrows: [],
+                  candidatePieceSquare: null,
+                  refutationMoveUci: null,
+                  refutationSan: null,
+                },
                 bktTraceJson: sample.injectionDetected ? null : bktTrace,
                 guardrailAuditJson: guardrailAudit,
                 agentTraceJson: [
                   {
-                    agent: 'misconception_detector',
-                    summary: sample.misconceptionCode ?? (sample.isSolved ? 'Verified' : 'Checked'),
+                    agent: 'tactical_analyst',
+                    summary: sample.misconceptionCode ?? (sample.isSolved ? 'Verified winning move' : 'Analyzed position'),
                     durationMs: 12,
                   },
                   {
@@ -237,7 +313,7 @@ export class SocraticSeeder implements OnModuleInit {
               },
             ]);
 
-            await db.insert(socraticGuardrailAudits).values({
+            await db.insert(chessGuardrailAudits).values({
               sessionId: session.id,
               accountId: account.id,
               studentMessage: sample.studentContent,

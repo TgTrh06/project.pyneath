@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import type { AuthSession } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
-import { navigationItems } from './router';
+import { getNavigationItemsForRole } from './router';
 import { PixelCornerTicks, PixelPineLogo } from '../shared/components/botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
@@ -12,9 +12,11 @@ import { ThemeSelect } from '../shared/theme/ThemeSelect';
 import { UserMenuPopover } from './UserMenuPopover';
 
 function toIconName(view: View): StaticIconName {
-  if (view === 'studio') return 'dag';
-  if (view === 'instructor') return 'shield';
-  if (view === 'benchmarks') return 'dashboard';
+  if (view === 'today') return 'home';
+  if (view === 'path') return 'dag';
+  if (view === 'board') return 'play';
+  if (view === 'progress') return 'dashboard';
+  if (view === 'coach') return 'shield';
   if (view === 'settings') return 'settings';
   return 'menu';
 }
@@ -33,17 +35,28 @@ export function AppLayout({
   children: ReactNode;
 }) {
   const contentRef = useRef<HTMLElement>(null);
+  const navItems = getNavigationItemsForRole(session?.role);
+  const isCoach = session?.role === 'instructor' || session?.role === 'admin';
+  const brandTarget: View = isCoach ? 'coach' : 'today';
 
   useEffect(() => {
     contentRef.current?.focus();
     const titlePrefix =
-      view === 'studio'
-        ? 'Studio Học Tập'
-        : view === 'instructor'
-          ? 'Giảng Viên & Phân Tích'
-          : view === 'benchmarks'
-            ? 'Benchmark Lab'
-            : navigationItems.find(item => item.view === view)?.label ?? 'Pyneath Socratic Studio';
+      view === 'today'
+        ? 'Hôm nay'
+        : view === 'path'
+          ? 'Lộ trình'
+          : view === 'board'
+            ? 'Bàn cờ'
+            : view === 'progress'
+              ? 'Tiến bộ'
+              : view === 'onboarding'
+                ? 'Làm quen'
+                : view === 'coach'
+                  ? 'Huấn luyện viên'
+                  : view === 'settings'
+                    ? 'Cài đặt'
+                    : 'Pyneath Cờ Vua';
     document.title = `${titlePrefix} — Pyneath`;
   }, [view]);
 
@@ -60,7 +73,7 @@ export function AppLayout({
         Đến nội dung chính
       </a>
 
-      {/* Clean Botanical Academic Top Bar */}
+      {/* Clean Botanical Top Bar */}
       <header className="sticky top-0 z-30 w-full pt-2.5 pb-1">
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-6">
           <div
@@ -73,8 +86,8 @@ export function AppLayout({
               <button
                 type="button"
                 className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-[2px] py-0.5 text-[15px] font-bold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
-                onClick={() => onNavigate('studio')}
-                aria-label="Pyneath, về Studio Học Tập"
+                onClick={() => onNavigate(brandTarget)}
+                aria-label={isCoach ? 'Pyneath, về bảng Huấn luyện viên' : 'Pyneath, về Hôm nay'}
               >
                 <PixelPineLogo className="h-5 w-5 text-primary" />
                 <span>
@@ -89,15 +102,14 @@ export function AppLayout({
               </a>
             </div>
 
-            <nav className="relative z-10 hidden items-center gap-1 md:flex" aria-label="Điều hướng Socratic Studio">
-              {navigationItems.map(item => {
+            <nav className="relative z-10 hidden items-center gap-1 md:flex" aria-label="Điều hướng Pyneath">
+              {navItems.map(item => {
                 const active = view === item.view;
-                const isInstructorTab = item.view === 'instructor';
-                const canInstructor = session?.role === 'instructor' || session?.role === 'admin';
                 return (
                   <button
                     key={item.view}
                     type="button"
+                    data-testid={`nav-tab-${item.view}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={() => onNavigate(item.view)}
                     className={cn(
@@ -109,11 +121,6 @@ export function AppLayout({
                   >
                     <StaticIcon name={toIconName(item.view)} size={14} className={active ? 'text-primary' : ''} />
                     <span>{item.label}</span>
-                    {isInstructorTab && canInstructor && (
-                      <span className="rounded-[2px] bg-primary px-1.5 py-0.5 font-mono text-[9px] font-bold text-primary-foreground">
-                        RBAC
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -130,12 +137,15 @@ export function AppLayout({
             </div>
           </div>
 
-          {/* Mobile Compact Portal Tabs */}
+          {/* Mobile Compact Tabs */}
           <nav
-            className="mt-1.5 grid grid-cols-4 gap-1 rounded-[2px] border border-border bg-card/95 p-1 md:hidden"
+            className={cn(
+              'mt-1.5 grid gap-1 rounded-[2px] border border-border bg-card/95 p-1 md:hidden',
+              navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-4',
+            )}
             aria-label="Điều hướng nhanh"
           >
-            {navigationItems.map(item => {
+            {navItems.map(item => {
               const active = view === item.view;
               return (
                 <button

@@ -3,9 +3,12 @@ export type View =
   | 'login'
   | 'register'
   | 'guest'
-  | 'studio'
-  | 'instructor'
-  | 'benchmarks'
+  | 'onboarding'
+  | 'today'
+  | 'path'
+  | 'board'
+  | 'progress'
+  | 'coach'
   | 'settings';
 
 export type AppRoute = { view: View; id?: string };

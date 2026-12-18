@@ -1,44 +1,57 @@
+import { Chess, type Square as ChessJsSquare } from 'chess.js';
 import type {
   AgentPipelineTraceStep,
-  BenchmarkReport,
+  AttackArrow,
   BktMathTrace,
   BktParams,
+  BoardAnnotations,
+  BotElo,
+  ChessBenchmarkReport,
+  ChessLanguage,
+  ChessSessionView,
+  ChessTurn,
+  CoachPuzzleView,
+  GoalTrack,
   GuardrailAudit,
   HintLevel,
   HitlNote,
-  InstructorProblemView,
+  LearnerProfile,
   MisconceptionSeverity,
-  ProblemDifficulty,
+  MoveQuality,
+  PlayerColor,
+  PuzzleDifficulty,
+  SessionMode,
   SessionStatus,
-  SocraticLanguage,
-  SocraticSessionView,
-  SocraticTurn,
-  StudentProblemView,
+  StudentPuzzleView,
   ZpdStatus,
 } from '@pyneath/contracts';
 
-export interface SocraticConceptRecord {
+export interface ChessSkillRecord {
   id: string;
   code: string;
   tier: number;
+  chapterNumber: 1 | 2 | 3 | 4;
+  chapterTitleVi: string;
+  chapterTitleEn: string;
   titleVi: string;
   titleEn: string;
   descriptionVi: string;
   descriptionEn: string;
   bktParams: BktParams;
+  targetMastery: number;
   createdAt: Date;
 }
 
-export interface SocraticConceptEdgeRecord {
-  fromConceptId: string;
-  toConceptId: string;
+export interface ChessSkillEdgeRecord {
+  fromSkillId: string;
+  toSkillId: string;
   relation: 'PREREQUISITE_OF';
   weight: number;
 }
 
-export interface SocraticMisconceptionRecord {
+export interface ChessMisconceptionRecord {
   code: string;
-  domain: string;
+  skillId: string;
   titleVi: string;
   titleEn: string;
   remediationPromptVi: string;
@@ -46,56 +59,86 @@ export interface SocraticMisconceptionRecord {
   severity: MisconceptionSeverity;
 }
 
-export interface SocraticProblemRecord {
+export interface ChessPuzzleRecord {
   id: string;
   slug: string;
-  conceptId: string;
-  difficulty: ProblemDifficulty;
+  skillId: string;
+  difficulty: PuzzleDifficulty;
   titleVi: string;
   titleEn: string;
   promptVi: string;
   promptEn: string;
-  canonicalAnswer: string;
-  solutionSteps: string[];
+  fen: string;
+  sideToMove: PlayerColor;
+  solutionMovesUci: string[];
+  solutionSan: string[];
+  tacticalMotifNotes: string;
   isCustom: boolean;
   createdByAccountId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface SocraticMasteryStateRecord {
+export interface ChessLearnerProfileRecord {
   accountId: string;
-  conceptId: string;
+  onboardingCompleted: boolean;
+  goalTrack: GoalTrack;
+  dailyGoalPuzzles: number;
+  streak: number;
+  estimatedElo: number;
+  preferredLanguage: ChessLanguage;
+  lastActiveDate: string | null;
+  updatedAt: Date;
+}
+
+export interface ChessMasteryStateRecord {
+  accountId: string;
+  skillId: string;
   pMastery: number;
   attemptsCount: number;
   lastMisconceptionCode: string | null;
   updatedAt: Date;
 }
 
-export interface SocraticSessionRecord {
+export interface ChessSessionRecord {
   id: string;
   accountId: string;
-  problemId: string;
+  mode: SessionMode;
+  botElo: BotElo | null;
+  playerColor: PlayerColor;
+  skillId: string | null;
+  puzzleId: string | null;
+  currentFen: string;
+  moveIndex: number;
+  pgnMoves: string[];
+  scratchpadText: string;
   status: SessionStatus;
-  language: SocraticLanguage;
+  language: ChessLanguage;
   currentHintLevel: HintLevel;
   parentSessionId: string | null;
-  detourConceptId: string | null;
+  detourSkillId: string | null;
   turnCount: number;
+  latestAnnotations: BoardAnnotations | null;
   solvedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface SocraticTurnRecord {
+export interface ChessTurnRecord {
   id: string;
   sessionId: string;
   turnIndex: number;
   role: 'student' | 'tutor' | 'system';
   content: string;
-  language: SocraticLanguage;
+  language: ChessLanguage;
   hintLevel: HintLevel | null;
+  moveUci: string | null;
+  moveSan: string | null;
+  fenAfter: string | null;
+  evalCp: number | null;
+  moveQuality: MoveQuality | null;
   misconceptionCode: string | null;
+  boardAnnotations: BoardAnnotations | null;
   bktTrace: BktMathTrace | null;
   guardrailAudit: GuardrailAudit | null;
   agentPipelineTrace: AgentPipelineTraceStep[];
@@ -104,7 +147,7 @@ export interface SocraticTurnRecord {
   createdAt: Date;
 }
 
-export interface SocraticGuardrailAuditRecord {
+export interface ChessGuardrailAuditRecord {
   id: string;
   sessionId: string;
   accountId: string;
@@ -117,7 +160,7 @@ export interface SocraticGuardrailAuditRecord {
   createdAt: Date;
 }
 
-export interface SocraticHitlNoteRecord {
+export interface ChessHitlNoteRecord {
   id: string;
   sessionId: string;
   instructorAccountId: string;
@@ -125,11 +168,11 @@ export interface SocraticHitlNoteRecord {
   createdAt: Date;
 }
 
-export interface SocraticBenchmarkRunRecord {
+export interface ChessBenchmarkRunRecord {
   id: string;
   createdByAccountId: string | null;
   mode: 'offline' | 'live';
-  report: BenchmarkReport;
+  report: ChessBenchmarkReport;
   createdAt: Date;
 }
 
@@ -150,11 +193,11 @@ export function clampMastery(value: number): number {
 export function computeZpdStatus(
   pMastery: number,
   prerequisiteIds: string[],
-  masteryByConcept: Record<string, number>,
-  defaultMasteryByConcept?: Record<string, number>,
+  masteryBySkill: Record<string, number>,
+  defaultMasteryBySkill?: Record<string, number>,
 ): ZpdStatus {
   for (const prereqId of prerequisiteIds) {
-    const prereqMastery = masteryByConcept[prereqId] ?? defaultMasteryByConcept?.[prereqId] ?? 0.25;
+    const prereqMastery = masteryBySkill[prereqId] ?? defaultMasteryBySkill?.[prereqId] ?? 0.25;
     if (prereqMastery < 0.7) {
       return 'locked';
     }
@@ -165,17 +208,17 @@ export function computeZpdStatus(
 }
 
 export function computeBktTrace(input: {
-  conceptId: string;
-  conceptTitle: string;
+  skillId: string;
+  skillTitle: string;
   params: BktParams;
   priorMastery: number;
   isCorrect: boolean;
   hintLevel: HintLevel;
   prerequisiteIds: string[];
-  masteryByConcept: Record<string, number>;
-  defaultMasteryByConcept?: Record<string, number>;
+  masteryBySkill: Record<string, number>;
+  defaultMasteryBySkill?: Record<string, number>;
 }): BktMathTrace {
-  const { params, priorMastery, isCorrect, hintLevel, prerequisiteIds, masteryByConcept, defaultMasteryByConcept } = input;
+  const { params, priorMastery, isCorrect, hintLevel, prerequisiteIds, masteryBySkill, defaultMasteryBySkill } = input;
   if (
     !Number.isFinite(params.pG) ||
     !Number.isFinite(params.pS) ||
@@ -204,8 +247,8 @@ export function computeBktTrace(input: {
   const posteriorEvidence = Math.round(posterior * 1_000_000) / 1_000_000;
 
   const updatedMastery = clampMastery(posterior + (1 - posterior) * effectivePT);
-  const zpdStatusBefore = computeZpdStatus(pPrev, prerequisiteIds, masteryByConcept, defaultMasteryByConcept);
-  const zpdStatusAfter = computeZpdStatus(updatedMastery, prerequisiteIds, masteryByConcept, defaultMasteryByConcept);
+  const zpdStatusBefore = computeZpdStatus(pPrev, prerequisiteIds, masteryBySkill, defaultMasteryBySkill);
+  const zpdStatusAfter = computeZpdStatus(updatedMastery, prerequisiteIds, masteryBySkill, defaultMasteryBySkill);
 
   const formulaSteps = [
     `Prior mastery P(L_{t-1}) = ${pPrev.toFixed(4)} (ZPD: ${zpdStatusBefore})`,
@@ -217,8 +260,8 @@ export function computeBktTrace(input: {
   ];
 
   return {
-    conceptId: input.conceptId,
-    conceptTitle: input.conceptTitle,
+    skillId: input.skillId,
+    skillTitle: input.skillTitle,
     isCorrect,
     hintLevelUsed: hintLevel,
     hintDiscount: discount,
@@ -233,50 +276,274 @@ export function computeBktTrace(input: {
   };
 }
 
+// ============================================================================
+// Chess.js v1.x try/catch Helpers (throw-safe)
+// ============================================================================
+
+export function parseChessFen(fen: string): Chess | null {
+  try {
+    const chess = new Chess(fen);
+    const board = chess.board();
+    let hasWhiteKing = false;
+    let hasBlackKing = false;
+    for (const rank of board) {
+      for (const cell of rank) {
+        if (cell?.type === 'k' && cell.color === 'w') hasWhiteKing = true;
+        if (cell?.type === 'k' && cell.color === 'b') hasBlackKing = true;
+      }
+    }
+    if (!hasWhiteKing || !hasBlackKing) return null;
+    return chess;
+  } catch {
+    return null;
+  }
+}
+
+export function validatePuzzlePositionAndMoves(
+  fen: string,
+  solutionMovesUci: string[],
+): { sideToMove: PlayerColor; solutionSan: string[] } | null {
+  if (!Array.isArray(solutionMovesUci) || solutionMovesUci.length === 0) return null;
+  const chess = parseChessFen(fen);
+  if (!chess || chess.isGameOver()) return null;
+
+  const sideToMove: PlayerColor = chess.turn() === 'b' ? 'b' : 'w';
+  const solutionSan: string[] = [];
+
+  for (const uci of solutionMovesUci) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+    try {
+      const moved = chess.move({
+        from: uci.slice(0, 2) as ChessJsSquare,
+        to: uci.slice(2, 4) as ChessJsSquare,
+        ...(uci[4] ? { promotion: uci[4] as 'q' | 'r' | 'b' | 'n' } : {}),
+      });
+      solutionSan.push(moved.san);
+    } catch {
+      return null;
+    }
+  }
+  return { sideToMove, solutionSan };
+}
+
+export function tryApplyUciMove(
+  fen: string,
+  uci: string,
+): {
+  moveUci: string;
+  san: string;
+  from: string;
+  to: string;
+  promotion?: 'q' | 'r' | 'b' | 'n';
+  fenAfter: string;
+  isCheckmate: boolean;
+  isStalemate: boolean;
+  isGameOver: boolean;
+} | null {
+  if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+  const chess = parseChessFen(fen);
+  if (!chess) return null;
+  try {
+    const promotion = uci[4] as 'q' | 'r' | 'b' | 'n' | undefined;
+    const moved = chess.move({
+      from: uci.slice(0, 2) as ChessJsSquare,
+      to: uci.slice(2, 4) as ChessJsSquare,
+      ...(promotion ? { promotion } : {}),
+    });
+    return {
+      moveUci: `${moved.from}${moved.to}${moved.promotion ?? ''}`,
+      san: moved.san,
+      from: moved.from,
+      to: moved.to,
+      promotion: moved.promotion as 'q' | 'r' | 'b' | 'n' | undefined,
+      fenAfter: chess.fen(),
+      isCheckmate: chess.isCheckmate(),
+      isStalemate: chess.isStalemate(),
+      isGameOver: chess.isGameOver(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function tryApplyMoveSquares(
+  fen: string,
+  input: { from: string; to: string; promotion?: 'q' | 'r' | 'b' | 'n' },
+): {
+  moveUci: string;
+  san: string;
+  fenAfter: string;
+  isCheckmate: boolean;
+  isStalemate: boolean;
+  isGameOver: boolean;
+} | null {
+  const chess = parseChessFen(fen);
+  if (!chess) return null;
+  try {
+    const moved = chess.move({
+      from: input.from as ChessJsSquare,
+      to: input.to as ChessJsSquare,
+      ...(input.promotion ? { promotion: input.promotion } : {}),
+    });
+    return {
+      moveUci: `${moved.from}${moved.to}${moved.promotion ?? ''}`,
+      san: moved.san,
+      fenAfter: chess.fen(),
+      isCheckmate: chess.isCheckmate(),
+      isStalemate: chess.isStalemate(),
+      isGameOver: chess.isGameOver(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ============================================================================
+// Zero-Leak & Zero-Jargon Sanitizers and DTO Mappers
+// ============================================================================
+
+const DEBUG_TAG_PATTERNS: RegExp[] = [
+  /\[L[1-4]\]/gi,
+  /\(\s*L[1-4]\s*\)/gi,
+  /\bCHESS-\d{2}\b/gi,
+  /\bBKT\b/g,
+  /\bZPD\b/g,
+  /\bGuardrail\b/gi,
+  /\bVIN-02\b/gi,
+];
+
+export function stripDebugTags(text: string): string {
+  let cleaned = text;
+  for (const re of DEBUG_TAG_PATTERNS) {
+    cleaned = cleaned.replace(re, '');
+  }
+  return cleaned.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:!?])/g, '$1').trim();
+}
+
+export function sanitizeBoardAnnotations(
+  annotations: BoardAnnotations | null | undefined,
+  forbiddenMovesUci: string[],
+  hintLevel: HintLevel,
+  fen?: string,
+): BoardAnnotations | null {
+  if (!annotations) return null;
+
+  const forbiddenPairs = new Set(
+    forbiddenMovesUci
+      .filter(m => m.length >= 4)
+      .map(m => m.slice(0, 4).toLowerCase()),
+  );
+
+  const safeArrows: AttackArrow[] = (annotations.attackArrows ?? []).filter(
+    arrow => !forbiddenPairs.has(`${arrow.from}${arrow.to}`.toLowerCase()),
+  );
+
+  let candidatePieceSquare: string | null = annotations.candidatePieceSquare ?? null;
+  if (hintLevel < 3) {
+    candidatePieceSquare = null;
+  } else if (candidatePieceSquare && fen) {
+    const chess = parseChessFen(fen);
+    if (!chess) {
+      candidatePieceSquare = null;
+    } else {
+      const piece = chess.get(candidatePieceSquare as ChessJsSquare);
+      if (!piece || piece.color !== chess.turn()) {
+        candidatePieceSquare = null;
+      }
+    }
+  }
+
+  return {
+    warningSquares: [...(annotations.warningSquares ?? [])],
+    highlightZones: [...(annotations.highlightZones ?? [])],
+    attackArrows: safeArrows,
+    candidatePieceSquare,
+    refutationMoveUci: annotations.refutationMoveUci ?? null,
+    refutationSan: annotations.refutationSan ?? null,
+  };
+}
+
 /**
  * Zero-Leak Invariant Mapper:
- * Explicitly constructs StudentProblemView with safe metadata only.
- * NEVER includes canonicalAnswer or solutionSteps.
+ * Explicitly constructs StudentPuzzleView with safe metadata only.
+ * NEVER includes solutionMovesUci, solutionSan, or tacticalMotifNotes.
  */
-export function toStudentProblemView(
-  problem: SocraticProblemRecord,
-  concept?: Pick<SocraticConceptRecord, 'titleVi' | 'titleEn'>,
-  prerequisiteConceptIds: string[] = [],
-): StudentProblemView {
+export function toStudentPuzzleView(
+  puzzle: ChessPuzzleRecord,
+  skill?: Pick<ChessSkillRecord, 'titleVi' | 'titleEn' | 'chapterNumber'>,
+  prerequisiteSkillIds: string[] = [],
+): StudentPuzzleView {
   return {
-    id: problem.id,
-    slug: problem.slug,
-    conceptId: problem.conceptId,
-    conceptTitleVi: concept?.titleVi ?? problem.conceptId,
-    conceptTitleEn: concept?.titleEn ?? problem.conceptId,
-    difficulty: problem.difficulty,
-    titleVi: problem.titleVi,
-    titleEn: problem.titleEn,
-    promptVi: problem.promptVi,
-    promptEn: problem.promptEn,
-    prerequisiteConceptIds: [...prerequisiteConceptIds],
-    isCustom: problem.isCustom,
+    id: puzzle.id,
+    slug: puzzle.slug,
+    skillId: puzzle.skillId,
+    skillTitleVi: skill?.titleVi ?? puzzle.skillId,
+    skillTitleEn: skill?.titleEn ?? puzzle.skillId,
+    chapterNumber: skill?.chapterNumber ?? 1,
+    difficulty: puzzle.difficulty,
+    titleVi: puzzle.titleVi,
+    titleEn: puzzle.titleEn,
+    promptVi: puzzle.promptVi,
+    promptEn: puzzle.promptEn,
+    fen: puzzle.fen,
+    sideToMove: puzzle.sideToMove,
+    prerequisiteSkillIds: [...prerequisiteSkillIds],
+    isCustom: puzzle.isCustom,
   };
 }
 
-export function toInstructorProblemView(
-  problem: SocraticProblemRecord,
-  concept?: Pick<SocraticConceptRecord, 'titleVi' | 'titleEn'>,
-  prerequisiteConceptIds: string[] = [],
-): InstructorProblemView {
+export function toCoachPuzzleView(
+  puzzle: ChessPuzzleRecord,
+  skill?: Pick<ChessSkillRecord, 'titleVi' | 'titleEn' | 'chapterNumber'>,
+  prerequisiteSkillIds: string[] = [],
+): CoachPuzzleView {
   return {
-    ...toStudentProblemView(problem, concept, prerequisiteConceptIds),
-    canonicalAnswer: problem.canonicalAnswer,
-    solutionSteps: [...problem.solutionSteps],
-    createdAt: problem.createdAt.toISOString(),
-    updatedAt: problem.updatedAt.toISOString(),
+    ...toStudentPuzzleView(puzzle, skill, prerequisiteSkillIds),
+    solutionMovesUci: [...puzzle.solutionMovesUci],
+    solutionSan: [...puzzle.solutionSan],
+    tacticalMotifNotes: puzzle.tacticalMotifNotes,
+    createdAt: puzzle.createdAt.toISOString(),
+    updatedAt: puzzle.updatedAt.toISOString(),
   };
 }
 
-export function toSocraticTurnDto(
-  turn: SocraticTurnRecord,
-  misconceptionMap: Map<string, SocraticMisconceptionRecord>,
-): SocraticTurn {
+export function toStudentChessTurnDto(
+  turn: ChessTurnRecord,
+  misconceptionMap: Map<string, ChessMisconceptionRecord>,
+  forbiddenMovesUci: string[] = [],
+): ChessTurn {
+  const misc = turn.misconceptionCode ? misconceptionMap.get(turn.misconceptionCode) : undefined;
+  const rawMiscTitle = misc ? (turn.language === 'en' ? misc.titleEn : misc.titleVi) : null;
+  const hintLevel = turn.hintLevel ?? 1;
+  return {
+    id: turn.id,
+    sessionId: turn.sessionId,
+    turnIndex: turn.turnIndex,
+    role: turn.role,
+    content: turn.role === 'tutor' ? stripDebugTags(turn.content) : turn.content,
+    language: turn.language,
+    hintLevel: turn.hintLevel,
+    moveUci: turn.moveUci,
+    moveSan: turn.moveSan,
+    fenAfter: turn.fenAfter,
+    evalCp: turn.evalCp,
+    moveQuality: turn.moveQuality,
+    misconceptionCode: null,
+    misconceptionTitle: rawMiscTitle ? stripDebugTags(rawMiscTitle) : null,
+    boardAnnotations: sanitizeBoardAnnotations(turn.boardAnnotations, forbiddenMovesUci, hintLevel),
+    bktTrace: null,
+    guardrailAudit: null,
+    agentPipelineTrace: [],
+    detourTriggered: turn.detourTriggered,
+    isSolved: turn.isSolved,
+    createdAt: turn.createdAt.toISOString(),
+  };
+}
+
+export function toCoachChessTurnDto(
+  turn: ChessTurnRecord,
+  misconceptionMap: Map<string, ChessMisconceptionRecord>,
+): ChessTurn {
   const misc = turn.misconceptionCode ? misconceptionMap.get(turn.misconceptionCode) : undefined;
   return {
     id: turn.id,
@@ -286,8 +553,14 @@ export function toSocraticTurnDto(
     content: turn.content,
     language: turn.language,
     hintLevel: turn.hintLevel,
+    moveUci: turn.moveUci,
+    moveSan: turn.moveSan,
+    fenAfter: turn.fenAfter,
+    evalCp: turn.evalCp,
+    moveQuality: turn.moveQuality,
     misconceptionCode: turn.misconceptionCode,
     misconceptionTitle: misc ? (turn.language === 'en' ? misc.titleEn : misc.titleVi) : null,
+    boardAnnotations: turn.boardAnnotations,
     bktTrace: turn.bktTrace,
     guardrailAudit: turn.guardrailAudit,
     agentPipelineTrace: turn.agentPipelineTrace,
@@ -297,34 +570,73 @@ export function toSocraticTurnDto(
   };
 }
 
-export function toSocraticSessionView(input: {
-  session: SocraticSessionRecord;
-  problem: SocraticProblemRecord;
-  concept?: Pick<SocraticConceptRecord, 'titleVi' | 'titleEn'>;
-  prerequisiteConceptIds: string[];
-  turns: SocraticTurnRecord[];
-  misconceptions: Map<string, SocraticMisconceptionRecord>;
+export function toChessSessionView(input: {
+  session: ChessSessionRecord;
+  puzzle: ChessPuzzleRecord | null;
+  skill?: Pick<ChessSkillRecord, 'titleVi' | 'titleEn' | 'chapterNumber'>;
+  prerequisiteSkillIds: string[];
+  turns: ChessTurnRecord[];
+  misconceptions: Map<string, ChessMisconceptionRecord>;
   activeMastery: Record<string, number>;
-}): SocraticSessionView {
+  audience?: 'student' | 'coach';
+}): ChessSessionView {
+  const audience = input.audience ?? 'student';
+  const forbiddenMoves = input.puzzle?.solutionMovesUci ?? [];
+  const latestAnnotations = sanitizeBoardAnnotations(
+    input.session.latestAnnotations,
+    forbiddenMoves,
+    input.session.currentHintLevel,
+    input.session.currentFen,
+  );
+
   return {
     id: input.session.id,
     accountId: input.session.accountId,
-    problem: toStudentProblemView(input.problem, input.concept, input.prerequisiteConceptIds),
+    mode: input.session.mode,
+    botElo: input.session.botElo,
+    playerColor: input.session.playerColor,
+    skillId: input.session.skillId,
+    puzzle:
+      input.session.mode === 'practice_game' || !input.puzzle
+        ? null
+        : toStudentPuzzleView(input.puzzle, input.skill, input.prerequisiteSkillIds),
+    currentFen: input.session.currentFen,
+    moveIndex: input.session.moveIndex,
+    pgnMoves: [...input.session.pgnMoves],
+    scratchpadText: input.session.scratchpadText,
     status: input.session.status,
     language: input.session.language,
     currentHintLevel: input.session.currentHintLevel,
     parentSessionId: input.session.parentSessionId,
-    detourConceptId: input.session.detourConceptId,
+    detourSkillId: input.session.detourSkillId,
     turnCount: input.session.turnCount,
     solvedAt: input.session.solvedAt ? input.session.solvedAt.toISOString() : null,
-    turns: input.turns.map(t => toSocraticTurnDto(t, input.misconceptions)),
+    turns: input.turns.map(t =>
+      audience === 'coach'
+        ? toCoachChessTurnDto(t, input.misconceptions)
+        : toStudentChessTurnDto(t, input.misconceptions, forbiddenMoves),
+    ),
     activeMastery: { ...input.activeMastery },
+    latestAnnotations,
     createdAt: input.session.createdAt.toISOString(),
     updatedAt: input.session.updatedAt.toISOString(),
   };
 }
 
-export function toHitlNoteDto(note: SocraticHitlNoteRecord, instructorEmail: string): HitlNote {
+export function toLearnerProfileDto(record: ChessLearnerProfileRecord): LearnerProfile {
+  return {
+    accountId: record.accountId,
+    onboardingCompleted: record.onboardingCompleted,
+    goalTrack: record.goalTrack,
+    dailyGoalPuzzles: record.dailyGoalPuzzles,
+    streak: record.streak,
+    estimatedElo: record.estimatedElo,
+    preferredLanguage: record.preferredLanguage,
+    lastActiveDate: record.lastActiveDate,
+  };
+}
+
+export function toHitlNoteDto(note: ChessHitlNoteRecord, instructorEmail: string): HitlNote {
   return {
     id: note.id,
     sessionId: note.sessionId,
@@ -339,7 +651,7 @@ export function displayNameFromEmail(email: string): string {
   const local = email.split('@')[0] ?? 'Learner';
   if (local === 'student') return 'Student Demo';
   if (local === 'instructor') return 'Instructor Demo';
-  const match = local.match(/^learner(\d+)$/i);
+  const match = local.match(/^learner0?(\d+)$/i);
   if (match) return `Learner ${match[1]}`;
   return local.replace(/[._-]+/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
 }

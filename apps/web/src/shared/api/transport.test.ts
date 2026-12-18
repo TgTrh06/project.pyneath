@@ -4,7 +4,7 @@ const logging = vi.hoisted(() => ({ logFrontendError: vi.fn() }));
 vi.mock('../auth/auth', () => auth);
 vi.mock('../logging/logger', () => logging);
 import { ApiRequestError, mutation, request } from './transport';
-import { createSocraticSession, listSocraticProblems } from './clients/socratic';
+import { createChessSession, listChessPuzzles } from './clients/chess';
 import { deleteAccount } from './clients/privacy';
 
 beforeEach(() => {
@@ -13,14 +13,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it('retains credentials, CSRF and an explicit idempotency key across Socratic mutations', async () => {
+it('retains credentials, CSRF and an explicit idempotency key across chess mutations', async () => {
   const fetcher = vi.fn().mockImplementation(async () => Response.json({ id: 'ok' }));
   vi.stubGlobal('fetch', fetcher);
-  const input = { conceptId: 'calc_chain_rule', language: 'vi' as const };
-  await mutation('/socratic/sessions', 'POST', input, 'same-action');
-  await createSocraticSession(input);
+  const input = { mode: 'puzzle' as const, skillId: 'chess_knight_fork', language: 'vi' as const };
+  await mutation('/chess/sessions', 'POST', input, 'same-action');
+  await createChessSession(input);
   expect(fetcher).toHaveBeenCalledTimes(2);
-  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/socratic/sessions');
+  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/chess/sessions');
   expect(fetcher.mock.calls[0][1]).toMatchObject({
     method: 'POST',
     credentials: 'include',
@@ -30,9 +30,9 @@ it('retains credentials, CSRF and an explicit idempotency key across Socratic mu
 });
 
 it('does not fetch CSRF for reads and accepts empty 204 responses', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ problems: [] }));
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ puzzles: [] }));
   vi.stubGlobal('fetch', fetcher);
-  await listSocraticProblems();
+  await listChessPuzzles();
   expect(auth.getCsrfToken).not.toHaveBeenCalled();
   fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
   await expect(deleteAccount('fixture-password')).resolves.toBeUndefined();
@@ -41,7 +41,7 @@ it('does not fetch CSRF for reads and accepts empty 204 responses', async () => 
 it('expires authentication on 401 without retrying and logs no private payload', async () => {
   const fetcher = vi.fn().mockResolvedValue(Response.json({ code: 'UNAUTHENTICATED', message: 'upstream private text' }, { status: 401 }));
   vi.stubGlobal('fetch', fetcher);
-  await expect(createSocraticSession({ problemId: 'prob-private', language: 'vi' })).rejects.toMatchObject({
+  await expect(createChessSession({ mode: 'puzzle', puzzleId: 'puz-private', language: 'vi' })).rejects.toMatchObject({
     status: 401,
     code: 'UNAUTHENTICATED',
   });
@@ -51,7 +51,7 @@ it('expires authentication on 401 without retrying and logs no private payload',
     event: 'api_request_failed',
     area: 'api',
     method: 'POST',
-    path: '/socratic/sessions',
+    path: '/chess/sessions',
     status: 401,
     code: 'UNAUTHENTICATED',
   });

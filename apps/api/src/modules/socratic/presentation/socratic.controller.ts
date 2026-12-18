@@ -11,29 +11,54 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
+  createChessPuzzleSchema,
+  createChessSessionSchema,
   createHitlNoteSchema,
-  createProblemSchema,
-  createSessionSchema,
   runBenchmarkSchema,
   startDetourSchema,
-  submitTurnSchema,
-  updateProblemSchema,
+  submitChessChatSchema,
+  submitChessMoveSchema,
+  submitDiagnosticSchema,
+  updateChessPuzzleSchema,
+  updateLearnerProfileSchema,
+  updateScratchpadSchema,
 } from '@pyneath/contracts';
 import { body, principal } from '../../../platform/http/request';
 import { SocraticService } from '../application/socratic.service';
 
-@Controller('api/v1/socratic')
+@Controller('api/v1/chess')
 export class SocraticController {
   constructor(private readonly socratic: SocraticService) {}
 
-  @Get('kg')
-  async getKg(@Req() req: Request) {
-    return this.socratic.getKg(principal(req).id);
+  @Get('learner/profile')
+  async getLearnerProfile(@Req() req: Request) {
+    return this.socratic.getLearnerProfile(principal(req).id);
   }
 
-  @Get('problems')
-  async listProblems(@Req() req: Request) {
-    return { problems: await this.socratic.listProblems(principal(req).id) };
+  @Patch('learner/profile')
+  async updateLearnerProfile(@Req() req: Request) {
+    return this.socratic.updateLearnerProfile(principal(req).id, body(updateLearnerProfileSchema, req));
+  }
+
+  @Post('learner/diagnostic')
+  @HttpCode(200)
+  async submitDiagnostic(@Req() req: Request) {
+    return this.socratic.submitDiagnostic(principal(req).id, body(submitDiagnosticSchema, req));
+  }
+
+  @Get('learner/dashboard')
+  async getLearnerDashboard(@Req() req: Request) {
+    return this.socratic.getLearnerDashboard(principal(req).id);
+  }
+
+  @Get('path')
+  async getPath(@Req() req: Request) {
+    return this.socratic.getPath(principal(req).id);
+  }
+
+  @Get('puzzles')
+  async listPuzzles(@Req() req: Request) {
+    return { puzzles: await this.socratic.listPuzzles(principal(req).id) };
   }
 
   @Get('sessions')
@@ -43,7 +68,7 @@ export class SocraticController {
 
   @Post('sessions')
   async createSession(@Req() req: Request) {
-    return this.socratic.createSession(principal(req), body(createSessionSchema, req));
+    return this.socratic.createSession(principal(req), body(createChessSessionSchema, req));
   }
 
   @Get('sessions/:id')
@@ -51,17 +76,23 @@ export class SocraticController {
     return this.socratic.getSession(principal(req), id);
   }
 
-  @Post('sessions/:id/turns')
+  @Post('sessions/:id/move')
   @HttpCode(200)
-  async submitTurn(@Req() req: Request, @Param('id') id: string) {
-    return this.socratic.submitTurn(principal(req), id, body(submitTurnSchema, req));
+  async submitMove(@Req() req: Request, @Param('id') id: string) {
+    return this.socratic.submitMove(principal(req), id, body(submitChessMoveSchema, req));
   }
 
-  @Post('sessions/:id/turns/stream')
-  async streamTurn(@Req() req: Request, @Res() res: Response, @Param('id') id: string) {
+  @Post('sessions/:id/chat')
+  @HttpCode(200)
+  async submitChat(@Req() req: Request, @Param('id') id: string) {
+    return this.socratic.submitChat(principal(req), id, body(submitChessChatSchema, req));
+  }
+
+  @Post('sessions/:id/chat/stream')
+  async streamChat(@Req() req: Request, @Res() res: Response, @Param('id') id: string) {
     const actor = principal(req);
-    const input = body(submitTurnSchema, req);
-    const prepared = await this.socratic.prepareTurn(actor, id, input);
+    const input = body(submitChessChatSchema, req);
+    const prepared = await this.socratic.prepareChat(actor, id, input);
 
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -71,7 +102,7 @@ export class SocraticController {
     res.flushHeaders();
 
     try {
-      await this.socratic.streamTurnPrepared(prepared, input, event => {
+      await this.socratic.streamChatPrepared(prepared, input, event => {
         if (!res.writableEnded) {
           res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
         }
@@ -81,7 +112,7 @@ export class SocraticController {
         const errorEvent = {
           type: 'error',
           code: 'STREAM_FAILED',
-          message: 'Unable to complete Socratic streaming turn.',
+          message: 'Unable to complete chess coaching stream.',
         };
         res.write(`event: error\ndata: ${JSON.stringify(errorEvent)}\n\n`);
       }
@@ -90,6 +121,11 @@ export class SocraticController {
         res.end();
       }
     }
+  }
+
+  @Patch('sessions/:id/scratchpad')
+  async updateScratchpad(@Req() req: Request, @Param('id') id: string) {
+    return this.socratic.updateScratchpad(principal(req), id, body(updateScratchpadSchema, req));
   }
 
   @Post('sessions/:id/detour')
@@ -102,48 +138,48 @@ export class SocraticController {
     return this.socratic.getMemory(principal(req).id);
   }
 
-  @Get('instructor/overview')
-  async getInstructorOverview(@Req() req: Request) {
-    return this.socratic.getInstructorOverview(principal(req));
+  @Get('coach/overview')
+  async getCoachOverview(@Req() req: Request) {
+    return this.socratic.getCoachOverview(principal(req));
   }
 
-  @Get('instructor/problems')
-  async listInstructorProblems(@Req() req: Request) {
-    return { problems: await this.socratic.listInstructorProblems(principal(req)) };
+  @Get('coach/puzzles')
+  async listCoachPuzzles(@Req() req: Request) {
+    return { puzzles: await this.socratic.listCoachPuzzles(principal(req)) };
   }
 
-  @Post('instructor/problems')
-  async createInstructorProblem(@Req() req: Request) {
-    return this.socratic.createInstructorProblem(principal(req), body(createProblemSchema, req));
+  @Post('coach/puzzles')
+  async createCoachPuzzle(@Req() req: Request) {
+    return this.socratic.createCoachPuzzle(principal(req), body(createChessPuzzleSchema, req));
   }
 
-  @Patch('instructor/problems/:id')
-  async updateInstructorProblem(@Req() req: Request, @Param('id') id: string) {
-    return this.socratic.updateInstructorProblem(principal(req), id, body(updateProblemSchema, req));
+  @Patch('coach/puzzles/:id')
+  async updateCoachPuzzle(@Req() req: Request, @Param('id') id: string) {
+    return this.socratic.updateCoachPuzzle(principal(req), id, body(updateChessPuzzleSchema, req));
   }
 
-  @Delete('instructor/problems/:id')
+  @Delete('coach/puzzles/:id')
   @HttpCode(204)
-  async deleteInstructorProblem(@Req() req: Request, @Param('id') id: string) {
-    await this.socratic.deleteInstructorProblem(principal(req), id);
+  async deleteCoachPuzzle(@Req() req: Request, @Param('id') id: string) {
+    await this.socratic.deleteCoachPuzzle(principal(req), id);
   }
 
-  @Get('instructor/sessions/:id')
-  async getInstructorSessionDetail(@Req() req: Request, @Param('id') id: string) {
-    return this.socratic.getInstructorSessionDetail(principal(req), id);
+  @Get('coach/sessions/:id')
+  async getCoachSessionDetail(@Req() req: Request, @Param('id') id: string) {
+    return this.socratic.getCoachSessionDetail(principal(req), id);
   }
 
-  @Post('instructor/sessions/:id/notes')
+  @Post('coach/sessions/:id/notes')
   async addHitlNote(@Req() req: Request, @Param('id') id: string) {
     return this.socratic.addHitlNote(principal(req), id, body(createHitlNoteSchema, req));
   }
 
-  @Get('benchmarks')
-  async listBenchmarks() {
-    return { runs: await this.socratic.listBenchmarks() };
+  @Get('coach/benchmarks')
+  async listBenchmarks(@Req() req: Request) {
+    return { runs: await this.socratic.listBenchmarks(principal(req)) };
   }
 
-  @Post('benchmarks/run')
+  @Post('coach/benchmarks/run')
   @HttpCode(200)
   async runBenchmark(@Req() req: Request) {
     return this.socratic.runBenchmark(principal(req), body(runBenchmarkSchema, req));

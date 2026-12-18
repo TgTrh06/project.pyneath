@@ -1,64 +1,61 @@
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
-import { demoLogin } from '../../shared/auth/auth';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import { Button, buttonVariants } from '../../shared/components/ui';
+import { buttonVariants } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { SOFT_EASE } from '../../shared/lib/motion';
+import { ChessHeroPreview } from './ChessHeroPreview';
 import {
-  CpsatScheduleMiniVisual,
+  ChessPathMiniVisual,
   DigitalPineScrollRail,
   FloatingLightMotes,
   LandingAmbientCanvas,
   LandingParallaxForest,
   MartenSanctuaryStage,
-  OrbitalHandoverMiniVisual,
   PixelCornerTicks,
   PixelGrassCtaAccent,
-  RagDagMiniVisual,
+  RefutationPreviewMiniVisual,
   SectionSkyParallax,
+  TacticalGuideMiniVisual,
   type MiddleSectionId,
 } from './LandingVisuals';
-import { SocraticPreview } from './SocraticPreview';
 
 const FAQ_ITEMS = [
   {
-    id: 'zero-leak',
-    question: 'Làm sao Pyneath đảm bảo gia sư AI không bao giờ tiết lộ đáp án cuối?',
+    id: 'no-spoiler',
+    question: 'Huấn luyện viên giúp tôi tiến bộ bằng cách nào mà không đọc sẵn đáp án?',
     answer:
-      'Mọi Student DTO đều loại bỏ canonicalAnswer & solutionSteps ngay ở tầng NestJS API. Đồng thời, Guardrail Verifier trong Python sử dụng SymPy kiểm tra tương đương đại số/số học và quy tắc Earned Confirmation trước khi gửi bất kỳ gợi ý nào.',
+      'Thay vì chỉ hiện mũi tên nước đi đúng nhất, Pyneath đặt câu hỏi định hướng theo từng cấp độ: từ nhắc vùng nguy hiểm trên bàn cờ đến gợi ý quân cần chú ý, giúp bạn tự tính biến và ghi nhớ sâu hơn.',
   },
   {
-    id: 'bkt-kg',
-    question: 'BKT và Đồ thị tri thức 18 nút hoạt động như thế nào?',
+    id: 'refutation',
+    question: 'Khi tôi đi nhầm nước, bàn cờ sẽ phản hồi ra sao?',
     answer:
-      'Mô hình Corbett-Anderson 4 tham số (pL0, pT, pG, pS) chạy hoàn toàn tất định bằng Python với hệ số chiết khấu gợi ý (L1=1.0, L2=0.75, L3=0.50, L4=0.35), đồng bộ trạng thái ZPD trên đồ thị tiên quyết 4 tầng (Neo4j hoặc fallback in-memory).',
+      'Khi bạn đi một nước bỏ sót đòn chiến thuật hoặc treo quân, bàn cờ sẽ chiếu nhanh đòn phản công của đối thủ trong khoảng 1 giây rồi tự lùi lại thế cờ trước đó để bạn bình tĩnh tìm phương án tốt hơn.',
   },
   {
-    id: 'eedi',
-    question: 'Hệ thống nhận diện lỗi sai toán học (Misconception) dựa trên gì?',
+    id: 'modes',
+    question: 'Tôi có thể vừa giải thế cờ vừa đấu tập với máy hoặc nhập thế cờ riêng không?',
     answer:
-      'Misconception Detector kết hợp đối sánh biểu thức SymPy và bộ quy tắc song ngữ Việt/Anh cho hơn 18 dạng ngộ nhận phổ biến theo chuẩn Eedi (như lỗi dấu chuyển vế, Freshman’s Dream, thiếu đạo hàm hàm hợp Chain Rule, quên +C).',
+      'Có! Ngoài kho thế cờ theo 4 chương lộ trình, bạn có thể chọn chế độ đấu ván thực chiến với 3 mức độ (600, 1000, 1400 Elo) hoặc dán mã FEN bất kỳ để phân tích cùng huấn luyện viên.',
   },
   {
-    id: 'instructor-hitl',
-    question: 'Giảng viên và nhà nghiên cứu có thể kiểm chứng những gì?',
+    id: 'who-for',
+    question: 'Pyneath phù hợp với người mới bắt đầu hay người đã biết chơi cờ?',
     answer:
-      'Bảng điều khiển Giảng viên (RBAC) hiển thị Heatmap làm chủ cả lớp, thống kê Eedi Misconception, nhật ký Guardrail Audit, CRUD đề bài và ghi chú HITL. Benchmark Lab chạy bộ kiểm thử Eedi, Adversarial & BKT và xuất báo cáo JSON/Markdown.',
+      'Bài kiểm tra xếp lớp nhanh ở bước làm quen giúp hệ thống nhận diện trình độ hiện tại của bạn từ Chương 1 (An toàn quân & Chiếu hết) tới Chương 4 (Tàn cuộc & Tính biến sâu).',
   },
 ] as const;
 
 export function LandingPage({
   signedIn = false,
-  onDemoSignedIn,
-  onNotice,
+  defaultSignedInHash = '#today',
 }: {
   signedIn?: boolean;
-  onDemoSignedIn?: (role: 'student' | 'instructor') => void;
-  onNotice?: (text: string) => void;
+  defaultSignedInHash?: string;
 }) {
   const heroRef = useRef<HTMLElement>(null);
   const howRef = useRef<HTMLElement>(null);
@@ -67,30 +64,12 @@ export function LandingPage({
   const closingRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
-  const [openFaqId, setOpenFaqId] = useState<string>('zero-leak');
-  const [demoBusy, setDemoBusy] = useState<'student' | 'instructor' | null>(null);
+  const [openFaqId, setOpenFaqId] = useState<string>('no-spoiler');
   const [railState, setRailState] = useState<{
     visible: boolean;
     activeId: MiddleSectionId | null;
     progress: number;
   }>({ visible: false, activeId: null, progress: 0 });
-
-  const handleQuickDemo = async (role: 'student' | 'instructor') => {
-    if (demoBusy) return;
-    setDemoBusy(role);
-    try {
-      await demoLogin(role);
-      if (onDemoSignedIn) {
-        onDemoSignedIn(role);
-      } else {
-        window.location.hash = role === 'instructor' ? 'instructor' : 'studio';
-      }
-    } catch (error) {
-      onNotice?.(error instanceof Error ? error.message : 'Chưa thể khởi tạo phiên Demo.');
-    } finally {
-      setDemoBusy(null);
-    }
-  };
 
   useEffect(() => {
     let rafId = 0;
@@ -176,21 +155,21 @@ export function LandingPage({
   const bentoPillars = [
     {
       num: '01',
-      title: 'LangGraph 3-Agent + SymPy ReAct.',
-      body: 'Phát hiện lỗi ngộ nhận Eedi bằng SymPy diff, lập kế hoạch gợi ý ZPD qua 4 công cụ ReAct và streaming 4 giai đoạn theo thời gian thực.',
-      visual: <RagDagMiniVisual />,
+      title: 'Gợi mở chiến thuật từng bước.',
+      body: 'Huấn luyện viên phân tích nước đi của bạn theo thế cờ thực tế và đặt câu hỏi định hướng thay vì tiết lộ đáp án.',
+      visual: <TacticalGuideMiniVisual />,
     },
     {
       num: '02',
-      title: 'Corbett-Anderson BKT + 18-Node KG DAG.',
-      body: 'Tính toán xác suất làm chủ tất định theo mức độ gợi ý (L1–L4) và tự động đề xuất rẽ nhánh ôn tập kiến thức tiên quyết trên đồ thị 4 tầng.',
-      visual: <CpsatScheduleMiniVisual />,
+      title: 'Lộ trình 4 chương & Đấu máy.',
+      body: 'Đi từ an toàn quân và chiếu hết cơ bản tới đòn chiến thuật, khai cuộc, tàn cuộc và đấu tập cùng máy.',
+      visual: <ChessPathMiniVisual />,
     },
     {
       num: '03',
-      title: 'Dual-Layer 0%-Leak Guardrail.',
-      body: 'Tường lửa song ngữ Việt/Anh chặn Prompt Injection kết hợp kiểm định tương đương SymPy & quy tắc Earned Confirmation, bảo toàn 0% rò rỉ đáp án.',
-      visual: <OrbitalHandoverMiniVisual />,
+      title: 'Xem phản đòn trực quan.',
+      body: 'Khi mắc sai lầm, bàn cờ chiếu nhanh đòn đáp trả của đối thủ rồi tự lùi lại thế cờ để bạn thử lại ngay.',
+      visual: <RefutationPreviewMiniVisual />,
     },
   ];
 
@@ -214,10 +193,10 @@ export function LandingPage({
         Đến nội dung chính
       </a>
 
-      <SiteHeader signedIn={signedIn} showTheme={true} />
+      <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="relative z-10 focus:outline-none">
-        {/* Section 1: Hero + Interactive SocraticPreview */}
+        {/* Section 1: Hero + Interactive 16-bit Chess Preview */}
         <section
           ref={heroRef}
           onPointerMove={handleHeroPointerMove}
@@ -232,68 +211,55 @@ export function LandingPage({
           <FloatingLightMotes pointerX={pointerX} pointerY={pointerY} />
 
           <div data-testid="hero-content" className="relative z-10 mx-auto w-full max-w-6xl px-5 py-2 sm:px-8">
-            <div data-testid="hero-grid" className="grid items-center gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-10">
+            <div data-testid="hero-grid" className="grid items-center gap-8 lg:grid-cols-[0.86fr_1.14fr] lg:gap-10">
               <m.div
                 initial={prefersReduced ? false : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.52, ease: SOFT_EASE }}
                 className="grid min-w-0 justify-items-center gap-4 text-center lg:justify-items-start lg:text-left"
               >
-                <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+                <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 text-[11px] font-semibold tracking-wide text-primary">
                   <StaticIcon name="sparkle" size={12} />
-                  <span>VIN-02 · Pyneath Socratic Studio</span>
+                  <span>Pyneath · Huấn luyện viên Cờ Vua Chiến thuật</span>
                 </span>
 
                 <h1
                   id="lp-title"
                   className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[48px] lg:leading-[1.09]"
                 >
-                  Gợi mở từng bước.{' '}
-                  <span className="block text-primary">Không rò rỉ đáp án.</span>
+                  Đọc vị bàn cờ.{' '}
+                  <span className="block text-primary">Tự tìm nước đi hay.</span>
                 </h1>
 
                 <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                  Gia sư Toán học &amp; Suy luận Socratic Neuro-Symbolic: phát hiện lỗi sai Eedi, cập nhật Bayesian Knowledge Tracing tất định trên Knowledge Graph 18 khái niệm và kiểm duyệt SymPy 0% lộ đáp án.
+                  Luyện tư duy cờ vua chiến thuật trên bàn cờ pixel 16-bit: nhận cảnh báo khi mắc sai lầm, xem trước đòn phản công và được gợi mở từng bước mà không bị đọc sẵn đáp án.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
-                  <Button
-                    type="button"
-                    size="lg"
-                    data-testid="hero-demo-student"
-                    disabled={demoBusy !== null}
-                    onClick={() => void handleQuickDemo('student')}
-                    className="group relative h-11 overflow-visible rounded-[2px] px-5 shadow-sm"
+                  <a
+                    href={signedIn ? defaultSignedInHash : '#register'}
+                    data-testid="hero-cta-register"
+                    className={cn(
+                      buttonVariants({ size: 'lg' }),
+                      'group relative h-11 overflow-visible rounded-[2px] px-5 shadow-sm',
+                    )}
                   >
                     <PixelGrassCtaAccent />
                     <span className="relative z-10 inline-flex items-center gap-2">
-                      <StaticIcon name="dag" size={15} />
-                      <span>{demoBusy === 'student' ? 'Đang vào Studio…' : 'Demo Sinh viên'}</span>
+                      <StaticIcon name="play" size={15} />
+                      <span>{signedIn ? 'Tiếp tục luyện tập' : 'Bắt đầu học miễn phí'}</span>
                     </span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="lg"
-                    data-testid="hero-demo-instructor"
-                    disabled={demoBusy !== null}
-                    onClick={() => void handleQuickDemo('instructor')}
-                    className="ethereal-glass-pixel h-11 rounded-[2px] px-5"
-                  >
-                    <span className="inline-flex items-center gap-2">
-                      <StaticIcon name="shield" size={15} className="text-primary" />
-                      <span>{demoBusy === 'instructor' ? 'Đang mở Bảng GV…' : 'Demo Giảng viên'}</span>
-                    </span>
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground lg:justify-start">
-                  <a className="font-medium text-primary hover:underline" href={signedIn ? '#studio' : '#login'}>
-                    {signedIn ? 'Tiếp tục phiên Studio hiện tại →' : 'Đăng nhập / Tạo tài khoản →'}
                   </a>
-                  <a className="font-medium text-foreground/80 hover:text-foreground hover:underline" href="#benchmarks">
-                    Xem Benchmark Lab
+
+                  <a
+                    href={signedIn ? defaultSignedInHash : '#login'}
+                    data-testid="hero-cta-login"
+                    className={cn(
+                      buttonVariants({ variant: 'outline', size: 'lg' }),
+                      'ethereal-glass-pixel h-11 rounded-[2px] px-5',
+                    )}
+                  >
+                    <span>{signedIn ? 'Mở không gian học' : 'Đăng nhập'}</span>
                   </a>
                 </div>
               </m.div>
@@ -304,7 +270,7 @@ export function LandingPage({
                 transition={{ duration: 0.56, delay: prefersReduced ? 0 : 0.1, ease: SOFT_EASE }}
                 className="w-full min-w-0"
               >
-                <SocraticPreview />
+                <ChessHeroPreview />
               </m.div>
             </div>
           </div>
@@ -318,7 +284,7 @@ export function LandingPage({
           />
         </section>
 
-        {/* Section 2: 3 Technical Pillars */}
+        {/* Section 2: 3 Coaching Pillars */}
         <section
           ref={howRef}
           className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
@@ -330,11 +296,11 @@ export function LandingPage({
           <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
             <m.div {...revealMotion} transition={{ duration: 0.36, ease: SOFT_EASE }} className="mx-auto max-w-2xl text-center">
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                KIẾN TRÚC GIA SƯ NEURO-SYMBOLIC
+                PHƯƠNG PHÁP HUẤN LUYỆN
               </p>
               <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Sư phạm Socratic có kiểm chứng.{' '}
-                <span className="text-muted-foreground">Toán học tất định từng bước.</span>
+                Hiểu rõ bản chất từng thế cờ.{' '}
+                <span className="text-muted-foreground">Không học vẹt đáp án.</span>
               </h2>
             </m.div>
 
@@ -362,7 +328,7 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Section 3: KG & BKT Sanctuary Stage */}
+        {/* Section 3: 4-Chapter Chess Trail & Marten Stage */}
         <section
           ref={experienceRef}
           className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 bg-muted/20 py-20 lg:py-24"
@@ -381,36 +347,36 @@ export function LandingPage({
               className="grid gap-4 will-change-transform"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                ĐỒ THỊ TRI THỨC &amp; PHÂN TÍCH GIẢNG VIÊN
+                LỘ TRÌNH CHIẾN THUẬT CÁ NHÂN HÓA
               </p>
               <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Lộ trình ZPD trực quan. <span className="text-primary">Kiểm chứng định lượng minh bạch.</span>
+                Từ an toàn quân đến tàn cuộc. <span className="text-primary">Từng bước vững vàng.</span>
               </h2>
               <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Theo dõi trạng thái làm chủ của từng sinh viên qua 18 nút kiến thức toán đại học, kích hoạt phiên ôn tập tiên quyết khi hổng nền tảng và xuất báo cáo chuẩn thực nghiệm.
+                Theo dõi chuỗi luyện tập mỗi ngày, nhận diện những đòn chiến thuật bạn hay bỏ sót và ôn tập kỹ năng nền tảng ngay khi cần.
               </p>
               <ul className="m-0 grid list-none gap-2.5 p-0 pt-1 text-sm text-foreground">
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Corbett-Anderson BKT Inspector — giải thích tường minh từng bước hậu nghiệm &amp; hint discount</span>
+                  <span>Gợi ý nhiều cấp độ giúp bạn tự tính biến và chốt nước đi chuẩn</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Rẽ nhánh tiên quyết 1 chạm (Prerequisite Detour) khi phát hiện lỗ hổng tầng dưới</span>
+                  <span>Chế độ đấu tập với máy 600, 1000, 1400 Elo kèm nhận xét sau mỗi nước</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Instructor Heatmap, Eedi Analytics, Guardrail Audit Log &amp; HITL Transcript Review</span>
+                  <span>Nháp tính biến ngay cạnh bàn cờ và phân tích thế cờ tự nhập (FEN)</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <StaticIcon name="shield" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Benchmark Lab (Eedi, GSM8K Adversarial, BKT Sequences) kèm xuất JSON / Markdown</span>
+                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
+                  <span>Thống kê điểm mạnh, điểm cần ôn lại và ước lượng Elo theo quá trình học</span>
                 </li>
               </ul>
               <div className="pt-1">
-                <Button type="button" variant="link" className="px-0" onClick={() => void handleQuickDemo('student')}>
-                  Mở Studio Học Tập với Demo Sinh viên →
-                </Button>
+                <a className="text-sm font-semibold text-primary hover:underline" href={signedIn ? defaultSignedInHash : '#register'}>
+                  {signedIn ? 'Mở không gian luyện tập →' : 'Bắt đầu học miễn phí →'}
+                </a>
               </div>
             </m.div>
 
@@ -446,10 +412,10 @@ export function LandingPage({
                 CÂU HỎI THƯỜNG GẶP
               </p>
               <h2 id="lp-before-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Minh bạch cách Pyneath vận hành.
+                Giải đáp trước khi vào bàn cờ.
               </h2>
               <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Mọi suy luận sư phạm, phép tính BKT và màng chắn chống rò rỉ đáp án đều có thể kiểm tra trực tiếp trong Studio và Benchmark Lab.
+                Tìm hiểu cách Pyneath hướng dẫn chiến thuật, cảnh báo sai lầm và đồng hành cùng bạn ở mọi trình độ.
               </p>
             </div>
 
@@ -516,30 +482,30 @@ export function LandingPage({
               className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                SẴN SÀNG TRẢI NGHIỆM VIN-02
+                SẴN SÀNG VÀO VÁN ĐẦU TIÊN
               </p>
               <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Tư duy Socratic. <span className="text-primary">Chính xác SymPy.</span>
+                Tư duy sắc bén. <span className="text-primary">Từng nước đi chắc tay.</span>
               </h2>
               <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
-                Khởi chạy phiên Demo Sinh viên hoặc Demo Giảng viên chỉ với 1 chạm, hoặc mở thẳng Studio Học Tập.
+                Tạo tài khoản miễn phí để lưu lộ trình chiến thuật và bắt đầu giải những thế cờ đầu tiên cùng Pyneath.
               </p>
               <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-                <Button
-                  type="button"
-                  size="lg"
-                  disabled={demoBusy !== null}
-                  onClick={() => void handleQuickDemo('student')}
-                  className="group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm"
+                <a
+                  href={signedIn ? defaultSignedInHash : '#register'}
+                  className={cn(
+                    buttonVariants({ size: 'lg' }),
+                    'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
+                  )}
                 >
                   <PixelGrassCtaAccent />
-                  <span className="relative z-10">Demo Sinh viên</span>
-                </Button>
+                  <span className="relative z-10">{signedIn ? 'Tiếp tục luyện tập' : 'Bắt đầu học miễn phí'}</span>
+                </a>
                 <a
                   className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
-                  href="#studio"
+                  href={signedIn ? defaultSignedInHash : '#login'}
                 >
-                  Mở Studio
+                  {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
                 </a>
               </div>
             </m.div>

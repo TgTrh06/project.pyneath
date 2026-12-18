@@ -56,7 +56,7 @@ export function useAppSession() {
 
   const authenticated = (preferredDestination?: string) => {
     setNotice('');
-    const destination = preferredDestination ?? pendingRoute.current ?? 'studio';
+    const destination = preferredDestination ?? pendingRoute.current ?? 'today';
     pendingRoute.current = null;
     navigate(destination);
   };

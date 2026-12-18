@@ -52,7 +52,7 @@ export function SiteFooter() {
             </span>
           </a>
           <p className="m-0 text-sm font-medium text-muted-foreground">
-            Gợi mở tư duy. Không rò rỉ đáp án.
+            Đọc vị bàn cờ. Tự tìm nước đi hay.
           </p>
         </div>
 
@@ -65,13 +65,13 @@ export function SiteFooter() {
             <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50" />
             <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50" />
             <span aria-hidden="true" className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50" />
-            <MartenMascot size="sm" pose="guardrail" className="shrink-0" />
+            <MartenMascot size="sm" pose="guiding" className="shrink-0" />
             <div className="grid min-w-0 gap-0.5">
               <p className="m-0 text-xs font-semibold text-foreground">
-                Socratic Guardrail &amp; BKT tất định
+                Pyneath · Huấn luyện viên Cờ Vua Chiến thuật
               </p>
               <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                SymPy Guardrail 0% rò rỉ đáp án · Chặn 100% Prompt Injection · Corbett-Anderson BKT.
+                Luyện chiến thuật trên bàn cờ pixel 16-bit, gợi ý từng bước và phân tích phản đòn trực quan.
               </p>
             </div>
           </div>
@@ -128,8 +128,8 @@ export function SiteFooter() {
 
       {/* Bottom Utility Bar */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-border/75 px-5 py-4 text-xs text-muted-foreground sm:px-8">
-        <span>© Pyneath · VIN-02 Pyneath Socratic Studio</span>
-        <span>LangGraph 3-Agent · Neo4j 18-Node KG · SymPy Zero-Leak</span>
+        <span>© Pyneath · Huấn luyện viên Cờ Vua Chiến thuật</span>
+        <span>4 Chương Chiến thuật · Bàn cờ Pixel 16-bit</span>
       </div>
     </footer>
   );

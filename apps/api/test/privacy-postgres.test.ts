@@ -12,9 +12,9 @@ import { accounts } from '../src/modules/identity/infrastructure/identity.schema
 import { hashPassword } from '../src/modules/identity/infrastructure/password';
 import { readApiConfig } from '../src/platform/config/api-config';
 import {
-  socraticConcepts,
-  socraticProblems,
-  socraticSessions,
+  chessPuzzles,
+  chessSessions,
+  chessSkills,
 } from '../src/modules/socratic/infrastructure/socratic.schema';
 import { DrizzleAccountRepository } from '../src/modules/identity/infrastructure/account.repository';
 import { createIdentity, createIdentityStore, createPrivacy, transactionsFor } from './helpers/module-fixtures';
@@ -39,34 +39,49 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
       await Promise.all([owner, outsider].map(async (id, i) => ({ id, email: `privacy${i}@example.test`, passwordHash: await hashPassword(password) }))),
     );
 
-    await db.insert(socraticConcepts).values({
-      id: 'alg_linear_eq',
-      code: 'ALG-01',
+    await db.insert(chessSkills).values({
+      id: 'chess_hanging_piece',
+      code: 'CHESS-SK-01',
       tier: 1,
-      titleVi: 'Phương trình bậc nhất',
-      titleEn: 'Linear Equations',
+      chapterNumber: 1,
+      chapterTitleVi: 'An toàn quân & Chiếu hết',
+      chapterTitleEn: 'Piece Safety & Checkmate',
+      titleVi: 'Bắt quân không được bảo vệ & Tránh treo quân',
+      titleEn: 'Hanging Pieces & Piece Safety',
       descriptionVi: 'Mô tả',
       descriptionEn: 'Description',
-      bktParamsJson: { pL0: 0.45, pT: 0.25, pG: 0.2, pS: 0.1 },
+      bktParamsJson: { pL0: 0.42, pT: 0.28, pG: 0.18, pS: 0.12 },
+      targetMastery: 0.85,
     });
-    await db.insert(socraticProblems).values({
-      id: 'prob_priv_01',
-      slug: 'priv-linear-01',
-      conceptId: 'alg_linear_eq',
+    await db.insert(chessPuzzles).values({
+      id: 'puzzle_priv_01',
+      slug: 'priv-hanging-01',
+      skillId: 'chess_hanging_piece',
       difficulty: 'foundational',
-      titleVi: 'Bài toán riêng tư',
-      titleEn: 'Private Linear Problem',
-      promptVi: 'Giải $2x = 8$',
-      promptEn: 'Solve $2x = 8$',
-      canonicalAnswer: '4',
-      solutionStepsJson: ['Divide both sides by 2: x = 4'],
+      titleVi: 'Thế cờ riêng tư',
+      titleEn: 'Private Chess Puzzle',
+      promptVi: 'Bắt quân đang treo',
+      promptEn: 'Capture the hanging piece',
+      fen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
+      sideToMove: 'w',
+      solutionMovesJson: ['e1e4'],
+      solutionSanJson: ['Rxe4'],
+      tacticalMotifNotes: 'Secret motif note',
       isCustom: false,
     });
     const sessionId = randomUUID();
-    await db.insert(socraticSessions).values({
+    await db.insert(chessSessions).values({
       id: sessionId,
       accountId: owner,
-      problemId: 'prob_priv_01',
+      mode: 'puzzle',
+      botElo: null,
+      playerColor: 'w',
+      skillId: 'chess_hanging_piece',
+      puzzleId: 'puzzle_priv_01',
+      currentFen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
+      moveIndex: 0,
+      pgnMovesJson: [],
+      scratchpadText: '',
       status: 'active',
       language: 'vi',
       currentHintLevel: 1,
@@ -77,8 +92,11 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
     const outsiderExport = await privacy.export(outsider);
     assert.equal(ownerExport.socraticSessions.length, 1);
     assert.equal(ownerExport.socraticSessions[0].id, sessionId);
-    assert.equal('canonicalAnswer' in ownerExport.socraticSessions[0].problem, false);
-    assert.equal('solutionSteps' in ownerExport.socraticSessions[0].problem, false);
+    const exportedPuzzle = ownerExport.socraticSessions[0].puzzle;
+    assert.ok(exportedPuzzle);
+    assert.equal('solutionMovesUci' in exportedPuzzle, false);
+    assert.equal('solutionSan' in exportedPuzzle, false);
+    assert.equal('tacticalMotifNotes' in exportedPuzzle, false);
     assert.equal(outsiderExport.socraticSessions.length, 0);
 
     const deleted: string[] = [];
@@ -114,7 +132,7 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
         assert.ok(committed);
         await committed;
         assert.deepEqual(deleted, [owner]);
-        assert.equal((await db.select().from(socraticSessions).where(eq(socraticSessions.id, sessionId))).length, 0);
+        assert.equal((await db.select().from(chessSessions).where(eq(chessSessions.id, sessionId))).length, 0);
       } finally {
         subscription.unsubscribe();
         await observer.end();

@@ -1,40 +1,41 @@
 import { useSyncExternalStore } from 'react';
-import type { HintMode, SocraticLanguage } from '@pyneath/contracts';
+import type { ChessLanguage, HintMode } from '@pyneath/contracts';
 import { cn } from '../../shared/lib/cn';
 
-export interface SocraticStudioPreferences {
-  preferredLanguage: SocraticLanguage;
+export interface ChessCoachingPreferences {
+  preferredLanguage: ChessLanguage;
   defaultHintMode: HintMode;
-  autoExpandBktTrace: boolean;
+  autoReplayRefutation: boolean;
 }
 
-const STORAGE_KEY = 'pyneath.socraticPrefs';
+const STORAGE_KEY = 'pyneath.chessPrefs';
 
-const DEFAULT_PREFS: SocraticStudioPreferences = {
+const DEFAULT_PREFS: ChessCoachingPreferences = {
   preferredLanguage: 'vi',
   defaultHintMode: 'adaptive',
-  autoExpandBktTrace: false,
+  autoReplayRefutation: true,
 };
 
-let currentPrefs: SocraticStudioPreferences = DEFAULT_PREFS;
+let currentPrefs: ChessCoachingPreferences = DEFAULT_PREFS;
 let loaded = false;
 const listeners = new Set<() => void>();
 
-function loadPrefs(): SocraticStudioPreferences {
+function loadPrefs(): ChessCoachingPreferences {
   if (loaded) return currentPrefs;
   loaded = true;
   if (typeof localStorage === 'undefined') return currentPrefs;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SocraticStudioPreferences>;
+      const parsed = JSON.parse(raw) as Partial<ChessCoachingPreferences>;
       currentPrefs = {
         preferredLanguage: parsed.preferredLanguage === 'en' ? 'en' : 'vi',
         defaultHintMode:
           parsed.defaultHintMode === 'socratic_strict' || parsed.defaultHintMode === 'guided'
             ? parsed.defaultHintMode
             : 'adaptive',
-        autoExpandBktTrace: Boolean(parsed.autoExpandBktTrace),
+        autoReplayRefutation:
+          typeof parsed.autoReplayRefutation === 'boolean' ? parsed.autoReplayRefutation : true,
       };
     }
   } catch {
@@ -43,11 +44,13 @@ function loadPrefs(): SocraticStudioPreferences {
   return currentPrefs;
 }
 
-export function getSocraticPreferences(): SocraticStudioPreferences {
+export function getChessPreferences(): ChessCoachingPreferences {
   return loadPrefs();
 }
 
-export function updateSocraticPreferences(patch: Partial<SocraticStudioPreferences>): SocraticStudioPreferences {
+export function updateChessPreferences(
+  patch: Partial<ChessCoachingPreferences>,
+): ChessCoachingPreferences {
   currentPrefs = { ...loadPrefs(), ...patch };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(currentPrefs));
@@ -58,13 +61,13 @@ export function updateSocraticPreferences(patch: Partial<SocraticStudioPreferenc
   return currentPrefs;
 }
 
-export function useSocraticPreferences(): SocraticStudioPreferences {
+export function useChessPreferences(): ChessCoachingPreferences {
   return useSyncExternalStore(
     listener => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => getSocraticPreferences(),
+    () => getChessPreferences(),
     () => DEFAULT_PREFS,
   );
 }
@@ -72,33 +75,33 @@ export function useSocraticPreferences(): SocraticStudioPreferences {
 const HINT_MODE_OPTIONS: Array<{ value: HintMode; label: string; desc: string }> = [
   {
     value: 'adaptive',
-    label: 'Thích ứng ZPD (Khuyên dùng)',
-    desc: 'Tự động nâng dần mức gợi ý L1 → L4 theo xác suất làm chủ BKT và lỗi sai.',
+    label: 'Tự động theo tiến độ (Khuyên dùng)',
+    desc: 'Huấn luyện viên tự điều chỉnh mức gợi ý từ câu hỏi định hướng đến chỉ rõ quân cần chú ý.',
   },
   {
     value: 'socratic_strict',
-    label: 'Socratic Thuần (Gợi mở tối đa)',
-    desc: 'Ưu tiên câu hỏi phản tư L1–L2, hạn chế gợi ý bước chi tiết.',
+    label: 'Hỏi gợi mở nhẹ',
+    desc: 'Ưu tiên đặt câu hỏi chiến thuật để bạn tự tính biến và tìm nước đi tốt nhất.',
   },
   {
     value: 'guided',
-    label: 'Hướng dẫn từng bước nhỏ',
-    desc: 'Ưu tiên chia nhỏ thành bước vi mô L3–L4 nhưng vẫn giữ 0% rò rỉ đáp án.',
+    label: 'Chia từng bước nhỏ',
+    desc: 'Tập trung thu hẹp vùng nguy hiểm và quân cờ liên quan nhưng không bao giờ đọc thẳng đáp án.',
   },
 ];
 
 export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) => void }) {
-  const prefs = useSocraticPreferences();
+  const prefs = useChessPreferences();
 
   return (
-    <div className="grid gap-3" data-testid="socratic-preferences-panel">
-      {/* Preferred Tutor Language */}
+    <div className="grid gap-3" data-testid="chess-preferences-panel">
+      {/* Preferred Coaching Language */}
       <div className="grid gap-1.5 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
-        <strong className="text-xs font-semibold text-foreground">Ngôn ngữ gia sư mặc định</strong>
+        <strong className="text-xs font-semibold text-foreground">Ngôn ngữ huấn luyện</strong>
         <span className="text-[11px] text-muted-foreground">
-          Áp dụng cho lời gợi ý Socratic, tên khái niệm trên Đồ thị KG và phân tích lỗi Eedi.
+          Áp dụng cho nhận xét trên bàn cờ, gợi ý chiến thuật và tên bài học.
         </span>
-        <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-label="Ngôn ngữ gia sư mặc định">
+        <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-label="Ngôn ngữ huấn luyện">
           {[
             { value: 'vi' as const, label: 'Tiếng Việt (VI)' },
             { value: 'en' as const, label: 'English (EN)' },
@@ -110,8 +113,8 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
-                  updateSocraticPreferences({ preferredLanguage: opt.value });
-                  onNotice?.(`Đã chuyển ngôn ngữ mặc định sang ${opt.label}.`);
+                  updateChessPreferences({ preferredLanguage: opt.value });
+                  onNotice?.(`Đã chuyển ngôn ngữ huấn luyện sang ${opt.label}.`);
                 }}
                 className={cn(
                   'h-8 cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors',
@@ -127,10 +130,10 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
         </div>
       </div>
 
-      {/* Default Hint Mode */}
+      {/* Hint Mode */}
       <div className="grid gap-1.5 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
-        <strong className="text-xs font-semibold text-foreground">Chế độ dẫn dắt Socratic</strong>
-        <div className="mt-1 grid gap-1.5" role="group" aria-label="Chế độ dẫn dắt Socratic">
+        <strong className="text-xs font-semibold text-foreground">Phong cách gợi ý</strong>
+        <div className="mt-1 grid gap-1.5" role="group" aria-label="Phong cách gợi ý">
           {HINT_MODE_OPTIONS.map(opt => {
             const active = prefs.defaultHintMode === opt.value;
             return (
@@ -139,8 +142,8 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
-                  updateSocraticPreferences({ defaultHintMode: opt.value });
-                  onNotice?.(`Đã chọn chế độ: ${opt.label}.`);
+                  updateChessPreferences({ defaultHintMode: opt.value });
+                  onNotice?.(`Đã chọn phong cách: ${opt.label}.`);
                 }}
                 className={cn(
                   'grid cursor-pointer gap-0.5 rounded-[2px] border px-3 py-2 text-left transition-colors',
@@ -157,35 +160,35 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
         </div>
       </div>
 
-      {/* Auto-expand BKT & Trace drawer */}
+      {/* Auto-replay refutation preview */}
       <div className="flex items-center justify-between gap-3 rounded-[2px] border border-border bg-card/85 px-3.5 py-2.5">
         <div className="grid gap-0.5">
           <strong className="text-xs font-semibold text-foreground">
-            Tự mở ngăn 3-Agent &amp; BKT Trace sau mỗi lượt
+            Tự động phát lại nước phản đòn trên bàn cờ
           </strong>
           <span className="text-[11px] leading-relaxed text-muted-foreground">
-            Giữ mở chi tiết công thức Corbett-Anderson BKT và kết quả SymPy Guardrail thay vì thu gọn.
+            Khi đi nước chưa chuẩn, bàn cờ sẽ chiếu nhanh đòn đáp trả của đối thủ rồi trả lại thế cờ để bạn thử lại.
           </span>
         </div>
         <button
           type="button"
           role="switch"
-          aria-checked={prefs.autoExpandBktTrace}
-          aria-label="Tự mở ngăn 3-Agent & BKT Trace sau mỗi lượt"
+          aria-checked={prefs.autoReplayRefutation}
+          aria-label="Tự động phát lại nước phản đòn trên bàn cờ"
           onClick={() => {
-            const next = !prefs.autoExpandBktTrace;
-            updateSocraticPreferences({ autoExpandBktTrace: next });
-            onNotice?.(`Tự mở ngăn BKT Trace: ${next ? 'Đã bật' : 'Đã tắt'}.`);
+            const next = !prefs.autoReplayRefutation;
+            updateChessPreferences({ autoReplayRefutation: next });
+            onNotice?.(`Tự động phát lại nước phản đòn: ${next ? 'Đã bật' : 'Đã tắt'}.`);
           }}
           className={cn(
             'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
-            prefs.autoExpandBktTrace ? 'border-primary bg-primary' : 'border-border bg-muted',
+            prefs.autoReplayRefutation ? 'border-primary bg-primary' : 'border-border bg-muted',
           )}
         >
           <span
             className={cn(
               'inline-block h-4 w-4 rounded-[1px] bg-background shadow-2xs transition-transform',
-              prefs.autoExpandBktTrace ? 'translate-x-5.5' : 'translate-x-0.5',
+              prefs.autoReplayRefutation ? 'translate-x-5.5' : 'translate-x-0.5',
             )}
           />
         </button>

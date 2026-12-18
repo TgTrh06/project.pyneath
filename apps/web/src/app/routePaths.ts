@@ -4,9 +4,12 @@ const appViews = new Set<View>([
   'login',
   'register',
   'guest',
-  'studio',
-  'instructor',
-  'benchmarks',
+  'onboarding',
+  'today',
+  'path',
+  'board',
+  'progress',
+  'coach',
   'settings',
 ]);
 
@@ -19,7 +22,16 @@ export function resolveHashView(hash: string): View {
 export function resolveHashRoute(hash: string): AppRoute {
   const candidate = hash.replace(/^#/, '');
   if (landingSections.has(candidate)) return { view: 'landing' };
-  const studioMatch = candidate.match(/^studio\/([A-Za-z0-9_-]{4,80})$/);
-  if (studioMatch) return { view: 'studio', id: studioMatch[1] };
-  return appViews.has(candidate as View) ? { view: candidate as View } : { view: 'studio' };
+
+  const boardMatch = candidate.match(/^board\/([A-Za-z0-9_-]{4,80})$/);
+  if (boardMatch) return { view: 'board', id: boardMatch[1] };
+
+  // Legacy aliases map cleanly without exposing old routes
+  if (candidate === 'benchmarks') return { view: 'coach' };
+  if (candidate === 'instructor') return { view: 'coach' };
+  if (candidate === 'studio') return { view: 'board' };
+  const legacyStudioMatch = candidate.match(/^studio\/([A-Za-z0-9_-]{4,80})$/);
+  if (legacyStudioMatch) return { view: 'board', id: legacyStudioMatch[1] };
+
+  return appViews.has(candidate as View) ? { view: candidate as View } : { view: 'today' };
 }

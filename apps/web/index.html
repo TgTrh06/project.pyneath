@@ -8,13 +8,13 @@
     <script>
       (() => { let theme = 'system'; try { theme = localStorage.getItem('pyneath.theme') ?? localStorage.getItem('beneath-the-pine.theme'); } catch {} const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#202521' : '#FAFAF7'; })();
     </script>
-    <meta name="description" content="VIN-02: Pyneath Socratic Studio — Gia sư Toán học & Suy luận Socratic đa tác tử với LangGraph, SymPy Guardrail không rò rỉ đáp án và Bayesian Knowledge Tracing trên Knowledge Graph." />
-    <meta property="og:title" content="VIN-02: Pyneath Socratic Studio" />
-    <meta property="og:description" content="Trợ giảng Socratic Neuro-Symbolic: phát hiện lỗi sai Eedi, cập nhật BKT tất định, đồ thị tri thức 18 khái niệm và kiểm duyệt SymPy 0% rò rỉ đáp án." />
+    <meta name="description" content="Pyneath — Huấn luyện viên Cờ Vua Chiến thuật: rèn tư duy cờ vua qua từng nước đi trên bàn cờ pixel 16-bit, gợi ý từng bước không lộ đáp án và lộ trình chiến thuật cá nhân hóa." />
+    <meta property="og:title" content="Pyneath — Huấn luyện viên Cờ Vua Chiến thuật" />
+    <meta property="og:description" content="Học cờ vua chiến thuật bằng phương pháp gợi mở: nhận diện sai lầm chiến thuật, xem phản đòn trực quan trên bàn cờ pixel và nâng tầm tư duy tính biến." />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
-    <title>VIN-02: Pyneath Socratic Studio</title>
+    <title>Pyneath — Huấn luyện viên Cờ Vua Chiến thuật</title>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

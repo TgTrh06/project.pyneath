@@ -2,7 +2,7 @@
   "name": "pyneath",
   "version": "0.1.0",
   "private": true,
-  "description": "VIN-02: Pyneath Socratic Studio",
+  "description": "VIN-02: Pyneath Chess Socratic Coach",
   "packageManager": "pnpm@10.32.1",
   "engines": {
     "node": ">=22.12.0"

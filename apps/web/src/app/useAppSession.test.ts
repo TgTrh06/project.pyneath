@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   logout: vi.fn(),
   unsubscribe: vi.fn(),
   listener: null as ((session: AuthSession | null) => void) | null,
-  route: { view: 'studio' } as AppRoute,
+  route: { view: 'today' } as AppRoute,
   navigate: vi.fn(),
 }));
 
@@ -38,27 +38,27 @@ const flush = async () => {
 beforeEach(() => {
   h.hooks!.reset();
   vi.clearAllMocks();
-  h.route = { view: 'studio' };
+  h.route = { view: 'today' };
   h.initialize.mockResolvedValue(null);
   h.logout.mockResolvedValue(undefined);
 });
 afterEach(() => h.hooks!.cleanup());
 
-it('returns to a protected route after login and defaults to studio when returning from landing', async () => {
-  h.route = { view: 'benchmarks' };
+it('returns to a protected route after login and defaults to today when returning from landing', async () => {
+  h.route = { view: 'coach' };
   render();
   await flush();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('benchmarks');
+  expect(h.navigate).toHaveBeenLastCalledWith('coach');
 
-  h.route = { view: 'studio' };
+  h.route = { view: 'today' };
   render();
   h.route = { view: 'landing' };
   render();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('studio');
+  expect(h.navigate).toHaveBeenLastCalledWith('today');
 });
 
 it('renders initialization errors, retries, and follows authentication expiry cleanly', async () => {
@@ -74,12 +74,12 @@ it('renders initialization errors, retries, and follows authentication expiry cl
   await flush();
   expect(render()).toMatchObject({ session: account, notice: '', checking: false });
 
-  h.route = { view: 'studio', id: 'fixture-session' };
+  h.route = { view: 'board', id: 'fixture-session' };
   h.listener?.(null);
   render();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('studio/fixture-session');
+  expect(h.navigate).toHaveBeenLastCalledWith('board/fixture-session');
 });
 
 it('navigates only after successful logout and unsubscribes on unmount', async () => {

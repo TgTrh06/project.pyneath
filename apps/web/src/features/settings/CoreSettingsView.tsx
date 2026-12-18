@@ -58,7 +58,7 @@ export function CoreSettingsView({
         headingId="settings-heading"
         badge={
           <Badge variant="secondary">
-            {email.endsWith('@guest.pyneath.local') ? 'Phiên Học Nhanh (Khách)' : email}
+            {email.endsWith('@guest.pyneath.local') ? 'Phiên Chơi Nhanh (Khách)' : email}
           </Badge>
         }
       />
@@ -75,10 +75,10 @@ export function CoreSettingsView({
           <section className="grid gap-4 pb-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-profile">
             <div>
               <h2 id="settings-profile" className="m-0 text-[13px] font-semibold text-foreground">
-                Hồ sơ học tập
+                Hồ sơ học viên
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tên hiển thị trong Studio và múi giờ chuẩn ghi nhận lịch sử phiên học Socratic.
+                Tên hiển thị trên Pyneath và múi giờ ghi nhận chuỗi ngày luyện tập.
               </p>
             </div>
             <div>
@@ -137,20 +137,20 @@ export function CoreSettingsView({
                 Giao diện &amp; 5 Bảng màu Botanical
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Chế độ sáng/tối và bảng màu tự nhiên dễ đọc cho các phiên giải toán dài.
+                Chế độ sáng/tối và bảng màu tự nhiên dịu mắt khi luyện tập chiến thuật cờ vua dài.
               </p>
             </div>
             <PaletteSettingsSection />
           </section>
 
-          {/* 3. Socratic Tutor Preferences */}
-          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-socratic-prefs">
+          {/* 3. Chess Coaching Preferences */}
+          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-chess-prefs">
             <div>
-              <h2 id="settings-socratic-prefs" className="m-0 text-[13px] font-semibold text-foreground">
-                Tùy chọn Gia sư Socratic
+              <h2 id="settings-chess-prefs" className="m-0 text-[13px] font-semibold text-foreground">
+                Tùy chọn Huấn luyện viên
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Ngôn ngữ gợi ý (VI/EN), mức độ dẫn dắt ZPD và hiển thị BKT Trace.
+                Ngôn ngữ huấn luyện, phong cách gợi ý và hiệu ứng phát lại nước phản đòn.
               </p>
             </div>
             <PreferencesSettings onNotice={onNotice} />
@@ -163,7 +163,7 @@ export function CoreSettingsView({
                 Xuất dữ liệu cá nhân
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tải bản sao toàn bộ hồ sơ, tùy chọn và các phiên Socratic của bạn dưới dạng JSON.
+                Tải bản sao toàn bộ hồ sơ, tùy chọn và các ván cờ đã luyện tập dưới dạng JSON.
               </p>
             </div>
             <Button
@@ -179,7 +179,7 @@ export function CoreSettingsView({
                   );
                   const anchor = document.createElement('a');
                   anchor.href = url;
-                  anchor.download = 'pyneath-socratic-export.json';
+                  anchor.download = 'pyneath-chess-export.json';
                   document.body.append(anchor);
                   anchor.click();
                   anchor.remove();
@@ -199,7 +199,7 @@ export function CoreSettingsView({
                 Xóa tài khoản
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Xóa vĩnh viễn tài khoản và dữ liệu phiên học liên kết. Không thể hoàn tác.
+                Xóa vĩnh viễn tài khoản và lịch sử các ván cờ liên kết. Không thể hoàn tác.
               </p>
             </div>
             <Button

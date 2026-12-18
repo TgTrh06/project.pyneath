@@ -1,14 +1,14 @@
 import { io, type Socket } from 'socket.io-client';
-import type { SocraticSessionView } from '@pyneath/contracts';
+import type { ChessSessionView } from '@pyneath/contracts';
 
 export interface MasteryUpdatedEvent {
   accountId: string;
   activeMastery: Record<string, number>;
 }
 
-export interface SocraticSocketClient {
+export interface ChessSocketClient {
   joinSession: (sessionId: string) => Promise<{ ok: boolean; error?: string }>;
-  onSessionUpdated: (handler: (session: SocraticSessionView) => void) => () => void;
+  onSessionUpdated: (handler: (session: ChessSessionView) => void) => () => void;
   onMasteryUpdated: (handler: (payload: MasteryUpdatedEvent) => void) => () => void;
   disconnect: () => void;
 }
@@ -21,9 +21,9 @@ function resolveSocketBaseUrl(): string {
   return typeof window !== 'undefined' ? window.location.origin : '';
 }
 
-export function createSocraticSocket(): SocraticSocketClient {
+export function createChessSocket(): ChessSocketClient {
   const baseUrl = resolveSocketBaseUrl();
-  const socket: Socket = io(`${baseUrl}/socratic`, {
+  const socket: Socket = io(`${baseUrl}/chess`, {
     withCredentials: true,
     transports: ['websocket', 'polling'],
     autoConnect: true,

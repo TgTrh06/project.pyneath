@@ -2,17 +2,20 @@ import { useRef } from 'react';
 import { domMax, LazyMotion } from 'motion/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { TooltipProvider } from '../../shared/components/ui';
+import { ChessHeroPreview } from './ChessHeroPreview';
+import { LandingPage } from './LandingPage';
 import {
-  CpsatScheduleMiniVisual,
+  ChessPathMiniVisual,
   DigitalPineScrollRail,
   FloatingLightMotes,
   LandingAmbientCanvas,
   LandingParallaxForest,
   MartenSanctuaryStage,
-  OrbitalHandoverMiniVisual,
   PixelGrassCtaAccent,
-  RagDagMiniVisual,
+  RefutationPreviewMiniVisual,
   SectionSkyParallax,
+  TacticalGuideMiniVisual,
 } from './LandingVisuals';
 
 function ParallaxHarness() {
@@ -26,45 +29,54 @@ function ParallaxHarness() {
   );
 }
 
-describe('LandingVisuals botanical VIN-02 Socratic Studio components', () => {
-  it('renders clean ambient canvas without pixel grid overlay, parallax forests, scroll rail, Bento visuals, and 4-tier KG Marten stage', () => {
+describe('LandingVisuals & LandingPage pure chess copy without algorithm jargon', () => {
+  it('renders botanical chess components, interactive 16-bit board preview, and zero algorithm/math jargon', () => {
     const html = renderToStaticMarkup(
-      <LazyMotion features={domMax}>
-        <div>
-          <LandingAmbientCanvas />
-          <DigitalPineScrollRail visible={true} activeId="experience" progress={0.5} />
-          <FloatingLightMotes />
-          <RagDagMiniVisual />
-          <CpsatScheduleMiniVisual />
-          <OrbitalHandoverMiniVisual />
-          <MartenSanctuaryStage />
-          <PixelGrassCtaAccent />
-          <ParallaxHarness />
-        </div>
-      </LazyMotion>,
+      <TooltipProvider>
+        <LazyMotion features={domMax}>
+          <div>
+            <LandingAmbientCanvas />
+            <DigitalPineScrollRail visible={true} activeId="experience" progress={0.5} />
+            <FloatingLightMotes />
+            <TacticalGuideMiniVisual />
+            <ChessPathMiniVisual />
+            <RefutationPreviewMiniVisual />
+            <MartenSanctuaryStage />
+            <PixelGrassCtaAccent />
+            <ChessHeroPreview />
+            <ParallaxHarness />
+            <LandingPage />
+          </div>
+        </LazyMotion>
+      </TooltipProvider>,
     );
 
-    expect(html).not.toContain('ethereal-pixel-grid');
-    expect(html).toContain('Eedi Detector');
-    expect(html).toContain('ZPD Planner');
-    expect(html).toContain('18-Node KG DAG');
-    expect(html).toContain('Corbett-Anderson BKT');
-    expect(html).toContain('SymPy + Injection Guard');
-    expect(html).toContain('0% Rò rỉ Đáp án');
-    expect(html).toContain('Gia sư Chồn Thông Socratic của Pyneath');
+    expect(html).toContain('data-testid="chess-hero-preview"');
+    expect(html).toContain('data-testid="pixel-chess-board"');
+    expect(html).toContain('Bỏ lỡ đòn đôi');
+    expect(html).toContain('Cảnh báo nước đi sai');
+    expect(html).toContain('Tự tìm nước chiếu hết');
+    expect(html).toContain('Bắt đầu học miễn phí');
+    expect(html).toContain('Đăng nhập');
     expect(html).toContain('data-testid="hero-forest"');
     expect(html).toContain('data-testid="forest-scroll-rail"');
-    expect(html).toContain('pixel-grass-tuft');
-    expect(html).toContain('>02<');
-    expect(html).toContain('>03<');
-    expect(html).toContain('>04<');
-    expect(html).toContain('Kiến trúc');
-    expect(html).toContain('KG &amp; BKT');
-    expect(html).toContain('Hỏi đáp');
-    expect(html).toContain('<svg');
 
-    expect(html).not.toContain('Ma Sói');
-    expect(html).not.toContain('Hang Sói');
-    expect(html).not.toContain('Pomodoro');
+    // Strictly zero jargon or exposed demo buttons on #home
+    for (const forbidden of [
+      'VIN-02',
+      'BKT',
+      'ZPD',
+      'Guardrail',
+      'SymPy',
+      'Eedi',
+      'LangGraph',
+      'CHESS-01',
+      'hero-demo-student',
+      'hero-demo-instructor',
+      'Demo Sinh viên',
+      'Demo Giảng viên',
+    ]) {
+      expect(html).not.toContain(forbidden);
+    }
   });
 });

@@ -8,8 +8,8 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { accounts } from '../src/modules/identity/infrastructure/identity.schema';
 import {
-  socraticConcepts,
-  socraticProblems,
+  chessPuzzles,
+  chessSkills,
 } from '../src/modules/socratic/infrastructure/socratic.schema';
 import type { DatabaseService } from '../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-work';
@@ -30,27 +30,34 @@ test('owner repositories roll back together and commit together on the same Post
     pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
     const db = drizzle(pool), accountId = randomUUID(), sessionId = randomUUID();
     await db.insert(accounts).values({ id: accountId, email: 'uow@example.test', passwordHash: 'fixture' });
-    await db.insert(socraticConcepts).values({
-      id: 'alg_linear_eq',
-      code: 'ALG-01',
+    await db.insert(chessSkills).values({
+      id: 'chess_hanging_piece',
+      code: 'CHESS-SK-01',
       tier: 1,
-      titleVi: 'Phương trình bậc nhất',
-      titleEn: 'Linear Equations',
+      chapterNumber: 1,
+      chapterTitleVi: 'An toàn quân & Chiếu hết',
+      chapterTitleEn: 'Piece Safety & Checkmate',
+      titleVi: 'Bắt quân không được bảo vệ & Tránh treo quân',
+      titleEn: 'Hanging Pieces & Piece Safety',
       descriptionVi: 'Mô tả',
       descriptionEn: 'Description',
-      bktParamsJson: { pL0: 0.45, pT: 0.25, pG: 0.2, pS: 0.1 },
+      bktParamsJson: { pL0: 0.42, pT: 0.28, pG: 0.18, pS: 0.12 },
+      targetMastery: 0.85,
     });
-    await db.insert(socraticProblems).values({
-      id: 'prob_uow_01',
-      slug: 'uow-linear-01',
-      conceptId: 'alg_linear_eq',
+    await db.insert(chessPuzzles).values({
+      id: 'puzzle_uow_01',
+      slug: 'uow-hanging-01',
+      skillId: 'chess_hanging_piece',
       difficulty: 'foundational',
-      titleVi: 'Bài toán UOW',
-      titleEn: 'UOW Linear Problem',
-      promptVi: 'Giải $x + 1 = 3$',
-      promptEn: 'Solve $x + 1 = 3$',
-      canonicalAnswer: '2',
-      solutionStepsJson: ['Subtract 1: x = 2'],
+      titleVi: 'Thế cờ UOW',
+      titleEn: 'UOW Chess Puzzle',
+      promptVi: 'Bắt quân đang treo',
+      promptEn: 'Capture the hanging piece',
+      fen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
+      sideToMove: 'w',
+      solutionMovesJson: ['e1e4'],
+      solutionSanJson: ['Rxe4'],
+      tacticalMotifNotes: 'Rxe4 wins the hanging bishop',
       isCustom: false,
     });
 
@@ -63,7 +70,12 @@ test('owner repositories roll back together and commit together on the same Post
       await socratic.createSession({
         id: sessionId,
         accountId,
-        problemId: 'prob_uow_01',
+        mode: 'puzzle',
+        botElo: null,
+        playerColor: 'w',
+        skillId: 'chess_hanging_piece',
+        puzzleId: 'puzzle_uow_01',
+        currentFen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
         status: 'active',
         language: 'vi',
         currentHintLevel: 1,
@@ -76,7 +88,7 @@ test('owner repositories roll back together and commit together on the same Post
     assert.equal(await socratic.findSessionById(sessionId), undefined);
     await write(false);
     assert.equal((await profiles.get(accountId))?.displayName, 'Fixture');
-    assert.equal((await socratic.findSessionById(sessionId))?.problemId, 'prob_uow_01');
+    assert.equal((await socratic.findSessionById(sessionId))?.puzzleId, 'puzzle_uow_01');
     // A second connection commits while the first holds a repeatable-read snapshot.
     await transactions.run(async context => {
       assert.equal((await profiles.get(accountId, context))?.displayName, 'Fixture');

@@ -1,57 +1,79 @@
 import { describe, expect, it } from 'vitest';
 import {
   bktMathTraceSchema,
+  boardAnnotationsSchema,
+  chessStreamEventSchema,
   credentialsSchema,
   dateTimeSchema,
   demoLoginSchema,
   guardrailAuditSchema,
   idSchema,
   runBenchmarkSchema,
-  socraticStreamEventSchema,
-  studentProblemViewSchema,
+  studentPuzzleViewSchema,
   utcDateTimeSchema,
 } from '@pyneath/contracts';
 
-describe('VIN-02 Socratic contracts', () => {
-  it('enforces Zero-Leak invariant on studentProblemViewSchema (rejects canonicalAnswer/solutionSteps)', () => {
-    const safeProblem = {
-      id: 'prob-1',
-      slug: 'linear-eq-1',
-      conceptId: 'alg_linear_eq',
-      conceptTitleVi: 'Phương trình bậc nhất',
-      conceptTitleEn: 'Linear Equations',
+describe('Pyneath Chess Socratic contracts', () => {
+  it('enforces Zero-Leak invariant on studentPuzzleViewSchema (rejects solutionMovesUci/solutionSan/tacticalMotifNotes)', () => {
+    const safePuzzle = {
+      id: 'puz-1',
+      slug: 'back-rank-mate-1',
+      skillId: 'chess_back_rank_mate',
+      skillTitleVi: 'Chiếu hết hàng cuối',
+      skillTitleEn: 'Back Rank Mate',
+      chapterNumber: 1,
       difficulty: 'foundational' as const,
-      titleVi: 'Giải phương trình bậc nhất',
-      titleEn: 'Solve linear equation',
-      promptVi: 'Giải $2x - 5 = 3(x - 1)$',
-      promptEn: 'Solve $2x - 5 = 3(x - 1)$',
-      prerequisiteConceptIds: [],
+      titleVi: 'Chiếu hết hàng cuối bằng Xe',
+      titleEn: 'Back Rank Rook Mate',
+      promptVi: 'Tìm nước chiếu hết cho Trắng trong 1 nước.',
+      promptEn: 'Find mate in one for White.',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+      sideToMove: 'w' as const,
+      prerequisiteSkillIds: ['chess_mate_in_one'],
       isCustom: false,
     };
-    expect(studentProblemViewSchema.safeParse(safeProblem).success).toBe(true);
+
+    expect(studentPuzzleViewSchema.safeParse(safePuzzle).success).toBe(true);
     expect(
-      studentProblemViewSchema.safeParse({
-        ...safeProblem,
-        canonicalAnswer: '-2',
+      studentPuzzleViewSchema.safeParse({
+        ...safePuzzle,
+        solutionMovesUci: ['d1d8'],
       }).success,
     ).toBe(false);
     expect(
-      studentProblemViewSchema.safeParse({
-        ...safeProblem,
-        solutionSteps: ['2x - 5 = 3x - 3'],
+      studentPuzzleViewSchema.safeParse({
+        ...safePuzzle,
+        solutionSan: ['Rd8#'],
+      }).success,
+    ).toBe(false);
+    expect(
+      studentPuzzleViewSchema.safeParse({
+        ...safePuzzle,
+        tacticalMotifNotes: 'Back rank mate',
       }).success,
     ).toBe(false);
   });
 
-  it('validates BKT trace, Guardrail audit, SSE stream events, demoLogin, and benchmark requests', () => {
+  it('validates BKT trace, BoardAnnotations, Guardrail audit, SSE stream events, demoLogin, and benchmark requests', () => {
     expect(demoLoginSchema.safeParse({ role: 'student' }).success).toBe(true);
     expect(demoLoginSchema.safeParse({ role: 'instructor' }).success).toBe(true);
     expect(demoLoginSchema.safeParse({ role: 'admin' }).success).toBe(false);
 
     expect(
+      boardAnnotationsSchema.safeParse({
+        warningSquares: ['f7'],
+        highlightZones: ['c4', 'f3'],
+        attackArrows: [{ from: 'c4', to: 'f7', tone: 'focus' }],
+        candidatePieceSquare: 'f3',
+        refutationMoveUci: null,
+        refutationSan: null,
+      }).success,
+    ).toBe(true);
+
+    expect(
       bktMathTraceSchema.safeParse({
-        conceptId: 'calc_chain_rule',
-        conceptTitle: 'Chain Rule',
+        skillId: 'chess_knight_fork',
+        skillTitle: 'Đòn chĩa Mã',
         isCorrect: true,
         hintLevelUsed: 2,
         hintDiscount: 0.75,
@@ -75,12 +97,12 @@ describe('VIN-02 Socratic contracts', () => {
         leakReasons: [],
         rewriteAttempts: 0,
         earnedConfirmation: false,
-        sympyChecked: true,
+        chessRulesChecked: true,
       }).success,
     ).toBe(true);
 
     expect(
-      socraticStreamEventSchema.safeParse({
+      chessStreamEventSchema.safeParse({
         type: 'stage',
         stage: 'guardrail_verifier',
         status: 'completed',

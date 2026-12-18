@@ -1,598 +1,517 @@
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
+from typing import Iterable
 
-import sympy as sp
+import chess
 
-from .models import MisconceptionTag, SocraticLanguage
-from .sympy_helpers import (
-    are_expressions_equivalent,
-    normalize_latex_math,
-    split_solution_roots,
-    try_parse_sympy,
+from .chess_engine import (
+    MATE_SCORE,
+    PIECE_VALUES,
+    MoveEvalResult,
+    _is_passed_pawn,
+    _non_pawn_material,
+    evaluate_move,
+    has_forced_mate,
 )
+from .models import ChessLanguage, MisconceptionTag
 
-
-@dataclass(frozen=True)
-class MisconceptionSpec:
-    tag: MisconceptionTag
-    patterns: tuple[str, ...]
-    concept_hints: tuple[str, ...] = ()
-
-
-MISCONCEPTION_SPECS: tuple[MisconceptionSpec, ...] = (
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-01",
-            domain="algebra",
-            titleVi="Phân phối lũy thừa qua phép cộng (Freshman's Dream)",
-            titleEn="Distributing Exponent Over Addition (Freshman's Dream)",
-            remediationPromptVi="Hãy nhớ $(a+b)^2 = (a+b)(a+b)$. Khi khai triển đầy đủ từng hạng tử, còn số hạng chéo $2ab$ ở đâu?",
-            remediationPromptEn="Remember $(a+b)^2 = (a+b)(a+b)$. When you multiply every term out, what happens to the cross term $2ab$?",
-            severity="high",
-        ),
-        patterns=(
-            r"\(\s*[a-z]\s*[+\-]\s*\d+\s*\)\s*\^?\s*2\s*=\s*[a-z]\s*\^?\s*2\s*[+\-]\s*\d+",
-            r"\(\s*a\s*\+\s*b\s*\)\s*\^?\s*2\s*=\s*a\^?2\s*\+\s*b\^?2",
-            r"bình phương tổng.*a\^2\s*\+\s*b\^2",
-        ),
-        concept_hints=("alg_quadratics", "func_domain_range"),
+MISCONCEPTIONS: tuple[MisconceptionTag, ...] = (
+    MisconceptionTag(
+        code="CHESS-01",
+        skillId="chess_hanging_piece",
+        titleVi="Treo quân hoặc bỏ sót quân không bảo vệ",
+        titleEn="Hanging or Undefended Piece",
+        remediationPromptVi="Trước khi chọn nước đi, hãy kiểm tra nhanh hai điều: quân vừa đi có đứng vào ô bị đối phương ăn mất không, và có quân nào của đối phương đang đứng không người giữ không?",
+        remediationPromptEn="Before committing to a move, run a quick safety check: is your moved piece stepping onto an undefended square, or did the opponent leave a piece unguarded?",
+        severity="high",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-02",
-            domain="algebra",
-            titleVi="Lỗi đổi dấu khi chuyển vế phương trình",
-            titleEn="Sign Flip Error When Transposing Terms",
-            remediationPromptVi="Khi chuyển một hạng tử qua dấu $=$, bản chất là cộng hoặc trừ cả hai vế với cùng đại lượng (quy tắc $a + x = b \\iff x = b - a$). Dấu của hạng tử được chuyển phải đổi thế nào?",
-            remediationPromptEn="Moving a term across $=$ means subtracting or adding the same quantity on both sides ($a + x = b \\iff x = b - a$). How must that term's sign change?",
-            severity="high",
-        ),
-        patterns=(
-            r"chuyển\s*(?:vế|hạng\s*tử).*(giữ nguyên dấu|quên đổi dấu|cộng thêm|thành\s+\$?[^$\n]+)",
-            r"(?:3x\s*\+\s*2x\s*=\s*7\s*-\s*5|2x\s*\+\s*3x\s*=\s*5\s*-\s*3)",
-            r"transpose.*keep.*sign",
-            r"forgot to flip sign",
-        ),
-        concept_hints=("alg_linear_eq", "alg_quadratics"),
+    MisconceptionTag(
+        code="CHESS-02",
+        skillId="chess_mate_in_one",
+        titleVi="Bỏ lỡ cơ hội chiếu hết trong 1 nước",
+        titleEn="Missed Mate in One",
+        remediationPromptVi="Vua đối phương đang bị hạn chế ô chạy! Hãy rà lại toàn bộ các nước chiếu hợp lệ và kiểm tra xem đối phương còn ô thoát, quân cản hay quân ăn lại không.",
+        remediationPromptEn="The enemy king is running out of squares! Scan every legal check in this position and verify whether the opponent has any escape, block, or capture.",
+        severity="high",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-03",
-            domain="algebra",
-            titleVi="Quên đổi chiều bất phương trình khi nhân/chia số âm",
-            titleEn="Inequality Direction Not Reversed Under Negative Scaling",
-            remediationPromptVi="Thử thay một giá trị cụ thể vào hai vế khi nhân hoặc chia cho số âm (ví dụ $-2 < 4$, chia cho $-2$). Chiều của dấu bất đẳng thức phải thay đổi ra sao?",
-            remediationPromptEn="Test a concrete number when multiplying or dividing both sides by a negative (e.g., $-2 < 4$, divide by $-2$). What happens to the inequality direction?",
-            severity="high",
-        ),
-        patterns=(
-            r"-\s*\d*\s*x\s*[<>]=?.*=>\s*x\s*[<>]=?",
-            r"chia.*số âm.*giữ nguyên chiều",
-            r"divide.*negative.*same direction",
-        ),
-        concept_hints=("alg_inequalities",),
+    MisconceptionTag(
+        code="CHESS-03",
+        skillId="chess_back_rank_mate",
+        titleVi="Điểm mù chiếu hết hàng cuối",
+        titleEn="Back Rank Vulnerability",
+        remediationPromptVi="Hãy nhìn kỹ hàng ngang số 1 và số 8: Vua đang bị giam sau hàng tốt chưa mở cửa sổ thoát — đường Xe hoặc Hậu đánh xuống hàng cuối có gì đáng chú ý?",
+        remediationPromptEn="Look closely at the 1st and 8th ranks: a king trapped behind unmoved pawns has no luft — what happens if a rook or queen invades that back rank?",
+        severity="high",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-04",
-            domain="algebra",
-            titleVi="Rút gọn sai hạng tử qua phép cộng ở tử/mẫu phân thức",
-            titleEn="Canceling Terms Across Fraction Addition",
-            remediationPromptVi="Ta chỉ rút gọn được nhân tử chung của cả tử và mẫu, không thể gạch bỏ một số hạng trong phép cộng $\\frac{a+b}{a}$. Hãy thử thay $a=2, b=4$ để kiểm chứng.",
-            remediationPromptEn="You can only cancel common factors of the entire numerator and denominator, not individual summands in $\\frac{a+b}{a}$. Try plugging in $a=2, b=4$.",
-            severity="high",
-        ),
-        patterns=(
-            r"\(\s*[a-z0-9]+\s*\+\s*[a-z0-9]+\s*\)\s*/\s*[a-z0-9]+\s*=\s*[a-z0-9]+",
-            r"rút gọn.*tử.*mẫu.*phép cộng",
-            r"cancel.*across.*addition",
-        ),
-        concept_hints=("alg_linear_eq", "calc_limits", "func_domain_range"),
+    MisconceptionTag(
+        code="CHESS-04",
+        skillId="chess_stalemate_trap",
+        titleVi="Rơi vào bẫy hòa pat khi đang thắng thế",
+        titleEn="Stalemate Trap in a Winning Position",
+        remediationPromptVi="Bạn đang chiếm ưu thế lớn, nhưng nếu đối phương không bị chiếu và cũng không còn bất kỳ nước đi hợp lệ nào thì ván cờ sẽ hòa! Hãy kiểm tra ô chạy còn lại của Vua đối phương.",
+        remediationPromptEn="You hold a decisive advantage, but if the opponent is not in check and has zero legal moves, the game ends in a draw! Check what legal moves remain for the opponent.",
+        severity="high",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-05",
-            domain="algebra",
-            titleVi="Thiếu mẫu số $2a$ hoặc sai biệt thức $\\Delta$ trong công thức nghiệm",
-            titleEn="Quadratic Formula Discriminant or 2a Denominator Omission",
-            remediationPromptVi="Kiểm tra lại công thức nghiệm phương trình bậc hai $ax^2+bx+c=0$: toàn bộ $-b \\pm \\sqrt{b^2-4ac}$ đều chia cho mấy, và dấu dưới căn là gì?",
-            remediationPromptEn="Double-check the quadratic formula for $ax^2+bx+c=0$: is the entire numerator $-b \\pm \\sqrt{b^2-4ac}$ divided by $2a$, and what is the sign inside the radical?",
-            severity="medium",
-        ),
-        patterns=(
-            r"b\^?2\s*\+\s*4ac",
-            r"-\s*b\s*[±\\pm+\-]+\s*sqrt.*\/\s*a\b",
-            r"quên\s*2a|forgot\s*2a|divided by a instead of 2a",
-            r"delta\s*=\s*b\^?2\s*\+\s*4ac",
-        ),
-        concept_hints=("alg_quadratics",),
+    MisconceptionTag(
+        code="CHESS-05",
+        skillId="chess_knight_fork",
+        titleVi="Bỏ sót đòn chĩa đôi của Mã",
+        titleEn="Knight Fork Blindspot",
+        remediationPromptVi="Hãy để ý bước nhảy chữ L của quân Mã: có ô nào mà khi Mã nhảy tới sẽ tấn công cùng lúc hai quân giá trị (hoặc chiếu Vua kèm dọa bắt quân) không?",
+        remediationPromptEn="Look at the knight's L-shaped jumps: is there an outpost where a knight attacks two high-value pieces (or checks the king while hitting another target) at once?",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-06",
-            domain="algebra",
-            titleVi="Thiếu nghiệm âm ($\\pm$) khi lấy căn bậc hai $x^2 = k$",
-            titleEn="Missing Negative Root (±) When Taking Square Root",
-            remediationPromptVi="Nếu $x^2 = k$ với $k > 0$, ngoài giá trị dương $\\sqrt{k}$, liệu bình phương một số âm có cho cùng kết quả $k$ không?",
-            remediationPromptEn="If $x^2 = k$ ($k > 0$), besides the positive root $\\sqrt{k}$, does squaring a negative number also give $k$?",
-            severity="medium",
-        ),
-        patterns=(
-            r"x\^?2\s*=\s*\d+.*x\s*=\s*\d+(?!.*[-±\\pm])",
-            r"chỉ có nghiệm dương|only positive root|forgot\s*(plus or minus|±|\\pm|negative root)",
-        ),
-        concept_hints=("alg_quadratics", "alg_inequalities"),
+    MisconceptionTag(
+        code="CHESS-06",
+        skillId="chess_queen_double_attack",
+        titleVi="Bỏ sót đòn tấn công đôi của Hậu",
+        titleEn="Queen Double Attack Miss",
+        remediationPromptVi="Hậu có thể vươn theo cả hàng, cột và đường chéo. Hãy tìm một ô đứng giúp Hậu vừa chiếu Vua (hoặc dọa chiếu hết) vừa ngắm thẳng vào quân không có người giữ.",
+        remediationPromptEn="The queen radiates along ranks, files, and diagonals. Look for a square where the queen simultaneously gives check (or threatens mate) and targets an undefended piece.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-07",
-            domain="calculus",
-            titleVi="Lỗi quy tắc lũy thừa (không giảm số mũ hoặc sai hệ số)",
-            titleEn="Power Rule Exponent Not Decremented or Coefficient Error",
-            remediationPromptVi="Với quy tắc lũy thừa $\\frac{d}{dx}(x^n) = n x^{n-1}$, ta cần thực hiện cả hai bước: nhân hệ số $n$ xuống trước và giảm số mũ đi $1$. Hãy kiểm tra lại hai bước đó.",
-            remediationPromptEn="For the power rule $\\frac{d}{dx}(x^n) = n x^{n-1}$, you both bring the exponent $n$ down as a factor and subtract $1$ from the exponent. Check both steps.",
-            severity="medium",
-        ),
-        patterns=(
-            r"d/dx.*x\^?(\d+)\s*=\s*\1x\^?\1",
-            r"đạo hàm.*giữ nguyên số mũ|quên giảm bậc",
-            r"power rule.*exponent not decremented",
-        ),
-        concept_hints=("calc_derivatives_basic",),
+    MisconceptionTag(
+        code="CHESS-07",
+        skillId="chess_absolute_pin",
+        titleVi="Chưa nhận diện đòn giằng tuyệt đối",
+        titleEn="Absolute Pin Oversight",
+        remediationPromptVi="Hãy kiểm tra xem có quân nào đang đứng chắn trước Vua trên cùng một đường thẳng hoặc đường chéo không — quân bị giằng không thể rời vị trí để bảo vệ quân khác!",
+        remediationPromptEn="Check whether a piece sits directly in front of a king along a file, rank, or diagonal — a pinned piece is frozen and cannot defend another target.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-08",
-            domain="calculus",
-            titleVi="Quên nhân đạo hàm lớp trong trong Quy tắc Dây chuyền",
-            titleEn="Omitting Inner Derivative in Chain Rule",
-            remediationPromptVi="Đây là hàm hợp $f(g(x))$. Sau khi lấy đạo hàm hàm ngoài $f'(g(x))$, ta còn thiếu nhân tử đạo hàm của hàm lõi $g'(x)$ nào?",
-            remediationPromptEn="This is a composite function $f(g(x))$. After differentiating the outer layer $f'(g(x))$, which inner derivative factor $g'(x)$ is still missing?",
-            severity="high",
-        ),
-        patterns=(
-            r"chain rule.*(forgot|omit|missing).*inner",
-            r"quên đạo hàm.*hàm (trong|lõi|hợp)",
-            r"\(\s*sin\s*\(\s*\d+\s*x\s*\)\s*\)'?\s*=\s*cos\s*\(\s*\d+\s*x\s*\)",
-            r"(?:sin|cos)\s*\([^)]*x\^2[^)]*\).*(?:f'|y'|đạo hàm)\s*(?:\([^)]+\))?\s*=\s*-?\s*(?:cos|sin)\s*\([^)]*x\^2[^)]*\)",
-            r"e\^(\(\s*\d+x\s*\)|\d+x)'?\s*=\s*e\^(\(\s*\d+x\s*\)|\d+x)",
-        ),
-        concept_hints=("calc_chain_rule",),
+    MisconceptionTag(
+        code="CHESS-08",
+        skillId="chess_skewer_discovered",
+        titleVi="Bỏ lỡ đòn xiên hoặc tấn công mở",
+        titleEn="Skewer or Discovered Attack Miss",
+        remediationPromptVi="Quan sát hai quân đứng thẳng hàng trên cùng một cột, hàng hay đường chéo — hoặc xem thử nếu dời một quân chắn đường đi chỗ khác thì quân phía sau sẽ mở tầm đánh tới đâu.",
+        remediationPromptEn="Spot pieces lined up along the same file, rank, or diagonal — or check what line opens up for a slider behind your piece if the front piece moves with tempo.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-09",
-            domain="calculus",
-            titleVi="Nhầm đạo hàm của tích bằng tích các đạo hàm $(fg)' = f'g'$",
-            titleEn="Treating Product Derivative as Product of Derivatives",
-            remediationPromptVi="Đạo hàm của tích hai hàm số không bằng tích hai đạo hàm. Hãy thử kiểm tra với $f(x)=x, g(x)=x$: $(x^2)' = 2x$ trong khi $f'g' = 1\\cdot 1 = 1$. Công thức đúng phải kết hợp thế nào?",
-            remediationPromptEn="The derivative of a product is not $f'g'$. Test $f(x)=x, g(x)=x$: $(x^2)' = 2x$ whereas $f'g' = 1$. How does the Leibniz product rule combine $f, g, f', g'$?",
-            severity="high",
-        ),
-        patterns=(
-            r"\(\s*f\s*\*?\s*g\s*\)'\s*=\s*f'\s*\*?\s*g'",
-            r"đạo hàm.*tích.*bằng tích.*đạo hàm",
-            r"product rule.*f'\s*\*?\s*g'",
-        ),
-        concept_hints=("calc_derivatives_basic", "calc_chain_rule"),
+    MisconceptionTag(
+        code="CHESS-09",
+        skillId="chess_center_development",
+        titleVi="Lơ là kiểm soát trung tâm và phát triển quân",
+        titleEn="Opening Center & Development Neglect",
+        remediationPromptVi="Trong khai cuộc, ưu tiên đưa Mã và Tượng ra chiến đấu và giành các ô trung tâm trước khi đẩy tốt biên hoặc đi lại cùng một quân nhiều lần.",
+        remediationPromptEn="In the opening, prioritize developing your minor pieces and contesting central squares before making flank pawn pushes or moving the same piece twice.",
+        severity="low",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-10",
-            domain="calculus",
-            titleVi="Nhầm dạng vô định $0/0$ bằng $0$ hoặc $1$",
-            titleEn="Indeterminate Form 0/0 Assumed Equal to 0 or 1",
-            remediationPromptVi="Dạng $0/0$ khi thay trực tiếp là dạng vô định, chưa cho biết giá trị giới hạn thực sự. Hãy phân tích nhân tử ở tử và mẫu để khử thừa số gây triệt tiêu.",
-            remediationPromptEn="Substituting directly and getting $0/0$ is an indeterminate form, not $0$ or $1$. How can you factor and cancel the vanishing term first?",
-            severity="high",
-        ),
-        patterns=(
-            r"0\s*/\s*0\s*=\s*[01]",
-            r"vô định.*bằng\s*[01]|tử bằng 0 nên giới hạn bằng 0",
-            r"0/0 equals (0|1)|indeterminate.*(is|equals)\s*(0|1)",
-        ),
-        concept_hints=("calc_limits",),
+    MisconceptionTag(
+        code="CHESS-10",
+        skillId="chess_king_safety_castling",
+        titleVi="Chậm trễ đưa Vua vào vị trí an toàn",
+        titleEn="King Safety & Castling Delay",
+        remediationPromptVi="Vua vẫn đang kẹt ở khu vực trung tâm hoặc lớp tốt che chắn phía trước Vua vừa bị hở. Hãy kiểm tra cách đưa Vua sang cánh an toàn trước khi mở cuộc tấn công.",
+        remediationPromptEn="The king is still exposed near the center or its protective pawn shelter is compromised. Consider securing king safety before launching side operations.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-11",
-            domain="calculus",
-            titleVi="Quên hằng số $+C$ hoặc thiếu vi phân $du$ khi đổi biến",
-            titleEn="Omitting +C or du Jacobian Factor in u-Substitution",
-            remediationPromptVi="Khi tìm nguyên hàm hoặc đổi biến $u = g(x)$, đừng quên kiểm tra hai yếu tố: hệ số vi phân $du = g'(x)\\,dx$ và hằng số tích phân $+C$ cho họ nguyên hàm.",
-            remediationPromptEn="When finding an antiderivative or substituting $u = g(x)$, check two essentials: the differential factor $du = g'(x)\\,dx$ and the constant $+C$.",
-            severity="medium",
-        ),
-        patterns=(
-            r"quên\s*\+?\s*c\b|thiếu\s*du|quên đổi vi phân",
-            r"forgot\s*\+?\s*c\b|missing\s*du|forgot\s*du",
-        ),
-        concept_hints=("calc_integration_sub", "calc_ode_first_order"),
+    MisconceptionTag(
+        code="CHESS-11",
+        skillId="chess_remove_defender",
+        titleVi="Chưa xử lý quân bảo vệ chốt chặn",
+        titleEn="Ignoring the Key Defender",
+        remediationPromptVi="Quân mục tiêu bạn muốn tấn công đang có người giữ. Nếu ăn thẳng thì bị lỗ — vậy làm sao để loại bỏ hoặc đuổi quân đang đứng bảo vệ nó trước?",
+        remediationPromptEn="Your target square is currently guarded. Capturing directly loses material — how can you eliminate or drive away the piece defending it first?",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-12",
-            domain="calculus",
-            titleVi="Sai dấu trong công thức tích phân từng phần ($uv + \\int v\\,du$)",
-            titleEn="Integration by Parts Sign Flip (uv + ∫v du)",
-            remediationPromptVi="Từ quy tắc tích $(uv)' = u'v + uv'$, khi lấy nguyên hàm hai vế và chuyển vế sang, dấu trước $\\int v\\,du$ là cộng hay trừ?",
-            remediationPromptEn="Starting from $(uv)' = u'v + uv'$, when you integrate and isolate $\\int u\\,dv$, is the sign before $\\int v\\,du$ plus or minus?",
-            severity="medium",
-        ),
-        patterns=(
-            r"u\s*\*?\s*v\s*\+\s*(?:int|∫)\s*v\s*\*?\s*du",
-            r"từng phần.*cộng.*v\s*du|uv\s*\+\s*∫v\s*du",
-            r"by parts.*uv\s*\+\s*(?:int|∫)",
-        ),
-        concept_hints=("calc_integration_parts",),
+    MisconceptionTag(
+        code="CHESS-12",
+        skillId="chess_deflection_decoy",
+        titleVi="Bỏ sót đòn đánh lạc hướng hoặc thu hút quân",
+        titleEn="Deflection or Decoy Miss",
+        remediationPromptVi="Một quân đối phương đang phải gánh nhiệm vụ phòng thủ rất nặng. Hãy nghĩ xem có nước ép buộc nào kéo quân đó rời khỏi ô trọng yếu hoặc dụ Vua/Hậu vào vị trí bất lợi không?",
+        remediationPromptEn="An enemy piece is overloaded with defensive duty. Can you find a forcing move that pulls that defender off its post or lures a key piece onto a vulnerable square?",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-13",
-            domain="linear_algebra",
-            titleVi="Cộng hai đường chéo thay vì trừ khi tính định thức $2\\times 2$ ($ad + bc$)",
-            titleEn="2x2 Determinant Added Instead of Subtracted (ad + bc)",
-            remediationPromptVi="Với ma trận $2\\times 2$, định thức đo diện tích có hướng: tích đường chéo chính $ad$ và đường chéo phụ $bc$ được kết hợp bằng phép cộng hay phép trừ?",
-            remediationPromptEn="For a $2\\times 2$ matrix, the determinant measures signed area: do we add or subtract the anti-diagonal product $bc$ from $ad$?",
-            severity="medium",
-        ),
-        patterns=(
-            r"det\s*=?\s*a\s*\*?\s*d\s*\+\s*b\s*\*?\s*c",
-            r"định thức.*ad\s*\+\s*bc",
-            r"determinant.*ad\s*\+\s*bc",
-        ),
-        concept_hints=("linalg_matrices_det", "linalg_eigen"),
+    MisconceptionTag(
+        code="CHESS-13",
+        skillId="chess_passed_pawn_promotion",
+        titleVi="Chưa tận dụng tốt thông hoặc quên chặn tốt phong cấp",
+        titleEn="Passed Pawn Neglect",
+        remediationPromptVi="Trong tàn cuộc, mỗi bước tiến của tốt thông đều cực kỳ giá trị. Hãy kiểm tra xem tốt thông nào không còn tốt đối phương cản đường hoặc cần Vua/Xe yểm trợ ngay.",
+        remediationPromptEn="In the endgame, every tempo with a passed pawn is decisive. Check which passed pawn has an open runway to promote or needs immediate support/blockade.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-14",
-            domain="linear_algebra",
-            titleVi="Nhầm nhân ma trận có tính giao hoán ($AB = BA$) hoặc nhân từng phần tử",
-            titleEn="Treating Matrix Multiplication as Commutative or Element-Wise",
-            remediationPromptVi="Phép nhân ma trận là hợp thành của hai biến đổi tuyến tính theo hàng $\\times$ cột, nói chung $AB \\neq BA$ và không nhân từng vị trí tương ứng như phép cộng.",
-            remediationPromptEn="Matrix multiplication composes linear maps via row-by-column dot products; in general $AB \\neq BA$ and it is not element-wise multiplication.",
-            severity="high",
-        ),
-        patterns=(
-            r"A\s*\*?\s*B\s*=\s*B\s*\*?\s*A",
-            r"nhân từng phần tử|element-?wise|giao hoán ma trận",
-            r"matrix multiplication is commutative",
-        ),
-        concept_hints=("linalg_matrices_det",),
+    MisconceptionTag(
+        code="CHESS-14",
+        skillId="chess_king_opposition",
+        titleVi="Sai lầm về thế đối vua trong tàn cuộc tốt",
+        titleEn="King Opposition Error",
+        remediationPromptVi="Trong tàn cuộc vua và tốt, Vua phải dẫn đường! Hãy đếm khoảng cách giữa hai Vua và tìm ô then chốt giúp bạn giành quyền đối vua trực tiếp.",
+        remediationPromptEn="In king-and-pawn endgames, the king must lead the way! Count the squares between both kings and look for the key square that claims direct opposition.",
+        severity="medium",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-15",
-            domain="probability",
-            titleVi="Đánh đồng xác suất có điều kiện $P(A|B) = P(B|A)$",
-            titleEn="Inverse Conditional Fallacy: Confusing P(A|B) with P(B|A)",
-            remediationPromptVi="Không gian mẫu thu hẹp sau dấu `|` khác nhau giữa $P(A|B)$ (biết $B$ xảy ra) và $P(B|A)$ (biết $A$ xảy ra). Ta dùng định lý Bayes thế nào để liên hệ hai đại lượng này?",
-            remediationPromptEn="The conditioning event after `|` sets different denominators for $P(A|B)$ vs $P(B|A)$. How does Bayes' theorem relate them?",
-            severity="high",
-        ),
-        patterns=(
-            r"P\(\s*A\s*\|\s*B\s*\)\s*=\s*P\(\s*B\s*\|\s*A\s*\)",
-            r"P\(A\|B\).*bằng.*P\(B\|A\)|đảo ngược điều kiện",
-            r"inverse conditional|same as P\(B\|A\)",
-        ),
-        concept_hints=("prob_counting_bayes",),
+    MisconceptionTag(
+        code="CHESS-15",
+        skillId="chess_mate_in_two",
+        titleVi="Tính thiếu biến trả đũa trong thế chiếu hết 2 nước",
+        titleEn="Shallow Mate-in-Two Calculation",
+        remediationPromptVi="Đừng vội chọn nước chiếu đầu tiên mà không kiểm tra hết mọi ô thoát của Vua đối phương. Hãy tính đủ cả nước đầu lẫn đòn kết liễu ở nước thứ hai cho mọi phương án phòng thủ.",
+        remediationPromptEn="Do not rush into the first check without verifying all of the opponent's replies. Calculate both the setup move and the finishing blow against every legal defense.",
+        severity="high",
     ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-16",
-            domain="probability",
-            titleVi="Nhầm phương sai tuyến tính bậc 1 ($\\text{Var}(aX) = a\\,\\text{Var}(X)$)",
-            titleEn="Variance Linearity Error: Var(aX) = a*Var(X)",
-            remediationPromptVi="Kỳ vọng $E[aX] = aE[X]$ có bậc $1$, nhưng phương sai tính theo bình phương độ lệch $(aX - a\\mu)^2$. Vậy hệ số $a$ đưa ra ngoài dấu $\\text{Var}$ phải có số mũ mấy?",
-            remediationPromptEn="Expectation scales linearly ($E[aX]=aE[X]$), but variance averages squared deviations $(aX - a\\mu)^2$. What power of $a$ comes out of $\\text{Var}(aX)$?",
-            severity="medium",
-        ),
-        patterns=(
-            r"Var\(\s*\d*\s*a?\s*X\s*(?:\+\s*\w+)?\)\s*=\s*\d*\s*a?\s*\*?\s*Var\(",
-            r"phương sai.*nhân với a\b|Var\(aX\)\s*=\s*a\s*\*?\s*Var",
-            r"Var\((\d+)X\)\s*=\s*\1\s*\*?\s*Var",
-        ),
-        concept_hints=("prob_random_vars",),
-    ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-17",
-            domain="calculus",
-            titleVi="Ngộ nhận $f'(c)=0$ là đủ để kết luận cực trị",
-            titleEn="Assuming f'(c) = 0 Is Sufficient for a Local Extremum",
-            remediationPromptVi="Hãy xét phản ví dụ $f(x) = x^3$ tại $x=0$: $f'(0)=0$ nhưng có phải cực trị không? Ta cần kiểm tra thêm dấu của $f'(x)$ đổi dấu hay $f''(c) \\neq 0$ thế nào?",
-            remediationPromptEn="Consider $f(x)=x^3$ at $x=0$: $f'(0)=0$, yet is it a local extremum? What sign-change or second-derivative check is required?",
-            severity="medium",
-        ),
-        patterns=(
-            r"f'\(.*\)\s*=\s*0.*(nên|vậy|suy ra|therefore|hence).*(cực trị|extremum|max|min)",
-            r"đạo hàm bằng 0 là đủ|f'\(c\)\s*=\s*0 is sufficient",
-        ),
-        concept_hints=("calc_optimization",),
-    ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-18",
-            domain="functions",
-            titleVi="Vi phạm miền xác định (chia cho 0, $\\ln(\\le 0)$, căn bậc chẵn số âm)",
-            titleEn="Domain Violation Ignored (Division by Zero, ln<=0, Even Root of Negative)",
-            remediationPromptVi="Trước khi giải hoặc nhận nghiệm, luôn kiểm tra điều kiện xác định của mẫu số ($\neq 0$), biểu thức dưới căn bậc chẵn ($\\ge 0$) và đối số logarit ($> 0$).",
-            remediationPromptEn="Before accepting any candidate value, check domain constraints: denominators $\\neq 0$, even-root radicands $\\ge 0$, and log arguments $> 0$.",
-            severity="high",
-        ),
-        patterns=(
-            r"quên điều kiện|không cần điều kiện|chia cho 0|ln\(0\)|ln\(-",
-            r"ignored? domain|divide by zero|sqrt\(-|log of negative",
-        ),
-        concept_hints=("func_domain_range", "calc_limits"),
-    ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-19",
-            domain="algebra",
-            titleVi="Tách sai căn thức hoặc logarit qua phép cộng ($\\sqrt{a^2+b^2}=a+b$)",
-            titleEn="Root or Log Linearity Fallacy Over Addition",
-            remediationPromptVi="Phép lấy căn bậc hai và logarit không phân phối qua phép cộng: $\\sqrt{9+16} = 5 \\neq 3+4$. Hãy giữ nguyên biểu thức trong căn/log thay vì tách từng số hạng.",
-            remediationPromptEn="Square roots and logs do not distribute over sums: $\\sqrt{9+16}=5 \\neq 3+4$. Keep the sum intact inside the radical or log.",
-            severity="medium",
-        ),
-        patterns=(
-            r"sqrt\(\s*[a-z0-9^]+\s*\+\s*[a-z0-9^]+\s*\)\s*=\s*[a-z0-9]+\s*\+\s*[a-z0-9]+",
-            r"ln\(\s*[a-z0-9]+\s*\+\s*[a-z0-9]+\s*\)\s*=\s*ln\(",
-        ),
-        concept_hints=("func_domain_range", "alg_quadratics"),
-    ),
-    MisconceptionSpec(
-        tag=MisconceptionTag(
-            code="EEDI-20",
-            domain="logic",
-            titleVi="Quên bước cơ sở hoặc ngụy biện vòng tròn trong chứng minh quy nạp",
-            titleEn="Induction Base Case Omission or Circular Hypothesis Step",
-            remediationPromptVi="Chứng minh quy nạp cần đủ hai mắt xích: (1) kiểm tra bước cơ sở $n=n_0$, và (2) dùng giả thiết quy nạp ở $n=k$ để suy ra $n=k+1$ chứ không giả sử điều cần chứng minh.",
-            remediationPromptEn="Mathematical induction needs both links: (1) verify the base case $n=n_0$, and (2) derive the $k+1$ statement from the $k$ hypothesis without assuming the conclusion.",
-            severity="medium",
-        ),
-        patterns=(
-            r"quên bước cơ sở|bỏ qua n=1|giả sử đúng với mọi n",
-            r"skip base case|omit base case|assume true for all",
-        ),
-        concept_hints=("proof_induction_logic",),
+    MisconceptionTag(
+        code="CHESS-16",
+        skillId="chess_tactical_sacrifice",
+        titleVi="Thí quân thiếu tính toán hoặc bỏ lỡ đòn thí quân mở đường",
+        titleEn="Tactical Sacrifice Miscalculation",
+        remediationPromptVi="Khi cân nhắc hy sinh quân (hoặc phòng thủ trước đòn thí quân), cần tính chuỗi nước ép buộc ngay sau đó: liệu lớp che chắn Vua có bị phá vỡ để tạo đòn kết liễu không?",
+        remediationPromptEn="When evaluating a sacrifice, calculate the forcing follow-up sequence completely: does giving up material truly shatter the king's shelter for a decisive attack?",
+        severity="high",
     ),
 )
 
-MISCONCEPTION_BY_CODE: dict[str, MisconceptionTag] = {
-    spec.tag.code: spec.tag for spec in MISCONCEPTION_SPECS
-}
+MISCONCEPTION_BY_CODE: dict[str, MisconceptionTag] = {m.code: m for m in MISCONCEPTIONS}
+MISCONCEPTION_BY_SKILL: dict[str, MisconceptionTag] = {m.skillId: m for m in MISCONCEPTIONS}
 
 
 def list_misconceptions() -> list[MisconceptionTag]:
-    return [spec.tag for spec in MISCONCEPTION_SPECS]
+    return list(MISCONCEPTIONS)
 
 
 def get_misconception(code: str) -> MisconceptionTag | None:
     return MISCONCEPTION_BY_CODE.get(code)
 
 
-def _sympy_structural_misconception(
+def _piece_val(piece: chess.Piece | None) -> int:
+    return PIECE_VALUES[piece.piece_type] if piece else 0
+
+
+def _is_back_rank_mate_move(board: chess.Board, move: chess.Move) -> bool:
+    mover = board.piece_at(move.from_square)
+    if not mover or mover.piece_type not in (chess.ROOK, chess.QUEEN):
+        return False
+    opp = not board.turn
+    opp_king_sq = board.king(opp)
+    if opp_king_sq is None:
+        return False
+    back_rank = 7 if opp == chess.BLACK else 0
+    if chess.square_rank(opp_king_sq) != back_rank or chess.square_rank(move.to_square) != back_rank:
+        return False
+    tmp = board.copy()
+    tmp.push(move)
+    return tmp.is_checkmate()
+
+
+def _detect_missed_mate_in_one(board: chess.Board) -> tuple[bool, bool]:
+    """Returns (missed_mate_in_1, is_back_rank)."""
+    for m in board.legal_moves:
+        tmp = board.copy()
+        tmp.push(m)
+        if tmp.is_checkmate():
+            return True, _is_back_rank_mate_move(board, m)
+    return False, False
+
+
+def _is_knight_fork_move(board: chess.Board, move: chess.Move) -> bool:
+    mover = board.piece_at(move.from_square)
+    if not mover or mover.piece_type != chess.KNIGHT:
+        return False
+    tmp = board.copy()
+    tmp.push(move)
+    opp = not board.turn
+    # Ensure knight isn't trivially captured for free if it's not checking, OR check targets
+    targets = 0
+    has_king_or_queen = False
+    for sq in tmp.attacks(move.to_square):
+        t = tmp.piece_at(sq)
+        if t and t.color == opp and t.piece_type in (chess.KING, chess.QUEEN, chess.ROOK, chess.BISHOP):
+            if t.piece_type in (chess.KING, chess.QUEEN):
+                has_king_or_queen = True
+            targets += 1
+    return targets >= 2 and (has_king_or_queen or targets >= 2)
+
+
+def _is_queen_double_attack_move(board: chess.Board, move: chess.Move) -> bool:
+    mover = board.piece_at(move.from_square)
+    if not mover or mover.piece_type != chess.QUEEN:
+        return False
+    tmp = board.copy()
+    tmp.push(move)
+    opp = not board.turn
+    gives_check = tmp.is_check()
+    undefended_targets = 0
+    high_targets = 0
+    for sq in tmp.attacks(move.to_square):
+        t = tmp.piece_at(sq)
+        if t and t.color == opp and t.piece_type != chess.PAWN:
+            high_targets += 1
+            if not tmp.is_attacked_by(opp, sq):
+                undefended_targets += 1
+    return (gives_check and undefended_targets >= 1) or (undefended_targets >= 2) or (gives_check and high_targets >= 2)
+
+
+def _creates_absolute_pin(board: chess.Board, move: chess.Move) -> bool:
+    mover = board.piece_at(move.from_square)
+    if not mover or mover.piece_type not in (chess.BISHOP, chess.ROOK, chess.QUEEN):
+        return False
+    tmp = board.copy()
+    tmp.push(move)
+    opp = not board.turn
+    for sq, piece in tmp.piece_map().items():
+        if piece.color == opp and piece.piece_type != chess.KING:
+            if tmp.is_pinned(opp, sq) and not board.is_pinned(opp, sq):
+                return True
+    return False
+
+
+def _is_skewer_or_discovered(board: chess.Board, move: chess.Move) -> bool:
+    mover = board.piece_at(move.from_square)
+    if not mover:
+        return False
+    tmp = board.copy()
+    tmp.push(move)
+    opp = not board.turn
+
+    # 1. Skewer: slider attacks enemy King or Queen and another valuable piece lies behind on the same ray
+    if mover.piece_type in (chess.BISHOP, chess.ROOK, chess.QUEEN):
+        to_sq = move.to_square
+        for sq in tmp.attacks(to_sq):
+            front = tmp.piece_at(sq)
+            if front and front.color == opp and front.piece_type in (chess.KING, chess.QUEEN):
+                ray = chess.ray(to_sq, sq)
+                f_file, f_rank = chess.square_file(sq), chess.square_rank(sq)
+                t_file, t_rank = chess.square_file(to_sq), chess.square_rank(to_sq)
+                df = (1 if f_file > t_file else (-1 if f_file < t_file else 0))
+                dr = (1 if f_rank > t_rank else (-1 if f_rank < t_rank else 0))
+                cf, cr = f_file + df, f_rank + dr
+                while 0 <= cf <= 7 and 0 <= cr <= 7:
+                    nsq = chess.square(cf, cr)
+                    if not (ray & chess.BB_SQUARES[nsq]):
+                        break
+                    behind = tmp.piece_at(nsq)
+                    if behind:
+                        if behind.color == opp and behind.piece_type in (chess.QUEEN, chess.ROOK, chess.BISHOP, chess.KNIGHT):
+                            return True
+                        break
+                    cf += df
+                    cr += dr
+
+    # 2. Discovered check or attack: moving piece uncovers a friendly slider onto enemy King/Queen/Rook
+    from_sq = move.from_square
+    for slider_sq, piece in board.piece_map().items():
+        if piece.color == board.turn and slider_sq != from_sq and piece.piece_type in (chess.BISHOP, chess.ROOK, chess.QUEEN):
+            if chess.ray(slider_sq, from_sq) & chess.BB_SQUARES[from_sq]:
+                before_atk = board.attacks(slider_sq)
+                after_atk = tmp.attacks(slider_sq)
+                new_atk = after_atk & ~before_atk
+                for tsq in chess.SquareSet(new_atk):
+                    tp = tmp.piece_at(tsq)
+                    if tp and tp.color == opp and tp.piece_type in (chess.KING, chess.QUEEN, chess.ROOK):
+                        return True
+    return False
+
+
+def _moves_into_undefended_capture(board_after: chess.Board, move: chess.Move, mover_color: chess.Color) -> bool:
+    opp = not mover_color
+    to_sq = move.to_square
+    moved_piece = board_after.piece_at(to_sq)
+    if not moved_piece or moved_piece.piece_type == chess.KING:
+        return False
+    if not board_after.is_attacked_by(opp, to_sq):
+        return False
+    attackers = board_after.attackers(opp, to_sq)
+    defenders = board_after.attackers(mover_color, to_sq)
+    min_atk_val = min(_piece_val(board_after.piece_at(sq)) for sq in attackers)
+    if len(defenders) == 0 or min_atk_val < _piece_val(moved_piece):
+        return True
+    return False
+
+
+def detect_chess_misconception(
     *,
-    prompt: str,
-    student_work: str,
-    canonical_answer: str,
-    concept_id: str,
-) -> str | None:
-    """Uses SymPy symbolic reasoning to match student's wrong expression to a specific EEDI distractor."""
-    p_norm = normalize_latex_math(prompt)
-    s_norm = normalize_latex_math(student_work)
-    c_norm = normalize_latex_math(canonical_answer)
-
-    # EEDI-11: Antiderivative missing "+ C" when canonicalAnswer includes "+ C"
-    if ("+ c" in c_norm.lower() or "+c" in c_norm.lower()) and "+ c" not in s_norm.lower() and "+c" not in s_norm.lower():
-        eq_without_c, checked = are_expressions_equivalent(
-            student_work, canonical_answer, allow_without_constant_c=True
-        )
-        if checked and eq_without_c:
-            return "EEDI-11"
-
-    # Extract candidate math expression from student_work (e.g. after "=" or "is" or entire string)
-    student_rhs = s_norm
-    if "=" in s_norm and not any(op in s_norm for op in ("<=", ">=")):
-        student_rhs = s_norm.split("=")[-1].strip()
-
-    s_expr = try_parse_sympy(student_rhs)
-    c_expr = try_parse_sympy(c_norm)
-
-    # EEDI-01: Freshman's dream (a*x + b)^2 -> a^2*x^2 + b^2
-    m_sq = re.search(r"\(\s*([a-zA-Z0-9*]*x)\s*([+\-])\s*(\d+)\s*\)\s*\^\s*2", p_norm)
-    if m_sq and s_expr is not None:
-        a_part, sign_op, b_val = m_sq.groups()
-        a_expr = try_parse_sympy(a_part)
-        b_expr = try_parse_sympy(b_val)
-        if a_expr is not None and b_expr is not None:
-            distractor_plus = sp.expand(a_expr**2 + b_expr**2)
-            distractor_signed = sp.expand(a_expr**2 - b_expr**2) if sign_op == "-" else distractor_plus
-            try:
-                if sp.simplify(s_expr - distractor_plus) == 0 or sp.simplify(s_expr - distractor_signed) == 0:
-                    return "EEDI-01"
-            except Exception:
-                pass
-
-    # EEDI-02: Linear equation sign flip: a*x + b = c -> x = (c + b)/a instead of (c - b)/a
-    m_lin = re.search(r"([-+]?\d*)\s*\*?\s*x\s*([+\-])\s*(\d+)\s*=\s*([-+]?\d+)", p_norm)
-    if m_lin and s_expr is not None:
-        a_str, op, b_str, c_str = m_lin.groups()
-        a_val = 1 if a_str in ("", "+") else (-1 if a_str == "-" else int(a_str))
-        b_num = int(b_str)
-        c_num = int(c_str)
-        if a_val != 0:
-            # Correct would move +b as -b; wrong keeps sign (+b) when moving to RHS
-            wrong_rhs = (c_num + b_num) if op == "+" else (c_num - b_num)
-            wrong_x = sp.Rational(wrong_rhs, a_val)
-            # Also check forgetting minus sign on negative coefficient: -2x = 6 -> x = 3 instead of -3
-            sign_flip_only = -sp.Rational((c_num - b_num) if op == "+" else (c_num + b_num), a_val)
-            try:
-                if sp.simplify(s_expr - wrong_x) == 0 or (
-                    c_expr is not None and sp.simplify(s_expr - sign_flip_only) == 0 and sp.simplify(s_expr - c_expr) != 0
-                ):
-                    return "EEDI-02"
-            except Exception:
-                pass
-
-    # EEDI-03: Negative-coefficient inequality not flipped: -a*x > c -> x > -c/a
-    m_ineq_p = re.search(r"(-\d*)\s*\*?\s*x\s*(<=|>=|<|>)\s*([-+]?\d+)", p_norm)
-    m_ineq_s = re.search(r"x\s*(<=|>=|<|>)\s*([-+]?\d+(?:/\d+)?)", s_norm)
-    if m_ineq_p and m_ineq_s:
-        _, p_op, _ = m_ineq_p.groups()
-        s_op, _ = m_ineq_s.groups()
-        if s_op == p_op:
-            return "EEDI-03"
-
-    # EEDI-06: Missing negative root (x^2 = k or multiple roots => only one root given)
-    ans_roots = split_solution_roots(c_norm)
-    work_roots = split_solution_roots(s_norm)
-    if (
-        len(ans_roots) > 1 or "±" in canonical_answer or "\\pm" in canonical_answer
-    ) and len(work_roots) == 1 and s_expr is not None:
-        if concept_id in ("alg_quadratics", "alg_inequalities", "func_domain_range"):
-            parts = ans_roots if len(ans_roots) > 1 else [
-                p.strip() for p in re.split(r"[,;]", c_norm.replace("\\pm", "+").replace("±", "+"))
-            ]
-            for p_item in parts:
-                p_expr = try_parse_sympy(p_item)
-                if p_expr is not None and p_expr.is_number:
-                    try:
-                        if sp.simplify(s_expr - p_expr) == 0:
-                            return "EEDI-06"
-                    except Exception:
-                        pass
-
-    # EEDI-07 & EEDI-08: Derivative errors (power rule / chain rule)
-    if concept_id in ("calc_derivatives_basic", "calc_chain_rule") and s_expr is not None and c_expr is not None:
-        x = sp.Symbol("x")
-        # Check EEDI-08: c_expr / s_expr is a non-1 constant or inner derivative factor g'(x)
-        try:
-            ratio = sp.simplify(c_expr / s_expr)
-            is_inner_factor = (ratio.is_number and ratio != 1 and ratio != 0) or (
-                concept_id == "calc_chain_rule"
-                and ratio != 1
-                and ratio != 0
-                and ratio.free_symbols.issubset({x})
-                and not ratio.has(sp.sin, sp.cos, sp.tan, sp.exp, sp.log)
-            )
-            if is_inner_factor:
-                if re.search(r"(?:sin|cos|exp|ln)\s*\([^)]*x[^)]*\)|\(\s*\d*\s*\*?\s*x[^)]*\)\^|e\^\([^)]*x", p_norm):
-                    return "EEDI-08"
-        except Exception:
-            pass
-
-        # Check EEDI-07: power rule x^n -> n*x^n (forgot to decrement) or x^(n-1) (forgot coeff)
-        m_pow = re.search(r"(\d*)\s*\*?\s*x\s*\^\s*(\d+)", p_norm)
-        if m_pow:
-            coeff_s, exp_s = m_pow.groups()
-            coeff_v = int(coeff_s) if coeff_s else 1
-            exp_v = int(exp_s)
-            wrong_no_dec = coeff_v * exp_v * (x**exp_v)
-            wrong_no_coeff = coeff_v * (x ** (exp_v - 1))
-            try:
-                if sp.simplify(s_expr - wrong_no_dec) == 0 or sp.simplify(s_expr - wrong_no_coeff) == 0:
-                    return "EEDI-07"
-            except Exception:
-                pass
-
-    # EEDI-10: Limit 0/0 assumed 0 or 1
-    if concept_id == "calc_limits" and s_expr is not None and c_expr is not None:
-        try:
-            if s_expr in (sp.Integer(0), sp.Integer(1)) and sp.simplify(s_expr - c_expr) != 0:
-                return "EEDI-10"
-        except Exception:
-            pass
-
-    # EEDI-11: u-substitution wrong Jacobian factor (e.g., forgot 1/k or multiplied by k)
-    if concept_id == "calc_integration_sub" and s_expr is not None and c_expr is not None:
-        try:
-            c_no_c = c_expr.subs({sp.Symbol("C"): 0, sp.Symbol("c"): 0})
-            s_no_c = s_expr.subs({sp.Symbol("C"): 0, sp.Symbol("c"): 0})
-            ratio = sp.simplify(c_no_c / s_no_c)
-            if ratio.is_number and ratio != 1 and ratio != 0:
-                return "EEDI-11"
-        except Exception:
-            pass
-
-    # EEDI-13: 2x2 determinant ad + bc
-    m_mat = re.search(r"\[\s*\[\s*([-+]?\d+)\s*,\s*([-+]?\d+)\s*\]\s*,\s*\[\s*([-+]?\d+)\s*,\s*([-+]?\d+)\s*\]\s*\]", p_norm)
-    if m_mat and s_expr is not None:
-        a_v, b_v, c_v, d_v = (int(v) for v in m_mat.groups())
-        wrong_det = a_v * d_v + b_v * c_v
-        try:
-            if sp.simplify(s_expr - wrong_det) == 0 and (a_v * d_v - b_v * c_v) != wrong_det:
-                return "EEDI-13"
-        except Exception:
-            pass
-
-    # EEDI-16: Var(aX) = a*Var(X) instead of a^2*Var(X)
-    m_var = re.search(r"Var\(\s*(\d+)\s*\*?\s*X(?:\s*[+\-]\s*\d+)?\s*\)", p_norm, flags=re.IGNORECASE)
-    m_vval = re.search(r"Var\(\s*X\s*\)\s*=\s*(\d+(?:\.\d+)?)", p_norm, flags=re.IGNORECASE)
-    if m_var and m_vval and s_expr is not None:
-        a_v = int(m_var.group(1))
-        var_x = float(m_vval.group(1))
-        wrong_var = a_v * var_x
-        try:
-            if abs(float(sp.N(s_expr)) - wrong_var) < 1e-6 and a_v != 1:
-                return "EEDI-16"
-        except Exception:
-            pass
-
-    return None
-
-
-def detect_misconception(
-    *,
-    prompt: str,
-    student_work: str,
-    canonical_answer: str,
-    concept_id: str,
-    language: SocraticLanguage = "vi",
+    fen: str,
+    move_uci: str,
+    skill_id: str | None = None,
+    solution_moves_uci: list[str] | None = None,
+    move_index: int = 0,
+    eval_result: MoveEvalResult | None = None,
+    language: ChessLanguage = "vi",
 ) -> tuple[bool, MisconceptionTag | None, str]:
     """
-    Returns (is_correct, misconception_tag_or_None, diagnostic_note).
-    Checks SymPy equivalence first, then SymPy structural distractor traps,
-    then bilingual regex detectors across all 20 EEDI misconceptions.
+    Structural tactical blunder & misconception detector (`CHESS-01..16`).
+    Returns (is_accurate_or_solved, misconception_tag_or_None, diagnostic_note).
     """
-    work_clean = student_work.strip()
-    if not work_clean:
-        return False, None, "Empty student response"
+    ev = eval_result or evaluate_move(fen, move_uci, solution_moves_uci, move_index)
+    if ev.is_puzzle_correct:
+        return True, None, f"Sound move ({ev.move_san}, quality={ev.move_quality})"
 
-    # 1. Exact/symbolic solution check
-    allow_no_c = False
-    is_solved, sympy_checked = are_expressions_equivalent(
-        work_clean, canonical_answer, allow_without_constant_c=allow_no_c
-    )
-    if is_solved:
-        return True, None, "Verified equivalent to canonical answer via SymPy" if sympy_checked else "Matched canonical answer"
+    board = chess.Board(fen)
+    move = chess.Move.from_uci(move_uci)
+    best_move = chess.Move.from_uci(ev.best_move_uci)
+    board_after = board.copy()
+    board_after.push(move)
 
-    # 2. SymPy structural misconception traps
-    sympy_code = _sympy_structural_misconception(
-        prompt=prompt,
-        student_work=work_clean,
-        canonical_answer=canonical_answer,
-        concept_id=concept_id,
-    )
-    if sympy_code and sympy_code in MISCONCEPTION_BY_CODE:
-        tag = MISCONCEPTION_BY_CODE[sympy_code]
-        return False, tag, f"Detected {sympy_code} via SymPy structural distractor check"
+    mover_color = board.turn
+    opp = not mover_color
+    mover_piece = board.piece_at(move.from_square)
+    best_piece = board.piece_at(best_move.from_square)
 
-    # 3. Bilingual pattern matching across EEDI-01 .. EEDI-20
-    combined = f"{work_clean}\n{normalize_latex_math(work_clean)}"
-    # Prioritize specs matching the current concept first
-    ordered_specs = sorted(
-        MISCONCEPTION_SPECS,
-        key=lambda sp_item: 0 if concept_id in sp_item.concept_hints else 1,
-    )
-    for spec in ordered_specs:
-        for pat in spec.patterns:
-            if re.search(pat, combined, flags=re.IGNORECASE):
-                return False, spec.tag, f"Matched bilingual pattern for {spec.tag.code}"
+    candidates: list[str] = []
 
-    # 4. Heuristic concept-fallback for clearly incorrect numeric/symbolic work without explicit phrasing
-    return False, None, "Incorrect or partial reasoning step; no specific EEDI pattern matched"
+    # 1. Stalemate trap (CHESS-04)
+    if board_after.is_stalemate() and ev.best_score_cp >= 250:
+        return False, MISCONCEPTION_BY_CODE["CHESS-04"], "Played into stalemate in a winning position"
+    if ev.best_score_cp >= 250 and ev.played_score_cp == 0 and board_after.can_claim_threefold_repetition():
+        candidates.append("CHESS-04")
+
+    # 2. Missed Mate-in-1 / Back Rank Mate (CHESS-02 / CHESS-03)
+    missed_m1, m1_back_rank = _detect_missed_mate_in_one(board)
+    if missed_m1:
+        if m1_back_rank and skill_id != "chess_mate_in_one":
+            return False, MISCONCEPTION_BY_CODE["CHESS-03"], "Missed back rank checkmate in one"
+        if skill_id == "chess_back_rank_mate":
+            return False, MISCONCEPTION_BY_CODE["CHESS-03"], "Missed back rank checkmate in one"
+        return False, MISCONCEPTION_BY_CODE["CHESS-02"], "Missed immediate checkmate in one"
+
+    # Opponent refutation delivers back-rank mate/check
+    if ev.refutation_move_uci:
+        ref_move = chess.Move.from_uci(ev.refutation_move_uci)
+        ref_piece = board_after.piece_at(ref_move.from_square)
+        my_king_sq = board_after.king(mover_color)
+        back_rank = 0 if mover_color == chess.WHITE else 7
+        if (
+            ref_piece
+            and ref_piece.piece_type in (chess.ROOK, chess.QUEEN)
+            and my_king_sq is not None
+            and chess.square_rank(my_king_sq) == back_rank
+            and chess.square_rank(ref_move.to_square) == back_rank
+            and board_after.gives_check(ref_move)
+        ):
+            candidates.append("CHESS-03")
+
+    # 3. Missed Mate-in-2 (CHESS-15)
+    if ev.best_score_cp >= MATE_SCORE - 5 and not missed_m1:
+        if has_forced_mate(board, mover_color, 2) and not has_forced_mate(board_after, mover_color, 1):
+            candidates.append("CHESS-15")
+
+    # 4. Missed Knight Fork or walked into Knight Fork (CHESS-05)
+    if _is_knight_fork_move(board, best_move):
+        candidates.append("CHESS-05")
+    elif ev.refutation_move_uci and _is_knight_fork_move(board_after, chess.Move.from_uci(ev.refutation_move_uci)):
+        candidates.append("CHESS-05")
+
+    # 5. Missed Queen Double Attack or walked into one (CHESS-06)
+    if _is_queen_double_attack_move(board, best_move):
+        candidates.append("CHESS-06")
+    elif ev.refutation_move_uci and _is_queen_double_attack_move(board_after, chess.Move.from_uci(ev.refutation_move_uci)):
+        candidates.append("CHESS-06")
+
+    # 6. Absolute Pin (CHESS-07)
+    if _creates_absolute_pin(board, best_move):
+        candidates.append("CHESS-07")
+    elif ev.refutation_move_uci and _creates_absolute_pin(board_after, chess.Move.from_uci(ev.refutation_move_uci)):
+        candidates.append("CHESS-07")
+    else:
+        # Check if any legal move creates an absolute pin on enemy piece (even if engine prefers another move)
+        for lm in board.legal_moves:
+            if _creates_absolute_pin(board, lm):
+                candidates.append("CHESS-07")
+                break
+
+    # 7. Skewer / Discovered Attack (CHESS-08)
+    if _is_skewer_or_discovered(board, best_move):
+        candidates.append("CHESS-08")
+    else:
+        for lm in board.legal_moves:
+            if _is_skewer_or_discovered(board, lm):
+                candidates.append("CHESS-08")
+                break
+
+    # 8. Tactical Sacrifice / Unsound Sacrifice (CHESS-16)
+    if board_after.is_attacked_by(opp, move.to_square) and ev.eval_loss_cp >= 200:
+        captured_val = _piece_val(board.piece_at(move.to_square))
+        if _piece_val(mover_piece) - captured_val >= 180:
+            if skill_id == "chess_hanging_piece":
+                candidates.append("CHESS-01")
+            elif skill_id == "chess_tactical_sacrifice" or ev.eval_loss_cp >= 250:
+                candidates.append("CHESS-16")
+    if best_piece and board.is_attacked_by(opp, best_move.to_square):
+        best_cap_val = _piece_val(board.piece_at(best_move.to_square))
+        if _piece_val(best_piece) > best_cap_val + 100 and ev.best_score_cp >= 150:
+            candidates.append("CHESS-16")
+    if skill_id == "chess_tactical_sacrifice" and ev.eval_loss_cp >= 25:
+        candidates.append("CHESS-16")
+
+    # 9. Remove Defender / Deflection / Decoy (CHESS-11 / CHESS-12)
+    if board.is_capture(best_move) and best_piece:
+        for sq, p in board.piece_map().items():
+            if p.color == opp and sq != best_move.to_square:
+                if best_move.to_square in board.attackers(opp, sq):
+                    candidates.append("CHESS-11")
+                    break
+    if board.is_capture(move) and board_after.is_attacked_by(opp, move.to_square):
+        if _piece_val(mover_piece) > _piece_val(board.piece_at(move.to_square)):
+            candidates.append("CHESS-11")
+
+    if (board.gives_check(best_move) or board.is_capture(best_move)) and board.is_attacked_by(opp, best_move.to_square):
+        if ev.eval_loss_cp >= 80:
+            candidates.append("CHESS-12")
+
+    # 10. Passed Pawn / King Opposition (CHESS-13 / CHESS-14)
+    non_pawn = _non_pawn_material(board)
+    if non_pawn <= 2200:
+        has_passed = any(
+            p.color == mover_color and p.piece_type == chess.PAWN and _is_passed_pawn(board, sq, mover_color)
+            for sq, p in board.piece_map().items()
+        )
+        if has_passed and (not move.promotion) and (not mover_piece or mover_piece.piece_type != chess.PAWN):
+            candidates.append("CHESS-13")
+        if non_pawn <= 1000 and ((best_piece and best_piece.piece_type == chess.KING) or (mover_piece and mover_piece.piece_type == chess.KING)):
+            candidates.append("CHESS-14")
+
+    # 11. Opening Center & Castling (CHESS-09 / CHESS-10)
+    if board.fullmove_number <= 14:
+        if board.is_castling(best_move) or (mover_piece and mover_piece.piece_type == chess.PAWN and chess.square_file(move.from_square) in (5, 6, 7) and board.has_castling_rights(mover_color)):
+            candidates.append("CHESS-10")
+        if mover_piece and mover_piece.piece_type == chess.PAWN and chess.square_file(move.from_square) in (0, 7):
+            candidates.append("CHESS-09")
+        if best_piece and best_piece.piece_type in (chess.KNIGHT, chess.BISHOP, chess.PAWN):
+            to_name = chess.square_name(best_move.to_square)
+            if to_name in ("c3", "c4", "c5", "c6", "d4", "d5", "e4", "e5", "f3", "f6"):
+                candidates.append("CHESS-09")
+
+    # 12. Hanging piece (CHESS-01)
+    if _moves_into_undefended_capture(board_after, move, mover_color):
+        candidates.append("CHESS-01")
+    elif board.is_capture(best_move) and not board.is_attacked_by(opp, best_move.to_square):
+        candidates.append("CHESS-01")
+    else:
+        # Check if mover left an already-attacked undefended friendly piece hanging
+        for sq, p in board_after.piece_map().items():
+            if p.color == mover_color and p.piece_type != chess.KING:
+                if board_after.is_attacked_by(opp, sq) and not board_after.is_attacked_by(mover_color, sq):
+                    candidates.append("CHESS-01")
+                    break
+
+    if not solution_moves_uci and ev.move_quality in ("best", "good") and not candidates:
+        return True, None, f"Sound move ({ev.move_san}, quality={ev.move_quality})"
+
+    # If skill_id is provided and its mapped code is in candidates, prioritize it
+    if skill_id and skill_id in MISCONCEPTION_BY_SKILL:
+        skill_code = MISCONCEPTION_BY_SKILL[skill_id].code
+        if skill_code in candidates:
+            tag = MISCONCEPTION_BY_CODE[skill_code]
+            return False, tag, f"Structural detector matched {tag.code} ({ev.move_san}, loss={ev.eval_loss_cp}cp)"
+
+    # Otherwise pick the highest-priority structural candidate found
+    if candidates and (ev.eval_loss_cp >= 35 or solution_moves_uci):
+        chosen = candidates[0]
+        tag = MISCONCEPTION_BY_CODE[chosen]
+        return False, tag, f"Structural detector matched {tag.code} ({ev.move_san}, loss={ev.eval_loss_cp}cp)"
+
+    # Fallback: if skill_id maps to a known chess skill and move is clearly suboptimal/incorrect
+    if skill_id and skill_id in MISCONCEPTION_BY_SKILL and (ev.eval_loss_cp >= 80 or (solution_moves_uci and not ev.is_puzzle_correct)):
+        tag = MISCONCEPTION_BY_SKILL[skill_id]
+        return False, tag, f"Contextual skill blunder {tag.code} ({ev.move_san}, loss={ev.eval_loss_cp}cp)"
+
+    # Generic fallback to CHESS-01 if blunder without specific tag
+    if ev.move_quality == "blunder":
+        tag = MISCONCEPTION_BY_CODE["CHESS-01"]
+        return False, tag, f"Blunder detected ({ev.move_san}, loss={ev.eval_loss_cp}cp)"
+
+    if not solution_moves_uci and ev.move_quality in ("best", "good"):
+        return True, None, f"Sound move ({ev.move_san}, quality={ev.move_quality})"
+
+    return False, None, f"Suboptimal move ({ev.move_san}, quality={ev.move_quality}, loss={ev.eval_loss_cp}cp)"

@@ -18,9 +18,9 @@
     "@radix-ui/react-slot": "^1.5.3",
     "@radix-ui/react-tooltip": "^1.4.4",
     "@tailwindcss/vite": "^4.3.5",
+    "chess.js": "^1.4.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "katex": "^0.19.1",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
     "react": "^19.2.0",
@@ -31,7 +31,6 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@types/katex": "^0.16.8",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^5.0.4",

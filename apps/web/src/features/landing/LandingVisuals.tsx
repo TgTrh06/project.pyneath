@@ -41,9 +41,6 @@ const MOTE_POSITIONS: Array<{
   { left: '48%', top: '40%', size: 5, delay: '-2.8s', duration: '6.9s', tone: 'grass' },
 ];
 
-/**
- * Clean calm botanical ambient aura (no pixel grid overlay for crisp academic legibility).
- */
 export function LandingAmbientCanvas() {
   const prefersReduced = useReducedMotion();
   const { scrollYProgress } = useScroll();
@@ -181,8 +178,7 @@ export function LandingParallaxForest({
     <div
       data-testid={isHero ? 'hero-forest' : undefined}
       className={cn(
-        'pointer-events-none relative w-full overflow-hidden select-none',
-        isHero ? 'h-36 sm:h-48' : 'h-36 sm:h-48',
+        'pointer-events-none relative w-full overflow-hidden select-none h-36 sm:h-48',
         className,
       )}
       aria-hidden="true"
@@ -261,9 +257,9 @@ export function SectionSkyParallax({
 }
 
 /**
- * Pillar 01 Mini-Visual: LangGraph 3-Agent + SymPy ReAct pipeline.
+ * Pillar 01 Mini-Visual: Live tactical analysis & step-by-step guidance.
  */
-export function RagDagMiniVisual() {
+export function TacticalGuideMiniVisual() {
   return (
     <div
       className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-[2px] border border-border/80 bg-background/80 px-3"
@@ -280,10 +276,10 @@ export function RagDagMiniVisual() {
         />
         <rect x="8" y="26" width="64" height="36" rx="2" fill="var(--card)" stroke="var(--border)" />
         <text x="40" y="42" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--foreground)">
-          Eedi Detector
+          Nước đi
         </text>
         <text x="40" y="54" textAnchor="middle" fontSize="8" fill="var(--muted-foreground)">
-          SymPy Diff
+          Soi thế cờ
         </text>
 
         <rect
@@ -297,18 +293,18 @@ export function RagDagMiniVisual() {
           strokeOpacity="0.6"
         />
         <text x="132" y="41" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--primary)">
-          ZPD Planner
+          Gợi mở
         </text>
         <text x="132" y="54" textAnchor="middle" fontSize="8" fill="var(--foreground)">
-          4 Tools ReAct
+          Từng bước
         </text>
 
         <rect x="192" y="26" width="60" height="36" rx="2" fill="var(--card)" stroke="var(--border)" />
         <text x="222" y="42" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="var(--foreground)">
-          Guardrail
+          Tự giải
         </text>
         <text x="222" y="54" textAnchor="middle" fontSize="8" fill="var(--primary)">
-          0% Leak
+          Hiểu sâu
         </text>
       </svg>
     </div>
@@ -316,9 +312,9 @@ export function RagDagMiniVisual() {
 }
 
 /**
- * Pillar 02 Mini-Visual: Corbett-Anderson BKT + 18-Node KG DAG.
+ * Pillar 02 Mini-Visual: 4-Chapter Chess Skill Path.
  */
-export function CpsatScheduleMiniVisual() {
+export function ChessPathMiniVisual() {
   return (
     <div
       className="grid h-28 w-full content-center gap-2 overflow-hidden rounded-[2px] border border-border/80 bg-background/80 px-3.5 py-2.5"
@@ -327,25 +323,25 @@ export function CpsatScheduleMiniVisual() {
       <div className="flex items-center justify-between gap-2 rounded-[2px] border border-primary/40 bg-primary/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         <span className="inline-flex items-center gap-1.5">
           <StaticIcon name="dag" size={12} className="text-primary" />
-          <span>18-Node KG DAG · Neo4j</span>
+          <span>16 Kỹ năng Cờ Vua · 4 Chương</span>
         </span>
-        <span className="font-mono text-[10px] text-primary">4 Tiers</span>
+        <span className="font-mono text-[10px] text-primary">Từ cơ bản</span>
       </div>
       <div className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-none bg-primary" />
-          <span>Corbett-Anderson BKT</span>
+          <span>Đấu máy 600 · 1000 · 1400 Elo</span>
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">Hint Discount</span>
+        <span className="font-mono text-[10px] text-muted-foreground">Thực chiến</span>
       </div>
     </div>
   );
 }
 
 /**
- * Pillar 03 Mini-Visual: Dual-Layer 0%-Leak SymPy Guardrail.
+ * Pillar 03 Mini-Visual: Refutation preview & no-spoiler coaching.
  */
-export function OrbitalHandoverMiniVisual() {
+export function RefutationPreviewMiniVisual() {
   return (
     <div
       className="flex h-28 w-full items-center justify-center gap-3.5 overflow-hidden rounded-[2px] border border-border/80 bg-background/80 px-3.5"
@@ -368,54 +364,54 @@ export function OrbitalHandoverMiniVisual() {
             className="orbital-breathe"
           />
         </svg>
-        <span className="absolute font-mono text-[11px] font-bold text-primary tabular-nums">0%</span>
+        <span className="absolute font-mono text-[11px] font-bold text-primary tabular-nums">1.1s</span>
       </div>
       <div className="grid min-w-0 gap-1">
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-[2px] bg-primary/12 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-[2px] bg-primary/12 px-2 py-0.5 text-[10.5px] font-medium text-primary">
           <StaticIcon name="shield" size={11} />
-          <span>SymPy + Injection Guard</span>
+          <span>Phản đòn trực quan</span>
         </span>
-        <span className="truncate text-xs font-medium text-foreground">Earned Confirmation Rule</span>
-        <span className="text-[11px] text-muted-foreground">Chặn rò rỉ đáp án &amp; Rewrite tối đa 2 lần</span>
+        <span className="truncate text-xs font-medium text-foreground">Xem đối thủ đáp trả tức thì</span>
+        <span className="text-[11px] text-muted-foreground">Tự lùi lại thế cờ để bạn tìm nước tốt hơn</span>
       </div>
     </div>
   );
 }
 
-const KG_TIER_DECK = [
+const CHAPTER_DECK = [
   {
-    id: 'tier1',
-    name: 'Tier 1 · Nền tảng',
-    badge: '4 khái niệm',
-    status: 'mastered',
-    detail: 'Phương trình bậc nhất, Bậc hai & Phân tích nhân tử, Bất đẳng thức, Miền xác định & Hợp hàm.',
+    id: 'ch1',
+    name: 'Chương 1 · An toàn quân',
+    badge: '4 kỹ năng',
+    statusLabel: 'Nền tảng vững',
+    detail: 'Bắt quân không được bảo vệ, chiếu hết trong 1 nước, chiếu hết hàng cuối và tránh bẫy hòa pat.',
   },
   {
-    id: 'tier2',
-    name: 'Tier 2 · Giải tích',
-    badge: '5 khái niệm',
-    status: 'zpd_ready',
-    detail: 'Giới hạn & Liên tục, Đạo hàm cơ bản, Quy tắc dây chuyền (Chain Rule), Vector & Tích vô hướng, Bayes.',
+    id: 'ch2',
+    name: 'Chương 2 · Đòn chiến thuật',
+    badge: '4 kỹ năng',
+    statusLabel: 'Sẵn sàng luyện',
+    detail: 'Đòn chĩa Mã, tấn công đôi của Hậu, đòn giằng tuyệt đối, đòn xiên và chiếu mở.',
   },
   {
-    id: 'tier3',
-    name: 'Tier 3 · Ma trận',
-    badge: '5 khái niệm',
-    status: 'needs_remediation',
-    detail: 'Cực trị & Tối ưu, Tích phân đổi biến u-Sub, Từng phần, Ma trận & Định thức, Trị riêng & Vector riêng.',
+    id: 'ch3',
+    name: 'Chương 3 · Khai cuộc',
+    badge: '4 kỹ năng',
+    statusLabel: 'Thực chiến',
+    detail: 'Kiểm soát trung tâm, phát triển quân, nhập thành an toàn và đánh lạc hướng quân bảo vệ.',
   },
   {
-    id: 'tier4',
-    name: 'Tier 4 · Tổng hợp',
-    badge: '4 khái niệm',
-    status: 'locked',
-    detail: 'Phương trình vi phân cấp 1, Đạo hàm riêng & Gradient, Biến ngẫu nhiên & Kỳ vọng, Quy nạp toán học.',
+    id: 'ch4',
+    name: 'Chương 4 · Tàn cuộc',
+    badge: '4 kỹ năng',
+    statusLabel: 'Nâng cao',
+    detail: 'Đẩy tốt thông phong cấp, đối vua tàn cuộc, chiếu hết trong 2 nước và thí quân mở đường.',
   },
 ] as const;
 
 export function MartenSanctuaryStage({ className }: { className?: string }) {
-  const [selectedTierId, setSelectedTierId] = useState<string>('tier2');
-  const activeTier = KG_TIER_DECK.find(t => t.id === selectedTierId) ?? KG_TIER_DECK[0];
+  const [selectedChapterId, setSelectedChapterId] = useState<string>('ch2');
+  const activeChapter = CHAPTER_DECK.find(t => t.id === selectedChapterId) ?? CHAPTER_DECK[0];
 
   return (
     <div
@@ -429,11 +425,11 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
         <span className="ethereal-float-a ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
           <StaticIcon name="check" size={13} className="text-primary" />
-          <span>18 Khái niệm KG · 4 Tầng</span>
+          <span>4 Chương Chiến thuật Cờ Vua</span>
         </span>
         <span className="ethereal-float-b ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
-          <StaticIcon name="shield" size={13} className="text-chestnut" />
-          <span>0% Rò rỉ Đáp án</span>
+          <StaticIcon name="sparkle" size={13} className="text-chestnut" />
+          <span>Gợi ý từng bước, không lộ đáp án</span>
         </span>
       </div>
 
@@ -441,16 +437,16 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
         <div
           className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
           role="group"
-          aria-label="Chọn xem 4 tầng Knowledge Graph"
+          aria-label="Chọn xem 4 chương kỹ năng cờ vua"
         >
-          {KG_TIER_DECK.map(tier => {
-            const active = tier.id === activeTier.id;
+          {CHAPTER_DECK.map(ch => {
+            const active = ch.id === activeChapter.id;
             return (
               <button
-                key={tier.id}
+                key={ch.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setSelectedTierId(tier.id)}
+                onClick={() => setSelectedChapterId(ch.id)}
                 className={cn(
                   'grid cursor-pointer justify-items-center gap-0.5 rounded-[2px] border px-2 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
                   active
@@ -458,8 +454,8 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
                     : 'border-border/85 bg-background/85 text-muted-foreground hover:text-foreground',
                 )}
               >
-                <span className="truncate font-semibold">{tier.name}</span>
-                <span className="font-mono text-[10px] text-primary">{tier.badge}</span>
+                <span className="truncate font-semibold">{ch.name}</span>
+                <span className="font-mono text-[10px] text-primary">{ch.badge}</span>
               </button>
             );
           })}
@@ -468,23 +464,23 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
         <div className="flex items-start gap-3 rounded-[2px] border border-border/85 bg-background/90 px-3.5 py-2.5 text-left">
           <div className="min-w-0 grid gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <strong className="text-xs font-semibold text-foreground">{activeTier.name}</strong>
-              <span className="rounded-[2px] border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                ZPD: {activeTier.status}
+              <strong className="text-xs font-semibold text-foreground">{activeChapter.name}</strong>
+              <span className="rounded-[2px] border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                {activeChapter.statusLabel}
               </span>
             </div>
-            <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">{activeTier.detail}</p>
+            <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">{activeChapter.detail}</p>
           </div>
         </div>
       </div>
 
       <div className="relative z-10 flex flex-col items-center py-0.5">
-        <MartenMascot size="md" pose="guiding" label="Gia sư Chồn Thông Socratic của Pyneath" />
+        <MartenMascot size="md" pose="guiding" label="Huấn luyện viên Chồn Thông của Pyneath" />
         <MartenMeadowCluster className="-mt-1.5" />
       </div>
 
       <p className="relative z-10 m-0 max-w-[320px] pb-1 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-        Chồn Thông theo dõi mức độ làm chủ BKT trên từng nút tri thức và đề xuất rẽ nhánh ôn tập tiên quyết khi cần.
+        Chồn Thông ghi nhớ những điểm bạn hay bỏ sót và tự động gợi ý bài tập bổ trợ đúng lúc.
       </p>
     </div>
   );
@@ -500,8 +496,8 @@ const DIGITAL_PINE_WAYPOINTS: Array<{
   beadX: number;
   rightOffset: number;
 }> = [
-  { id: 'how-it-works', num: '02', label: 'Kiến trúc', top: 28, beadX: 22, rightOffset: 32 },
-  { id: 'experience', num: '03', label: 'KG & BKT', top: 102, beadX: 22, rightOffset: 32 },
+  { id: 'how-it-works', num: '02', label: 'Phương pháp', top: 28, beadX: 22, rightOffset: 32 },
+  { id: 'experience', num: '03', label: 'Lộ trình', top: 102, beadX: 22, rightOffset: 32 },
   { id: 'before-you-start', num: '04', label: 'Hỏi đáp', top: 176, beadX: 22, rightOffset: 32 },
 ];
 
