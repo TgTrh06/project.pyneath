@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -19,8 +19,9 @@ test('PostgreSQL migration enforces unique accounts and session cascade', { skip
   try {
     await client.query(`CREATE SCHEMA "${schema}"`);
     await client.query(`SET search_path TO "${schema}"`);
-    for (const file of ['0000_core_baseline.sql', '0001_white_spacker_dave.sql', '0002_camp-rename.sql', '0003_account-preferences-and-pact-reminders.sql']) {
-      const migration = readFileSync(resolve(__dirname, `../../drizzle/${file}`), 'utf8').replaceAll('"public"', `"${schema}"`);
+    const folder = resolve(__dirname, '../../drizzle');
+    for (const file of readdirSync(folder).filter(f => f.endsWith('.sql')).sort()) {
+      const migration = readFileSync(resolve(folder, file), 'utf8').replaceAll('"public"', `"${schema}"`);
       await client.query(migration);
     }
     const db = drizzle(client);

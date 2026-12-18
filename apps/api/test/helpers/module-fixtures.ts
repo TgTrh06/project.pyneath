@@ -1,14 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { Subject } from 'rxjs';
 import type { ApiConfig } from '../../src/platform/config/api-config';
 import type { DatabaseService } from '../../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../../src/platform/database/postgres-unit-of-work';
-import { AnalyticsService } from '../../src/modules/analytics/application/analytics.service';
-import { DrizzleAnalyticsRepository } from '../../src/modules/analytics/infrastructure/analytics.repository';
-import type { Analytics } from '../../src/modules/analytics/public-api';
-import { FocusService } from '../../src/modules/focus/application/focus.service';
-import type { PresenceChange } from '../../src/modules/focus/domain/focus';
-import { DrizzleFocusRepository } from '../../src/modules/focus/infrastructure/focus.repository';
 import type { IdentityRepository } from '../../src/modules/identity/application/identity.ports';
 import { IdentityService } from '../../src/modules/identity/application/identity.service';
 import { DrizzleAccountRepository } from '../../src/modules/identity/infrastructure/account.repository';
@@ -20,8 +13,7 @@ import { PreferencesService } from '../../src/modules/preferences/application/pr
 import { DrizzlePreferencesRepository } from '../../src/modules/preferences/infrastructure/preferences.repository';
 import { PrivacyService } from '../../src/modules/privacy/application/privacy.service';
 import { DrizzleProfileRepository } from '../../src/modules/profile/infrastructure/profile.repository';
-import { SeedService } from '../../src/modules/seed/application/seed.service';
-import { DrizzleSeedRepository } from '../../src/modules/seed/infrastructure/seed.repository';
+import { DrizzleWerewolfRepository } from '../../src/modules/werewolf/infrastructure/werewolf.repository';
 
 const transactionOwners = new WeakMap<DatabaseService, PostgresUnitOfWork>();
 export function transactionsFor(database: DatabaseService) {
@@ -31,27 +23,6 @@ export function transactionsFor(database: DatabaseService) {
     transactionOwners.set(database, transactions);
   }
   return transactions;
-}
-
-export function createFocus(database: DatabaseService, analytics: Analytics) {
-  const transactions = transactionsFor(database);
-  return new FocusService(
-    new DrizzleFocusRepository(transactions),
-    transactions,
-    createSeeds(database),
-    analytics,
-    { now: () => new Date() },
-    { changes: new Subject<string>(), presenceChanges: new Subject<PresenceChange>() },
-  );
-}
-
-export function createAnalytics(database: DatabaseService) {
-  const transactions = transactionsFor(database);
-  return new AnalyticsService(new DrizzleAnalyticsRepository(transactions), transactions, { now: () => new Date() }, randomUUID);
-}
-
-export function createSeeds(database: DatabaseService) {
-  return new SeedService(new DrizzleSeedRepository(transactionsFor(database)), { now: () => new Date() });
 }
 
 export function createIdentityStore(database: DatabaseService) {
@@ -75,12 +46,12 @@ export function createPreferences(database: DatabaseService) {
 
 export function createPrivacy(database: DatabaseService, identity: IdentityAccess, accountRemoval?: AccountRemoval) {
   const transactions = transactionsFor(database);
+  const werewolfRepo = new DrizzleWerewolfRepository(transactions);
   return new PrivacyService(
     {
-      focus: new DrizzleFocusRepository(transactions),
       preferences: createPreferences(database),
       profile: new DrizzleProfileRepository(transactions),
-      seeds: createSeeds(database),
+      werewolf: { listRoomsForAccount: accountId => werewolfRepo.listOwnedOrJoinedRooms(accountId) },
     },
     accountRemoval ?? new DrizzleAccountRepository(transactions),
     identity,

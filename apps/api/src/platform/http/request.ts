@@ -1,9 +1,9 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import type { ZodType } from 'zod';
-import { idempotencyKeySchema } from '@pyneath/contracts';
+import { idempotencyKeySchema, type AccountRole } from '@pyneath/contracts';
 
-export type Principal = { id: string; email: string };
+export type Principal = { id: string; email: string; role: AccountRole };
 export function principal(request: Request): Principal {
   const value = (request as Request & { principal?: Principal }).principal;
   if (!value) throw new UnauthorizedException();

@@ -3,12 +3,8 @@ import type { AppRoute, View } from '../shared/types/domain';
 import { resolveHashRoute } from './routePaths';
 
 export const primaryNavigationItems: Array<{ view: View; label: string }> = [
-  { view: 'return', label: 'Hôm nay' },
-  { view: 'projects', label: 'Sổ dự án' },
-  { view: 'planner', label: 'Lịch ngày' },
-  { view: 'habits', label: 'Thói quen' },
-  { view: 'assistant', label: 'Trợ lý Marten' },
-  { view: 'dashboard', label: 'Nhìn lại' },
+  { view: 'lobby', label: 'Sảnh Làng' },
+  { view: 'tournament', label: 'Đấu Trường AI' },
 ];
 
 export const navigationItems: Array<{ view: View; label: string }> = [

@@ -103,13 +103,13 @@ export function SiteHeader({
 
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
             <a className="transition-colors hover:text-foreground" href="#how-it-works">
-              Cách hoạt động
+              Luật &amp; AI
             </a>
             <a className="transition-colors hover:text-foreground" href="#experience">
-              Trợ lý Marten
+              6 Vai trò
             </a>
             <a className="transition-colors hover:text-foreground" href="#before-you-start">
-              Câu hỏi thường gặp
+              Hỏi đáp
             </a>
           </nav>
 
@@ -122,9 +122,9 @@ export function SiteHeader({
                 'rounded-[2px]',
                 !signedIn && 'border-border/90 bg-background/75',
               )}
-              href={signedIn ? '#return' : '#login'}
+              href="#lobby"
             >
-              {signedIn ? 'Mở không gian làm việc' : 'Vào ứng dụng'}
+              {signedIn ? 'Mở Sảnh Làng' : 'Vào Sảnh Chơi'}
             </a>
           </div>
 
@@ -188,7 +188,7 @@ export function SiteHeader({
               closeMenu('#how-it-works');
             }}
           >
-            Cách hoạt động
+            Luật &amp; AI
           </a>
           <a
             className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -198,20 +198,30 @@ export function SiteHeader({
               closeMenu('#experience');
             }}
           >
-            Trợ lý Marten
+            6 Vai trò
+          </a>
+          <a
+            className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            href="#before-you-start"
+            onClick={event => {
+              event.preventDefault();
+              closeMenu('#before-you-start');
+            }}
+          >
+            Hỏi đáp
           </a>
           <a
             className={cn(
               buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
               'mt-1.5 w-full justify-center rounded-[2px]',
             )}
-            href={signedIn ? '#return' : '#login'}
+            href="#lobby"
             onClick={event => {
               event.preventDefault();
-              closeMenu(signedIn ? '#return' : '#login');
+              closeMenu('#lobby');
             }}
           >
-            {signedIn ? 'Mở không gian làm việc' : 'Vào ứng dụng'}
+            {signedIn ? 'Mở Sảnh Làng' : 'Vào Sảnh Chơi'}
           </a>
         </nav>
 

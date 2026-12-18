@@ -56,7 +56,11 @@ export function CoreSettingsView({
         icon="settings"
         title="Cài đặt"
         headingId="settings-heading"
-        badge={<Badge variant="secondary">{email}</Badge>}
+        badge={
+          <Badge variant="secondary">
+            {email.endsWith('@guest.pyneath.local') ? 'Phiên Chơi Nhanh (Khách)' : email}
+          </Badge>
+        }
       />
 
       <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
@@ -74,7 +78,7 @@ export function CoreSettingsView({
                 Hồ sơ cá nhân
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tên hiển thị và múi giờ chuẩn để tính lịch hằng ngày.
+                Tên hiển thị trong Sảnh Làng và múi giờ chuẩn ghi nhận lịch sử ván đấu.
               </p>
             </div>
             <div>
@@ -139,14 +143,14 @@ export function CoreSettingsView({
             <PaletteSettingsSection />
           </section>
 
-          {/* 3. Focus Duration Preferences Row */}
-          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-focus">
+          {/* 3. Werewolf Game Preferences Row */}
+          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-game-prefs">
             <div>
-              <h2 id="settings-focus" className="m-0 text-[13px] font-semibold text-foreground">
-                Phiên tập trung
+              <h2 id="settings-game-prefs" className="m-0 text-[13px] font-semibold text-foreground">
+                Tùy chọn Trò chơi
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Thời lượng Pomodoro mặc định khi khởi chạy chặng mới.
+                Điều chỉnh tự đổi theme Đêm/Ngày, hiệu ứng lật thẻ vai trò và nhịp ván tự động.
               </p>
             </div>
             <PreferencesSettings onNotice={onNotice} />
@@ -159,7 +163,7 @@ export function CoreSettingsView({
                 Xuất dữ liệu cá nhân
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tải bản sao toàn bộ hồ sơ, lịch sử tập trung và điểm tiếp tục dưới dạng JSON.
+                Tải bản sao toàn bộ hồ sơ, tùy chọn và danh sách bàn Ma Sói dưới dạng JSON.
               </p>
             </div>
             <Button
@@ -195,7 +199,7 @@ export function CoreSettingsView({
                 Xóa tài khoản
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Xóa vĩnh viễn toàn bộ dự án, thói quen, lịch trình và nhật ký phiên. Không thể hoàn tác.
+                Xóa vĩnh viễn tài khoản và dữ liệu phòng chơi liên kết. Không thể hoàn tác.
               </p>
             </div>
             <Button

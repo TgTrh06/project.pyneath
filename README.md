@@ -1,87 +1,94 @@
-# Pyneath
+# Pyneath: Ma Sói Dưới Tán Thông (`CHAT-39` — AI Game Master)
 
-> **Neuro-Symbolic Multi-Agent Productivity System** — kết hợp **Hybrid RAG + Task DAG**, **Empirical Bayes Calibration**, **Google OR-Tools CP-SAT Scheduling**, **LangGraph SSE Studio** và **Private Focus Pacts / Co-working Camp**.
-
-Pyneath đồng bộ chu trình tập trung (*Focus Hub + Context Handover*) với lập lịch thông minh bảo toàn thói quen, giải thích từng thay đổi qua **Execution Trace** theo thời gian thực và áp dụng **AgentChangeSet** hỗ trợ *1-tap Approve / Undo* nguyên tử trên PostgreSQL.
-
----
-
-## 🏛️ Platform & Architecture Overview
-
-| Service / Package | Stack | Vai trò & Deploy Target |
-| --- | --- | --- |
-| **`apps/web`** | React 19, Vite, TypeScript, CSS Tokens (`Calm Botanical Precision`), Socket.IO Client | 6 không gian làm việc (Focus Hub, Projects & DAG, Time-block Planner, Habit Tracker, Agent Studio & RAG Chat, Calibration Analytics) + Co-working Camp/Pact. Deploy lên **Vercel** (hoặc Nginx qua [apps/web/Dockerfile](apps/web/Dockerfile) ở local Docker). |
-| **`apps/api`** | NestJS 11 (Modular Monolith), Drizzle ORM, PostgreSQL 17 + `pgvector`, Socket.IO | Nguồn chân lý duy nhất cho Auth/Session (`PYNEATH_SESSION`), CSRF, dữ liệu người dùng, Hybrid RAG + upload tài liệu, SSE Gateway và transactional Approve/Undo. Deploy Docker qua [apps/api/Dockerfile](apps/api/Dockerfile) lên **Railway**. |
-| **`services/agent-service`** | Python 3.12, FastAPI, LangGraph, Empirical Bayes Calibrator, Google OR-Tools CP-SAT | Cụm tính toán tách biệt giao tiếp qua mạng nội bộ (`X-Agent-Internal-Secret`): phân rã Task DAG, hiệu chuẩn thời lượng & năng lượng tuần hoàn, tối ưu lịch CP-SAT và vòng Critic tự sửa (`K <= 3`). Deploy Docker qua [services/agent-service/Dockerfile](services/agent-service/Dockerfile) lên **Railway Private Network**. |
-| **`packages/contracts`** | Shared TypeScript + Zod | Định nghĩa schema HTTP, DAG, AgentChangeSet, SSE Event và Socket.IO dùng chung giữa `web` và `api`. |
-| **External AI Gateway** | **Beeknoee API** (`https://platform.beeknoee.com/v1`, fallback OpenRouter/OpenAI & deterministic) | Cấp LLM cho Assistance (`bee/gpt-6-luna`), RAG Chat Synthesis và LangGraph Task Decomposer. |
+> **Đề tài khóa luận:** *CHAT-39 — AI Game Master: Quản trò Ma Sói trong Group Chat*  
+> Kiến trúc **Neuro-Symbolic Multi-Agent** kết hợp **Deterministic Rule Engine (Python FSM)**, **LangGraph AI Game Master**, **Theory-of-Mind AI Players**, **NestJS Socket.IO Per-Seat ACL**, **PostgreSQL 17**, và giao diện **Calm Botanical Precision**.
 
 ---
 
-## 🛠️ Requirements & Tooling
+## Tính năng nổi bật
 
-- **Node.js**: `>=22.12.0`
-- **pnpm**: `10.32.1`
-- **Python**: `3.12` (chỉ cần khi chạy/test `services/agent-service` ngoài Docker)
-- **Docker**: Docker Desktop / Docker Engine (hỗ trợ cả DB dev lẫn full-stack Compose)
+- **6 Vai trò chuẩn & 0% sai luật (Deterministic FSM):** `Sói` (`werewolf`), `Tiên tri` (`seer`), `Bảo vệ` (`guard` — chặn cứu trùng 2 đêm liên tiếp), `Phù thủy` (`witch` — giới hạn 1 bình cứu + 1 bình độc), `Thợ săn` (`hunter` — bắn kéo khi tử trận), `Dân làng` (`villager`), hỗ trợ phòng 5–8 người chơi và hòa phiếu `tie_no_lynch`.
+- **3 Chế độ phòng chơi:**
+  - `human_ai_mix`: 1–4 người chơi thật + ToM AI Players tự lấp ghế trống (demo solo 1 chạm).
+  - `human_party`: Nhóm bạn chơi realtime qua Socket.IO.
+  - `ai_arena`: Đấu trường AI vs AI để Admin giám sát suy luận.
+- **Tự động chuyển giao diện Đêm / Ngày:** Khi bước vào pha `night` / `day_*`, giao diện rừng thông Pyneath tự động chuyển mượt sang chế độ Tối / Sáng thông qua View Transitions API (`setPhaseThemeOverride`).
+- **LangGraph AI Game Master + Thread Disentanglement:** Chồn Thông dẫn chuyện theo diễn biến, phân cụm các luồng thảo luận (`accusation`, `defense`, `claim`, `vote_shift`, `strategy`) và gắn badge trích dẫn nhảy trực tiếp tới `message_id` gốc.
+- **Bảo mật ACL tuyệt đối & Chống Prompt Injection:**
+  - Socket.IO Gateway tách phòng riêng theo `seat` và phe (`room:<id>:werewolf`), chỉ gửi view đã chiếu ACL cho từng socket.
+  - Guardrail phát hiện & chặn `100%` (55/55) mẫu Prompt Injection Việt/Anh; `0%` rò rỉ vai trò bí mật.
+  - God-View Inspector (`403` cho người đang chơi, mở khi kết thúc ván hoặc cho Admin khán giả) + Voting Graph SVG.
+- **F5 / Reconnect Resume:** Toàn bộ trạng thái ván chơi, ghế, tin nhắn, phiếu bầu được lưu giao dịch trên PostgreSQL 17.
+- **Đấu trường Ablation (`TournamentView`):** Chạy benchmark nhiều ván so sánh `rule_baseline` vs `single_prompt` vs `tom_multi_agent`.
 
 ---
 
-## 🚀 Getting Started
+## Cấu trúc Monorepo
 
-### Cách 1: Chạy Full-Stack qua Docker Compose (Khuyên dùng để test toàn hệ thống)
-
-Sao chép `.env.docker.example` sang `.env` (tùy chọn điền `BEEKNOEE_API_KEY` để gọi LLM thật), sau đó chạy:
-
-```sh
-pnpm docker:up
+```text
+├── apps/
+│   ├── api/                 # NestJS 11 + Drizzle ORM + PostgreSQL 17 + Socket.IO ACL Gateway
+│   └── web/                 # React 19 + Vite + Tailwind v4 + Calm Botanical Shell
+├── packages/
+│   └── contracts/           # Zod schemas dùng chung (@pyneath/contracts)
+├── services/
+│   └── agent-service/       # Python 3.12 + FastAPI + Deterministic FSM + LangGraph GM + ToM AI + Tournament
+├── docs/
+│   ├── 00-foundation/thesis-proposal-chat39-werewolf-gm.md
+│   └── 07-evaluation/chat39-benchmark-results.md
+└── tests/e2e/               # Playwright E2E full-stack tests
 ```
 
-Lệnh này tự động khởi tạo `postgres` (`pgvector:pg17`), chạy container `migrate` áp dụng Drizzle SQL, bật `agent-service` (`:8090` nội bộ), `api` (`:8081`) và `web` Nginx (`http://127.0.0.1:8080`). Dọn dẹp bằng `pnpm docker:down`.
+---
 
-### Cách 2: Chạy Dev từng service trên máy host
+## Chạy cục bộ (Local Development)
 
-1. Cài phụ thuộc và bật PostgreSQL cục bộ (`127.0.0.1:5433`):
-   ```sh
-   pnpm install
-   pnpm db:local:up
-   ```
-2. Sao chép `apps/api/.env.example` → `apps/api/.env`, đặt `API_DATABASE_URL`, sau đó chạy migration:
-   ```sh
-   pnpm --filter @pyneath/api db:migrate
-   ```
-3. Khởi động `services/agent-service`, `apps/api` (`:8081`) và `apps/web` (`:5173`):
-   ```sh
-   pnpm dev:api
-   pnpm dev -- --host 127.0.0.1
-   ```
+### 1. Biến môi trường & LLM Mode
+- Hệ thống mặc định hỗ trợ **Dual Mode**:
+  - `AGENT_LLM_MODE=auto` (mặc định): Dùng failover `BEEKNOEE_API_KEY` → `OPENROUTER_API_KEY` → `OPENAI_API_KEY` khi có key hợp lệ, tự động fallback về bộ sinh tiếng Việt tất định khi hết quota/lỗi mạng.
+  - `AGENT_LLM_MODE=deterministic`: Chạy 100% nội bộ, tốc độ cao (<6 ms/lượt), tốn $0 token — dùng cho kiểm thử tự động & Tournament.
+- Cấu hình mẫu DB trong `apps/api/.env`: `API_DATABASE_URL=postgresql://pyneath_local:pyneath_local_password@127.0.0.1:5433/pyneath_review`.
 
-Hướng dẫn đầy đủ cho Docker, Railway (`preDeployCommand` + Private Networking), Vercel và Custom Domain Cookie xem tại [Deployment Runbook](docs/08-operations/docker-railway-vercel-deploy.md).
+### 2. Khởi chạy từng thành phần
+```powershell
+# 1. Bật PostgreSQL 17 cục bộ & migrate schema
+docker compose -f compose.local.yml up -d --wait postgres
+node apps/api/scripts/migrate.cjs
+
+# 2. Chạy Python Agent Service (:8090)
+Set-Location services/agent-service
+.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8090
+
+# 3. Chạy NestJS API (:8081) và React Web (:5173)
+pnpm.cmd dev:api
+pnpm.cmd dev
+```
+
+Hoặc chạy toàn bộ stack qua Docker:
+```powershell
+docker compose up --build -d
+```
 
 ---
 
-## 🧪 Workspace Commands
+## Các Cổng Nghiệm Thu (Verification Gates G1–G4)
 
-| Command | Action |
-| --- | --- |
-| `pnpm dev` / `pnpm dev:api` | Chạy Web Vite dev server (`:5173`) / NestJS API (`:8081`) |
-| `pnpm lint` | Kiểm tra TypeScript & quy tắc ranh giới module (`check-boundaries.cjs`) |
-| `pnpm test` | Chạy toàn bộ tooling, Vitest (`web`) và API/Postgres integration tests |
-| `pnpm build` | Build toàn bộ packages & apps |
-| `pnpm db:local:up` / `pnpm db:local:down` | Bật/tắt PostgreSQL dev (`compose.local.yml`) |
-| `pnpm docker:up` / `pnpm docker:down` | Dựng/tắt toàn bộ 5 container full-stack (`docker-compose.yml`) |
-
----
-
-## 📚 Documentation Map
-
-Mục lục tài liệu chuẩn nằm tại [`docs/`](docs/README.md):
-
-- **[00 — Foundation](docs/00-foundation/README.md)**: [Thesis Proposal (Neuro-Symbolic)](docs/00-foundation/thesis-proposal-neuro-symbolic.md), [Product Direction](docs/00-foundation/product-direction.md), [MVP Scope](docs/00-foundation/mvp-scope.md), và [Roadmap](docs/00-foundation/roadmap.md).
-- **[02 — Product](docs/02-product/README.md)**: [PRD](docs/02-product/prd.md), [Application Modules Spec](docs/02-product/application-modules-spec.md), [Core Domain Rules](docs/02-product/core-domain-rules.md).
-- **[03 — Design](docs/03-design/README.md)**: [Design System (`MASTER.md`)](design-system/pyneath/MASTER.md), [Information Architecture](docs/03-design/information-architecture.md), [Marten Pose Design](docs/03-design/marten-pose-design.md).
-- **[04 — Engineering](docs/04-engineering/README.md)**: [System Architecture](docs/04-engineering/system-architecture.md), [Data Model](docs/04-engineering/data-model.md), [ADRs](docs/04-engineering/adr/README.md).
-- **[05 — Machine Learning](docs/05-machine-learning/README.md)**: [AI Product Spec](docs/05-machine-learning/ai-product-spec.md), [Safety Policy](docs/05-machine-learning/ai-safety-policy.md), [Prompt Registry](docs/05-machine-learning/prompt-registry.md).
-- **[06 — Security & Privacy](docs/06-security-privacy/README.md)**: [Privacy by Design](docs/06-security-privacy/privacy-by-design.md) và [Data Rights & Retention](docs/06-security-privacy/data-rights-and-retention.md).
-- **[07 — Evaluation](docs/07-evaluation/README.md)**: [Week 4 Benchmark Results](docs/07-evaluation/week4-benchmark-results.md), [Test Strategy](docs/07-evaluation/test-strategy.md), [Production Readiness Matrix](docs/07-evaluation/production-readiness-matrix.md).
-- **[08 — Operations](docs/08-operations/README.md)**: [Docker, Railway, Vercel & Beeknoee Deploy](docs/08-operations/docker-railway-vercel-deploy.md), [CI/CD](docs/08-operations/ci-cd.md).
+- **Gate G1 — Python Engine, ACL & Prompt-Injection Suite:**
+  ```powershell
+  Set-Location services\agent-service; .\.venv\Scripts\python.exe -m pytest -v
+  ```
+- **Gate G2 — Monorepo Static Boundaries, Build & Unit/Integration Tests:**
+  ```powershell
+  pnpm.cmd lint
+  pnpm.cmd build
+  $env:PYNEATH_TEST_DATABASE_URL='postgresql://pyneath_local:pyneath_local_password@127.0.0.1:5433/pyneath_review'
+  pnpm.cmd test
+  ```
+- **Gate G3 — Playwright Full-Stack E2E:**
+  Khởi động Postgres + `agent-service` (`:8090`) + built `api` (`:8081`), sau đó chạy:
+  ```powershell
+  npx.cmd playwright test tests/e2e/landing.spec.ts tests/e2e/werewolf-live.spec.ts --project=chromium-desktop
+  ```
+- **Gate G4 — Tài liệu & Báo cáo Thực nghiệm:**
+  - [Đề cương & Kiến trúc CHAT-39](docs/00-foundation/thesis-proposal-chat39-werewolf-gm.md)
+  - [Kết quả Benchmark 60 ván & 55 Prompt Injection](docs/07-evaluation/chat39-benchmark-results.md)

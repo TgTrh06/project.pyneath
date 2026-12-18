@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   AnimatePresence,
   m,
@@ -8,6 +8,7 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react';
+import { ForestTotemAvatar } from '../../shared/components/botanical/ForestTotemAvatar';
 import {
   MartenMeadowCluster,
   PixelCornerTicks,
@@ -608,7 +609,7 @@ export function SectionSkyParallax({
 }
 
 /**
- * Bento 01 Mini-Visual: Live glowing pixel impulses running along Task flow.
+ * Bento 01 Mini-Visual: Deterministic 6-Role Werewolf FSM loop.
  */
 export function RagDagMiniVisual() {
   return (
@@ -632,11 +633,11 @@ export function RagDagMiniVisual() {
         />
         <rect x="12" y="16" width="54" height="24" rx="2" fill="var(--card)" stroke="var(--border)" />
         <text x="39" y="31" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--foreground)">
-          Tài liệu
+          Đêm Tối
         </text>
         <rect x="12" y="48" width="54" height="24" rx="2" fill="var(--card)" stroke="var(--border)" />
         <text x="39" y="63" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--muted-foreground)">
-          Mục tiêu
+          Thảo Luận
         </text>
         <rect
           x="110"
@@ -649,12 +650,12 @@ export function RagDagMiniVisual() {
           strokeOpacity="0.5"
         />
         <text x="139" y="47" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--primary)">
-          Chia nhỏ
+          Bỏ Phiếu
         </text>
         <rect x="196" y="30" width="54" height="28" rx="2" fill="var(--card)" stroke="var(--border)" />
         <rect x="203" y="41" width="6" height="6" fill="var(--grass-mid)" className="animate-pulse" />
         <text x="230" y="47" textAnchor="middle" fontSize="9" fontWeight="600" fill="var(--foreground)">
-          Đầu việc
+          0% Lỗi
         </text>
       </svg>
     </div>
@@ -662,7 +663,7 @@ export function RagDagMiniVisual() {
 }
 
 /**
- * Bento 02 Mini-Visual: Live time-blocking sweep respecting protected Habit slots.
+ * Bento 02 Mini-Visual: Night Hang Sói Isolation vs Day Public Hall.
  */
 export function CpsatScheduleMiniVisual() {
   return (
@@ -673,9 +674,9 @@ export function CpsatScheduleMiniVisual() {
       <div className="flex items-center justify-between gap-2 rounded-[2px] border border-chestnut/40 bg-chestnut/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-chestnut">
         <span className="inline-flex items-center gap-1.5">
           <StaticIcon name="shield" size={12} />
-          <span>07:00 · Bảo vệ thói quen</span>
+          <span>Kênh Hang Sói · Cô lập ACL</span>
         </span>
-        <span className="font-mono text-[10px]">Cố định</span>
+        <span className="font-mono text-[10px]">0% Rò rỉ</span>
       </div>
       <div className="relative flex items-center justify-between gap-2 overflow-hidden rounded-[2px] border border-primary/40 bg-primary/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-foreground">
         <span
@@ -684,16 +685,16 @@ export function CpsatScheduleMiniVisual() {
         />
         <span className="relative z-10 inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-none bg-primary animate-pulse" />
-          <span>09:00 · Tập trung sâu</span>
+          <span>Sảnh Làng · Gom luồng #msg</span>
         </span>
-        <span className="relative z-10 font-mono text-[10px] text-primary">Giờ tỉnh táo</span>
+        <span className="relative z-10 font-mono text-[10px] text-primary">Realtime</span>
       </div>
     </div>
   );
 }
 
 /**
- * Bento 03 Mini-Visual: Breathing 25:00 orbital ring paired with live Context Handover pill.
+ * Bento 03 Mini-Visual: Voting Graph + #msg Evidence Link.
  */
 export function OrbitalHandoverMiniVisual() {
   return (
@@ -719,35 +720,82 @@ export function OrbitalHandoverMiniVisual() {
           />
         </svg>
         <span className="absolute font-mono text-[11px] font-semibold text-foreground tabular-nums">
-          25:00
+          6 Vai
         </span>
       </div>
       <div className="grid min-w-0 gap-1">
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-[2px] bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary">
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-[2px] bg-primary/12 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
           <span className="h-1.5 w-1.5 rounded-none bg-primary animate-pulse" />
-          <span>Ghi chú tiếp nối</span>
+          <span>Voting Graph · #msg</span>
         </span>
-        <span className="truncate text-xs font-medium text-foreground">Mở lại là làm tiếp ngay…</span>
-        <span className="text-[11px] text-muted-foreground">Không quên mạch suy nghĩ</span>
+        <span className="truncate text-xs font-medium text-foreground">Đối chiếu suy luận ToM…</span>
+        <span className="text-[11px] text-muted-foreground">Mở God-View sau ván đấu</span>
       </div>
     </div>
   );
 }
 
+const LANDING_ROLES = [
+  {
+    id: 'werewolf',
+    name: 'Ma Sói',
+    faction: 'Phe Sói',
+    seatIdx: 1,
+    power: 'Họp riêng trong Hang Sói mỗi đêm và thống nhất chọn 1 nạn nhân để cắn.',
+  },
+  {
+    id: 'seer',
+    name: 'Tiên Tri',
+    faction: 'Phe Dân',
+    seatIdx: 0,
+    power: 'Soi bí mật 1 người chơi mỗi đêm để biết chính xác là Ma Sói hay Dân Làng.',
+  },
+  {
+    id: 'guard',
+    name: 'Bảo Vệ',
+    faction: 'Phe Dân',
+    seatIdx: 2,
+    power: 'Che chắn 1 người thoát khỏi cú cắn đêm; không được bảo vệ trùng 2 đêm liên tiếp.',
+  },
+  {
+    id: 'witch',
+    name: 'Phù Thủy',
+    faction: 'Phe Dân',
+    seatIdx: 5,
+    power: 'Sở hữu 1 bình Cứu và 1 bình Độc dùng duy nhất một lần trong suốt ván đấu.',
+  },
+  {
+    id: 'hunter',
+    name: 'Thợ Săn',
+    faction: 'Phe Dân',
+    seatIdx: 3,
+    power: 'Khi bị Sói cắn hoặc treo cổ, có quyền nổ phát súng cuối kéo theo 1 người.',
+  },
+  {
+    id: 'villager',
+    name: 'Dân Làng',
+    faction: 'Phe Dân',
+    seatIdx: 6,
+    power: 'Phân tích manh mối #msg ban ngày và dùng lá phiếu công khai để lật mặt Sói.',
+  },
+] as const;
+
 /**
- * Pixel-Modern glass Marten Sanctuary showcase featuring outer edge pines, sky fireflies & crisp text clearance.
+ * Pixel-Modern glass Werewolf 6-Role Showcase & Chồn Thông Stage.
  */
 export function MartenSanctuaryStage({ className }: { className?: string }) {
+  const [selectedRoleId, setSelectedRoleId] = useState<string>('werewolf');
+  const activeRole = LANDING_ROLES.find(r => r.id === selectedRoleId) ?? LANDING_ROLES[0];
+
   return (
     <div
       className={cn(
-        'ethereal-glass-pixel ethereal-sky relative grid place-items-center gap-4 overflow-hidden rounded-[2px] p-7 text-center sm:p-9',
+        'ethereal-glass-pixel ethereal-sky relative grid place-items-center gap-4 overflow-hidden rounded-[2px] p-6 text-center sm:p-7',
         className,
       )}
     >
       <PixelCornerTicks />
 
-      {/* Outer edge pixel pines & sky fireflies keeping center clear for caption text */}
       <svg
         viewBox="0 0 360 90"
         fill="none"
@@ -765,26 +813,69 @@ export function MartenSanctuaryStage({ className }: { className?: string }) {
         <rect x="180" y="20" width="3" height="3" fill="var(--grass-tip)" className="ethereal-firefly" />
       </svg>
 
-      {/* Floating Pixel Glass Plan Diff Chips */}
+      {/* Safety Badges */}
       <div className="relative z-10 flex flex-wrap items-center justify-center gap-2">
         <span className="ethereal-float-a ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
           <StaticIcon name="check" size={13} className="text-primary" />
-          <span>Không trùng thói quen</span>
+          <span>0% Sai luật FSM</span>
         </span>
         <span className="ethereal-float-b ethereal-glass-pixel inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1 text-xs font-medium text-foreground">
-          <StaticIcon name="undo" size={13} className="text-chestnut" />
-          <span>Áp dụng &amp; Hoàn tác 1 chạm</span>
+          <StaticIcon name="shield" size={13} className="text-chestnut" />
+          <span>0% Rò rỉ Hang Sói</span>
         </span>
+      </div>
+
+      {/* Interactive 6-Role Deck Selector */}
+      <div className="relative z-10 grid w-full gap-2.5">
+        <div
+          className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+          role="group"
+          aria-label="Chọn xem 6 vai trò Ma Sói"
+        >
+          {LANDING_ROLES.map(role => {
+            const active = role.id === activeRole.id;
+            return (
+              <button
+                key={role.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedRoleId(role.id)}
+                className={cn(
+                  'grid cursor-pointer justify-items-center gap-1 rounded-[2px] border px-1.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
+                  active
+                    ? 'border-primary bg-primary/15 text-foreground'
+                    : 'border-border/85 bg-background/80 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <ForestTotemAvatar seatIndex={role.seatIdx} size={24} />
+                <span className="truncate">{role.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-3 rounded-[2px] border border-border/85 bg-background/85 px-3.5 py-2.5 text-left">
+          <ForestTotemAvatar seatIndex={activeRole.seatIdx} size={34} />
+          <div className="min-w-0 grid gap-0.5">
+            <div className="flex items-center gap-2">
+              <strong className="text-xs font-semibold text-foreground">{activeRole.name}</strong>
+              <span className="rounded-[2px] border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {activeRole.faction}
+              </span>
+            </div>
+            <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground">{activeRole.power}</p>
+          </div>
+        </div>
       </div>
 
       {/* Pixel Marten grounded cleanly on Pixel Meadow */}
-      <div className="relative z-10 flex flex-col items-center py-1">
-        <MartenMascot size="lg" pose="happy" label="Mascot Marten của Pyneath" />
+      <div className="relative z-10 flex flex-col items-center py-0.5">
+        <MartenMascot size="md" pose="happy" label="Quản Trò Chồn Thông của Pyneath" />
         <MartenMeadowCluster className="-mt-1.5" />
       </div>
 
-      <p className="relative z-10 m-0 max-w-[260px] pb-2 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-        Marten đồng hành trong Trợ lý AI lập lịch và từng chặng Pomodoro.
+      <p className="relative z-10 m-0 max-w-[290px] pb-1 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+        Chồn Thông điều phối Đêm/Ngày, gom luồng #msg và canh giữ bí mật Hang Sói.
       </p>
     </div>
   );
@@ -800,9 +891,9 @@ const DIGITAL_PINE_WAYPOINTS: Array<{
   beadX: number;
   rightOffset: number;
 }> = [
-  { id: 'how-it-works', num: '02', label: 'Cách hoạt động', top: 28, beadX: 22, rightOffset: 32 },
-  { id: 'experience', num: '03', label: 'Trợ lý Marten', top: 102, beadX: 22, rightOffset: 32 },
-  { id: 'before-you-start', num: '04', label: 'Câu hỏi thường gặp', top: 176, beadX: 22, rightOffset: 32 },
+  { id: 'how-it-works', num: '02', label: 'Luật & AI', top: 28, beadX: 22, rightOffset: 32 },
+  { id: 'experience', num: '03', label: '6 Vai trò', top: 102, beadX: 22, rightOffset: 32 },
+  { id: 'before-you-start', num: '04', label: 'Hỏi đáp', top: 176, beadX: 22, rightOffset: 32 },
 ];
 
 const SQUARE_PULSE_RAIL_PATH =

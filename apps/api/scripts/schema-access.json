@@ -1,32 +1,5 @@
 [
   {
-    "source": "modules/analytics/infrastructure/analytics.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Existing foreign-key references; no schema definition changes."
-  },
-  {
-    "source": "modules/focus/infrastructure/focus.repository.ts",
-    "target": "modules/profile/infrastructure/profile.schema.ts",
-    "imports": [
-      "profiles"
-    ],
-    "kind": "read_model",
-    "reason": "Participant display names."
-  },
-  {
-    "source": "modules/focus/infrastructure/focus.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Existing foreign-key references; no schema definition changes."
-  },
-  {
     "source": "modules/preferences/infrastructure/preferences.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
@@ -45,93 +18,12 @@
     "reason": "Existing foreign-key references; no schema definition changes."
   },
   {
-    "source": "modules/seed/infrastructure/seed.schema.ts",
+    "source": "modules/werewolf/infrastructure/werewolf.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
       "accounts"
     ],
     "kind": "foreign_key",
-    "reason": "Existing foreign-key references; no schema definition changes."
-  },
-  {
-    "source": "modules/planner/infrastructure/planner.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for planner items."
-  },
-  {
-    "source": "modules/habits/infrastructure/habits.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for habits and logs."
-  },
-  {
-    "source": "modules/rag/infrastructure/rag.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for RAG documents, chunks, and chat history."
-  },
-  {
-    "source": "modules/projects/infrastructure/projects.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for projects, tasks, schedule blocks, habit slots, and pomodoro telemetry."
-  },
-  {
-    "source": "modules/projects/infrastructure/projects.schema.ts",
-    "target": "modules/habits/infrastructure/habits.schema.ts",
-    "imports": [
-      "habits"
-    ],
-    "kind": "foreign_key",
-    "reason": "Protected habit slot foreign key referencing owned habit."
-  },
-  {
-    "source": "modules/projects/infrastructure/projects.repository.ts",
-    "target": "modules/habits/infrastructure/habits.schema.ts",
-    "imports": [
-      "habits"
-    ],
-    "kind": "read_model",
-    "reason": "Verify habit ownership before upserting a protected habit slot."
-  },
-  {
-    "source": "modules/agent-gateway/infrastructure/agent-gateway.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for agent changesets."
-  },
-  {
-    "source": "modules/agent-gateway/infrastructure/agent-gateway.schema.ts",
-    "target": "modules/projects/infrastructure/projects.schema.ts",
-    "imports": [
-      "projects"
-    ],
-    "kind": "foreign_key",
-    "reason": "Optional project reference on agent changesets."
-  },
-  {
-    "source": "modules/pilot/infrastructure/pilot.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade delete for pilot usability evaluations."
+    "reason": "Account ownership and cascade/null handling for werewolf rooms, seats, and tournaments."
   }
 ]

@@ -1,6 +1,6 @@
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { Clock } from '../../../shared/kernel/clock';
-import { validSessionToken, sessionLifetime, type AccountIdentity } from '../domain/identity';
+import { validSessionToken, sessionLifetime, type AccountIdentity, type AccountRole } from '../domain/identity';
 import type { IdentityAccess, IdentityCrypto, IdentityEvents, IdentityRepository, IssuedSession } from './identity.ports';
 
 export class IdentityService implements IdentityAccess {
@@ -18,16 +18,22 @@ export class IdentityService implements IdentityAccess {
     const account = await this.repository.findAccount(email);
     return Boolean(account && await this.crypto.verifyPassword(password, account.passwordHash));
   }
-  async register(email: string, password: string): Promise<AccountIdentity> {
-    const account = await this.repository.createAccount(email, await this.crypto.hashPassword(password));
+  async register(email: string, password: string, role: AccountRole = 'player'): Promise<AccountIdentity> {
+    const account = await this.repository.createAccount(email, await this.crypto.hashPassword(password), role);
     if (!account) throw new BusinessError('STATE_CONFLICT');
-    return { id: account.id, email: account.email };
+    return { id: account.id, email: account.email, role: account.role };
+  }
+  async registerGuest(displayName: string): Promise<AccountIdentity> {
+    const cleanSlug = displayName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'guest';
+    const guestEmail = `guest-${cleanSlug}-${this.crypto.token().slice(0, 12)}@guest.pyneath.local`;
+    const randomPassword = `${this.crypto.token()}${this.crypto.token()}`.slice(0, 48);
+    return this.register(guestEmail, randomPassword, 'player');
   }
   async login(email: string, password: string): Promise<AccountIdentity> {
     const account = await this.repository.findAccount(email);
     // Always run the password check, including the missing-account dummy hash path.
     if (!await this.crypto.verifyPassword(password, account?.passwordHash) || !account) throw new BusinessError('UNAUTHENTICATED');
-    return { id: account.id, email: account.email };
+    return { id: account.id, email: account.email, role: account.role };
   }
   async csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean) {
     const current = await this.session(token), expected = current?.session.csrfToken;

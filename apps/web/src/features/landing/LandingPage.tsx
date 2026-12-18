@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEventHandler, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import { buttonVariants } from '../../shared/components/ui';
+import { Button, buttonVariants, Input } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { SOFT_EASE } from '../../shared/lib/motion';
 import {
@@ -26,27 +26,27 @@ import { TrailPreview } from './TrailPreview';
 const FAQ_ITEMS = [
   {
     id: 'workspace',
-    question: 'Không gian làm việc gồm những gì?',
+    question: 'Hệ thống hỗ trợ những vai trò và chế độ chơi nào?',
     answer:
-      '6 mục gọn nhẹ: Hôm nay kèm Ghi chú tiếp nối, Sổ dự án kèm tài liệu đính kèm, Lịch ngày trục giờ thực, Thói quen có ma trận 7 ngày & khung giờ bảo vệ, Trợ lý Marten và Nhìn lại.',
+      'Đầy đủ 6 vai trò Ma Sói chuẩn (Sói, Tiên tri, Bảo vệ, Dân làng, Phù thủy, Thợ săn) cho phòng 5–8 người với 3 chế độ: Người + AI (demo solo ngay lập tức), Tiệc bạn bè Realtime, và Đấu trường AI vs AI.',
   },
   {
     id: 'ai-control',
-    question: 'AI có tự ý sửa lịch của tôi không?',
+    question: 'Làm sao AI Quản trò không gian lận hay tự bịa luật?',
     answer:
-      'Không. Marten chỉ tạo đề xuất sau khi kiểm tra không trùng thói quen; lịch thật chỉ thay đổi khi bạn bấm Áp dụng ngay và luôn có nút Hoàn tác 1 chạm.',
+      'Toàn bộ luật chuyển pha Đêm/Ngày, điều kiện thắng, giới hạn bình thuốc Phù thủy, quy tắc Bảo vệ không cứu trùng 2 đêm liên tiếp và hòa phiếu đều được điều khiển bởi Rule Engine tất định (0% vi phạm luật).',
   },
   {
     id: 'replan',
-    question: 'Khi bị trễ lịch giữa ngày thì xử lý thế nào?',
+    question: 'Làm sao đọc kịp group chat khi mọi người tranh luận dồn dập?',
     answer:
-      'Bấm nút Sắp xếp lại lịch ngay trên Lịch ngày hoặc trang Hôm nay để tự động xếp lại các việc dang dở mà không đè lên khung giờ Thói quen.',
+      'LangGraph AI Game Master tự động chạy Thread Disentanglement để gom các luồng Nghi vấn, Biện hộ, Nhận vai, Đổi phiếu và gắn liên kết trích dẫn trực tiếp tới đúng message_id gốc.',
   },
   {
     id: 'privacy',
-    question: 'Dữ liệu cá nhân và quyền riêng tư với trợ lý AI được bảo vệ thế nào?',
+    question: 'Kênh Hang Sói và vai trò bí mật có bị rò rỉ qua Socket hay Prompt Injection?',
     answer:
-      'Mọi tài liệu, lịch trình và thói quen đều được cô lập theo tài khoản cá nhân, không dùng để huấn luyện mô hình chung và tự động lọc thông tin nhạy cảm. Marten luôn minh bạch vai trò trợ lý AI, chỉ đề xuất và chỉ áp dụng khi chính bạn xác nhận.',
+      'Socket.IO Gateway phân tách phòng theo từng seat và phe, kết hợp Guardrail chặn >50 mẫu Prompt Injection Việt/Anh (0% rò rỉ). God-View chỉ mở sau khi kết thúc ván hoặc cho Admin giám sát không tham gia ghế chơi.',
   },
 ] as const;
 
@@ -157,12 +157,20 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
     rawPointerY.set(0);
   };
 
-  const cta = signedIn ? 'Mở không gian làm việc' : 'Bắt đầu ngay';
-  const entryHref = signedIn ? '#return' : '#register';
+  const cta = signedIn ? 'Mở Sảnh Làng' : 'Chơi ngay (6 người + AI)';
+  const entryHref = '#lobby';
+  const [quickCode, setQuickCode] = useState('');
+
+  const handleQuickJoinSubmit: FormEventHandler<HTMLFormElement> = event => {
+    event.preventDefault();
+    const cleaned = quickCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length < 4) return;
+    window.location.hash = `join/${cleaned}`;
+  };
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân';
+    document.title = 'Pyneath — Quản trò Ma Sói AI dưới tán thông (CHAT-39)';
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(location.hash.slice(1) || 'home');
       target?.scrollIntoView({ block: 'start' });
@@ -177,20 +185,20 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const bentoPillars = [
     {
       num: '01',
-      title: 'Gom đầu việc & khóa cứng giờ Thói quen.',
-      body: 'Ghi nhanh đầu việc từ tài liệu hoặc dự án theo đúng thứ tự trước sau, đồng thời khóa cố định các khung giờ thói quen cá nhân.',
+      title: 'Rule Engine Tất Định 6 Vai Trò.',
+      body: 'Xử lý chuẩn xác Sói, Tiên tri, Bảo vệ, Phù thủy, Thợ săn và Dân làng — 0% vi phạm luật chuyển pha, hòa phiếu, hay bình thuốc.',
       visual: <RagDagMiniVisual />,
     },
     {
       num: '02',
-      title: 'Marten phân tích & xếp lịch 1 chạm.',
-      body: 'Tự động xếp việc nặng vào giờ bạn tỉnh táo nhất. Khi bị trễ hoặc phát sinh việc gấp, xem trước phương án đổi lịch và hoàn tác tức thì.',
+      title: 'LangGraph AI Game Master & Thread Citations.',
+      body: 'Chồn Thông tóm tắt diễn biến theo từng luồng Nghi vấn, Biện hộ, Đổi phiếu và gắn trích dẫn tới đúng message_id gốc.',
       visual: <CpsatScheduleMiniVisual />,
     },
     {
       num: '03',
-      title: 'Tập trung sâu & học dần tốc độ thật.',
-      body: 'Làm việc theo chặng vừa sức kèm Ghi chú tiếp nối; mỗi phiên xong giúp Pyneath ước lượng sát thời lượng thật hơn để ngày mai đỡ vỡ lịch.',
+      title: 'ToM AI Players & Socket ACL 0% Rò Rỉ.',
+      body: 'Bot Ma Sói tách riêng Suy luận nội tâm (cho God-View) và Lời nói công khai; Socket.IO cô lập Hang Sói và chặn 100% Prompt Injection.',
       visual: <OrbitalHandoverMiniVisual />,
     },
   ];
@@ -254,19 +262,19 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               >
                 <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                   <StaticIcon name="sparkle" size={12} />
-                  <span>Trợ lý phân tích &amp; điều phối cá nhân</span>
+                  <span>CHAT-39 · AI Game Master trong Group Chat</span>
                 </span>
 
                 <h1
                   id="lp-title"
                   className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[50px] lg:leading-[1.08]"
                 >
-                  Lịch ngày linh hoạt.{' '}
-                  <span className="block text-primary">Thói quen bất biến.</span>
+                  Đêm xuống ẩn danh.{' '}
+                  <span className="block text-primary">Ngày lên suy luận.</span>
                 </h1>
 
                 <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                  Chỉ cần nói bằng ngôn ngữ tự nhiên khi kế hoạch biến động — Trợ lý Marten phân tích quỹ giờ thật của bạn, tự chèn hoặc dời lịch trong 1 chạm mà không bao giờ đè lên thói quen cá nhân.
+                  Chào mừng đến Ngôi làng Rừng Thông Pyneath — nơi AI Game Master điều phối Ma Sói 6 vai trò không sai luật, tự động đổi giao diện Đêm/Ngày và chống rò rỉ vai trò qua Socket.IO ACL.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
@@ -276,17 +284,44 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                       'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
                     )}
                     href={entryHref}
+                    data-testid="hero-play-cta"
                   >
                     <PixelGrassCtaAccent />
                     <span className="relative z-10">{cta}</span>
                   </a>
                   <a
                     className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
-                    href="#how-it-works"
+                    href={signedIn ? '#tournament' : '#register'}
                   >
-                    Xem cách hoạt động ↓
+                    {signedIn ? 'Đấu trường AI →' : 'Đăng nhập / Tạo tài khoản'}
                   </a>
                 </div>
+
+                <form
+                  onSubmit={handleQuickJoinSubmit}
+                  className="ethereal-glass-pixel flex w-full max-w-sm items-center gap-2 rounded-[2px] p-1.5"
+                  aria-label="Vào bàn bằng mã phòng"
+                >
+                  <Input
+                    value={quickCode}
+                    onChange={e => setQuickCode(e.target.value.toUpperCase())}
+                    placeholder="Nhập mã phòng (VD: PINE01)"
+                    maxLength={12}
+                    aria-label="Mã phòng mời"
+                    data-testid="hero-room-code-input"
+                    className="h-9 flex-1 border-0 bg-transparent font-mono text-xs uppercase shadow-none focus-visible:ring-0"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="secondary"
+                    disabled={quickCode.trim().length < 4}
+                    data-testid="hero-room-code-submit"
+                    className="h-8 shrink-0 rounded-[2px] px-3 text-xs"
+                  >
+                    Vào bàn
+                  </Button>
+                </form>
               </m.div>
 
               {/* Right Column: Live Natural-Language Marten & Animated Timeline */}
@@ -326,11 +361,11 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="mx-auto max-w-2xl text-center"
             >
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                CÁCH PYNEATH HỖ TRỢ BẠN
+                KIẾN TRÚC NEURO-SYMBOLIC CHO GROUP CHAT
               </p>
               <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Chia nhỏ đầu việc. Xếp lịch vừa sức.{' '}
-                <span className="text-muted-foreground">Giữ trọn thói quen &amp; mạch làm việc.</span>
+                Quản trò không sai luật.{' '}
+                <span className="text-muted-foreground">Suy luận đa tác tử minh bạch.</span>
               </h2>
             </m.div>
 
@@ -377,35 +412,35 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="grid gap-4 will-change-transform"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                BẠN LUÔN LÀM CHỦ LỊCH TRÌNH
+                BẢO MẬT PHÂN QUYỀN &amp; KIỂM CHỨNG THỰC NGHIỆM
               </p>
               <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Lập lịch rõ ràng. <span className="text-primary">Kiểm soát toàn quyền.</span>
+                Ẩn danh tuyệt đối khi chơi. <span className="text-primary">Soi xét tường minh sau ván.</span>
               </h2>
               <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Mọi đề xuất của Trợ lý Marten đều hiển thị rõ thay đổi để bạn xem trước, hỗ trợ Áp dụng 1 chạm và Hoàn tác tức thì trong khi dữ liệu luôn hoàn toàn riêng tư.
+                Mọi kênh đêm, thẻ vai trò và suy luận nội tâm của AI được tách riêng ở tầng State Engine &amp; Socket.IO, sẵn sàng mở khóa Đồ thị Bỏ phiếu và Giải đấu Ablation để đánh giá định lượng.
               </p>
               <ul className="m-0 grid list-none gap-2.5 p-0 pt-1 text-sm text-foreground">
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Không tự ý sửa lịch — luôn xem trước mọi thay đổi trước khi áp dụng</span>
+                  <span>Deterministic Rule Engine — 0% vi phạm luật chuyển pha, Bảo vệ, Phù thủy, Thợ săn</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Bảo vệ cứng khung giờ Thói quen &amp; nhịp nghỉ phục hồi</span>
+                  <span>Thread Disentanglement — bấm thẻ trích dẫn để nhảy tới đúng message_id trong chat</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Tự học nhịp làm việc thật để ước lượng thời gian sát thực tế hơn mỗi tuần</span>
+                  <span>Voting Graph SVG &amp; God-View Inspector — đối chiếu Suy nghĩ nội tâm vs Phát ngôn công khai</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="shield" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Riêng tư &amp; minh bạch chuẩn quản trị AI — dữ liệu thuộc riêng tài khoản của bạn, tự lọc thông tin cá nhân nhạy cảm và không dùng để huấn luyện mô hình chung</span>
+                  <span>Chống Prompt Injection đa ngữ Việt/Anh &amp; Resume tức thì sau F5 qua PostgreSQL 17</span>
                 </li>
               </ul>
               <div className="pt-1">
                 <a className={buttonVariants({ variant: 'link', className: 'px-0' })} href={entryHref}>
-                  {signedIn ? 'Mở không gian làm việc →' : 'Bắt đầu với không gian cá nhân →'}
+                  {signedIn ? 'Mở Sảnh Làng ngay →' : 'Tạo tài khoản và lập bàn Ma Sói →'}
                 </a>
               </div>
             </m.div>
@@ -445,7 +480,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 Minh bạch cách Pyneath vận hành.
               </h2>
               <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Thiết kế cho người làm việc tri thức cá nhân: nhanh gọn, giải thích được và hoàn tác an toàn.
+                Mọi luật chơi tất định, cô lập kênh Hang Sói và dữ liệu kiểm chứng được thiết kế minh bạch cho ván đấu trực tuyến.
               </p>
             </div>
 
@@ -518,13 +553,13 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                SẴN SÀNG LÀM CHỦ QUỸ THỜI GIAN
+                SẴN SÀNG BƯỚC VÀO RỪNG THÔNG
               </p>
               <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Lịch rõ ràng. <span className="text-primary">Hiệu suất bền vững.</span>
+                Luật chơi thép. <span className="text-primary">Suy luận sắc bén.</span>
               </h2>
               <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
-                Bước vào một không gian yên tĩnh, gọn nhẹ và tôn trọng nhịp tập trung tự nhiên của bạn.
+                Mở bàn Ma Sói 6 người với AI trong 1 chạm hoặc chạy Giải đấu Tournament để kiểm chứng 0% rò rỉ.
               </p>
               <a
                 className={cn(

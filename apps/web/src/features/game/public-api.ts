@@ -1,0 +1,1 @@
+export { GameRoomView } from './GameRoomView';

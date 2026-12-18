@@ -10,8 +10,7 @@ import { accounts } from '../src/modules/identity/infrastructure/identity.schema
 import type { DatabaseService } from '../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-work';
 import { DrizzleProfileRepository } from '../src/modules/profile/infrastructure/profile.repository';
-import { DrizzleSeedRepository } from '../src/modules/seed/infrastructure/seed.repository';
-import { DrizzleAnalyticsRepository } from '../src/modules/analytics/infrastructure/analytics.repository';
+import { DrizzleWerewolfRepository } from '../src/modules/werewolf/infrastructure/werewolf.repository';
 
 test('owner repositories roll back together and commit together on the same PostgreSQL transaction', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async () => {
   const schema = `uow_test_${randomBytes(8).toString('hex')}`;
@@ -25,26 +24,59 @@ test('owner repositories roll back together and commit together on the same Post
       await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     }
     pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
-    const db = drizzle(pool), accountId = randomUUID(), subjectId = randomUUID();
+    const db = drizzle(pool), accountId = randomUUID(), roomId = randomUUID();
     await db.insert(accounts).values({ id: accountId, email: 'uow@example.test', passwordHash: 'fixture' });
     const transactions = new PostgresUnitOfWork({ db } as unknown as DatabaseService);
-    const profiles = new DrizzleProfileRepository(transactions), seeds = new DrizzleSeedRepository(transactions), events = new DrizzleAnalyticsRepository(transactions);
+    const profiles = new DrizzleProfileRepository(transactions);
+    const werewolf = new DrizzleWerewolfRepository(transactions);
+    const now = new Date().toISOString();
+
     const write = async (fail: boolean) => transactions.run(async context => {
       await profiles.save({ accountId, displayName: 'Fixture', timezone: 'UTC', updatedAt: new Date() }, context);
-      await seeds.upsert(accountId, { text: 'Fictional draft', sourceSessionId: null }, new Date(), context);
-      await events.append({ accountId, subjectId, name: 'assistance_requested', metadata: { capability: 'assisted_start' } }, context);
+      await werewolf.createRoom({
+        roomId,
+        code: 'UOW001',
+        title: 'Transactional Pine Room',
+        hostAccountId: accountId,
+        mode: 'human_ai_mix',
+        status: 'lobby',
+        phase: 'lobby',
+        dayNumber: 0,
+        version: 1,
+        winner: null,
+        maxPlayers: 6,
+        roleSet: ['werewolf', 'werewolf', 'seer', 'guard', 'witch', 'villager'],
+        seats: [],
+        messages: [],
+        threads: [],
+        votes: [],
+        gmNarration: null,
+        seerInspections: {},
+        guardLastProtectedSeatId: null,
+        witchHealAvailable: true,
+        witchPoisonAvailable: true,
+        nightWolfVotes: {},
+        nightSeerTarget: null,
+        nightGuardTarget: null,
+        nightWitchHealUsed: false,
+        nightWitchPoisonTarget: null,
+        nightWitchDecided: false,
+        dayVoteSubmitted: {},
+        hunterPendingSeatId: null,
+        pendingPhaseAfterHunter: null,
+        securityAudit: { blockedInjectionCount: 0, blockedLeakCount: 0 },
+        createdAt: now,
+        updatedAt: now,
+      }, context);
       assert.ok(await profiles.get(accountId, context));
-      assert.ok(await seeds.get(accountId, context));
-      if (fail) throw new Error('fixture failure after third owner write');
+      if (fail) throw new Error('fixture failure after second owner write');
     });
     await assert.rejects(write(true), /fixture failure/);
     assert.equal(await profiles.get(accountId), null);
-    assert.equal(await seeds.get(accountId), null);
-    assert.equal(await events.ownsRequest(accountId, subjectId, 'assisted_start'), false);
+    assert.equal(await werewolf.findRoomById(roomId), undefined);
     await write(false);
     assert.equal((await profiles.get(accountId))?.displayName, 'Fixture');
-    assert.equal((await seeds.get(accountId))?.text, 'Fictional draft');
-    assert.equal(await events.ownsRequest(accountId, subjectId, 'assisted_start'), true);
+    assert.equal((await werewolf.findRoomById(roomId))?.code, 'UOW001');
     // A second connection commits while the first holds a repeatable-read snapshot.
     await transactions.run(async context => {
       assert.equal((await profiles.get(accountId, context))?.displayName, 'Fixture');

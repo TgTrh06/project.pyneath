@@ -34,7 +34,7 @@ export function useAppSession() {
   });
   const retryConnection = () => setRetry(value => value + 1);
   const authenticated = () => {
-    setNotice(''); const destination = pendingRoute.current ?? 'return';
+    setNotice(''); const destination = pendingRoute.current ?? 'lobby';
     pendingRoute.current = null; navigate(destination);
   };
   const notify = (text: string) => {

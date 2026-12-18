@@ -4,36 +4,20 @@ import { HealthModule } from './platform/health/health.module';
 import { SecurityModule } from './platform/security/security.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
-import { FocusModule } from './modules/focus/focus.module';
-import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
-import { SeedModule } from './modules/seed/seed.module';
-import { AssistanceModule } from './modules/assistance/assistance.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
-import { PlannerModule } from './modules/planner/planner.module';
-import { HabitsModule } from './modules/habits/habits.module';
-import { RagModule } from './modules/rag/rag.module';
-import { ProjectsModule } from './modules/projects/projects.module';
-import { AgentGatewayModule } from './modules/agent-gateway/agent-gateway.module';
-import { PilotModule } from './modules/pilot/pilot.module';
+import { WerewolfModule } from './modules/werewolf/werewolf.module';
 
 @Module({
   imports: [
-    ConfigModule, SecurityModule, HealthModule,
+    ConfigModule,
+    SecurityModule,
+    HealthModule,
     IdentityModule,
     ProfileModule,
-    FocusModule,
-    SeedModule,
-    AnalyticsModule,
     PrivacyModule,
-    AssistanceModule,
     PreferencesModule,
-    PlannerModule,
-    HabitsModule,
-    RagModule,
-    ProjectsModule,
-    AgentGatewayModule,
-    PilotModule,
+    WerewolfModule,
   ],
 })
 export class AppModule {}

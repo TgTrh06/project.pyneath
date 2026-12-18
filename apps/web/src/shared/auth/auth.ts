@@ -1,12 +1,12 @@
 import { logFrontendError } from "../logging/logger";
-import { accountSessionSchema, type AccountSessionPayload } from "@pyneath/contracts";
+import { accountSessionSchema, type AccountRole, type AccountSessionPayload } from "@pyneath/contracts";
 import { discardPrivateDrafts, setDraftOwner } from "./privateDrafts";
 
 import { apiUrl } from '../api/config';
 export const isAuthConfigured = Boolean(apiUrl);
 
-export type AuthSession = Readonly<{ subject: string; email: string }>;
-export type AuthCredentials = Readonly<{ email: string; password: string }>;
+export type AuthSession = Readonly<{ subject: string; email: string; role: AccountRole }>;
+export type AuthCredentials = Readonly<{ email: string; password: string; role?: AccountRole }>;
 
 type SessionPayload = AccountSessionPayload;
 type SessionListener = (session: AuthSession | null) => void;
@@ -24,7 +24,7 @@ function readSession(payload: SessionPayload): AuthSession | null {
   csrfToken = payload.csrfToken;
   if (payload.authenticated && payload.account) setDraftOwner(payload.account.id);
   return payload.authenticated && payload.account
-    ? { subject: payload.account.id, email: payload.account.email }
+    ? { subject: payload.account.id, email: payload.account.email, role: payload.account.role }
     : null;
 }
 
@@ -80,6 +80,61 @@ export function initializeAuth(): Promise<AuthSession | null> {
       });
   }
   return initialization;
+}
+
+const PLAYER_NAME_KEY = 'pyneath:player-name';
+
+export function isGuestSession(session: AuthSession | null): boolean {
+  return Boolean(session?.email.endsWith('@guest.pyneath.local'));
+}
+
+export function saveStoredPlayerName(subject: string, name: string): void {
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return;
+  try {
+    localStorage.setItem(`${PLAYER_NAME_KEY}:${subject}`, clean);
+  } catch {
+    // Storage optional
+  }
+}
+
+export function getStoredPlayerName(session: AuthSession | null): string {
+  if (!session) return 'Người chơi';
+  try {
+    const saved = localStorage.getItem(`${PLAYER_NAME_KEY}:${session.subject}`);
+    if (saved && saved.trim()) return saved.trim();
+  } catch {
+    // Storage optional
+  }
+  const prefix = session.email.split('@')[0] || 'Người chơi';
+  if (isGuestSession(session)) {
+    return prefix.replace(/^guest-/, '').replace(/-[a-f0-9]+$/, '') || 'Khách Rừng';
+  }
+  return prefix;
+}
+
+export async function guestLogin(displayName: string): Promise<AuthSession> {
+  if (!apiUrl) throw new Error('Đăng nhập chưa được cấu hình.');
+  try {
+    const token = await getCsrfToken();
+    const response = await fetch(`${apiUrl}/auth/guest`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ displayName: displayName.trim() }),
+    });
+    const session = await parseSessionResponse(response);
+    if (!session) throw new Error('Không thể tạo phiên chơi nhanh.');
+    saveStoredPlayerName(session.subject, displayName);
+    initialization = Promise.resolve(session);
+    publishSession(session);
+    return session;
+  } catch (error) {
+    logFrontendError({ event: 'guest_login_failed', area: 'auth' });
+    throw error instanceof TypeError
+      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
+      : error;
+  }
 }
 
 export async function login(credentials: AuthCredentials): Promise<AuthSession> {

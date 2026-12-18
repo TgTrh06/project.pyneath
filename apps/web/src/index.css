@@ -1004,6 +1004,124 @@
   animation: pixel-grass-rustle 0.55s ease-in-out 1;
 }
 
+/* 2D Pixel Forest Round-Table Game Animations */
+@keyframes pixel-stage-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2px); }
+}
+
+.pixel-stage-bob {
+  animation: pixel-stage-bob 1.2s steps(2, end) infinite;
+}
+
+@keyframes pixel-stage-speak {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  35% { transform: translateY(-4px) scale(1.04); }
+  70% { transform: translateY(-1px) scale(0.99); }
+}
+
+.pixel-stage-speak {
+  animation: pixel-stage-speak 0.55s steps(3, end) infinite;
+}
+
+@keyframes pixel-stage-ghost {
+  0%, 100% { transform: translateY(0px); opacity: 0.72; }
+  50% { transform: translateY(-6px); opacity: 0.92; }
+}
+
+.pixel-stage-ghost {
+  animation: pixel-stage-ghost 2.2s steps(4, end) infinite;
+}
+
+@keyframes pixel-stage-zzz {
+  0% { transform: translate(0px, 0px); opacity: 0; }
+  25% { opacity: 0.95; }
+  85% { opacity: 0.85; }
+  100% { transform: translate(6px, -12px); opacity: 0; }
+}
+
+.pixel-stage-zzz {
+  animation: pixel-stage-zzz 2.1s steps(5, end) infinite;
+}
+
+@keyframes pixel-stage-reticle {
+  0%, 100% { transform: scale(1); opacity: 0.88; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+.pixel-stage-reticle {
+  animation: pixel-stage-reticle 1.1s steps(2, end) infinite;
+}
+
+@keyframes pixel-card-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(90deg) scale(0.92);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(-8deg) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
+.pixel-card-flip {
+  animation: pixel-card-flip 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pixel-vfx-claw {
+  0% { stroke-dashoffset: 64; opacity: 0.1; transform: scale(0.85); }
+  25% { opacity: 1; transform: scale(1.05); }
+  80% { stroke-dashoffset: 0; opacity: 1; transform: scale(1); }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+.pixel-vfx-claw {
+  stroke-dasharray: 64;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pixel-vfx-claw 1.25s steps(6, end) forwards;
+}
+
+@keyframes pixel-vfx-beam {
+  0% { stroke-dashoffset: 180; opacity: 0.15; }
+  30% { opacity: 1; }
+  80% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: -40; opacity: 0; }
+}
+
+.pixel-vfx-beam {
+  stroke-dasharray: 180;
+  animation: pixel-vfx-beam 1.4s ease-out forwards;
+}
+
+@keyframes pixel-vfx-shield {
+  0% { opacity: 0; transform: scale(0.75); }
+  30% { opacity: 1; transform: scale(1.06); }
+  75% { opacity: 0.92; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.1); }
+}
+
+.pixel-vfx-shield {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pixel-vfx-shield 1.5s steps(6, end) forwards;
+}
+
+@keyframes pixel-vfx-ribbon {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  16% { opacity: 1; transform: translateY(0px) scale(1); }
+  84% { opacity: 1; transform: translateY(0px) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+
+.pixel-vfx-ribbon {
+  animation: pixel-vfx-ribbon 2.2s ease-in-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .marten-mascot__tail,
   .marten-mascot__eyes,
@@ -1038,7 +1156,17 @@
   .ecg-pulse-travel,
   .ecg-node-pulse,
   .pixel-grass-tuft,
-  .group:hover .pixel-grass-tuft {
+  .group:hover .pixel-grass-tuft,
+  .pixel-stage-bob,
+  .pixel-stage-speak,
+  .pixel-stage-ghost,
+  .pixel-stage-zzz,
+  .pixel-stage-reticle,
+  .pixel-card-flip,
+  .pixel-vfx-claw,
+  .pixel-vfx-beam,
+  .pixel-vfx-shield,
+  .pixel-vfx-ribbon {
     animation: none !important;
   }
   .toast-border-svg {

@@ -6,8 +6,6 @@ import type { TransactionContext, TransactionOptions } from '../src/shared/kerne
 import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-work';
 import type { DatabaseService } from '../src/platform/database/database.service';
 import { ProfileService } from '../src/modules/profile/application/profile.service';
-import { AnalyticsService } from '../src/modules/analytics/application/analytics.service';
-import type { AnalyticsRepository } from '../src/modules/analytics/application/analytics.ports';
 import { ApiErrorFilter } from '../src/platform/http/api-error.filter';
 import type { ArgumentsHost } from '@nestjs/common';
 
@@ -46,20 +44,6 @@ test('unit of work preserves explicit isolation and leaves the default transacti
   await transactions.run(async () => undefined);
   await transactions.run(async () => undefined, { isolationLevel: 'repeatable read' });
   assert.deepEqual(configurations, [undefined, { isolationLevel: 'repeatable read' }]);
-});
-
-test('quota policy passes the same context through lock, UTC counts and reservation', async () => {
-  const context = {} as TransactionContext, calls: string[] = [];
-  const repository: AnalyticsRepository = {
-    append: async (event, tx) => { assert.equal(tx, context); assert.deepEqual(event.metadata, { capability: 'stuck_recovery' }); calls.push('append'); },
-    lockAssistanceQuota: async tx => { assert.equal(tx, context); calls.push('lock'); },
-    countRequests: async (start, end, tx, owner) => {
-      assert.equal(tx, context); assert.equal(start.toISOString(), '2026-11-07T00:00:00.000Z'); assert.equal(end.toISOString(), '2026-11-08T00:00:00.000Z'); calls.push(owner ? 'account' : 'global'); return 0;
-    }, ownsRequest: async () => false,
-  };
-  const service = new AnalyticsService(repository, { run: work => work(context) }, { now: () => new Date('2026-11-07T12:34:00Z') }, () => 'fixture-id');
-  assert.equal(await service.reserveAssistanceRequest('owner', 'stuck_recovery'), 'fixture-id');
-  assert.deepEqual(calls, ['lock', 'global', 'account', 'append']);
 });
 
 test('business errors retain the existing public HTTP error envelope', () => {

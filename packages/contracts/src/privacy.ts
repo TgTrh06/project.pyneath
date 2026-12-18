@@ -8,7 +8,5 @@ export const exportSchema = z.object({
     exportedAt: z.string(),
     profile: z.unknown(),
     preferences: z.unknown(),
-    openSeed: z.unknown(),
-    sessions: z.array(z.unknown()),
-    studySteps: z.array(z.unknown()).optional()
+    werewolfRooms: z.array(z.unknown()).default([])
 });

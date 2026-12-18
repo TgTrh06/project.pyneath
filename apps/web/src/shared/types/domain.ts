@@ -2,15 +2,11 @@ export type View =
   | 'landing'
   | 'login'
   | 'register'
-  | 'return'
-  | 'projects'
-  | 'planner'
-  | 'habits'
-  | 'assistant'
-  | 'dashboard'
-  | 'session'
-  | 'settings'
-  | 'survey'
-  | 'workspace-init';
+  | 'join'
+  | 'lobby'
+  | 'room'
+  | 'inspector'
+  | 'tournament'
+  | 'settings';
 
 export type AppRoute = { view: View; id?: string };

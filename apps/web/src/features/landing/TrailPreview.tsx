@@ -1,266 +1,212 @@
-import { useEffect, useId, useReducer, useRef } from 'react';
+import { useId, useReducer } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { ForestTotemAvatar } from '../../shared/components/botanical/ForestTotemAvatar';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Button } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { PixelCornerTicks } from './LandingVisuals';
 import {
-  getVisibleSlots,
-  initialPreviewState,
-  previewReducer,
-  trails,
+  getActiveScenario,
+  initialSimulatorState,
+  SIMULATOR_SCENARIOS,
+  simulatorReducer,
 } from './trailPreviewState';
 
 export function TrailPreview() {
-  const [state, dispatch] = useReducer(previewReducer, initialPreviewState);
+  const [state, dispatch] = useReducer(simulatorReducer, initialSimulatorState);
   const prefersReduced = useReducedMotion();
-  const userInteractedRef = useRef(false);
-  const resultId = useId();
+  const stageId = useId();
   const groupId = useId();
 
-  useEffect(() => {
-    if (prefersReduced) return;
-    const timer = window.setTimeout(() => {
-      if (!userInteractedRef.current) {
-        dispatch({ type: 'start', index: 0 });
-      }
-    }, 900);
-    return () => window.clearTimeout(timer);
-  }, [prefersReduced]);
-
-  useEffect(() => {
-    if (state.phase !== 'analyzing') return;
-    const timer = window.setTimeout(() => {
-      dispatch({ type: 'ready' });
-    }, prefersReduced ? 0 : 380);
-    return () => window.clearTimeout(timer);
-  }, [state.phase, state.selected, prefersReduced]);
-
-  const scenario = state.selected === null ? null : trails[state.selected];
-  const visibleSlots = getVisibleSlots(state);
-
-  const statusLabel =
-    state.phase === 'idle'
-      ? 'Lịch gốc'
-      : state.phase === 'analyzing'
-        ? 'Đang phân tích…'
-        : state.phase === 'preview'
-          ? 'Xem trước đổi lịch'
-          : 'Đã áp dụng';
-
-  const martenPose =
-    state.phase === 'idle'
-      ? 'idle'
-      : state.phase === 'applied'
-        ? 'happy'
-        : 'thinking';
+  const scenario = getActiveScenario(state);
+  const isNightMode = scenario.mode === 'night';
 
   return (
-    <div className="w-full" aria-label="Mô phỏng điều phối lịch của Trợ lý Marten">
+    <div className="w-full" aria-label="Mô phỏng ván đấu Ma Sói AI Đêm/Ngày trực tiếp">
       <div className="ethereal-glass-pixel relative grid overflow-hidden rounded-[2px]">
         <PixelCornerTicks />
 
         {/* Square Pixel-Modern Window Chrome */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-5 py-2.5 text-[11px] font-medium text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/35 px-4 py-2.5 text-[11px] font-medium text-muted-foreground sm:px-5">
           <span className="inline-flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-none bg-primary" aria-hidden="true" />
             <span className="truncate font-mono text-[10.5px] tracking-wide uppercase">
-              TRỢ LÝ MARTEN · ĐIỀU PHỐI BẰNG NGÔN NGỮ TỰ NHIÊN
+              MÔ PHỎNG ĐÊM / NGÀY · QUẢN TRÒ CHỒN THÔNG
             </span>
           </span>
-          <span className="shrink-0 rounded-[2px] border border-primary/40 bg-primary/10 px-2 py-0.5 font-mono text-[10.5px] font-medium text-foreground">
-            {statusLabel}
+          <span className="shrink-0 rounded-[2px] border border-primary/45 bg-primary/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-foreground">
+            {scenario.statusBadge}
           </span>
         </div>
 
-        <div className="grid gap-4 p-5 sm:p-6">
-          {/* Section 1: 3 Natural-Language 1-Tap Prompt Chips in One Even Row */}
-          <div className="grid gap-2">
+        <div className="grid gap-3.5 p-4 sm:p-5">
+          {/* 3 Interactive Scenarios */}
+          <div className="grid gap-1.5">
             <span className="font-mono text-[10.5px] font-medium tracking-wider text-primary uppercase">
-              Nói thử với Marten:
+              Thử tương tác 3 tình huống ván đấu:
             </span>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Chọn câu nói với Marten">
-              {trails.map((item, index) => {
-                const selected = state.selected === index;
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              role="group"
+              aria-label="Chọn kịch bản mô phỏng Ma Sói"
+            >
+              {SIMULATOR_SCENARIOS.map(item => {
+                const selected = state.scenarioId === item.id;
                 return (
                   <button
-                    key={item.shortLabel}
+                    key={item.id}
                     type="button"
                     aria-pressed={selected}
-                    aria-controls={resultId}
-                    onClick={() => {
-                      userInteractedRef.current = true;
-                      dispatch({ type: 'start', index });
-                    }}
+                    aria-controls={stageId}
+                    data-testid={`hero-sim-${item.id}`}
+                    onClick={() => dispatch({ type: 'select', scenarioId: item.id })}
                     className={cn(
-                      'relative cursor-pointer rounded-[2px] border px-3 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
+                      'relative cursor-pointer rounded-[2px] border px-2.5 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
                       selected
-                        ? 'border-primary/50 bg-primary/12 text-foreground'
-                        : 'border-border/90 bg-background/80 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ? 'border-primary/60 bg-primary/15 text-foreground'
+                        : 'border-border/90 bg-background/85 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
                     )}
                   >
                     {selected && (
                       <m.span
-                        layoutId={`nlp-prompt-${groupId}`}
-                        className="pointer-events-none absolute inset-0 rounded-[2px] ring-1 ring-primary/40"
+                        layoutId={`sim-tab-${groupId}`}
+                        className="pointer-events-none absolute inset-0 rounded-[2px] ring-1 ring-primary/45"
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                         aria-hidden="true"
                       />
                     )}
-                    <span className="relative z-10 block truncate">“{item.shortLabel}”</span>
+                    <span className="relative z-10 block truncate">{item.shortLabel}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Section 2: Spacious Conversation Bubble */}
+          {/* Live Night/Day Adaptive Inner Stage (Explicit High-Contrast Surfaces) */}
           <div
-            id={resultId}
+            id={stageId}
             aria-live="polite"
-            aria-atomic="true"
-            className="grid min-h-[84px] content-center gap-2 rounded-[2px] border border-border/75 bg-muted/20 px-4 py-3"
+            data-sim-mode={scenario.mode}
+            className={cn(
+              'grid gap-3 rounded-[2px] border p-3.5 transition-colors duration-300',
+              isNightMode
+                ? 'border-[#2d4a3a] bg-[#111e18] text-[#eef5f0]'
+                : 'border-[#d4e1d7] bg-[#f8fbf9] text-[#0f1713]',
+            )}
           >
-            <AnimatePresence initial={false} mode="wait">
-              {scenario && (
-                <m.div
-                  key={`prompt-${state.selected}`}
-                  initial={prefersReduced ? false : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReduced ? undefined : { opacity: 0 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex justify-end"
-                >
-                  <span className="max-w-[92%] truncate rounded-[2px] border border-border/80 bg-muted/80 px-2.5 py-1 text-xs font-medium text-foreground">
-                    “{scenario.prompt}”
-                  </span>
-                </m.div>
-              )}
-            </AnimatePresence>
-
-            <div className="flex items-start gap-3">
-              <MartenMascot size="xs" pose={martenPose} className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <h2 className="m-0 text-xs font-semibold leading-relaxed text-foreground sm:text-[13px]">
-                  {!scenario
-                    ? 'Đây là lịch gốc hôm nay. Chọn 1 câu nói phía trên để xem mình tự chèn hoặc dời lịch ngay nhé!'
-                    : state.phase === 'analyzing'
-                      ? 'Marten đang đọc quỹ giờ hôm nay và kiểm tra khung Thói quen…'
-                      : state.phase === 'applied'
-                        ? scenario.appliedNote
-                        : scenario.reply}
-                </h2>
+            {/* Marten Narration + Avatar Trio */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <MartenMascot size="xs" pose={scenario.martenPose} className="mt-0.5 shrink-0" />
+                <div className="min-w-0 grid gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={cn(
+                        'rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold',
+                        isNightMode ? 'bg-[#1f3d2e] text-[#9de0a8]' : 'bg-[#e3efe7] text-[#155739]',
+                      )}
+                    >
+                      {isNightMode ? 'Chế độ Đêm Tối' : 'Chế độ Ban Ngày'}
+                    </span>
+                    {scenario.citationTag && scenario.targetMessageId && (
+                      <button
+                        type="button"
+                        data-testid="hero-sim-cite-btn"
+                        onClick={() => dispatch({ type: 'cite', messageId: scenario.targetMessageId! })}
+                        className={cn(
+                          'cursor-pointer rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors',
+                          state.highlightedMsgId === scenario.targetMessageId
+                            ? 'border-[#1d6b48] bg-[#1d6b48] text-[#ffffff]'
+                            : 'border-[#1d6b48]/50 bg-[#1d6b48]/12 text-[#155739] hover:bg-[#1d6b48]/22',
+                        )}
+                      >
+                        Bấm trích dẫn {scenario.citationTag}
+                      </button>
+                    )}
+                  </div>
+                  <p className="m-0 text-xs leading-relaxed sm:text-[13px]">{scenario.narration}</p>
+                </div>
+              </div>
+              <div className="hidden shrink-0 items-center gap-1 sm:flex" aria-hidden="true">
+                <ForestTotemAvatar seatIndex={3} size={26} />
+                <ForestTotemAvatar seatIndex={2} size={26} />
               </div>
             </div>
-          </div>
 
-          {/* Section 3: Airy Live Animated Timeline */}
-          <ul className="m-0 grid list-none gap-2 p-0">
-            <AnimatePresence initial={false}>
-              {visibleSlots.map(slot => {
-                const isHabit = slot.kind === 'habit';
-                const isInserted = slot.kind === 'inserted';
-                const isMoved = slot.kind === 'moved';
-                const habitProtectedActive =
-                  isHabit && (state.phase === 'preview' || state.phase === 'applied');
-
-                return (
-                  <m.li
-                    key={slot.id}
-                    layout={!prefersReduced}
-                    initial={prefersReduced ? false : { opacity: 0, y: -8, scale: 0.97 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={
-                      prefersReduced
-                        ? undefined
-                        : { opacity: 0, scale: 0.96, transition: { duration: 0.16 } }
-                    }
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className={cn(
-                      'relative flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[2px] border px-3 py-2',
-                      isInserted
-                        ? 'border-primary/60 bg-primary/12'
-                        : isHabit
-                          ? cn(
-                              'border-primary/45 bg-primary/10',
-                              habitProtectedActive && 'ring-1 ring-primary/35',
-                            )
-                          : isMoved
-                            ? 'border-primary/40 bg-background/95'
-                            : 'border-border/80 bg-background/85',
-                    )}
-                  >
-                    {isInserted && (
-                      <span
-                        className="absolute inset-y-0 left-0 w-1 bg-primary"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className={cn('flex min-w-0 items-center gap-2.5', isInserted && 'pl-1.5')}>
-                      <span className="inline-flex min-w-[74px] shrink-0 items-center gap-1 font-mono text-[11px] font-medium tabular-nums">
-                        {slot.previousTime && (
-                          <span className="text-muted-foreground/75 line-through">
-                            {slot.previousTime}
-                          </span>
-                        )}
-                        <span className={isMoved || isInserted ? 'font-semibold text-primary' : 'text-muted-foreground'}>
-                          {slot.time}
+            {/* Simulated Messages */}
+            <AnimatePresence initial={false} mode="wait">
+              <m.ul
+                key={scenario.id}
+                initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReduced ? undefined : { opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="m-0 grid list-none gap-2 p-0"
+              >
+                {scenario.messages.map(msg => {
+                  const isHighlighted = state.highlightedMsgId === msg.id;
+                  const isShield = msg.channel === 'shield';
+                  return (
+                    <li
+                      key={msg.id}
+                      data-highlighted={isHighlighted ? 'true' : 'false'}
+                      className={cn(
+                        'grid gap-1 rounded-[2px] border px-3 py-2 text-xs transition-all',
+                        isNightMode
+                          ? isShield
+                            ? 'border-[#9a3b3b] bg-[#2a1518] text-[#ffdce0]'
+                            : 'border-[#2b4738] bg-[#172820] text-[#e8f2eb]'
+                          : isHighlighted
+                            ? 'border-[#1d6b48] bg-[#e2f2e8] text-[#09120d] ring-1 ring-[#1d6b48]'
+                            : 'border-[#d8e3db] bg-[#ffffff] text-[#111915]',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-[11.5px] font-semibold">{msg.sender}</strong>
+                        <span
+                          className={cn(
+                            'rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-medium',
+                            isNightMode
+                              ? isShield
+                                ? 'bg-[#5c1e24] text-[#ffdce0]'
+                                : 'bg-[#213a2d] text-[#a5deb0]'
+                              : 'bg-[#edf4ef] text-[#165338]',
+                          )}
+                        >
+                          {msg.badge}
                         </span>
-                      </span>
-                      <span className="truncate text-xs font-medium text-foreground">
-                        {slot.title}
-                      </span>
-                    </div>
-
-                    {isHabit ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] bg-background/90 px-1.5 py-0.5 text-[11px] font-medium text-foreground">
-                        <StaticIcon name="shield" size={11} className="text-primary" />
-                        <span>{slot.note}</span>
-                      </span>
-                    ) : isInserted || isMoved ? (
-                      <span className="shrink-0 rounded-[2px] bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
-                        {slot.note}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        {slot.note}
-                      </span>
-                    )}
-                  </m.li>
-                );
-              })}
+                      </div>
+                      <p className="m-0 text-[11.5px] leading-relaxed">{msg.text}</p>
+                    </li>
+                  );
+                })}
+              </m.ul>
             </AnimatePresence>
-          </ul>
 
-          {/* Section 4: 1-Tap Approve / Undo Row */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
-            <Button
-              type="button"
-              size="sm"
-              className="rounded-[2px]"
-              disabled={state.phase !== 'preview'}
-              onClick={() => {
-                userInteractedRef.current = true;
-                dispatch({ type: 'apply' });
-              }}
+            {/* Bottom Verification Strip */}
+            <div
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]',
+                isNightMode ? 'border-[#264032] text-[#a9c7b3]' : 'border-[#dde7df] text-[#354a3e]',
+              )}
             >
-              {state.phase === 'applied' ? 'Đã áp dụng' : 'Thử áp dụng'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="rounded-[2px]"
-              disabled={state.phase !== 'preview' && state.phase !== 'applied'}
-              onClick={() => {
-                userInteractedRef.current = true;
-                dispatch({ type: 'undo' });
-              }}
-            >
-              <StaticIcon name="undo" size={13} />
-              <span>Hoàn tác về lịch gốc</span>
-            </Button>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <StaticIcon name="shield" size={12} />
+                <span>{scenario.aclNote}</span>
+              </span>
+              {scenario.id === 'day_citations' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 rounded-[2px] px-2 text-[11px]"
+                  onClick={() => dispatch({ type: 'cite', messageId: scenario.targetMessageId! })}
+                >
+                  {state.highlightedMsgId ? 'Bỏ chọn #msg' : 'Chiếu #msg-104'}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>

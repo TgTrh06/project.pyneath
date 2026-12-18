@@ -11,9 +11,9 @@ import type { DatabaseService } from '../src/platform/database/database.service'
 import { accounts } from '../src/modules/identity/infrastructure/identity.schema';
 import { hashPassword } from '../src/modules/identity/infrastructure/password';
 import { readApiConfig } from '../src/platform/config/api-config';
-import { focusSessions, sessionParticipants } from '../src/modules/focus/infrastructure/focus.schema';
+import { werewolfRooms } from '../src/modules/werewolf/infrastructure/werewolf.schema';
 import { DrizzleAccountRepository } from '../src/modules/identity/infrastructure/account.repository';
-import { createIdentity, createIdentityStore, createPrivacy, createSeeds, transactionsFor } from './helpers/module-fixtures';
+import { createIdentity, createIdentityStore, createPrivacy, transactionsFor } from './helpers/module-fixtures';
 
 test('PostgreSQL export isolates accounts and deletion notifies only after commit', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async t => {
   const pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
@@ -34,21 +34,62 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
     await db.insert(accounts).values(
       await Promise.all([owner, outsider].map(async (id, i) => ({ id, email: `privacy${i}@example.test`, passwordHash: await hashPassword(password) }))),
     );
-    const [solo] = await db.insert(focusSessions).values({
-      kind: 'solo',
-      startedByAccountId: owner,
-      durationMinutes: 5,
-      startedAt: new Date(),
-      endsAt: new Date(Date.now() + 300000),
-      requestKey: randomUUID(),
-    }).returning();
-    await db.insert(sessionParticipants).values({ sessionId: solo.id, accountId: owner, intention: 'Private retained work' });
+    const roomId = randomUUID();
+    const now = new Date().toISOString();
+    await db.insert(werewolfRooms).values({
+      id: roomId,
+      code: 'PRIV01',
+      title: 'Private Owned Village',
+      hostAccountId: owner,
+      mode: 'human_ai_mix',
+      status: 'lobby',
+      phase: 'lobby',
+      dayNumber: 0,
+      version: 1,
+      maxPlayers: 6,
+      roleSet: ['werewolf', 'werewolf', 'seer', 'guard', 'witch', 'villager'],
+      stateJson: {
+        roomId,
+        code: 'PRIV01',
+        title: 'Private Owned Village',
+        hostAccountId: owner,
+        mode: 'human_ai_mix',
+        status: 'lobby',
+        phase: 'lobby',
+        dayNumber: 0,
+        version: 1,
+        winner: null,
+        maxPlayers: 6,
+        roleSet: ['werewolf', 'werewolf', 'seer', 'guard', 'witch', 'villager'],
+        seats: [],
+        messages: [],
+        threads: [],
+        votes: [],
+        gmNarration: null,
+        seerInspections: {},
+        guardLastProtectedSeatId: null,
+        witchHealAvailable: true,
+        witchPoisonAvailable: true,
+        nightWolfVotes: {},
+        nightSeerTarget: null,
+        nightGuardTarget: null,
+        nightWitchHealUsed: false,
+        nightWitchPoisonTarget: null,
+        nightWitchDecided: false,
+        dayVoteSubmitted: {},
+        hunterPendingSeatId: null,
+        pendingPhaseAfterHunter: null,
+        securityAudit: { blockedInjectionCount: 0, blockedLeakCount: 0 },
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
 
     const ownerExport = await privacy.export(owner);
     const outsiderExport = await privacy.export(outsider);
-    assert.equal(ownerExport.sessions.length, 1);
-    assert.equal(ownerExport.sessions[0].intention, 'Private retained work');
-    assert.equal(outsiderExport.sessions.length, 0);
+    assert.equal(ownerExport.werewolfRooms.length, 1);
+    assert.equal(ownerExport.werewolfRooms[0].title, 'Private Owned Village');
+    assert.equal(outsiderExport.werewolfRooms.length, 0);
 
     const deleted: string[] = [];
     identity.core.deletedAccounts.subscribe(id => deleted.push(id));
@@ -61,8 +102,6 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
     assert.equal((await db.select().from(accounts).where(eq(accounts.id, owner))).length, 1);
 
     await t.test('account deletion rolls back on failure and notifies after commit', async () => {
-      const seeds = createSeeds(database);
-      await seeds.upsert(owner, { text: 'Fictional private draft' });
       const accountStore = new DrizzleAccountRepository(transactionsFor(database));
       const failing = createPrivacy(database, identity.core, {
         email: accountStore.email.bind(accountStore),
@@ -71,7 +110,6 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
       await assert.rejects(failing.remove(owner, password), /fixture failure after account deletion/);
       assert.deepEqual(deleted, []);
       assert.equal((await db.select().from(accounts).where(eq(accounts.id, owner))).length, 1);
-      assert.equal((await seeds.get(owner))?.text, 'Fictional private draft');
 
       const observer = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1, options: `-c search_path=${schema}` });
       let committed: Promise<unknown> | undefined;
@@ -86,7 +124,7 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
         assert.ok(committed);
         await committed;
         assert.deepEqual(deleted, [owner]);
-        assert.equal(await seeds.get(owner), null);
+        assert.equal((await db.select().from(werewolfRooms).where(eq(werewolfRooms.id, roomId))).length, 0);
       } finally {
         subscription.unsubscribe();
         await observer.end();

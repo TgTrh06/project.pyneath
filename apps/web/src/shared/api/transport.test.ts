@@ -3,45 +3,45 @@ const auth = vi.hoisted(() => ({ getCsrfToken: vi.fn(), expireSession: vi.fn() }
 const logging = vi.hoisted(() => ({ logFrontendError: vi.fn() }));
 vi.mock('../auth/auth', () => auth);
 vi.mock('../logging/logger', () => logging);
-import { ApiRequestError, request } from './transport';
-import { startSolo, checkOut, getReturnState } from './clients/focus';
-import { requestAssistance } from './clients/assistance';
+import { ApiRequestError, mutation, request } from './transport';
+import { createWerewolfRoom, listWerewolfRooms } from './clients/werewolf';
 import { deleteAccount } from './clients/privacy';
 
 beforeEach(() => { vi.clearAllMocks(); auth.getCsrfToken.mockResolvedValue('fixture-csrf'); });
 afterEach(() => vi.unstubAllGlobals());
 
-it('retains credentials, CSRF and an explicit idempotency key across group clients', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ session: { id: 'fixture' } }));
+it('retains credentials, CSRF and an explicit idempotency key across mutations', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ id: 'ok' }));
   vi.stubGlobal('fetch', fetcher);
-  const input = { intention: 'Fictional work', durationMinutes: 5 as const };
-  await startSolo(input, 'same-action'); await startSolo(input, 'same-action');
+  const input = { title: 'Bàn Rừng Thông', mode: 'human_ai_mix' as const, maxPlayers: 6, aiStrategy: 'tom_multi_agent' as const };
+  await mutation('/werewolf/rooms', 'POST', input, 'same-action');
+  await createWerewolfRoom(input);
   expect(fetcher).toHaveBeenCalledTimes(2);
-  for (const [url, options] of fetcher.mock.calls) {
-    expect(url).toBe('/api/v1/focus-sessions');
-    expect(options).toMatchObject({ method: 'POST', credentials: 'include', body: JSON.stringify(input),
-      headers: { 'X-XSRF-TOKEN': 'fixture-csrf', 'Idempotency-Key': 'same-action', 'content-type': 'application/json' } });
-  }
+  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/werewolf/rooms');
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    method: 'POST',
+    credentials: 'include',
+    body: JSON.stringify(input),
+    headers: { 'X-XSRF-TOKEN': 'fixture-csrf', 'Idempotency-Key': 'same-action', 'content-type': 'application/json' },
+  });
 });
 
-it('does not fetch CSRF for reads, preserves null/omitted checkout seeds, and accepts empty 204', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ profileReady: true })); vi.stubGlobal('fetch', fetcher);
-  await getReturnState(); expect(auth.getCsrfToken).not.toHaveBeenCalled();
-  await checkOut('session', { outcome: 'stopped' });
-  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({ outcome: 'stopped' });
-  await checkOut('session', { outcome: 'stopped', openSeed: null });
-  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({ outcome: 'stopped', openSeed: null });
+it('does not fetch CSRF for reads and accepts empty 204 responses', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ rooms: [] }));
+  vi.stubGlobal('fetch', fetcher);
+  await listWerewolfRooms();
+  expect(auth.getCsrfToken).not.toHaveBeenCalled();
   fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
   await expect(deleteAccount('fixture-password')).resolves.toBeUndefined();
 });
 
-it('expires authentication on 401 without dropping drafts or retrying; logs no payload', async () => {
+it('expires authentication on 401 without retrying and logs no private payload', async () => {
   const fetcher = vi.fn().mockResolvedValue(Response.json({ code: 'UNAUTHENTICATED', message: 'upstream private text' }, { status: 401 }));
   vi.stubGlobal('fetch', fetcher);
-  await expect(requestAssistance({ capability: 'assisted_start', description: 'private fictional draft' })).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+  await expect(createWerewolfRoom({ title: 'private room', mode: 'human_ai_mix', maxPlayers: 6, aiStrategy: 'tom_multi_agent' })).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
   expect(auth.expireSession).toHaveBeenCalledExactlyOnceWith();
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(logging.logFrontendError).toHaveBeenCalledWith({ event: 'api_request_failed', area: 'api', method: 'POST', path: '/me/assistance', status: 401, code: 'UNAUTHENTICATED' });
+  expect(logging.logFrontendError).toHaveBeenCalledWith({ event: 'api_request_failed', area: 'api', method: 'POST', path: '/werewolf/rooms', status: 401, code: 'UNAUTHENTICATED' });
   expect(JSON.stringify(logging.logFrontendError.mock.calls)).not.toContain('private');
 });
 

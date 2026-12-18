@@ -1,4 +1,5 @@
-export interface AccountIdentity { id: string; email: string; }
+export type AccountRole = 'player' | 'admin';
+export interface AccountIdentity { id: string; email: string; role: AccountRole; }
 export interface AccountRecord extends AccountIdentity { passwordHash: string; createdAt: Date; }
 export interface SessionRecord { tokenHash: string; accountId: string | null; csrfToken: string; expiresAt: Date; }
 export interface SessionIdentity { session: SessionRecord; account: AccountIdentity | null; }

@@ -54,10 +54,10 @@ test('public module interfaces reject new concrete exports even under a renamed 
 });
 
 test('schema inventory permits existing infrastructure reads without permitting foreign writes', () => {
-  assert.equal(boundaryError('modules/focus/infrastructure/focus.repository.ts', 'modules/profile/infrastructure/profile.schema.ts'), undefined);
-  assert.ok(boundaryError('modules/focus/application/focus.service.ts', 'modules/profile/infrastructure/profile.schema.ts'));
-  assert.ok(boundaryError('modules/focus/infrastructure/other.repository.ts', 'modules/profile/infrastructure/profile.schema.ts'));
-  assert.ok(boundaryError('modules/focus/infrastructure/focus.repository.ts', 'modules/profile/infrastructure/profile.repository.ts'));
+  assert.equal(boundaryError('modules/werewolf/infrastructure/werewolf.schema.ts', 'modules/identity/infrastructure/identity.schema.ts'), undefined);
+  assert.ok(boundaryError('modules/werewolf/application/werewolf.service.ts', 'modules/identity/infrastructure/identity.schema.ts'));
+  assert.ok(boundaryError('modules/werewolf/infrastructure/other.repository.ts', 'modules/identity/infrastructure/identity.schema.ts'));
+  assert.ok(boundaryError('modules/werewolf/infrastructure/werewolf.repository.ts', 'modules/identity/infrastructure/identity.repository.ts'));
   assert.deepEqual(crossOwnerWriteErrors('db.select().from(foreignProfile); db.update(focusSessions).set({});', ['foreignProfile']), []);
   for (const operation of ['insert', 'update', 'delete']) {
     assert.equal(crossOwnerWriteErrors(`db.${operation}(foreignProfile)`, ['foreignProfile']).length, 1);

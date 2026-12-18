@@ -31,7 +31,7 @@ test('rotation failure produces neither a revocation event nor a replacement coo
   const notifications: string[] = [], cookies: unknown[] = [];
   fixture.events.revokedSessions.subscribe(value => notifications.push(value));
   const response = { cookie: (...value: unknown[]) => cookies.push(value), clearCookie: (...value: unknown[]) => cookies.push(value) } as unknown as Response;
-  await assert.rejects(fixture.http.issue({ headers: { cookie: `PYNEATH_SESSION=${oldToken}` } } as Request, response, { id: 'owner', email: 'fixture@example.test' }));
+  await assert.rejects(fixture.http.issue({ headers: { cookie: `PYNEATH_SESSION=${oldToken}` } } as Request, response, { id: 'owner', email: 'fixture@example.test', role: 'player' }));
   assert.deepEqual(notifications, []); assert.deepEqual(cookies, []);
 });
 
@@ -43,9 +43,9 @@ test('successful rotation persists expiry before publishing revocation and retur
     order.push('committed');
   });
   fixture.events.revokedSessions.subscribe(() => order.push('revoked'));
-  const result = await fixture.core.issue(oldToken, { id: 'owner', email: 'fixture@example.test' });
+  const result = await fixture.core.issue(oldToken, { id: 'owner', email: 'fixture@example.test', role: 'player' });
   assert.deepEqual(order, ['committed', 'revoked']);
-  assert.deepEqual(result.response, { authenticated: true, account: { id: 'owner', email: 'fixture@example.test' }, csrfToken });
+  assert.deepEqual(result.response, { authenticated: true, account: { id: 'owner', email: 'fixture@example.test', role: 'player' }, csrfToken });
 });
 
 test('unknown-account login still runs dummy password verification and exposes only the auth error', async () => {

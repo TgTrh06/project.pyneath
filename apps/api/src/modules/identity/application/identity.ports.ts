@@ -1,10 +1,10 @@
-import type { AccountIdentity, AccountRecord, SessionIdentity, SessionRecord } from '../domain/identity';
+import type { AccountIdentity, AccountRecord, AccountRole, SessionIdentity, SessionRecord } from '../domain/identity';
 import type { EventChannel, EventSource } from '../../../shared/kernel/events';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 
 export interface IdentityRepository {
   findAccount(email: string): Promise<AccountRecord | undefined>;
-  createAccount(email: string, passwordHash: string): Promise<AccountRecord | undefined>;
+  createAccount(email: string, passwordHash: string, role?: AccountRole): Promise<AccountRecord | undefined>;
   findSession(tokenHash: string): Promise<SessionIdentity | undefined>;
   rotateSession(oldHash: string | undefined, value: SessionRecord): Promise<void>;
   revoke(tokenHash: string): Promise<void>;

@@ -53,7 +53,7 @@ export function SiteFooter() {
             </span>
           </a>
           <p className="m-0 text-sm font-medium text-muted-foreground">
-            Lịch ngày linh hoạt. Thói quen bất biến.
+            Đêm xuống ẩn danh. Ngày lên suy luận.
           </p>
         </div>
 
@@ -82,10 +82,10 @@ export function SiteFooter() {
             <MartenMascot size="sm" pose="rest" className="shrink-0" />
             <div className="grid min-w-0 gap-0.5">
               <p className="m-0 text-xs font-semibold text-foreground">
-                Riêng tư &amp; kiểm soát hoàn toàn
+                Luật chơi tất định &amp; bảo mật tuyệt đối
               </p>
               <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                Dữ liệu cô lập riêng từng tài khoản · Không huấn luyện mô hình chung · Hoàn tác 1 chạm.
+                Cô lập Hang Sói qua Socket.IO ACL · 0% rò rỉ vai trò · Chặn 100% Prompt Injection.
               </p>
             </div>
           </div>
@@ -150,8 +150,8 @@ export function SiteFooter() {
 
       {/* Bottom Utility Bar */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-border/75 px-5 py-4 text-xs text-muted-foreground sm:px-8">
-        <span>© Pyneath · Trợ lý phân tích &amp; điều phối cá nhân</span>
-        <span>Hoạt động minh bạch · Con người luôn giữ quyền duyệt</span>
+        <span>© Pyneath · CHAT-39 Quản trò Ma Sói AI dưới tán thông</span>
+        <span>Rule Engine tất định · Phân quyền ACL 0% rò rỉ</span>
       </div>
     </footer>
   );

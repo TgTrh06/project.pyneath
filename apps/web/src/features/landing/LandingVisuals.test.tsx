@@ -26,8 +26,8 @@ function ParallaxHarness() {
   );
 }
 
-describe('LandingVisuals ethereal botanical components', () => {
-  it('renders ambient canvas, towering parallax forests, sky clouds/birds, scroll rail, and live Bento mini-visuals', () => {
+describe('LandingVisuals ethereal botanical Werewolf components', () => {
+  it('renders ambient canvas, parallax forests, scroll rail, Bento visuals, and 6-role Marten stage', () => {
     const html = renderToStaticMarkup(
       <LazyMotion features={domMax}>
         <div>
@@ -44,30 +44,29 @@ describe('LandingVisuals ethereal botanical components', () => {
       </LazyMotion>,
     );
 
-    expect(html).toContain('Tài liệu');
-    expect(html).toContain('Chia nhỏ');
-    expect(html).toContain('Giờ tỉnh táo');
-    expect(html).toContain('25:00');
-    expect(html).toContain('Không trùng thói quen');
-    expect(html).toContain('Mascot Marten của Pyneath');
+    expect(html).toContain('Đêm Tối');
+    expect(html).toContain('Bỏ Phiếu');
+    expect(html).toContain('Kênh Hang Sói');
+    expect(html).toContain('Voting Graph');
+    expect(html).toContain('0% Sai luật FSM');
+    expect(html).toContain('0% Rò rỉ Hang Sói');
+    expect(html).toContain('Quản Trò Chồn Thông của Pyneath');
     expect(html).toContain('data-testid="hero-forest"');
     expect(html).toContain('data-testid="forest-scroll-rail"');
-    expect(html).toContain('V 54 H 12 V 64 H 28 V 72 H 22');
-    expect(html).toContain('ecg-pulse-travel');
-    expect(html).toContain('ecg-node-pulse');
     expect(html).toContain('pixel-grass-tuft');
     expect(html).toContain('>02<');
     expect(html).toContain('>03<');
     expect(html).toContain('>04<');
-    expect(html).toContain('Tiến độ trang giới thiệu');
-    expect(html).toContain('Cách hoạt động');
-    expect(html).toContain('Trợ lý Marten');
+    expect(html).toContain('Luật &amp; AI');
+    expect(html).toContain('6 Vai trò');
+    expect(html).toContain('Hỏi đáp');
     expect(html).toContain('ethereal-mist-a');
     expect(html).toContain('ethereal-firefly');
-    expect(html).toContain('pixel-bird-glide');
-    expect(html).toContain('rag-flow-line');
-    expect(html).toContain('schedule-sweep');
-    expect(html).toContain('orbital-breathe');
     expect(html).toContain('<svg');
+
+    // Old productivity strings must stay completely removed
+    expect(html).not.toContain('Pomodoro');
+    expect(html).not.toContain('Tài liệu');
+    expect(html).not.toContain('Giờ tỉnh táo');
   });
 });

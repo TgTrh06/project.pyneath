@@ -8,16 +8,24 @@ describe('landing and application routes', () => {
     }
   });
 
-  it('supports the 6 core personal productivity spaces plus unlisted evaluation routes and falls back safely for retired routes', () => {
-    for (const view of ['login', 'register', 'return', 'projects', 'planner', 'habits', 'assistant', 'dashboard', 'settings', 'survey', 'workspace-init']) {
+  it('supports CHAT-39 Werewolf lobby, room, inspector, tournament, and falls back safely for retired routes', () => {
+    for (const view of ['login', 'register', 'lobby', 'tournament', 'settings']) {
       expect(resolveHashView(`#${view}`)).toBe(view);
     }
-    expect(resolveHashRoute('#session/f9194eb2-3b02-47da-97fe-9ac81a6095ca')).toEqual({
-      view: 'session',
+    expect(resolveHashRoute('#join/pine01')).toEqual({
+      view: 'join',
+      id: 'PINE01',
+    });
+    expect(resolveHashRoute('#room/f9194eb2-3b02-47da-97fe-9ac81a6095ca')).toEqual({
+      view: 'room',
       id: 'f9194eb2-3b02-47da-97fe-9ac81a6095ca',
     });
-    for (const retired of ['#not-a-page', '#camps', '#pacts', '#memory', '#camp/f9194eb2-3b02-47da-97fe-9ac81a6095ca']) {
-      expect(resolveHashView(retired)).toBe('return');
+    expect(resolveHashRoute('#inspector/f9194eb2-3b02-47da-97fe-9ac81a6095ca')).toEqual({
+      view: 'inspector',
+      id: 'f9194eb2-3b02-47da-97fe-9ac81a6095ca',
+    });
+    for (const retired of ['#not-a-page', '#camps', '#planner', '#focus', '#camp/f9194eb2-3b02-47da-97fe-9ac81a6095ca']) {
+      expect(resolveHashView(retired)).toBe('lobby');
     }
   });
 });

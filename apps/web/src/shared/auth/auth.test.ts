@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 
 const csrf = 'a'.repeat(64);
-const account = { id: 'f9194eb2-3b02-47da-97fe-9ac81a6095ca', email: 'member@example.test' };
+const account = { id: 'f9194eb2-3b02-47da-97fe-9ac81a6095ca', email: 'member@example.test', role: 'player' as const };
 beforeEach(() => { vi.resetModules(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 it('authenticates with CSRF and cookie credentials; logout clears the session', async () => {

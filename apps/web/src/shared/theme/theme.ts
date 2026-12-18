@@ -70,6 +70,7 @@ export const resolveTheme = (value: Theme, dark: boolean) =>
 
 let preference: Theme = 'system';
 let palettePreference: PaletteId = 'pine';
+let phaseThemeOverride: 'light' | 'dark' | null = null;
 const listeners = new Set<() => void>();
 const paletteListeners = new Set<() => void>();
 let initialized = false;
@@ -83,7 +84,7 @@ function safeMatchMediaDark(): boolean {
 }
 
 function apply() {
-  const resolved = resolveTheme(preference, safeMatchMediaDark());
+  const resolved = phaseThemeOverride ?? resolveTheme(preference, safeMatchMediaDark());
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.palette = palettePreference;
@@ -94,6 +95,18 @@ function apply() {
   }
   listeners.forEach(listener => listener());
   paletteListeners.forEach(listener => listener());
+}
+
+/** Temporarily override Light/Dark theme for Werewolf Day/Night phase without overwriting persisted user theme. */
+export function setPhaseThemeOverride(
+  mode: 'light' | 'dark' | null,
+  originEl?: HTMLElement | null,
+): void {
+  if (phaseThemeOverride === mode) return;
+  runThemeTransition(originEl, () => {
+    phaseThemeOverride = mode;
+    apply();
+  });
 }
 
 export function initializeTheme() {

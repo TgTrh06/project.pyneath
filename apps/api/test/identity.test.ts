@@ -13,23 +13,25 @@ import { IDENTITY_REPOSITORY } from '../src/modules/identity/application/identit
 import { hashPassword, verifyPassword } from '../src/modules/identity/infrastructure/password';
 import { sessionHash } from '../src/modules/identity/infrastructure/identity-crypto';
 
-type Account = { id: string; email: string; passwordHash: string; createdAt: Date };
+import type { AccountRole } from '../src/modules/identity/domain/identity';
+
+type Account = { id: string; email: string; passwordHash: string; role: AccountRole; createdAt: Date };
 type Session = { tokenHash: string; accountId: string | null; csrfToken: string; expiresAt: Date };
 // Test-only persistence adapter. Production always uses PostgreSQL via IdentityStore.
 class MemoryStore {
   accounts: Account[] = [];
   sessions = new Map<string, Session>();
   async findAccount(email: string) { return this.accounts.find(value => value.email === email); }
-  async createAccount(email: string, passwordHash: string) {
+  async createAccount(email: string, passwordHash: string, role: AccountRole = 'player') {
     if (await this.findAccount(email)) return undefined;
-    const value: Account = { id: randomUUID(), email, passwordHash, createdAt: new Date() };
+    const value: Account = { id: randomUUID(), email, passwordHash, role, createdAt: new Date() };
     this.accounts.push(value); return value;
   }
   async findSession(hash: string) {
     const session = this.sessions.get(hash);
     if (!session || session.expiresAt <= new Date()) return undefined;
     const owner = this.accounts.find(value => value.id === session.accountId);
-    return { session, account: owner ? { id: owner.id, email: owner.email } : null };
+    return { session, account: owner ? { id: owner.id, email: owner.email, role: owner.role } : null };
   }
   async rotateSession(old: string | undefined, value: Session) { if (old) this.sessions.delete(old); this.sessions.set(value.tokenHash, value); }
   async revoke(hash: string) { this.sessions.delete(hash); }
@@ -54,7 +56,7 @@ test('registration normalizes email, rotates session and returns a safe account 
   const { agent, anon, register, store } = await setup(t);
   const result = await register('  Wanderer@Example.test ').expect(201);
   assert.equal(result.body.account.email, 'wanderer@example.test');
-  assert.equal(result.body.account.role, undefined);
+  assert.equal(result.body.account.role, 'player');
   assert.notEqual(result.body.csrfToken, anon.body.csrfToken);
   assert.ok(!JSON.stringify(result.body).includes('password'));
   const cookie = result.headers['set-cookie'][0];
@@ -154,4 +156,19 @@ test('auth requests are rate limited', async t => {
   const { agent } = await setup(t);
   for (let count = 0; count < 19; count++) await agent.get('/api/v1/auth/session').expect(200);
   await agent.get('/api/v1/auth/session').expect(429);
+});
+test('guest login issues HttpOnly session cookie + CSRF token with synthetic email', async t => {
+  const { agent, anon, store } = await setup(t);
+  await agent.post('/api/v1/auth/guest').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ displayName: 'A' }).expect(400);
+  const res = await agent.post('/api/v1/auth/guest').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ displayName: 'Cáo Rừng' }).expect(200);
+  assert.equal(res.body.authenticated, true);
+  assert.equal(res.body.account.role, 'player');
+  assert.match(res.body.account.email, /^guest-[a-z0-9]+-[a-f0-9]+@guest\.pyneath\.local$/);
+  const cookie = res.headers['set-cookie'][0];
+  assert.match(cookie, /HttpOnly/);
+  assert.equal(store.sessions.size, 1);
+  const current = await agent.get('/api/v1/auth/session').expect(200);
+  assert.equal(current.body.account.id, res.body.account.id);
 });
