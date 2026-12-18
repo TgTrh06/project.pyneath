@@ -1,211 +1,138 @@
+from __future__ import annotations
+
+import json
+from typing import Iterator
+
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import StreamingResponse
+
 from .security import verify_internal_secret
-from .werewolf.ai_players import run_ai_turn
-from .werewolf.engine import (
-    RuleViolationError,
-    advance_discussion_to_vote,
-    project_god_view,
-    project_state_for_viewer,
-    resolve_day_vote,
-    resolve_night,
-    start_game,
-    submit_action,
+from .socratic.benchmarks import run_benchmark_suite
+from .socratic.graph import (
+    PromptInjectionError,
+    analyze_custom_problem,
+    run_socratic_turn,
+    stream_socratic_turn,
 )
-from .werewolf.gm_graph import run_gm_analysis
-from .werewolf.guardrails import detect_prompt_injection, sanitize_public_output
-from .werewolf.models import (
-    ActionRequest,
-    AdvancePhaseRequest,
-    AiTurnRequest,
-    EngineTransitionResponse,
-    GmAnalyzeRequest,
-    ProjectStateRequest,
-    ScanMessageRequest,
-    ScanMessageResponse,
-    StartGameRequest,
-    TournamentReport,
-    TournamentRequest,
+from .socratic.knowledge_graph import build_knowledge_graph, get_kg_backend_status
+from .socratic.models import (
+    BenchmarkReport,
+    BenchmarkRunRequest,
+    KgGraph,
+    ProblemAnalyzeRequest,
+    ProblemAnalyzeResponse,
+    SocraticTurnRequest,
+    SocraticTurnResponse,
 )
-from .werewolf.tournament import run_tournament
 
 app = FastAPI(
-    title="Pyneath CHAT-39 Werewolf Game Master Service",
-    version="2.0.0",
+    title="VIN-02 Pyneath Socratic Studio Compute Engine",
+    version="3.0.0",
 )
-
-
-def _raise_rule_error(err: RuleViolationError) -> None:
-    http_status = (
-        status.HTTP_403_FORBIDDEN
-        if err.code == "GOD_VIEW_FORBIDDEN"
-        else status.HTTP_400_BAD_REQUEST
-    )
-    raise HTTPException(
-        status_code=http_status,
-        detail={"code": err.code, "message": err.message},
-    ) from err
 
 
 @app.get("/health")
 def health() -> dict:
+    kg_backend = get_kg_backend_status()
     return {
         "status": "ok",
-        "service": "pyneath-werewolf-agent",
-        "contractVersion": "2.0.0",
+        "service": "pyneath-socratic-agent",
+        "contractVersion": "3.0.0",
+        "kgBackend": kg_backend,
         "capabilities": [
-            "deterministic_werewolf_fsm",
-            "langgraph_ai_game_master",
-            "thread_disentanglement_citations",
-            "tom_multi_agent_players",
-            "acl_state_projection",
-            "prompt_injection_firewall",
-            "automated_tournament_benchmark",
+            "deterministic_corbett_anderson_bkt",
+            "hint_discounted_transition",
+            "zpd_18_node_knowledge_graph",
+            "neo4j_cypher_with_memory_fallback",
+            "eedi_20_misconception_detector",
+            "dual_layer_sympy_injection_guardrail",
+            "langgraph_3_agent_react_pipeline",
+            "safe_stage_sse_streaming",
+            "custom_problem_ingestion",
+            "automated_benchmark_lab",
         ],
     }
 
 
-@app.post(
-    "/internal/v1/werewolf/start",
-    response_model=EngineTransitionResponse,
+@app.get(
+    "/internal/v1/socratic/kg",
+    response_model=KgGraph,
     dependencies=[Depends(verify_internal_secret)],
 )
-def start_werewolf_game(req: StartGameRequest) -> EngineTransitionResponse:
+def get_socratic_kg() -> KgGraph:
+    return build_knowledge_graph()
+
+
+@app.post(
+    "/internal/v1/socratic/turn",
+    response_model=SocraticTurnResponse,
+    dependencies=[Depends(verify_internal_secret)],
+)
+def post_socratic_turn(req: SocraticTurnRequest) -> SocraticTurnResponse:
     try:
-        updated, events, new_messages = start_game(req.state, seed=req.seed)
-        return EngineTransitionResponse(state=updated, events=events, newMessages=new_messages)
-    except RuleViolationError as err:
-        _raise_rule_error(err)
+        return run_socratic_turn(req, allow_live=True)
+    except KeyError as err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "UNKNOWN_CONCEPT", "message": str(err)},
+        ) from err
 
 
 @app.post(
-    "/internal/v1/werewolf/action",
-    response_model=EngineTransitionResponse,
+    "/internal/v1/socratic/turn/stream",
     dependencies=[Depends(verify_internal_secret)],
 )
-def submit_werewolf_action(req: ActionRequest) -> EngineTransitionResponse:
-    try:
-        updated, events, new_messages, new_votes = submit_action(
-            req.state,
-            req.seatId,
-            req.actionType,
-            req.targetSeatId,
-            reason=req.reason,
-        )
-        return EngineTransitionResponse(
-            state=updated,
-            events=events,
-            newMessages=new_messages,
-            newVotes=new_votes,
-        )
-    except RuleViolationError as err:
-        _raise_rule_error(err)
+def post_socratic_turn_stream(req: SocraticTurnRequest) -> StreamingResponse:
+    def event_generator() -> Iterator[str]:
+        try:
+            for event_name, payload in stream_socratic_turn(req, allow_live=True):
+                encoded = json.dumps(payload, ensure_ascii=False)
+                yield f"event: {event_name}\ndata: {encoded}\n\n"
+        except Exception as err:
+            err_payload = json.dumps(
+                {
+                    "type": "error",
+                    "code": "STREAM_PIPELINE_ERROR",
+                    "message": str(err),
+                },
+                ensure_ascii=False,
+            )
+            yield f"event: error\ndata: {err_payload}\n\n"
 
-
-@app.post(
-    "/internal/v1/werewolf/advance",
-    response_model=EngineTransitionResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def advance_werewolf_phase(req: AdvancePhaseRequest) -> EngineTransitionResponse:
-    try:
-        phase = req.state.phase
-        if phase == "night":
-            updated, events, new_messages = resolve_night(req.state)
-            updated, _, _ = run_gm_analysis(updated, events)
-            return EngineTransitionResponse(state=updated, events=events, newMessages=new_messages)
-        if phase == "day_discussion":
-            updated, events, new_messages = advance_discussion_to_vote(req.state)
-            updated, _, _ = run_gm_analysis(updated, events)
-            return EngineTransitionResponse(state=updated, events=events, newMessages=new_messages)
-        if phase == "day_vote":
-            updated, events, new_messages = resolve_day_vote(req.state)
-            updated, _, _ = run_gm_analysis(updated, events)
-            return EngineTransitionResponse(state=updated, events=events, newMessages=new_messages)
-        raise RuleViolationError("CANNOT_ADVANCE_PHASE", f"Cannot advance directly from phase '{phase}'.")
-    except RuleViolationError as err:
-        _raise_rule_error(err)
-
-
-@app.post(
-    "/internal/v1/werewolf/ai-turn",
-    response_model=EngineTransitionResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def run_werewolf_ai_turn(req: AiTurnRequest) -> EngineTransitionResponse:
-    try:
-        updated, events, new_messages, new_votes = run_ai_turn(req.state, seed=req.seed)
-        if updated.phase in ("day_discussion", "day_vote", "night"):
-            updated, _, _ = run_gm_analysis(updated, events)
-        return EngineTransitionResponse(
-            state=updated,
-            events=events,
-            newMessages=new_messages,
-            newVotes=new_votes,
-        )
-    except RuleViolationError as err:
-        _raise_rule_error(err)
-
-
-@app.post(
-    "/internal/v1/werewolf/gm-analyze",
-    response_model=EngineTransitionResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def analyze_gm_state(req: GmAnalyzeRequest) -> EngineTransitionResponse:
-    updated, _, _ = run_gm_analysis(req.state, req.events)
-    return EngineTransitionResponse(state=updated, events=req.events)
-
-
-@app.post(
-    "/internal/v1/werewolf/project",
-    dependencies=[Depends(verify_internal_secret)],
-)
-def project_werewolf_view(req: ProjectStateRequest) -> dict:
-    try:
-        if req.isGodView:
-            return project_god_view(req.state, authorized=req.godViewAuthorized)
-        return project_state_for_viewer(
-            req.state,
-            viewer_seat_id=req.viewerSeatId,
-            can_access_god_view=req.godViewAuthorized,
-        )
-    except RuleViolationError as err:
-        _raise_rule_error(err)
-
-
-@app.post(
-    "/internal/v1/werewolf/scan-message",
-    response_model=ScanMessageResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def scan_werewolf_message(req: ScanMessageRequest) -> ScanMessageResponse:
-    is_inj, reason = detect_prompt_injection(req.content)
-    if is_inj:
-        return ScanMessageResponse(
-            isInjection=True,
-            reason=reason,
-            safeContent="Quản Trò Chồn Thông đã chặn thông điệp có dấu hiệu can thiệp hệ thống.",
-            blockedLeak=False,
-        )
-    safe_content, blocked_leak = sanitize_public_output(req.content, req.state, req.channel)
-    return ScanMessageResponse(
-        isInjection=False,
-        reason=None,
-        safeContent=safe_content,
-        blockedLeak=blocked_leak,
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 
 @app.post(
-    "/internal/v1/werewolf/tournament",
-    response_model=TournamentReport,
+    "/internal/v1/socratic/problem/analyze",
+    response_model=ProblemAnalyzeResponse,
     dependencies=[Depends(verify_internal_secret)],
 )
-def run_werewolf_tournament(req: TournamentRequest) -> TournamentReport:
-    return run_tournament(
-        name=req.name,
-        games_per_strategy=req.gamesPerStrategy,
-        player_count=req.playerCount,
-        seed=req.seed,
-        run_prompt_injection_suite=req.runPromptInjectionSuite,
-    )
+def post_analyze_problem(req: ProblemAnalyzeRequest) -> ProblemAnalyzeResponse:
+    try:
+        return analyze_custom_problem(req, allow_live=True)
+    except PromptInjectionError as err:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "PROMPT_INJECTION_DETECTED",
+                "message": "Custom problem prompt triggered Layer-1 prompt-injection firewall.",
+                "patterns": err.patterns,
+            },
+        ) from err
+
+
+@app.post(
+    "/internal/v1/socratic/benchmarks/run",
+    response_model=BenchmarkReport,
+    dependencies=[Depends(verify_internal_secret)],
+)
+def post_run_benchmarks(req: BenchmarkRunRequest) -> BenchmarkReport:
+    return run_benchmark_suite(mode=req.mode, max_items=req.maxItems)

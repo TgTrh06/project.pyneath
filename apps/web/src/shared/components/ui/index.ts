@@ -3,7 +3,7 @@ export * from './button';
 export * from './card';
 export * from './checkbox';
 export * from './dialog';
-export * from './duration-picker';
+export * from './error-message';
 export * from './input';
 export * from './label';
 export * from './popover';

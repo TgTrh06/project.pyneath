@@ -31,7 +31,7 @@ test('rotation failure produces neither a revocation event nor a replacement coo
   const notifications: string[] = [], cookies: unknown[] = [];
   fixture.events.revokedSessions.subscribe(value => notifications.push(value));
   const response = { cookie: (...value: unknown[]) => cookies.push(value), clearCookie: (...value: unknown[]) => cookies.push(value) } as unknown as Response;
-  await assert.rejects(fixture.http.issue({ headers: { cookie: `PYNEATH_SESSION=${oldToken}` } } as Request, response, { id: 'owner', email: 'fixture@example.test', role: 'player' }));
+  await assert.rejects(fixture.http.issue({ headers: { cookie: `PYNEATH_SESSION=${oldToken}` } } as Request, response, { id: 'owner', email: 'fixture@example.test', role: 'student' }));
   assert.deepEqual(notifications, []); assert.deepEqual(cookies, []);
 });
 
@@ -43,9 +43,9 @@ test('successful rotation persists expiry before publishing revocation and retur
     order.push('committed');
   });
   fixture.events.revokedSessions.subscribe(() => order.push('revoked'));
-  const result = await fixture.core.issue(oldToken, { id: 'owner', email: 'fixture@example.test', role: 'player' });
+  const result = await fixture.core.issue(oldToken, { id: 'owner', email: 'fixture@example.test', role: 'student' });
   assert.deepEqual(order, ['committed', 'revoked']);
-  assert.deepEqual(result.response, { authenticated: true, account: { id: 'owner', email: 'fixture@example.test', role: 'player' }, csrfToken });
+  assert.deepEqual(result.response, { authenticated: true, account: { id: 'owner', email: 'fixture@example.test', role: 'student' }, csrfToken });
 });
 
 test('unknown-account login still runs dummy password verification and exposes only the auth error', async () => {
@@ -64,4 +64,28 @@ test('failed revocation emits no event and duplicate valid logout tokens are pro
   let writes = 0; fixture.repository.revoke = async () => { writes++; };
   await fixture.core.logout([oldToken, undefined, oldToken, 'invalid']);
   assert.equal(writes, 1); assert.deepEqual(events, [`hash:${oldToken}`]);
+});
+
+test('loginDemo self-heals missing demo account and reuses existing account', async () => {
+  const fixture = setup(async () => undefined);
+  let created = 0;
+  fixture.repository.createAccount = async (email, passwordHash, role = 'student') => {
+    created++;
+    return { id: 'demo-id', email, passwordHash, role, createdAt: now };
+  };
+  const first = await fixture.core.loginDemo('instructor');
+  assert.equal(created, 1);
+  assert.equal(first.email, 'instructor@pyneath.edu');
+  assert.equal(first.role, 'instructor');
+
+  fixture.repository.findAccount = async () => ({
+    id: 'demo-id',
+    email: 'instructor@pyneath.edu',
+    passwordHash: 'hash',
+    role: 'instructor',
+    createdAt: now,
+  });
+  const second = await fixture.core.loginDemo('instructor');
+  assert.equal(created, 1);
+  assert.equal(second.id, 'demo-id');
 });

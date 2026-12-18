@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import type { AppRoute, View } from '../shared/types/domain';
 import { resolveHashRoute } from './routePaths';
 
-export const primaryNavigationItems: Array<{ view: View; label: string }> = [
-  { view: 'lobby', label: 'Sảnh Làng' },
-  { view: 'tournament', label: 'Đấu Trường AI' },
+export const primaryNavigationItems: Array<{ view: View; label: string; mobileLabel: string }> = [
+  { view: 'studio', label: 'Studio Học Tập', mobileLabel: 'Studio' },
+  { view: 'instructor', label: 'Giảng Viên', mobileLabel: 'Giảng viên' },
+  { view: 'benchmarks', label: 'Benchmark Lab', mobileLabel: 'Đánh giá' },
 ];
 
-export const navigationItems: Array<{ view: View; label: string }> = [
+export const navigationItems: Array<{ view: View; label: string; mobileLabel: string }> = [
   ...primaryNavigationItems,
-  { view: 'settings', label: 'Cài đặt' },
+  { view: 'settings', label: 'Cài đặt', mobileLabel: 'Cài đặt' },
 ];
 
 const readRoute = (): AppRoute => resolveHashRoute(location.hash);

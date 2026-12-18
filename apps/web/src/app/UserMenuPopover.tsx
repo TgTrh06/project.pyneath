@@ -23,6 +23,16 @@ export function UserMenuPopover({
   const guest = isGuestSession(session);
   const initial = displayName.trim().charAt(0).toUpperCase() || 'P';
 
+  const roleSubtitle = guest
+    ? 'Phiên Học Nhanh (lưu qua cookie)'
+    : session?.role === 'instructor'
+      ? `Giảng viên · ${session.email}`
+      : session?.role === 'admin'
+        ? `Quản trị viên · ${session.email}`
+        : session
+          ? `Sinh viên · ${session.email}`
+          : 'Sinh viên Pyneath';
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -30,7 +40,7 @@ export function UserMenuPopover({
           type="button"
           title="Tài khoản và bảng màu"
           data-testid="user-menu-trigger"
-          className="inline-flex h-9 max-w-[200px] items-center gap-2 rounded-[2px] border border-border/80 bg-background/80 px-2.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+          className="inline-flex h-9 max-w-[180px] sm:max-w-[210px] items-center gap-2 rounded-[2px] border border-border/80 bg-background/80 px-2.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
         >
           <span
             className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] bg-primary/15 text-[11px] font-bold text-primary"
@@ -39,6 +49,11 @@ export function UserMenuPopover({
             {initial}
           </span>
           <span className="truncate text-xs font-semibold text-foreground">{displayName}</span>
+          {session?.role === 'instructor' && (
+            <span className="hidden rounded-[2px] bg-primary/12 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-primary sm:inline">
+              GV
+            </span>
+          )}
           {guest && (
             <span className="hidden rounded-[2px] bg-muted px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground sm:inline">
               Khách
@@ -52,18 +67,12 @@ export function UserMenuPopover({
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-[268px] p-3 grid gap-3"
+        className="w-[272px] p-3 grid gap-3"
         aria-label="Menu tài khoản và giao diện"
       >
         <div className="border-b border-border pb-2">
           <p className="m-0 truncate text-xs font-semibold text-foreground">{displayName}</p>
-          <p className="m-0 truncate text-[11px] text-muted-foreground">
-            {guest
-              ? 'Phiên Chơi Nhanh (lưu qua cookie)'
-              : session?.role === 'admin'
-                ? `Admin / Quản trò · ${session.email}`
-                : session?.email ?? 'Người chơi Ma Sói'}
-          </p>
+          <p className="m-0 truncate text-[11px] text-muted-foreground">{roleSubtitle}</p>
         </div>
 
         <PaletteSettingsSection compact />
@@ -82,7 +91,7 @@ export function UserMenuPopover({
             )}
           >
             <StaticIcon name="settings" size={14} className="text-muted-foreground" />
-            <span>Cài đặt trò chơi</span>
+            <span>Cài đặt tài khoản</span>
           </button>
 
           <button

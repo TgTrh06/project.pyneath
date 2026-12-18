@@ -2,11 +2,10 @@ export type View =
   | 'landing'
   | 'login'
   | 'register'
-  | 'join'
-  | 'lobby'
-  | 'room'
-  | 'inspector'
-  | 'tournament'
+  | 'guest'
+  | 'studio'
+  | 'instructor'
+  | 'benchmarks'
   | 'settings';
 
 export type AppRoute = { view: View; id?: string };

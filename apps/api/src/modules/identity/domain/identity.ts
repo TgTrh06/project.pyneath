@@ -1,4 +1,4 @@
-export type AccountRole = 'player' | 'admin';
+export type AccountRole = 'student' | 'instructor' | 'admin';
 export interface AccountIdentity { id: string; email: string; role: AccountRole; }
 export interface AccountRecord extends AccountIdentity { passwordHash: string; createdAt: Date; }
 export interface SessionRecord { tokenHash: string; accountId: string | null; csrfToken: string; expiresAt: Date; }

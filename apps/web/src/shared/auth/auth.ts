@@ -99,18 +99,43 @@ export function saveStoredPlayerName(subject: string, name: string): void {
 }
 
 export function getStoredPlayerName(session: AuthSession | null): string {
-  if (!session) return 'Người chơi';
+  if (!session) return 'Sinh viên';
   try {
     const saved = localStorage.getItem(`${PLAYER_NAME_KEY}:${session.subject}`);
     if (saved && saved.trim()) return saved.trim();
   } catch {
     // Storage optional
   }
-  const prefix = session.email.split('@')[0] || 'Người chơi';
+  const prefix = session.email.split('@')[0] || 'Sinh viên';
   if (isGuestSession(session)) {
-    return prefix.replace(/^guest-/, '').replace(/-[a-f0-9]+$/, '') || 'Khách Rừng';
+    return prefix.replace(/^guest-/, '').replace(/-[a-f0-9]+$/, '') || 'Khách Rừng Thông';
   }
+  if (session.email === 'student@pyneath.edu') return 'Demo Sinh viên';
+  if (session.email === 'instructor@pyneath.edu') return 'Demo Giảng viên';
   return prefix;
+}
+
+export async function demoLogin(role: 'student' | 'instructor'): Promise<AuthSession> {
+  if (!apiUrl) throw new Error('Đăng nhập chưa được cấu hình.');
+  try {
+    const token = await getCsrfToken();
+    const response = await fetch(`${apiUrl}/auth/demo-login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ role }),
+    });
+    const session = await parseSessionResponse(response);
+    if (!session) throw new Error('Không thể khởi tạo phiên Demo.');
+    initialization = Promise.resolve(session);
+    publishSession(session);
+    return session;
+  } catch (error) {
+    logFrontendError({ event: 'demo_login_failed', area: 'auth' });
+    throw error instanceof TypeError
+      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
+      : error;
+  }
 }
 
 export async function guestLogin(displayName: string): Promise<AuthSession> {

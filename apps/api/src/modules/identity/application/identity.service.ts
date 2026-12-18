@@ -18,7 +18,7 @@ export class IdentityService implements IdentityAccess {
     const account = await this.repository.findAccount(email);
     return Boolean(account && await this.crypto.verifyPassword(password, account.passwordHash));
   }
-  async register(email: string, password: string, role: AccountRole = 'player'): Promise<AccountIdentity> {
+  async register(email: string, password: string, role: AccountRole = 'student'): Promise<AccountIdentity> {
     const account = await this.repository.createAccount(email, await this.crypto.hashPassword(password), role);
     if (!account) throw new BusinessError('STATE_CONFLICT');
     return { id: account.id, email: account.email, role: account.role };
@@ -27,7 +27,22 @@ export class IdentityService implements IdentityAccess {
     const cleanSlug = displayName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'guest';
     const guestEmail = `guest-${cleanSlug}-${this.crypto.token().slice(0, 12)}@guest.pyneath.local`;
     const randomPassword = `${this.crypto.token()}${this.crypto.token()}`.slice(0, 48);
-    return this.register(guestEmail, randomPassword, 'player');
+    return this.register(guestEmail, randomPassword, 'student');
+  }
+  async loginDemo(role: 'student' | 'instructor'): Promise<AccountIdentity> {
+    const email = role === 'instructor' ? 'instructor@pyneath.edu' : 'student@pyneath.edu';
+    const existing = await this.repository.findAccount(email);
+    if (existing) {
+      return { id: existing.id, email: existing.email, role: existing.role };
+    }
+    const demoPassword = role === 'instructor' ? 'PyneathInstructor!2026' : 'PyneathStudent!2026';
+    const created = await this.repository.createAccount(email, await this.crypto.hashPassword(demoPassword), role);
+    if (created) {
+      return { id: created.id, email: created.email, role: created.role };
+    }
+    const retry = await this.repository.findAccount(email);
+    if (!retry) throw new BusinessError('STATE_CONFLICT');
+    return { id: retry.id, email: retry.email, role: retry.role };
   }
   async login(email: string, password: string): Promise<AccountIdentity> {
     const account = await this.repository.findAccount(email);

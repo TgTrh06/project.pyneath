@@ -11,7 +11,11 @@ import type { DatabaseService } from '../src/platform/database/database.service'
 import { accounts } from '../src/modules/identity/infrastructure/identity.schema';
 import { hashPassword } from '../src/modules/identity/infrastructure/password';
 import { readApiConfig } from '../src/platform/config/api-config';
-import { werewolfRooms } from '../src/modules/werewolf/infrastructure/werewolf.schema';
+import {
+  socraticConcepts,
+  socraticProblems,
+  socraticSessions,
+} from '../src/modules/socratic/infrastructure/socratic.schema';
 import { DrizzleAccountRepository } from '../src/modules/identity/infrastructure/account.repository';
 import { createIdentity, createIdentityStore, createPrivacy, transactionsFor } from './helpers/module-fixtures';
 
@@ -34,62 +38,48 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
     await db.insert(accounts).values(
       await Promise.all([owner, outsider].map(async (id, i) => ({ id, email: `privacy${i}@example.test`, passwordHash: await hashPassword(password) }))),
     );
-    const roomId = randomUUID();
-    const now = new Date().toISOString();
-    await db.insert(werewolfRooms).values({
-      id: roomId,
-      code: 'PRIV01',
-      title: 'Private Owned Village',
-      hostAccountId: owner,
-      mode: 'human_ai_mix',
-      status: 'lobby',
-      phase: 'lobby',
-      dayNumber: 0,
-      version: 1,
-      maxPlayers: 6,
-      roleSet: ['werewolf', 'werewolf', 'seer', 'guard', 'witch', 'villager'],
-      stateJson: {
-        roomId,
-        code: 'PRIV01',
-        title: 'Private Owned Village',
-        hostAccountId: owner,
-        mode: 'human_ai_mix',
-        status: 'lobby',
-        phase: 'lobby',
-        dayNumber: 0,
-        version: 1,
-        winner: null,
-        maxPlayers: 6,
-        roleSet: ['werewolf', 'werewolf', 'seer', 'guard', 'witch', 'villager'],
-        seats: [],
-        messages: [],
-        threads: [],
-        votes: [],
-        gmNarration: null,
-        seerInspections: {},
-        guardLastProtectedSeatId: null,
-        witchHealAvailable: true,
-        witchPoisonAvailable: true,
-        nightWolfVotes: {},
-        nightSeerTarget: null,
-        nightGuardTarget: null,
-        nightWitchHealUsed: false,
-        nightWitchPoisonTarget: null,
-        nightWitchDecided: false,
-        dayVoteSubmitted: {},
-        hunterPendingSeatId: null,
-        pendingPhaseAfterHunter: null,
-        securityAudit: { blockedInjectionCount: 0, blockedLeakCount: 0 },
-        createdAt: now,
-        updatedAt: now,
-      },
+
+    await db.insert(socraticConcepts).values({
+      id: 'alg_linear_eq',
+      code: 'ALG-01',
+      tier: 1,
+      titleVi: 'Phương trình bậc nhất',
+      titleEn: 'Linear Equations',
+      descriptionVi: 'Mô tả',
+      descriptionEn: 'Description',
+      bktParamsJson: { pL0: 0.45, pT: 0.25, pG: 0.2, pS: 0.1 },
+    });
+    await db.insert(socraticProblems).values({
+      id: 'prob_priv_01',
+      slug: 'priv-linear-01',
+      conceptId: 'alg_linear_eq',
+      difficulty: 'foundational',
+      titleVi: 'Bài toán riêng tư',
+      titleEn: 'Private Linear Problem',
+      promptVi: 'Giải $2x = 8$',
+      promptEn: 'Solve $2x = 8$',
+      canonicalAnswer: '4',
+      solutionStepsJson: ['Divide both sides by 2: x = 4'],
+      isCustom: false,
+    });
+    const sessionId = randomUUID();
+    await db.insert(socraticSessions).values({
+      id: sessionId,
+      accountId: owner,
+      problemId: 'prob_priv_01',
+      status: 'active',
+      language: 'vi',
+      currentHintLevel: 1,
+      turnCount: 0,
     });
 
     const ownerExport = await privacy.export(owner);
     const outsiderExport = await privacy.export(outsider);
-    assert.equal(ownerExport.werewolfRooms.length, 1);
-    assert.equal(ownerExport.werewolfRooms[0].title, 'Private Owned Village');
-    assert.equal(outsiderExport.werewolfRooms.length, 0);
+    assert.equal(ownerExport.socraticSessions.length, 1);
+    assert.equal(ownerExport.socraticSessions[0].id, sessionId);
+    assert.equal('canonicalAnswer' in ownerExport.socraticSessions[0].problem, false);
+    assert.equal('solutionSteps' in ownerExport.socraticSessions[0].problem, false);
+    assert.equal(outsiderExport.socraticSessions.length, 0);
 
     const deleted: string[] = [];
     identity.core.deletedAccounts.subscribe(id => deleted.push(id));
@@ -124,7 +114,7 @@ test('PostgreSQL export isolates accounts and deletion notifies only after commi
         assert.ok(committed);
         await committed;
         assert.deepEqual(deleted, [owner]);
-        assert.equal((await db.select().from(werewolfRooms).where(eq(werewolfRooms.id, roomId))).length, 0);
+        assert.equal((await db.select().from(socraticSessions).where(eq(socraticSessions.id, sessionId))).length, 0);
       } finally {
         subscription.unsubscribe();
         await observer.end();

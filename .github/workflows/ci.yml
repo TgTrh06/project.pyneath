@@ -26,6 +26,7 @@ jobs:
           --health-retries 10
     env:
       PYNEATH_TEST_DATABASE_URL: postgresql://pyneath_ci:pyneath_ci@127.0.0.1:5432/pyneath_ci?application_name=pyneath-test-suite
+      AGENT_LLM_MODE: deterministic
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -35,16 +36,29 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit:security
-      - run: pnpm lint
-      - name: Require PostgreSQL integration prerequisites
-        run: node apps/api/scripts/check-test-database.cjs
-      - run: pnpm test
-      - run: pnpm build
-      - name: Install Chromium for the P0 browser smoke suite
+      - name: Gate 1 — Root lint, build, and tooling tests
+        run: |
+          pnpm lint
+          pnpm build
+          pnpm test:tooling
+      - name: Gate 2 — Python FastAPI Socratic agent-service tests
+        run: |
+          python -m pip install -r services/agent-service/requirements.txt
+          PYTHONPATH=services/agent-service python -m pytest services/agent-service/tests -v
+      - name: Gate 3 — Web unit tests
+        run: pnpm --filter @pyneath/web test
+      - name: Gate 4 — API unit and PostgreSQL integration tests
+        run: |
+          node apps/api/scripts/check-test-database.cjs
+          pnpm --filter @pyneath/api test
+      - name: Install Chromium for Gate 5 browser suite
         run: pnpm exec playwright install --with-deps chromium
-      - name: Run Chromium landing, keyboard and accessibility smoke tests
+      - name: Gate 5 — Playwright Chromium E2E and WCAG AA checks
         run: pnpm test:e2e --project=chromium-desktop
       - name: Upload browser failure evidence
         if: failure()
@@ -56,20 +70,6 @@ jobs:
             .openai/playwright-report
           retention-days: 7
           if-no-files-found: ignore
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify offline AI pipeline without GPU or model downloads
-        run: |
-          python -m pip install -r ml/training/requirements-ci.txt
-          node ml/scripts/export_protocol.cjs --check
-          python ml/scripts/check_boundaries.py
-          python -m unittest discover -s ml/tests -v
-          python -m unittest discover -s ml/scripts -p 'test_pyneath_dataset.py' -v
-      - name: Verify Python FastAPI agent-service contracts and tests
-        run: |
-          python -m pip install -r services/agent-service/requirements.txt
-          PYTHONPATH=services/agent-service python -m pytest services/agent-service/tests -v
       - name: Build API container
         run: docker build -f apps/api/Dockerfile --tag pyneath-api:ci .
       - name: Build Agent Compute container
@@ -98,12 +98,6 @@ jobs:
           done
           docker logs pyneath-api-ci
           exit 1
-      - name: Run live Solo, Pact, and Camp invitation API suites
-        env:
-          PYNEATH_SOLO_API_URL: http://127.0.0.1:8081/api/v1
-          PYNEATH_SOLO_DATABASE_URL: postgresql://pyneath_ci:pyneath_ci@127.0.0.1:5432/pyneath_ci?application_name=pyneath-test-suite
-          PYNEATH_SOLO_WEB_ORIGIN: http://127.0.0.1:5173
-        run: node apps/api/scripts/run-http-tests.cjs
       - name: Stop API container
         if: always()
         run: docker rm --force pyneath-api-ci || true

@@ -77,72 +77,72 @@ export function SiteHeader({
             data-testid="navbar-bar"
             className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
           >
-          <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
-            <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
-            <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
-            <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
-            <span className="absolute right-1 bottom-1 h-[3px] w-[3px] bg-primary/55" />
-          </span>
-
-          <a
-            className="flex items-center gap-2 justify-self-start rounded-[2px] py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
-            href="#home"
-            aria-label="Pyneath, trang giới thiệu"
-          >
-            <svg className="h-5 w-5 text-primary" viewBox="0 0 24 24" aria-hidden="true" fill="none" shapeRendering="crispEdges">
-              <rect x="11" y="18" width="2" height="4" fill="currentColor" />
-              <rect x="4" y="14" width="16" height="4" fill="currentColor" />
-              <rect x="6" y="10" width="12" height="4" fill="currentColor" />
-              <rect x="8" y="6" width="8" height="4" fill="currentColor" />
-              <rect x="10" y="3" width="4" height="3" fill="currentColor" />
-            </svg>
-            <span>
-              Pyneath<span className="text-primary">.</span>
+            <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
+              <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+              <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
+              <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
+              <span className="absolute right-1 bottom-1 h-[3px] w-[3px] bg-primary/55" />
             </span>
-          </a>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
-            <a className="transition-colors hover:text-foreground" href="#how-it-works">
-              Luật &amp; AI
-            </a>
-            <a className="transition-colors hover:text-foreground" href="#experience">
-              6 Vai trò
-            </a>
-            <a className="transition-colors hover:text-foreground" href="#before-you-start">
-              Hỏi đáp
-            </a>
-          </nav>
-
-          <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
-            {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
-            {actions}
             <a
-              className={cn(
-                buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
-                'rounded-[2px]',
-                !signedIn && 'border-border/90 bg-background/75',
-              )}
-              href="#lobby"
+              className="flex items-center gap-2 justify-self-start rounded-[2px] py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
+              href="#home"
+              aria-label="Pyneath, trang giới thiệu"
             >
-              {signedIn ? 'Mở Sảnh Làng' : 'Vào Sảnh Chơi'}
+              <svg className="h-5 w-5 text-primary" viewBox="0 0 24 24" aria-hidden="true" fill="none" shapeRendering="crispEdges">
+                <rect x="11" y="18" width="2" height="4" fill="currentColor" />
+                <rect x="4" y="14" width="16" height="4" fill="currentColor" />
+                <rect x="6" y="10" width="12" height="4" fill="currentColor" />
+                <rect x="8" y="6" width="8" height="4" fill="currentColor" />
+                <rect x="10" y="3" width="4" height="3" fill="currentColor" />
+              </svg>
+              <span>
+                Pyneath<span className="text-primary">.</span>
+              </span>
             </a>
-          </div>
 
-          <Button
-            ref={menuButtonRef}
-            variant="outline"
-            size="sm"
-            className="rounded-[2px] lg:hidden"
-            type="button"
-            aria-label="Mở menu"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            aria-haspopup="dialog"
-            onClick={() => setMenuOpen(true)}
-          >
-            <span>Menu</span>
-            <StaticIcon name="menu" size={14} />
-          </Button>
+            <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
+              <a className="transition-colors hover:text-foreground" href="#how-it-works">
+                Kiến trúc
+              </a>
+              <a className="transition-colors hover:text-foreground" href="#experience">
+                KG &amp; BKT
+              </a>
+              <a className="transition-colors hover:text-foreground" href="#before-you-start">
+                Hỏi đáp
+              </a>
+            </nav>
+
+            <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
+              {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
+              {actions}
+              <a
+                className={cn(
+                  buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
+                  'rounded-[2px]',
+                  !signedIn && 'border-border/90 bg-background/75',
+                )}
+                href="#studio"
+              >
+                {signedIn ? 'Mở Studio' : 'Vào Studio'}
+              </a>
+            </div>
+
+            <Button
+              ref={menuButtonRef}
+              variant="outline"
+              size="sm"
+              className="rounded-[2px] lg:hidden"
+              type="button"
+              aria-label="Mở menu"
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              aria-haspopup="dialog"
+              onClick={() => setMenuOpen(true)}
+            >
+              <span>Menu</span>
+              <StaticIcon name="menu" size={14} />
+            </Button>
           </div>
         </div>
       </header>
@@ -188,7 +188,7 @@ export function SiteHeader({
               closeMenu('#how-it-works');
             }}
           >
-            Luật &amp; AI
+            Kiến trúc
           </a>
           <a
             className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -198,7 +198,7 @@ export function SiteHeader({
               closeMenu('#experience');
             }}
           >
-            6 Vai trò
+            KG &amp; BKT
           </a>
           <a
             className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
@@ -215,13 +215,13 @@ export function SiteHeader({
               buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
               'mt-1.5 w-full justify-center rounded-[2px]',
             )}
-            href="#lobby"
+            href="#studio"
             onClick={event => {
               event.preventDefault();
-              closeMenu('#lobby');
+              closeMenu('#studio');
             }}
           >
-            {signedIn ? 'Mở Sảnh Làng' : 'Vào Sảnh Chơi'}
+            {signedIn ? 'Mở Studio' : 'Vào Studio'}
           </a>
         </nav>
 

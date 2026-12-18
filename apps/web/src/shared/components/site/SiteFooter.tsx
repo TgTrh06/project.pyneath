@@ -11,7 +11,7 @@ export function SiteFooter() {
 
   return (
     <footer className="footer-botanical-surface relative w-full overflow-hidden border-t border-border/80 text-foreground">
-      {/* Top Stepped Pixel Meadow Transition Strip bridging Closing Horizon & Footer */}
+      {/* Top Stepped Pixel Meadow Transition Strip */}
       <svg
         viewBox="0 0 1440 12"
         preserveAspectRatio="none"
@@ -26,9 +26,8 @@ export function SiteFooter() {
         <rect x="0" y="8" width="1440" height="4" fill="var(--pine-deep)" opacity="0.12" />
       </svg>
 
-      {/* Clean 2-Part Botanical Footer: Brand on Left, Marten Commitment + Equal-Height Grass Button on Right */}
+      {/* Clean 2-Part Botanical Footer */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 pt-10 pb-8 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        {/* Left Part: Brand Identity & Calm Tagline */}
         <div className="grid content-start gap-1.5">
           <a
             className="inline-flex w-fit items-center gap-2 rounded-[2px] text-base font-bold tracking-tight text-foreground"
@@ -53,39 +52,26 @@ export function SiteFooter() {
             </span>
           </a>
           <p className="m-0 text-sm font-medium text-muted-foreground">
-            Đêm xuống ẩn danh. Ngày lên suy luận.
+            Gợi mở tư duy. Không rò rỉ đáp án.
           </p>
         </div>
 
-        {/* Right Part: Marten Privacy Commitment Card + Equal-Height "Bụi cỏ bật lên trời" Button */}
         <div className="flex w-full max-w-lg items-stretch gap-2.5 lg:w-auto">
           <div
             data-testid="footer-marten-card"
-            className="relative flex min-w-0 flex-1 items-start gap-3 rounded-[2px] border border-border/80 bg-background/70 px-3.5 py-2.5 backdrop-blur-sm sm:max-w-md"
+            className="relative flex min-w-0 flex-1 items-start gap-3 rounded-[2px] border border-border/80 bg-background/75 px-3.5 py-2.5 backdrop-blur-sm sm:max-w-md"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50"
-            />
-            <MartenMascot size="sm" pose="rest" className="shrink-0" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/50" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/50" />
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 h-[2px] w-[2px] bg-primary/50" />
+            <span aria-hidden="true" className="pointer-events-none absolute right-1 bottom-1 h-[2px] w-[2px] bg-primary/50" />
+            <MartenMascot size="sm" pose="guardrail" className="shrink-0" />
             <div className="grid min-w-0 gap-0.5">
               <p className="m-0 text-xs font-semibold text-foreground">
-                Luật chơi tất định &amp; bảo mật tuyệt đối
+                Socratic Guardrail &amp; BKT tất định
               </p>
               <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                Cô lập Hang Sói qua Socket.IO ACL · 0% rò rỉ vai trò · Chặn 100% Prompt Injection.
+                SymPy Guardrail 0% rò rỉ đáp án · Chặn 100% Prompt Injection · Corbett-Anderson BKT.
               </p>
             </div>
           </div>
@@ -98,16 +84,9 @@ export function SiteFooter() {
             onClick={scrollToTop}
             className="group relative inline-flex min-h-11 w-12 shrink-0 self-stretch cursor-pointer items-center justify-center overflow-hidden rounded-[2px] border border-border/85 bg-background/75 text-foreground backdrop-blur-sm transition-colors hover:border-primary/70 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/45"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/45"
-            />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 h-[2px] w-[2px] bg-primary/45" />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 h-[2px] w-[2px] bg-primary/45" />
 
-            {/* Crisp Pixel Upward Arrow */}
             <svg
               viewBox="0 0 16 16"
               fill="none"
@@ -122,7 +101,6 @@ export function SiteFooter() {
               <rect x="11" y="6" width="2" height="2" fill="currentColor" />
             </svg>
 
-            {/* Palette-Adaptive Pixel Grass Tuft Hugging the Bottom */}
             <svg
               viewBox="0 0 44 14"
               fill="none"
@@ -150,8 +128,8 @@ export function SiteFooter() {
 
       {/* Bottom Utility Bar */}
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-border/75 px-5 py-4 text-xs text-muted-foreground sm:px-8">
-        <span>© Pyneath · CHAT-39 Quản trò Ma Sói AI dưới tán thông</span>
-        <span>Rule Engine tất định · Phân quyền ACL 0% rò rỉ</span>
+        <span>© Pyneath · VIN-02 Pyneath Socratic Studio</span>
+        <span>LangGraph 3-Agent · Neo4j 18-Node KG · SymPy Zero-Leak</span>
       </div>
     </footer>
   );

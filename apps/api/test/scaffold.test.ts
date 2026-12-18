@@ -34,7 +34,7 @@ test('application composition, HTTP foundation and fail-closed access', async t 
   t.after(() => app.close());
   const server = app.getHttpServer();
   await t.test('target core modules compose and removed legacy routes stay absent', async () => {
-    const expected = ['Identity', 'Profile', 'Privacy', 'Preferences', 'Werewolf'].map(name => `${name}Module`);
+    const expected = ['Identity', 'Profile', 'Privacy', 'Preferences', 'Socratic'].map(name => `${name}Module`);
     const names = [...app.get(ModulesContainer).values()].map(module => module.metatype.name);
     for (const name of expected) assert.ok(names.includes(name), `${name} missing`);
     for (const route of ['/api/v1/camps', '/api/v1/me/pacts', '/api/v1/me/projects', '/api/v1/focus-sessions']) {
@@ -60,8 +60,8 @@ test('application composition, HTTP foundation and fail-closed access', async t 
       assert.ok(!JSON.stringify(response.body).includes('shouldNeverReach'));
     }
     await request(server).post('/test-only/protected').send({ userId: 'owner' }).expect(401);
-    await request(server).post('/api/v1/werewolf/rooms').send({ title: 'Làng Thông' }).expect(401);
-    await request(server).get('/api/v1/werewolf/rooms').expect(401);
+    await request(server).post('/api/v1/socratic/sessions').send({ problemId: 'prob_alg_linear_01' }).expect(401);
+    await request(server).get('/api/v1/socratic/problems').expect(401);
   });
   await t.test('malformed and oversized JSON use safe error envelopes', async () => {
     const invalid = await request(server).post('/test-only/protected').set('Content-Type', 'application/json').send('{"secret":').expect(400);
@@ -84,7 +84,7 @@ test('application composition, HTTP foundation and fail-closed access', async t 
     }
   });
   await t.test('all browser command preflights permit method, CSRF and idempotency headers', async () => {
-    for (const [path, method] of [['/api/v1/me/profile', 'PATCH'], ['/api/v1/werewolf/rooms', 'POST'], ['/api/v1/werewolf/tournaments/run', 'POST']]) {
+    for (const [path, method] of [['/api/v1/me/profile', 'PATCH'], ['/api/v1/socratic/sessions', 'POST'], ['/api/v1/socratic/benchmarks/run', 'POST']]) {
       const result = await request(server).options(path).set('Origin', config.API_WEB_ORIGIN)
         .set('Access-Control-Request-Method', method).set('Access-Control-Request-Headers', 'content-type,x-xsrf-token,idempotency-key').expect(204);
       assert.ok(result.headers['access-control-allow-methods'].split(',').includes(method));

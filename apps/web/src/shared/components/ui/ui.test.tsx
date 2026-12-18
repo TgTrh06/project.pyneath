@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DurationPicker,
   ErrorMessage,
   Input,
   Sheet,
@@ -26,9 +25,9 @@ describe('shadcn/ui shared primitives', () => {
     const html = renderToStaticMarkup(
       <div>
         <WorkspaceHeader
-          icon="projects"
-          title="Sổ dự án"
-          badge={<Badge variant="secondary" dot>3 dự án</Badge>}
+          icon="dag"
+          title="Studio Học Tập"
+          badge={<Badge variant="secondary" dot>3 khái niệm</Badge>}
         />
         <Card>
           <CardHeader>
@@ -44,7 +43,7 @@ describe('shadcn/ui shared primitives', () => {
         </Card>
       </div>,
     );
-    expect(html).toContain('Sổ dự án');
+    expect(html).toContain('Studio Học Tập');
     expect(html).toContain('Tiêu đề thẻ');
     expect(html).toContain('Nhãn phụ');
     expect(html).toContain('rounded-full bg-current');
@@ -55,28 +54,28 @@ describe('shadcn/ui shared primitives', () => {
   it('renders AppSelect with empty string sentinel mapping and visible selected label', () => {
     const html = renderToStaticMarkup(
       <AppSelect
-        ariaLabel="Lọc thói quen"
+        ariaLabel="Lọc khái niệm"
         value=""
         onValueChange={vi.fn()}
         options={[
-          { value: '', label: 'Tất cả thói quen' },
-          { value: 'h1', label: 'Chạy bộ' },
+          { value: '', label: 'Tất cả khái niệm' },
+          { value: 'c1', label: 'Quy tắc dây chuyền' },
         ]}
       />,
     );
     expect(html).toContain('role="combobox"');
-    expect(html).toContain('aria-label="Lọc thói quen"');
-    expect(html).toContain('Tất cả thói quen');
+    expect(html).toContain('aria-label="Lọc khái niệm"');
+    expect(html).toContain('Tất cả khái niệm');
   });
 
-  it('renders Table with SortableTableHead aria-sort state, DurationPicker, ErrorMessage, and closed Sheet', () => {
+  it('renders Table with SortableTableHead aria-sort state, ErrorMessage, and closed Sheet', () => {
     const html = renderToStaticMarkup(
       <div>
         <Table>
           <TableHeader>
             <TableRow>
               <SortableTableHead
-                label="Công việc"
+                label="Khái niệm"
                 active={true}
                 direction="desc"
                 onSort={vi.fn()}
@@ -85,11 +84,10 @@ describe('shadcn/ui shared primitives', () => {
           </TableHeader>
           <TableBody>
             <TableRow>
-              <TableCell>Đọc tài liệu</TableCell>
+              <TableCell>Đạo hàm hàm hợp</TableCell>
             </TableRow>
           </TableBody>
         </Table>
-        <DurationPicker value={25} onChange={vi.fn()} />
         <ErrorMessage message="Lỗi kết nối" />
         <Sheet open={false} onClose={vi.fn()} title="Chi tiết">
           <span>Ẩn khi đóng</span>
@@ -98,8 +96,7 @@ describe('shadcn/ui shared primitives', () => {
     );
     expect(html).toContain('<table');
     expect(html).toContain('aria-sort="descending"');
-    expect(html).toContain('25 phút');
-    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('Đạo hàm hàm hợp');
     expect(html).toContain('Lỗi kết nối');
     expect(html).not.toContain('Ẩn khi đóng');
   });

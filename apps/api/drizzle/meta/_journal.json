@@ -99,6 +99,13 @@
       "when": 1797520000000,
       "tag": "0013_werewolf_gm",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0014_vin02_socratic_tutor",
+      "breakpoints": true
     }
   ]
 }

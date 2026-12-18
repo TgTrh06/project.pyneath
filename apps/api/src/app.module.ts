@@ -6,7 +6,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { PreferencesModule } from './modules/preferences/preferences.module';
-import { WerewolfModule } from './modules/werewolf/werewolf.module';
+import { SocraticModule } from './modules/socratic/socratic.module';
 
 @Module({
   imports: [
@@ -17,7 +17,7 @@ import { WerewolfModule } from './modules/werewolf/werewolf.module';
     ProfileModule,
     PrivacyModule,
     PreferencesModule,
-    WerewolfModule,
+    SocraticModule,
   ],
 })
 export class AppModule {}

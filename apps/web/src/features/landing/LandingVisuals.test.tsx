@@ -26,8 +26,8 @@ function ParallaxHarness() {
   );
 }
 
-describe('LandingVisuals ethereal botanical Werewolf components', () => {
-  it('renders ambient canvas, parallax forests, scroll rail, Bento visuals, and 6-role Marten stage', () => {
+describe('LandingVisuals botanical VIN-02 Socratic Studio components', () => {
+  it('renders clean ambient canvas without pixel grid overlay, parallax forests, scroll rail, Bento visuals, and 4-tier KG Marten stage', () => {
     const html = renderToStaticMarkup(
       <LazyMotion features={domMax}>
         <div>
@@ -44,29 +44,27 @@ describe('LandingVisuals ethereal botanical Werewolf components', () => {
       </LazyMotion>,
     );
 
-    expect(html).toContain('Đêm Tối');
-    expect(html).toContain('Bỏ Phiếu');
-    expect(html).toContain('Kênh Hang Sói');
-    expect(html).toContain('Voting Graph');
-    expect(html).toContain('0% Sai luật FSM');
-    expect(html).toContain('0% Rò rỉ Hang Sói');
-    expect(html).toContain('Quản Trò Chồn Thông của Pyneath');
+    expect(html).not.toContain('ethereal-pixel-grid');
+    expect(html).toContain('Eedi Detector');
+    expect(html).toContain('ZPD Planner');
+    expect(html).toContain('18-Node KG DAG');
+    expect(html).toContain('Corbett-Anderson BKT');
+    expect(html).toContain('SymPy + Injection Guard');
+    expect(html).toContain('0% Rò rỉ Đáp án');
+    expect(html).toContain('Gia sư Chồn Thông Socratic của Pyneath');
     expect(html).toContain('data-testid="hero-forest"');
     expect(html).toContain('data-testid="forest-scroll-rail"');
     expect(html).toContain('pixel-grass-tuft');
     expect(html).toContain('>02<');
     expect(html).toContain('>03<');
     expect(html).toContain('>04<');
-    expect(html).toContain('Luật &amp; AI');
-    expect(html).toContain('6 Vai trò');
+    expect(html).toContain('Kiến trúc');
+    expect(html).toContain('KG &amp; BKT');
     expect(html).toContain('Hỏi đáp');
-    expect(html).toContain('ethereal-mist-a');
-    expect(html).toContain('ethereal-firefly');
     expect(html).toContain('<svg');
 
-    // Old productivity strings must stay completely removed
+    expect(html).not.toContain('Ma Sói');
+    expect(html).not.toContain('Hang Sói');
     expect(html).not.toContain('Pomodoro');
-    expect(html).not.toContain('Tài liệu');
-    expect(html).not.toContain('Giờ tỉnh táo');
   });
 });

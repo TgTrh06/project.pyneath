@@ -18,12 +18,12 @@
     "reason": "Existing foreign-key references; no schema definition changes."
   },
   {
-    "source": "modules/werewolf/infrastructure/werewolf.schema.ts",
+    "source": "modules/socratic/infrastructure/socratic.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
       "accounts"
     ],
     "kind": "foreign_key",
-    "reason": "Account ownership and cascade/null handling for werewolf rooms, seats, and tournaments."
+    "reason": "Account ownership and cascade/null handling for socratic problems, mastery states, sessions, audits, HITL notes, and benchmark runs."
   }
 ]

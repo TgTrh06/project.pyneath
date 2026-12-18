@@ -13,7 +13,10 @@ import { PreferencesService } from '../../src/modules/preferences/application/pr
 import { DrizzlePreferencesRepository } from '../../src/modules/preferences/infrastructure/preferences.repository';
 import { PrivacyService } from '../../src/modules/privacy/application/privacy.service';
 import { DrizzleProfileRepository } from '../../src/modules/profile/infrastructure/profile.repository';
-import { DrizzleWerewolfRepository } from '../../src/modules/werewolf/infrastructure/werewolf.repository';
+import { SocraticService } from '../../src/modules/socratic/application/socratic.service';
+import { HttpSocraticAgentClient } from '../../src/modules/socratic/infrastructure/socratic-agent.client';
+import { DrizzleSocraticRepository } from '../../src/modules/socratic/infrastructure/socratic.repository';
+import { readApiConfig } from '../../src/platform/config/api-config';
 
 const transactionOwners = new WeakMap<DatabaseService, PostgresUnitOfWork>();
 export function transactionsFor(database: DatabaseService) {
@@ -44,14 +47,26 @@ export function createPreferences(database: DatabaseService) {
   return new PreferencesService(new DrizzlePreferencesRepository(transactions), { now: () => new Date() });
 }
 
+export function createSocratic(database: DatabaseService) {
+  const transactions = transactionsFor(database);
+  return new SocraticService(
+    new DrizzleSocraticRepository(transactions),
+    new HttpSocraticAgentClient(readApiConfig({})),
+    { emitSessionUpdated: () => undefined, emitMasteryUpdated: () => undefined },
+    new DrizzleAccountRepository(transactions),
+    transactions,
+    { now: () => new Date() },
+  );
+}
+
 export function createPrivacy(database: DatabaseService, identity: IdentityAccess, accountRemoval?: AccountRemoval) {
   const transactions = transactionsFor(database);
-  const werewolfRepo = new DrizzleWerewolfRepository(transactions);
+  const socratic = createSocratic(database);
   return new PrivacyService(
     {
       preferences: createPreferences(database),
       profile: new DrizzleProfileRepository(transactions),
-      werewolf: { listRoomsForAccount: accountId => werewolfRepo.listOwnedOrJoinedRooms(accountId) },
+      socratic,
     },
     accountRemoval ?? new DrizzleAccountRepository(transactions),
     identity,

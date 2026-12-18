@@ -14,17 +14,17 @@ export class PrivacyService {
   ) {}
 
   async export(accountId: string) {
-    const { profile: profiles, preferences: settings, werewolf } = this.sources;
-    const [profile, preferences, werewolfRooms] = await Promise.all([
+    const { profile: profiles, preferences: settings, socratic } = this.sources;
+    const [profile, preferences, socraticSessions] = await Promise.all([
       profiles.get(accountId),
       settings.exportPreferences(accountId),
-      werewolf.listRoomsForAccount(accountId),
+      socratic.listSessionsForAccount(accountId),
     ]);
     return {
       exportedAt: this.clock.now().toISOString(),
       profile,
       preferences,
-      werewolfRooms,
+      socraticSessions,
     };
   }
 

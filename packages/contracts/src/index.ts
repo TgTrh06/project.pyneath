@@ -3,4 +3,4 @@ export * from "./identity";
 export * from "./profile";
 export * from "./privacy";
 export * from "./preferences";
-export * from "./werewolf";
+export * from "./socratic";

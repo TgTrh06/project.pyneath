@@ -4,7 +4,7 @@ export const accounts = pgTable('identity_accounts', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  role: text('role').notNull().default('player'),
+  role: text('role').notNull().default('student'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

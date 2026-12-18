@@ -473,6 +473,7 @@
     font-family: var(--font-sans);
     background-color: var(--background);
     color: var(--foreground);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -480,8 +481,23 @@
   body {
     margin: 0;
     min-width: 320px;
+    overflow-x: clip;
     background-color: var(--background);
     color: var(--foreground);
+  }
+
+  /* KaTeX responsiveness and crisp academic readability */
+  .katex {
+    font-size: 1.03em;
+    color: inherit;
+  }
+
+  .katex-display {
+    margin: 0.55rem 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.35rem 0.25rem;
   }
 
   button,

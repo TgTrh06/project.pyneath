@@ -36,9 +36,9 @@ export function WorkspaceHeader({
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {icon && <StaticIcon name={icon} size={16} className="shrink-0 text-muted-foreground" />}
-        <h1 id={headingId} className="m-0 truncate text-[15px] font-semibold tracking-tight text-foreground">
+        <h1 id={headingId} className="m-0 text-sm font-semibold tracking-tight text-foreground sm:text-[15px]">
           {title}
         </h1>
         {badge}

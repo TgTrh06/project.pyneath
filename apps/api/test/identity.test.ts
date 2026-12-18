@@ -22,7 +22,7 @@ class MemoryStore {
   accounts: Account[] = [];
   sessions = new Map<string, Session>();
   async findAccount(email: string) { return this.accounts.find(value => value.email === email); }
-  async createAccount(email: string, passwordHash: string, role: AccountRole = 'player') {
+  async createAccount(email: string, passwordHash: string, role: AccountRole = 'student') {
     if (await this.findAccount(email)) return undefined;
     const value: Account = { id: randomUUID(), email, passwordHash, role, createdAt: new Date() };
     this.accounts.push(value); return value;
@@ -56,7 +56,7 @@ test('registration normalizes email, rotates session and returns a safe account 
   const { agent, anon, register, store } = await setup(t);
   const result = await register('  Wanderer@Example.test ').expect(201);
   assert.equal(result.body.account.email, 'wanderer@example.test');
-  assert.equal(result.body.account.role, 'player');
+  assert.equal(result.body.account.role, 'student');
   assert.notEqual(result.body.csrfToken, anon.body.csrfToken);
   assert.ok(!JSON.stringify(result.body).includes('password'));
   const cookie = result.headers['set-cookie'][0];
@@ -164,11 +164,32 @@ test('guest login issues HttpOnly session cookie + CSRF token with synthetic ema
   const res = await agent.post('/api/v1/auth/guest').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken)
     .send({ displayName: 'Cáo Rừng' }).expect(200);
   assert.equal(res.body.authenticated, true);
-  assert.equal(res.body.account.role, 'player');
+  assert.equal(res.body.account.role, 'student');
   assert.match(res.body.account.email, /^guest-[a-z0-9]+-[a-f0-9]+@guest\.pyneath\.local$/);
   const cookie = res.headers['set-cookie'][0];
   assert.match(cookie, /HttpOnly/);
   assert.equal(store.sessions.size, 1);
   const current = await agent.get('/api/v1/auth/session').expect(200);
   assert.equal(current.body.account.id, res.body.account.id);
+});
+test('demo-login provisions student and instructor accounts with CSRF and HttpOnly cookies', async t => {
+  const { server, store } = await setup(t);
+  const studentAgent = request.agent(server);
+  const anon = await studentAgent.get('/api/v1/auth/session').expect(200);
+  await studentAgent.post('/api/v1/auth/demo-login').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ role: 'admin' }).expect(400);
+  const studentRes = await studentAgent.post('/api/v1/auth/demo-login').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ role: 'student' }).expect(200);
+  assert.equal(studentRes.body.authenticated, true);
+  assert.equal(studentRes.body.account.email, 'student@pyneath.edu');
+  assert.equal(studentRes.body.account.role, 'student');
+  assert.match(studentRes.headers['set-cookie'][0], /HttpOnly/);
+
+  const instructorAgent = request.agent(server);
+  const anon2 = await instructorAgent.get('/api/v1/auth/session').expect(200);
+  const instrRes = await instructorAgent.post('/api/v1/auth/demo-login').set('Origin', origin).set('X-XSRF-TOKEN', anon2.body.csrfToken)
+    .send({ role: 'instructor' }).expect(200);
+  assert.equal(instrRes.body.account.email, 'instructor@pyneath.edu');
+  assert.equal(instrRes.body.account.role, 'instructor');
+  assert.equal(store.accounts.length, 2);
 });

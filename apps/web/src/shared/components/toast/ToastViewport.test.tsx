@@ -16,14 +16,14 @@ describe('Toast notification store & perimeter countdown ToastViewport', () => {
     clearToasts();
   });
 
-  it('infers tones accurately and sets 5s for success/info and 8s for error', () => {
+  it('infers tones accurately and sets 3.2s for success/info and 7s for error', () => {
     expect(inferToastTone('Đã tạo dự án mới.')).toBe('success');
     expect(inferToastTone('Đã hoàn tác về lịch trước đó.')).toBe('info');
     expect(inferToastTone('Không thể lưu thay đổi.')).toBe('error');
 
-    expect(durationForTone('success')).toBe(5000);
-    expect(durationForTone('info')).toBe(5000);
-    expect(durationForTone('error')).toBe(8000);
+    expect(durationForTone('success')).toBe(3200);
+    expect(durationForTone('info')).toBe(3200);
+    expect(durationForTone('error')).toBe(7000);
   });
 
   it('caps queue to MAX_VISIBLE_TOASTS (3), deduplicates active messages, and supports dismissToast', () => {
@@ -57,7 +57,7 @@ describe('Toast notification store & perimeter countdown ToastViewport', () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain('aria-label="Đóng thông báo"');
     expect(html).toContain('pathLength="100"');
-    expect(html).toContain('animation-duration:5000ms');
-    expect(html).toContain('animation-duration:8000ms');
+    expect(html).toContain('animation-duration:3200ms');
+    expect(html).toContain('animation-duration:7000ms');
   });
 });

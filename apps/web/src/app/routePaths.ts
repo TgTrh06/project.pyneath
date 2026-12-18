@@ -3,10 +3,13 @@ import type { AppRoute, View } from '../shared/types/domain';
 const appViews = new Set<View>([
   'login',
   'register',
-  'lobby',
-  'tournament',
+  'guest',
+  'studio',
+  'instructor',
+  'benchmarks',
   'settings',
 ]);
+
 const landingSections = new Set(['', 'home', 'how-it-works', 'experience', 'before-you-start', 'landing-main']);
 
 export function resolveHashView(hash: string): View {
@@ -16,11 +19,7 @@ export function resolveHashView(hash: string): View {
 export function resolveHashRoute(hash: string): AppRoute {
   const candidate = hash.replace(/^#/, '');
   if (landingSections.has(candidate)) return { view: 'landing' };
-  const joinMatch = candidate.match(/^join\/([A-Za-z0-9]{4,12})$/);
-  if (joinMatch) return { view: 'join', id: joinMatch[1].toUpperCase() };
-  const roomMatch = candidate.match(/^room\/([0-9a-f-]{36})$/);
-  if (roomMatch) return { view: 'room', id: roomMatch[1] };
-  const inspectorMatch = candidate.match(/^inspector\/([0-9a-f-]{36})$/);
-  if (inspectorMatch) return { view: 'inspector', id: inspectorMatch[1] };
-  return appViews.has(candidate as View) ? { view: candidate as View } : { view: 'lobby' };
+  const studioMatch = candidate.match(/^studio\/([A-Za-z0-9_-]{4,80})$/);
+  if (studioMatch) return { view: 'studio', id: studioMatch[1] };
+  return appViews.has(candidate as View) ? { view: candidate as View } : { view: 'studio' };
 }

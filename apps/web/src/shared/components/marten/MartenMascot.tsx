@@ -1,6 +1,16 @@
 import { cn } from '../../lib/cn';
 
-export type MartenMascotPose = 'idle' | 'focus' | 'thinking' | 'happy' | 'rest' | 'sit' | 'stand' | 'stretch';
+export type MartenMascotPose =
+  | 'idle'
+  | 'focus'
+  | 'thinking'
+  | 'guiding'
+  | 'guardrail'
+  | 'happy'
+  | 'rest'
+  | 'sit'
+  | 'stand'
+  | 'stretch';
 export type MartenMascotSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const sizeClasses: Record<MartenMascotSize, string> = {
@@ -122,6 +132,32 @@ export function MartenMascot({
             <rect x="72" y="18" width="4" height="4" />
             <rect x="78" y="12" width="6" height="6" />
             <rect x="86" y="5" width="7" height="7" />
+          </g>
+        )}
+
+        {/* Warm Guiding Lantern & Pointer Cue */}
+        {pose === 'guiding' && (
+          <g className="marten-mascot__lantern">
+            <rect x="10" y="42" width="12" height="3" fill="#2A1D12" />
+            <rect x="12" y="34" width="2" height="8" fill="#5C3B20" />
+            <rect x="8" y="22" width="10" height="12" fill="#2A1D12" />
+            <rect x="10" y="24" width="6" height="8" fill="#FBBF24" />
+            <rect x="11" y="25" width="4" height="4" fill="#FEF3C7" />
+            <rect x="10" y="20" width="6" height="2" fill="#5C3B20" />
+          </g>
+        )}
+
+        {/* Raised Botanical Shield Badge for Guardrail Block/Verify */}
+        {pose === 'guardrail' && (
+          <g className="marten-mascot__shield">
+            <rect x="6" y="30" width="18" height="20" fill="#18573B" />
+            <rect x="8" y="32" width="14" height="16" fill="#34D399" />
+            <rect x="10" y="34" width="10" height="12" fill="#ECFDF5" />
+            <rect x="8" y="50" width="14" height="4" fill="#18573B" />
+            <rect x="11" y="54" width="8" height="3" fill="#18573B" />
+            <rect x="13" y="38" width="2" height="6" fill="#18573B" />
+            <rect x="15" y="40" width="4" height="2" fill="#18573B" />
+            <rect x="17" y="36" width="2" height="4" fill="#18573B" />
           </g>
         )}
       </svg>

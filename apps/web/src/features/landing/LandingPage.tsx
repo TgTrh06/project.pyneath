@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEventHandler, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { AnimatePresence, m, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
+import { demoLogin } from '../../shared/auth/auth';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import { Button, buttonVariants, Input } from '../../shared/components/ui';
+import { Button, buttonVariants } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { SOFT_EASE } from '../../shared/lib/motion';
 import {
@@ -21,36 +22,44 @@ import {
   SectionSkyParallax,
   type MiddleSectionId,
 } from './LandingVisuals';
-import { TrailPreview } from './TrailPreview';
+import { SocraticPreview } from './SocraticPreview';
 
 const FAQ_ITEMS = [
   {
-    id: 'workspace',
-    question: 'Hệ thống hỗ trợ những vai trò và chế độ chơi nào?',
+    id: 'zero-leak',
+    question: 'Làm sao Pyneath đảm bảo gia sư AI không bao giờ tiết lộ đáp án cuối?',
     answer:
-      'Đầy đủ 6 vai trò Ma Sói chuẩn (Sói, Tiên tri, Bảo vệ, Dân làng, Phù thủy, Thợ săn) cho phòng 5–8 người với 3 chế độ: Người + AI (demo solo ngay lập tức), Tiệc bạn bè Realtime, và Đấu trường AI vs AI.',
+      'Mọi Student DTO đều loại bỏ canonicalAnswer & solutionSteps ngay ở tầng NestJS API. Đồng thời, Guardrail Verifier trong Python sử dụng SymPy kiểm tra tương đương đại số/số học và quy tắc Earned Confirmation trước khi gửi bất kỳ gợi ý nào.',
   },
   {
-    id: 'ai-control',
-    question: 'Làm sao AI Quản trò không gian lận hay tự bịa luật?',
+    id: 'bkt-kg',
+    question: 'BKT và Đồ thị tri thức 18 nút hoạt động như thế nào?',
     answer:
-      'Toàn bộ luật chuyển pha Đêm/Ngày, điều kiện thắng, giới hạn bình thuốc Phù thủy, quy tắc Bảo vệ không cứu trùng 2 đêm liên tiếp và hòa phiếu đều được điều khiển bởi Rule Engine tất định (0% vi phạm luật).',
+      'Mô hình Corbett-Anderson 4 tham số (pL0, pT, pG, pS) chạy hoàn toàn tất định bằng Python với hệ số chiết khấu gợi ý (L1=1.0, L2=0.75, L3=0.50, L4=0.35), đồng bộ trạng thái ZPD trên đồ thị tiên quyết 4 tầng (Neo4j hoặc fallback in-memory).',
   },
   {
-    id: 'replan',
-    question: 'Làm sao đọc kịp group chat khi mọi người tranh luận dồn dập?',
+    id: 'eedi',
+    question: 'Hệ thống nhận diện lỗi sai toán học (Misconception) dựa trên gì?',
     answer:
-      'LangGraph AI Game Master tự động chạy Thread Disentanglement để gom các luồng Nghi vấn, Biện hộ, Nhận vai, Đổi phiếu và gắn liên kết trích dẫn trực tiếp tới đúng message_id gốc.',
+      'Misconception Detector kết hợp đối sánh biểu thức SymPy và bộ quy tắc song ngữ Việt/Anh cho hơn 18 dạng ngộ nhận phổ biến theo chuẩn Eedi (như lỗi dấu chuyển vế, Freshman’s Dream, thiếu đạo hàm hàm hợp Chain Rule, quên +C).',
   },
   {
-    id: 'privacy',
-    question: 'Kênh Hang Sói và vai trò bí mật có bị rò rỉ qua Socket hay Prompt Injection?',
+    id: 'instructor-hitl',
+    question: 'Giảng viên và nhà nghiên cứu có thể kiểm chứng những gì?',
     answer:
-      'Socket.IO Gateway phân tách phòng theo từng seat và phe, kết hợp Guardrail chặn >50 mẫu Prompt Injection Việt/Anh (0% rò rỉ). God-View chỉ mở sau khi kết thúc ván hoặc cho Admin giám sát không tham gia ghế chơi.',
+      'Bảng điều khiển Giảng viên (RBAC) hiển thị Heatmap làm chủ cả lớp, thống kê Eedi Misconception, nhật ký Guardrail Audit, CRUD đề bài và ghi chú HITL. Benchmark Lab chạy bộ kiểm thử Eedi, Adversarial & BKT và xuất báo cáo JSON/Markdown.',
   },
 ] as const;
 
-export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
+export function LandingPage({
+  signedIn = false,
+  onDemoSignedIn,
+  onNotice,
+}: {
+  signedIn?: boolean;
+  onDemoSignedIn?: (role: 'student' | 'instructor') => void;
+  onNotice?: (text: string) => void;
+}) {
   const heroRef = useRef<HTMLElement>(null);
   const howRef = useRef<HTMLElement>(null);
   const experienceRef = useRef<HTMLElement>(null);
@@ -58,12 +67,30 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   const closingRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
-  const [openFaqId, setOpenFaqId] = useState<string>('workspace');
+  const [openFaqId, setOpenFaqId] = useState<string>('zero-leak');
+  const [demoBusy, setDemoBusy] = useState<'student' | 'instructor' | null>(null);
   const [railState, setRailState] = useState<{
     visible: boolean;
     activeId: MiddleSectionId | null;
     progress: number;
   }>({ visible: false, activeId: null, progress: 0 });
+
+  const handleQuickDemo = async (role: 'student' | 'instructor') => {
+    if (demoBusy) return;
+    setDemoBusy(role);
+    try {
+      await demoLogin(role);
+      if (onDemoSignedIn) {
+        onDemoSignedIn(role);
+      } else {
+        window.location.hash = role === 'instructor' ? 'instructor' : 'studio';
+      }
+    } catch (error) {
+      onNotice?.(error instanceof Error ? error.message : 'Chưa thể khởi tạo phiên Demo.');
+    } finally {
+      setDemoBusy(null);
+    }
+  };
 
   useEffect(() => {
     let rafId = 0;
@@ -115,27 +142,18 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
     };
   }, []);
 
-  const { scrollYProgress: howProgress } = useScroll({
-    target: howRef,
-    offset: ['start end', 'end start'],
-  });
-  const bentoY0 = useTransform(howProgress, [0, 1], [28, -22]);
-  const bentoY1 = useTransform(howProgress, [0, 1], [12, -12]);
-  const bentoY2 = useTransform(howProgress, [0, 1], [36, -28]);
+  const { scrollYProgress: howProgress } = useScroll({ target: howRef, offset: ['start end', 'end start'] });
+  const bentoY0 = useTransform(howProgress, [0, 1], [24, -18]);
+  const bentoY1 = useTransform(howProgress, [0, 1], [10, -10]);
+  const bentoY2 = useTransform(howProgress, [0, 1], [30, -24]);
   const bentoParallax = [bentoY0, bentoY1, bentoY2];
 
-  const { scrollYProgress: expProgress } = useScroll({
-    target: experienceRef,
-    offset: ['start end', 'end start'],
-  });
-  const expLeftY = useTransform(expProgress, [0, 1], [24, -20]);
-  const expRightY = useTransform(expProgress, [0, 1], [-20, 26]);
+  const { scrollYProgress: expProgress } = useScroll({ target: experienceRef, offset: ['start end', 'end start'] });
+  const expLeftY = useTransform(expProgress, [0, 1], [20, -18]);
+  const expRightY = useTransform(expProgress, [0, 1], [-18, 22]);
 
-  const { scrollYProgress: faqProgress } = useScroll({
-    target: faqRef,
-    offset: ['start end', 'end start'],
-  });
-  const faqCardY = useTransform(faqProgress, [0, 1], [26, -22]);
+  const { scrollYProgress: faqProgress } = useScroll({ target: faqRef, offset: ['start end', 'end start'] });
+  const faqCardY = useTransform(faqProgress, [0, 1], [22, -18]);
 
   const rawPointerX = useMotionValue(0);
   const rawPointerY = useMotionValue(0);
@@ -146,10 +164,8 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
     if (prefersReduced || event.pointerType !== 'mouse') return;
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
-    rawPointerX.set(nx);
-    rawPointerY.set(ny);
+    rawPointerX.set(Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)));
+    rawPointerY.set(Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1)));
   };
 
   const handleHeroPointerLeave = () => {
@@ -157,48 +173,23 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
     rawPointerY.set(0);
   };
 
-  const cta = signedIn ? 'Mở Sảnh Làng' : 'Chơi ngay (6 người + AI)';
-  const entryHref = '#lobby';
-  const [quickCode, setQuickCode] = useState('');
-
-  const handleQuickJoinSubmit: FormEventHandler<HTMLFormElement> = event => {
-    event.preventDefault();
-    const cleaned = quickCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (cleaned.length < 4) return;
-    window.location.hash = `join/${cleaned}`;
-  };
-
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = 'Pyneath — Quản trò Ma Sói AI dưới tán thông (CHAT-39)';
-    const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(location.hash.slice(1) || 'home');
-      target?.scrollIntoView({ block: 'start' });
-      if (target && target.id !== 'home') target.focus({ preventScroll: true });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      document.title = previousTitle;
-    };
-  }, []);
-
   const bentoPillars = [
     {
       num: '01',
-      title: 'Rule Engine Tất Định 6 Vai Trò.',
-      body: 'Xử lý chuẩn xác Sói, Tiên tri, Bảo vệ, Phù thủy, Thợ săn và Dân làng — 0% vi phạm luật chuyển pha, hòa phiếu, hay bình thuốc.',
+      title: 'LangGraph 3-Agent + SymPy ReAct.',
+      body: 'Phát hiện lỗi ngộ nhận Eedi bằng SymPy diff, lập kế hoạch gợi ý ZPD qua 4 công cụ ReAct và streaming 4 giai đoạn theo thời gian thực.',
       visual: <RagDagMiniVisual />,
     },
     {
       num: '02',
-      title: 'LangGraph AI Game Master & Thread Citations.',
-      body: 'Chồn Thông tóm tắt diễn biến theo từng luồng Nghi vấn, Biện hộ, Đổi phiếu và gắn trích dẫn tới đúng message_id gốc.',
+      title: 'Corbett-Anderson BKT + 18-Node KG DAG.',
+      body: 'Tính toán xác suất làm chủ tất định theo mức độ gợi ý (L1–L4) và tự động đề xuất rẽ nhánh ôn tập kiến thức tiên quyết trên đồ thị 4 tầng.',
       visual: <CpsatScheduleMiniVisual />,
     },
     {
       num: '03',
-      title: 'ToM AI Players & Socket ACL 0% Rò Rỉ.',
-      body: 'Bot Ma Sói tách riêng Suy luận nội tâm (cho God-View) và Lời nói công khai; Socket.IO cô lập Hang Sói và chặn 100% Prompt Injection.',
+      title: 'Dual-Layer 0%-Leak Guardrail.',
+      body: 'Tường lửa song ngữ Việt/Anh chặn Prompt Injection kết hợp kiểm định tương đương SymPy & quy tắc Earned Confirmation, bảo toàn 0% rò rỉ đáp án.',
       visual: <OrbitalHandoverMiniVisual />,
     },
   ];
@@ -214,11 +205,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div className="public-page relative min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
       <LandingAmbientCanvas />
-      <DigitalPineScrollRail
-        visible={railState.visible}
-        activeId={railState.activeId}
-        progress={railState.progress}
-      />
+      <DigitalPineScrollRail visible={railState.visible} activeId={railState.activeId} progress={railState.progress} />
 
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[2px] focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
@@ -230,108 +217,94 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
       <SiteHeader signedIn={signedIn} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="relative z-10 focus:outline-none">
-        {/* Section 1: Full-Viewport 2-Column Hero with Towering Backdrop Forest & Dreamy 4-Layer Parallax */}
+        {/* Section 1: Hero + Interactive SocraticPreview */}
         <section
           ref={heroRef}
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-center overflow-hidden border-b border-border/70 pt-20 pb-24 sm:pb-28"
+          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-center overflow-hidden border-b border-border/70 pt-24 pb-24 sm:pb-28"
           aria-labelledby="lp-title"
         >
-          {/* Ambient Aurora Halo, Dreamy Mist & Glowing Square Pixel Fireflies */}
           <div
             aria-hidden="true"
             className="ethereal-aurora pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
           />
           <FloatingLightMotes pointerX={pointerX} pointerY={pointerY} />
 
-          <div
-            data-testid="hero-content"
-            className="relative z-10 mx-auto w-full max-w-6xl px-5 py-2 sm:px-8"
-          >
-            <div
-              data-testid="hero-grid"
-              className="grid items-center gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-10"
-            >
-              {/* Left Column: Pain Point, Promise & CTA */}
+          <div data-testid="hero-content" className="relative z-10 mx-auto w-full max-w-6xl px-5 py-2 sm:px-8">
+            <div data-testid="hero-grid" className="grid items-center gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-10">
               <m.div
                 initial={prefersReduced ? false : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.52, ease: SOFT_EASE }}
-                className="grid justify-items-center gap-4 text-center lg:justify-items-start lg:text-left"
+                className="grid min-w-0 justify-items-center gap-4 text-center lg:justify-items-start lg:text-left"
               >
                 <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
                   <StaticIcon name="sparkle" size={12} />
-                  <span>CHAT-39 · AI Game Master trong Group Chat</span>
+                  <span>VIN-02 · Pyneath Socratic Studio</span>
                 </span>
 
                 <h1
                   id="lp-title"
-                  className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[50px] lg:leading-[1.08]"
+                  className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[48px] lg:leading-[1.09]"
                 >
-                  Đêm xuống ẩn danh.{' '}
-                  <span className="block text-primary">Ngày lên suy luận.</span>
+                  Gợi mở từng bước.{' '}
+                  <span className="block text-primary">Không rò rỉ đáp án.</span>
                 </h1>
 
                 <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                  Chào mừng đến Ngôi làng Rừng Thông Pyneath — nơi AI Game Master điều phối Ma Sói 6 vai trò không sai luật, tự động đổi giao diện Đêm/Ngày và chống rò rỉ vai trò qua Socket.IO ACL.
+                  Gia sư Toán học &amp; Suy luận Socratic Neuro-Symbolic: phát hiện lỗi sai Eedi, cập nhật Bayesian Knowledge Tracing tất định trên Knowledge Graph 18 khái niệm và kiểm duyệt SymPy 0% lộ đáp án.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
-                  <a
-                    className={cn(
-                      buttonVariants({ size: 'lg' }),
-                      'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
-                    )}
-                    href={entryHref}
-                    data-testid="hero-play-cta"
+                  <Button
+                    type="button"
+                    size="lg"
+                    data-testid="hero-demo-student"
+                    disabled={demoBusy !== null}
+                    onClick={() => void handleQuickDemo('student')}
+                    className="group relative h-11 overflow-visible rounded-[2px] px-5 shadow-sm"
                   >
                     <PixelGrassCtaAccent />
-                    <span className="relative z-10">{cta}</span>
-                  </a>
-                  <a
-                    className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
-                    href={signedIn ? '#tournament' : '#register'}
+                    <span className="relative z-10 inline-flex items-center gap-2">
+                      <StaticIcon name="dag" size={15} />
+                      <span>{demoBusy === 'student' ? 'Đang vào Studio…' : 'Demo Sinh viên'}</span>
+                    </span>
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    data-testid="hero-demo-instructor"
+                    disabled={demoBusy !== null}
+                    onClick={() => void handleQuickDemo('instructor')}
+                    className="ethereal-glass-pixel h-11 rounded-[2px] px-5"
                   >
-                    {signedIn ? 'Đấu trường AI →' : 'Đăng nhập / Tạo tài khoản'}
-                  </a>
+                    <span className="inline-flex items-center gap-2">
+                      <StaticIcon name="shield" size={15} className="text-primary" />
+                      <span>{demoBusy === 'instructor' ? 'Đang mở Bảng GV…' : 'Demo Giảng viên'}</span>
+                    </span>
+                  </Button>
                 </div>
 
-                <form
-                  onSubmit={handleQuickJoinSubmit}
-                  className="ethereal-glass-pixel flex w-full max-w-sm items-center gap-2 rounded-[2px] p-1.5"
-                  aria-label="Vào bàn bằng mã phòng"
-                >
-                  <Input
-                    value={quickCode}
-                    onChange={e => setQuickCode(e.target.value.toUpperCase())}
-                    placeholder="Nhập mã phòng (VD: PINE01)"
-                    maxLength={12}
-                    aria-label="Mã phòng mời"
-                    data-testid="hero-room-code-input"
-                    className="h-9 flex-1 border-0 bg-transparent font-mono text-xs uppercase shadow-none focus-visible:ring-0"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    variant="secondary"
-                    disabled={quickCode.trim().length < 4}
-                    data-testid="hero-room-code-submit"
-                    className="h-8 shrink-0 rounded-[2px] px-3 text-xs"
-                  >
-                    Vào bàn
-                  </Button>
-                </form>
+                <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground lg:justify-start">
+                  <a className="font-medium text-primary hover:underline" href={signedIn ? '#studio' : '#login'}>
+                    {signedIn ? 'Tiếp tục phiên Studio hiện tại →' : 'Đăng nhập / Tạo tài khoản →'}
+                  </a>
+                  <a className="font-medium text-foreground/80 hover:text-foreground hover:underline" href="#benchmarks">
+                    Xem Benchmark Lab
+                  </a>
+                </div>
               </m.div>
 
-              {/* Right Column: Live Natural-Language Marten & Animated Timeline */}
               <m.div
                 initial={prefersReduced ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.56, delay: prefersReduced ? 0 : 0.1, ease: SOFT_EASE }}
                 className="w-full min-w-0"
               >
-                <TrailPreview />
+                <SocraticPreview />
               </m.div>
             </div>
           </div>
@@ -345,7 +318,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           />
         </section>
 
-        {/* Section 2: Full-Screen Bento Pixel-Glass Feature Showcase */}
+        {/* Section 2: 3 Technical Pillars */}
         <section
           ref={howRef}
           className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
@@ -355,17 +328,13 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
         >
           <SectionSkyParallax targetRef={howRef} variant="bento" />
           <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
-            <m.div
-              {...revealMotion}
-              transition={{ duration: 0.36, ease: SOFT_EASE }}
-              className="mx-auto max-w-2xl text-center"
-            >
+            <m.div {...revealMotion} transition={{ duration: 0.36, ease: SOFT_EASE }} className="mx-auto max-w-2xl text-center">
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                KIẾN TRÚC NEURO-SYMBOLIC CHO GROUP CHAT
+                KIẾN TRÚC GIA SƯ NEURO-SYMBOLIC
               </p>
               <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Quản trò không sai luật.{' '}
-                <span className="text-muted-foreground">Suy luận đa tác tử minh bạch.</span>
+                Sư phạm Socratic có kiểm chứng.{' '}
+                <span className="text-muted-foreground">Toán học tất định từng bước.</span>
               </h2>
             </m.div>
 
@@ -393,7 +362,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </div>
         </section>
 
-        {/* Section 3: Full-Screen Architecture & Pixel Marten Sanctuary Stage */}
+        {/* Section 3: KG & BKT Sanctuary Stage */}
         <section
           ref={experienceRef}
           className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 bg-muted/20 py-20 lg:py-24"
@@ -412,36 +381,36 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="grid gap-4 will-change-transform"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                BẢO MẬT PHÂN QUYỀN &amp; KIỂM CHỨNG THỰC NGHIỆM
+                ĐỒ THỊ TRI THỨC &amp; PHÂN TÍCH GIẢNG VIÊN
               </p>
               <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Ẩn danh tuyệt đối khi chơi. <span className="text-primary">Soi xét tường minh sau ván.</span>
+                Lộ trình ZPD trực quan. <span className="text-primary">Kiểm chứng định lượng minh bạch.</span>
               </h2>
               <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Mọi kênh đêm, thẻ vai trò và suy luận nội tâm của AI được tách riêng ở tầng State Engine &amp; Socket.IO, sẵn sàng mở khóa Đồ thị Bỏ phiếu và Giải đấu Ablation để đánh giá định lượng.
+                Theo dõi trạng thái làm chủ của từng sinh viên qua 18 nút kiến thức toán đại học, kích hoạt phiên ôn tập tiên quyết khi hổng nền tảng và xuất báo cáo chuẩn thực nghiệm.
               </p>
               <ul className="m-0 grid list-none gap-2.5 p-0 pt-1 text-sm text-foreground">
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Deterministic Rule Engine — 0% vi phạm luật chuyển pha, Bảo vệ, Phù thủy, Thợ săn</span>
+                  <span>Corbett-Anderson BKT Inspector — giải thích tường minh từng bước hậu nghiệm &amp; hint discount</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Thread Disentanglement — bấm thẻ trích dẫn để nhảy tới đúng message_id trong chat</span>
+                  <span>Rẽ nhánh tiên quyết 1 chạm (Prerequisite Detour) khi phát hiện lỗ hổng tầng dưới</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Voting Graph SVG &amp; God-View Inspector — đối chiếu Suy nghĩ nội tâm vs Phát ngôn công khai</span>
+                  <span>Instructor Heatmap, Eedi Analytics, Guardrail Audit Log &amp; HITL Transcript Review</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <StaticIcon name="shield" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Chống Prompt Injection đa ngữ Việt/Anh &amp; Resume tức thì sau F5 qua PostgreSQL 17</span>
+                  <span>Benchmark Lab (Eedi, GSM8K Adversarial, BKT Sequences) kèm xuất JSON / Markdown</span>
                 </li>
               </ul>
               <div className="pt-1">
-                <a className={buttonVariants({ variant: 'link', className: 'px-0' })} href={entryHref}>
-                  {signedIn ? 'Mở Sảnh Làng ngay →' : 'Tạo tài khoản và lập bàn Ma Sói →'}
-                </a>
+                <Button type="button" variant="link" className="px-0" onClick={() => void handleQuickDemo('student')}>
+                  Mở Studio Học Tập với Demo Sinh viên →
+                </Button>
               </div>
             </m.div>
 
@@ -458,7 +427,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </div>
         </section>
 
-        {/* Section 4: Full-Screen Smooth Animated FAQ Accordion */}
+        {/* Section 4: FAQ */}
         <section
           ref={faqRef}
           className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
@@ -480,7 +449,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 Minh bạch cách Pyneath vận hành.
               </h2>
               <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Mọi luật chơi tất định, cô lập kênh Hang Sói và dữ liệu kiểm chứng được thiết kế minh bạch cho ván đấu trực tuyến.
+                Mọi suy luận sư phạm, phép tính BKT và màng chắn chống rò rỉ đáp án đều có thể kiểm tra trực tiếp trong Studio và Benchmark Lab.
               </p>
             </div>
 
@@ -495,10 +464,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                 return (
                   <div
                     key={item.id}
-                    className={cn(
-                      'transition-colors',
-                      isOpen && 'border-l-2 border-l-primary bg-primary/[0.04]',
-                    )}
+                    className={cn('transition-colors', isOpen && 'border-l-2 border-l-primary bg-primary/[0.04]')}
                   >
                     <button
                       type="button"
@@ -509,10 +475,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
                     >
                       <span>{item.question}</span>
                       <ChevronDown
-                        className={cn(
-                          'h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
-                          isOpen && 'rotate-180 text-primary',
-                        )}
+                        className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180 text-primary')}
                         aria-hidden="true"
                       />
                     </button>
@@ -539,7 +502,7 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
           </m.div>
         </section>
 
-        {/* Section 5: Full-Screen Ethereal Closing Horizon CTA + Footer */}
+        {/* Section 5: Closing Horizon CTA + Footer */}
         <div className="flex min-h-dvh flex-col justify-between">
           <section
             ref={closingRef}
@@ -553,31 +516,35 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
               className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
             >
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                SẴN SÀNG BƯỚC VÀO RỪNG THÔNG
+                SẴN SÀNG TRẢI NGHIỆM VIN-02
               </p>
               <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Luật chơi thép. <span className="text-primary">Suy luận sắc bén.</span>
+                Tư duy Socratic. <span className="text-primary">Chính xác SymPy.</span>
               </h2>
               <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
-                Mở bàn Ma Sói 6 người với AI trong 1 chạm hoặc chạy Giải đấu Tournament để kiểm chứng 0% rò rỉ.
+                Khởi chạy phiên Demo Sinh viên hoặc Demo Giảng viên chỉ với 1 chạm, hoặc mở thẳng Studio Học Tập.
               </p>
-              <a
-                className={cn(
-                  buttonVariants({ size: 'lg' }),
-                  'group relative mt-2 h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
-                )}
-                href={entryHref}
-              >
-                <PixelGrassCtaAccent />
-                <span className="relative z-10">{cta}</span>
-              </a>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={demoBusy !== null}
+                  onClick={() => void handleQuickDemo('student')}
+                  className="group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm"
+                >
+                  <PixelGrassCtaAccent />
+                  <span className="relative z-10">Demo Sinh viên</span>
+                </Button>
+                <a
+                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
+                  href="#studio"
+                >
+                  Mở Studio
+                </a>
+              </div>
             </m.div>
 
-            <LandingParallaxForest
-              targetRef={closingRef}
-              variant="closing"
-              className="absolute inset-x-0 bottom-0 z-0 opacity-95"
-            />
+            <LandingParallaxForest targetRef={closingRef} variant="closing" className="absolute inset-x-0 bottom-0 z-0 opacity-95" />
           </section>
 
           <SiteFooter />

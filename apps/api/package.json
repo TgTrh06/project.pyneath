@@ -2,7 +2,7 @@
   "name": "@pyneath/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Personal Neuro-Symbolic Multi-Agent productivity core API.",
+  "description": "VIN-02: Pyneath Socratic Studio Core API.",
   "scripts": {
     "db:migrate": "node scripts/migrate.cjs",
     "predev": "pnpm --filter @pyneath/contracts build",

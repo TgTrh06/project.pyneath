@@ -10,7 +10,7 @@ export interface ToastItem {
   createdAt: number;
 }
 
-export const MAX_VISIBLE_TOASTS = 3;
+export const MAX_VISIBLE_TOASTS = 2;
 
 export function inferToastTone(text: string): ToastTone {
   const normalized = text.trim();
@@ -24,7 +24,7 @@ export function inferToastTone(text: string): ToastTone {
 }
 
 export function durationForTone(tone: ToastTone): number {
-  return tone === 'error' ? 8000 : 5000;
+  return tone === 'error' ? 7000 : 3200;
 }
 
 let sequence = 0;

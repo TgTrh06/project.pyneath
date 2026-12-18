@@ -92,23 +92,24 @@ class LoadUser {
       });
       await this.request('/me/profile', { method: 'PATCH', measured: false, body: { timezone: 'Asia/Ho_Chi_Minh' } });
     }
-    const result = await this.request('/focus-sessions', {
+    const result = await this.request('/socratic/sessions', {
       method: 'POST',
       measured: false,
       idempotency: randomUUID(),
-      body: { intention: `Kiểm thử tải ${this.index}`, durationMinutes: 5 },
+      body: { conceptId: 'alg_linear_eq', language: 'vi' },
     });
-    this.sessionId = result.session.id;
+    this.sessionId = result.id ?? result.session?.id ?? '';
   }
 
   async measuredAction(index) {
     const slot = workloadSlot(index);
     if (slot === 'read') {
-      const paths = ['/me/return', '/me/study-dashboard?offset=0&days=7', '/me/focus-history', '/me/preferences'];
+      const paths = ['/socratic/kg', '/socratic/problems', '/socratic/sessions', '/me/preferences'];
       return this.request(paths[index % paths.length], { label: 'core-read' });
     }
     if (slot === 'workspace') {
-      return this.request(index % 2 ? '/me/projects' : '/me/habits', { label: 'workspace-read' });
+      const path = this.sessionId && index % 2 === 0 ? `/socratic/sessions/${this.sessionId}` : '/socratic/sessions';
+      return this.request(path, { label: 'workspace-read' });
     }
     if (slot === 'mutation') {
       this.toggle = !this.toggle;
@@ -122,7 +123,9 @@ class LoadUser {
   }
 
   async finish() {
-    await this.request(`/focus-sessions/${this.sessionId}/check-out`, { method: 'POST', measured: false, body: { outcome: 'progress' } });
+    if (this.sessionId) {
+      await this.request(`/socratic/sessions/${this.sessionId}`, { measured: false }).catch(() => undefined);
+    }
   }
 }
 

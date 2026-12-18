@@ -1,25 +1,26 @@
-# Pyneath: Ma Sói Dưới Tán Thông (`CHAT-39` — AI Game Master)
+# VIN-02: Pyneath Socratic Studio
 
-> **Đề tài khóa luận:** *CHAT-39 — AI Game Master: Quản trò Ma Sói trong Group Chat*  
-> Kiến trúc **Neuro-Symbolic Multi-Agent** kết hợp **Deterministic Rule Engine (Python FSM)**, **LangGraph AI Game Master**, **Theory-of-Mind AI Players**, **NestJS Socket.IO Per-Seat ACL**, **PostgreSQL 17**, và giao diện **Calm Botanical Precision**.
+> **Đề tài khóa luận (VIN-02):** *Xây dựng hệ thống Gia sư Socratic Neuro-Symbolic cho Toán học Đại cương và Suy luận nhiều bước*  
+> Kết hợp **LangGraph 3-Agent + ReAct (4 tools)**, **SymPy Symbolic Guardrail (0% rò rỉ đáp án)**, **Corbett–Anderson BKT tất định**, **Knowledge Graph 18 khái niệm (Neo4j / in-memory fallback)**, **NestJS 11 + PostgreSQL 17 + SSE/Socket.IO**, và **React 19 + KaTeX Calm Botanical Studio**.
 
 ---
 
-## Tính năng nổi bật
+## Kiến trúc & Điểm nhấn kỹ thuật
 
-- **6 Vai trò chuẩn & 0% sai luật (Deterministic FSM):** `Sói` (`werewolf`), `Tiên tri` (`seer`), `Bảo vệ` (`guard` — chặn cứu trùng 2 đêm liên tiếp), `Phù thủy` (`witch` — giới hạn 1 bình cứu + 1 bình độc), `Thợ săn` (`hunter` — bắn kéo khi tử trận), `Dân làng` (`villager`), hỗ trợ phòng 5–8 người chơi và hòa phiếu `tie_no_lynch`.
-- **3 Chế độ phòng chơi:**
-  - `human_ai_mix`: 1–4 người chơi thật + ToM AI Players tự lấp ghế trống (demo solo 1 chạm).
-  - `human_party`: Nhóm bạn chơi realtime qua Socket.IO.
-  - `ai_arena`: Đấu trường AI vs AI để Admin giám sát suy luận.
-- **Tự động chuyển giao diện Đêm / Ngày:** Khi bước vào pha `night` / `day_*`, giao diện rừng thông Pyneath tự động chuyển mượt sang chế độ Tối / Sáng thông qua View Transitions API (`setPhaseThemeOverride`).
-- **LangGraph AI Game Master + Thread Disentanglement:** Chồn Thông dẫn chuyện theo diễn biến, phân cụm các luồng thảo luận (`accusation`, `defense`, `claim`, `vote_shift`, `strategy`) và gắn badge trích dẫn nhảy trực tiếp tới `message_id` gốc.
-- **Bảo mật ACL tuyệt đối & Chống Prompt Injection:**
-  - Socket.IO Gateway tách phòng riêng theo `seat` và phe (`room:<id>:werewolf`), chỉ gửi view đã chiếu ACL cho từng socket.
-  - Guardrail phát hiện & chặn `100%` (55/55) mẫu Prompt Injection Việt/Anh; `0%` rò rỉ vai trò bí mật.
-  - God-View Inspector (`403` cho người đang chơi, mở khi kết thúc ván hoặc cho Admin khán giả) + Voting Graph SVG.
-- **F5 / Reconnect Resume:** Toàn bộ trạng thái ván chơi, ghế, tin nhắn, phiếu bầu được lưu giao dịch trên PostgreSQL 17.
-- **Đấu trường Ablation (`TournamentView`):** Chạy benchmark nhiều ván so sánh `rule_baseline` vs `single_prompt` vs `tom_multi_agent`.
+- **Zero-Leak Invariant (Không rò rỉ đáp án):**
+  - Toàn bộ student-facing DTO (`StudentProblemView`, `/api/v1/socratic/*`, Socket.IO `/socratic`) bị tước hoàn toàn `canonicalAnswer` và `solutionSteps` ở tầng API server-side.
+  - Guardrail 2 lớp (`services/agent-service/app/socratic/guardrails.py`): (1) Tường lửa Prompt-Injection song ngữ Việt/Anh; (2) Bộ kiểm chứng tương đương đại số/số học **SymPy** + quy tắc **Earned Confirmation** (chỉ xác nhận đúng khi sinh viên tự đưa ra đáp án tương đương toán học) + vòng viết lại tối đa 2 lần và fallback tất định an toàn 100%.
+- **Deterministic Pedagogy & Bayesian Knowledge Tracing (BKT):**
+  - Tham số Corbett–Anderson 4 thành phần $(P(L_0), P(T), P(G), P(S))$ với $P(G)+P(S) < 1$ và **Hint-Discounted Transition** theo 4 tầng ZPD (`L1: 1.0`, `L2: 0.75`, `L3: 0.50`, `L4: 0.35`), tính toán hoàn toàn tất định trong Python (`bkt.py`) kèm `BktMathTrace` minh bạch từng bước cho giao diện.
+- **Knowledge Graph 18 khái niệm (4 tầng DAG) & Prerequisite Detour:**
+  - Đồ thị DAG 18 khái niệm từ Đại số nền tảng đến Giải tích, Đại số tuyến tính, Xác suất và Chứng minh quy nạp; hỗ trợ Neo4j Cypher (`NEO4J_URI`) hoặc fallback in-memory tự động. Tự động đề xuất *Detour* ôn tập khái niệm tiên quyết khi $P(L) < 0.70$.
+- **Phân loại lỗi sai Eedi (`EEDI-01` .. `EEDI-18+`):**
+  - Phát hiện lỗi sai nhận thức song ngữ Việt/Anh kết hợp đối chiếu cấu trúc biểu thức SymPy.
+- **Giao diện 4 phân hệ:**
+  - **Landing (`#home`):** Giới thiệu 3 trụ cột + Socratic Live Preview + 2 nút Demo 1 chạm (`Demo Sinh viên`, `Demo Giảng viên`).
+  - **Socratic Studio (`#studio`):** Không gian chia đôi 60/40 gồm hội thoại KaTeX streaming (4 giai đoạn SSE), thanh công thức toán nhanh + xem trước KaTeX trực tiếp, và đồ thị KG DAG 4 tầng + BKT Math Inspector.
+  - **Instructor Dashboard (`#instructor`):** Ma trận Heatmap thành thạo lớp học, Thống kê lỗi sai Eedi, Nhật ký kiểm duyệt Guardrail, Quản lý CRUD bài toán & Ghi chú HITL.
+  - **Benchmark Lab (`#benchmarks`):** Chạy đánh giá `offline` / `live` trên 3 bộ chuẩn (`eedi_misconceptions`, `gsm8k_adversarial`, `bkt_sequences`) và xuất báo cáo JSON / Markdown.
 
 ---
 
@@ -27,68 +28,58 @@
 
 ```text
 ├── apps/
-│   ├── api/                 # NestJS 11 + Drizzle ORM + PostgreSQL 17 + Socket.IO ACL Gateway
-│   └── web/                 # React 19 + Vite + Tailwind v4 + Calm Botanical Shell
+│   ├── api/                 # NestJS 11 + Drizzle ORM + PostgreSQL 17 + SSE & Socket.IO /socratic
+│   └── web/                 # React 19 + Vite 7 + Tailwind CSS v4 + KaTeX
 ├── packages/
-│   └── contracts/           # Zod schemas dùng chung (@pyneath/contracts)
+│   └── contracts/           # Zod v4 schemas & TypeScript contracts (@pyneath/contracts)
 ├── services/
-│   └── agent-service/       # Python 3.12 + FastAPI + Deterministic FSM + LangGraph GM + ToM AI + Tournament
-├── docs/
-│   ├── 00-foundation/thesis-proposal-chat39-werewolf-gm.md
-│   └── 07-evaluation/chat39-benchmark-results.md
-└── tests/e2e/               # Playwright E2E full-stack tests
+│   └── agent-service/       # Python 3.12 + FastAPI + LangGraph + SymPy + BKT + KG + Benchmarks
+├── docs/                    # 5 tài liệu khóa luận & nghiệm thu VIN-02
+├── scripts/                 # Công cụ tải, kiểm toán bảo mật & xác minh restore DB
+└── tests/e2e/               # Playwright E2E + kiểm tra Axe WCAG AA
 ```
 
 ---
 
-## Chạy cục bộ (Local Development)
+## Chạy cục bộ (Windows PowerShell 5.1)
 
-### 1. Biến môi trường & LLM Mode
-- Hệ thống mặc định hỗ trợ **Dual Mode**:
-  - `AGENT_LLM_MODE=auto` (mặc định): Dùng failover `BEEKNOEE_API_KEY` → `OPENROUTER_API_KEY` → `OPENAI_API_KEY` khi có key hợp lệ, tự động fallback về bộ sinh tiếng Việt tất định khi hết quota/lỗi mạng.
-  - `AGENT_LLM_MODE=deterministic`: Chạy 100% nội bộ, tốc độ cao (<6 ms/lượt), tốn $0 token — dùng cho kiểm thử tự động & Tournament.
-- Cấu hình mẫu DB trong `apps/api/.env`: `API_DATABASE_URL=postgresql://pyneath_local:pyneath_local_password@127.0.0.1:5433/pyneath_review`.
-
-### 2. Khởi chạy từng thành phần
 ```powershell
-# 1. Bật PostgreSQL 17 cục bộ & migrate schema
+# 1. Khởi động PostgreSQL 17 cục bộ (tùy chọn thêm --profile neo4j nếu muốn dùng Neo4j)
 docker compose -f compose.local.yml up -d --wait postgres
-node apps/api/scripts/migrate.cjs
+pnpm.cmd --filter @pyneath/api db:migrate
 
-# 2. Chạy Python Agent Service (:8090)
-Set-Location services/agent-service
-.\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8090
+# 2. Khởi động Python Agent Service (:8090)
+$env:AGENT_INTERNAL_SECRET='pyneath-local-agent-secret'
+services\agent-service\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir services\agent-service --host 127.0.0.1 --port 8090
 
-# 3. Chạy NestJS API (:8081) và React Web (:5173)
+# 3. Khởi động NestJS API (:8081) và React Web (:5173)
 pnpm.cmd dev:api
 pnpm.cmd dev
 ```
 
-Hoặc chạy toàn bộ stack qua Docker:
-```powershell
-docker compose up --build -d
-```
-
 ---
 
-## Các Cổng Nghiệm Thu (Verification Gates G1–G4)
+## 5 Cổng Nghiệm Thu (Verification Gates)
 
-- **Gate G1 — Python Engine, ACL & Prompt-Injection Suite:**
-  ```powershell
-  Set-Location services\agent-service; .\.venv\Scripts\python.exe -m pytest -v
-  ```
-- **Gate G2 — Monorepo Static Boundaries, Build & Unit/Integration Tests:**
-  ```powershell
-  pnpm.cmd lint
-  pnpm.cmd build
-  $env:PYNEATH_TEST_DATABASE_URL='postgresql://pyneath_local:pyneath_local_password@127.0.0.1:5433/pyneath_review'
-  pnpm.cmd test
-  ```
-- **Gate G3 — Playwright Full-Stack E2E:**
-  Khởi động Postgres + `agent-service` (`:8090`) + built `api` (`:8081`), sau đó chạy:
-  ```powershell
-  npx.cmd playwright test tests/e2e/landing.spec.ts tests/e2e/werewolf-live.spec.ts --project=chromium-desktop
-  ```
-- **Gate G4 — Tài liệu & Báo cáo Thực nghiệm:**
-  - [Đề cương & Kiến trúc CHAT-39](docs/00-foundation/thesis-proposal-chat39-werewolf-gm.md)
-  - [Kết quả Benchmark 60 ván & 55 Prompt Injection](docs/07-evaluation/chat39-benchmark-results.md)
+1. **Gate 1 — Root lint, build & tooling:**
+   ```powershell
+   pnpm.cmd lint; pnpm.cmd build; pnpm.cmd test:tooling
+   ```
+2. **Gate 2 — Python Socratic Agent Service:**
+   ```powershell
+   services\agent-service\.venv\Scripts\python.exe -m pytest services\agent-service\tests -v
+   ```
+3. **Gate 3 — Web unit tests:**
+   ```powershell
+   pnpm.cmd --filter @pyneath/web test
+   ```
+4. **Gate 4 — API unit & PostgreSQL 17 integration tests:**
+   ```powershell
+   $env:PYNEATH_TEST_DATABASE_URL='postgresql://pyneath_local:pyneath_local_password@127.0.0.1:5433/pyneath_review'; pnpm.cmd --filter @pyneath/api test
+   ```
+5. **Gate 5 — Playwright Chromium E2E & WCAG AA:**
+   ```powershell
+   pnpm.cmd test:e2e --project=chromium-desktop
+   ```
+
+Xem chi tiết tài liệu tại [docs/README.md](docs/README.md).

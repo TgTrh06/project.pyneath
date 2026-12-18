@@ -7,26 +7,26 @@ import { PreferencesModule } from '../preferences/preferences.module';
 import { PREFERENCES_ACCESS, type PreferencesPrivacyAccess } from '../preferences/public-api';
 import { ProfileModule } from '../profile/profile.module';
 import { PROFILE_ACCESS, type ProfileAccess } from '../profile/public-api';
-import { WerewolfModule } from '../werewolf/werewolf.module';
-import { WEREWOLF_PRIVACY_ACCESS, type WerewolfPrivacyAccess } from '../werewolf/public-api';
+import { SocraticModule } from '../socratic/socratic.module';
+import { SOCRATIC_PRIVACY_ACCESS, type SocraticPrivacyAccess } from '../socratic/public-api';
 import { PrivacyService } from './application/privacy.service';
 import { PrivacyController } from './presentation/privacy.controller';
 
 @Module({
-  imports: [DatabaseModule, IdentityModule, PreferencesModule, ProfileModule, WerewolfModule],
+  imports: [DatabaseModule, IdentityModule, PreferencesModule, ProfileModule, SocraticModule],
   controllers: [PrivacyController],
   providers: [
     {
       provide: PrivacyService,
-      inject: [PostgresUnitOfWork, ACCOUNT_REMOVAL, IDENTITY_ACCESS, PREFERENCES_ACCESS, PROFILE_ACCESS, WEREWOLF_PRIVACY_ACCESS],
+      inject: [PostgresUnitOfWork, ACCOUNT_REMOVAL, IDENTITY_ACCESS, PREFERENCES_ACCESS, PROFILE_ACCESS, SOCRATIC_PRIVACY_ACCESS],
       useFactory: (
         transactions: PostgresUnitOfWork,
         accounts: AccountRemoval,
         identity: IdentityAccess,
         preferences: PreferencesPrivacyAccess,
         profile: ProfileAccess,
-        werewolf: WerewolfPrivacyAccess,
-      ) => new PrivacyService({ preferences, profile, werewolf }, accounts, identity, transactions, { now: () => new Date() }),
+        socratic: SocraticPrivacyAccess,
+      ) => new PrivacyService({ preferences, profile, socratic }, accounts, identity, transactions, { now: () => new Date() }),
     },
   ],
 })

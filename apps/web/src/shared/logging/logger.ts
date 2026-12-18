@@ -13,7 +13,7 @@ const configuredLevel = import.meta.env.VITE_LOG_LEVEL ?? (import.meta.env.DEV ?
 
 export function safeFrontendErrorRecord(context: FrontendErrorContext): SafeRecord {
   const { event, area, method, path, status, code } = context;
-  const safePath = path?.replace(/(\/camp-invites\/)[^/]+/g, "$1[redacted]");
+  const safePath = path?.replace(/(\/camp-invites\/|\/socratic\/sessions\/)[^/]+/g, "$1[redacted]");
   return { event, area, ...(method ? { method } : {}), ...(safePath ? { path: safePath } : {}), ...(status ? { status } : {}), ...(code ? { code } : {}) };
 }
 

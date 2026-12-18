@@ -5,7 +5,7 @@ import { TooltipProvider } from '../components/ui';
 import { runThemeTransition } from './theme';
 import { ThemeSelect } from './ThemeSelect';
 
-describe('Pixel Sky-Window ThemeSelect & unified Landing CTA', () => {
+describe('Pixel Sky-Window ThemeSelect & unified VIN-02 Landing CTA', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -28,22 +28,22 @@ describe('Pixel Sky-Window ThemeSelect & unified Landing CTA', () => {
     expect(html).toContain('var(--pine-deep)');
   });
 
-  it('renders Vào Sảnh Chơi CTA in SiteHeader and removes duplicate Bắt đầu ngay / Đăng nhập links', () => {
+  it('renders Vào Studio CTA in SiteHeader and clean VIN-02 navigation', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <SiteHeader signedIn={false} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Vào Sảnh Chơi');
-    expect(html).toContain('href="#lobby"');
-    expect(html).not.toContain('Vào ứng dụng');
-    expect(html).not.toContain('Bắt đầu ngay');
-    expect(html).not.toContain('Đăng nhập');
+    expect(html).toContain('Vào Studio');
+    expect(html).toContain('href="#studio"');
+    expect(html).toContain('Kiến trúc');
+    expect(html).toContain('KG &amp; BKT');
+    expect(html).toContain('Hỏi đáp');
+    expect(html).not.toContain('Sảnh Làng');
+    expect(html).not.toContain('6 Vai trò');
     expect(html).toContain('max-w-6xl px-2 sm:px-3');
-    expect(html).toContain('viewBox="0 0 18 18"');
     expect(html).toContain('lg:grid-cols-[1fr_auto_1fr]');
-    expect(html).toContain('absolute inset-0');
   });
 
   it('executes runThemeTransition synchronously when View Transitions are unavailable or reduced-motion is active', () => {

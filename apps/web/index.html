@@ -4,16 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#FAFAF7" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (() => { let theme = 'system'; try { theme = localStorage.getItem('pyneath.theme') ?? localStorage.getItem('beneath-the-pine.theme'); } catch {} const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#202521' : '#FAFAF7'; })();
     </script>
-    <meta name="description" content="Pyneath giúp bạn biến tài liệu và đầu việc thành lịch trình rõ ràng, tự thích ứng theo giờ tỉnh táo nhất mà không đè lên thói quen cá nhân." />
-    <meta property="og:title" content="Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân" />
-    <meta property="og:description" content="Chia nhỏ đầu việc từ ghi chú, tự sắp lịch vừa sức theo nhịp làm việc thật và bảo vệ khung giờ thói quen mỗi ngày." />
+    <meta name="description" content="VIN-02: Pyneath Socratic Studio — Gia sư Toán học & Suy luận Socratic đa tác tử với LangGraph, SymPy Guardrail không rò rỉ đáp án và Bayesian Knowledge Tracing trên Knowledge Graph." />
+    <meta property="og:title" content="VIN-02: Pyneath Socratic Studio" />
+    <meta property="og:description" content="Trợ giảng Socratic Neuro-Symbolic: phát hiện lỗi sai Eedi, cập nhật BKT tất định, đồ thị tri thức 18 khái niệm và kiểm duyệt SymPy 0% rò rỉ đáp án." />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
-    <title>Pyneath — Trợ lý sắp xếp lịch & giữ nhịp tập trung cá nhân</title>
+    <title>VIN-02: Pyneath Socratic Studio</title>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

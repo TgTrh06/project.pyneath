@@ -6,7 +6,8 @@ import type { AccountRole, SessionRecord } from '../domain/identity';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import { accounts, sessions } from './identity.schema';
 
-const normalizeRole = (raw?: string | null): AccountRole => (raw === 'admin' ? 'admin' : 'player');
+const normalizeRole = (raw?: string | null): AccountRole =>
+  raw === 'admin' ? 'admin' : raw === 'instructor' ? 'instructor' : 'student';
 
 @Injectable()
 export class DrizzleIdentityRepository implements IdentityRepository {
@@ -20,7 +21,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
       return row ? { ...row, role: normalizeRole(row.role) } : undefined;
     });
   }
-  createAccount(email: string, passwordHash: string, role: AccountRole = 'player') {
+  createAccount(email: string, passwordHash: string, role: AccountRole = 'student') {
     return this.run(async () => {
       const row = (await this.transactions.reader().insert(accounts).values({ email, passwordHash, role }).onConflictDoNothing().returning())[0];
       return row ? { ...row, role: normalizeRole(row.role) } : undefined;

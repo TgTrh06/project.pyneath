@@ -58,7 +58,7 @@ export function CoreSettingsView({
         headingId="settings-heading"
         badge={
           <Badge variant="secondary">
-            {email.endsWith('@guest.pyneath.local') ? 'Phiên Chơi Nhanh (Khách)' : email}
+            {email.endsWith('@guest.pyneath.local') ? 'Phiên Học Nhanh (Khách)' : email}
           </Badge>
         }
       />
@@ -75,10 +75,10 @@ export function CoreSettingsView({
           <section className="grid gap-4 pb-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-profile">
             <div>
               <h2 id="settings-profile" className="m-0 text-[13px] font-semibold text-foreground">
-                Hồ sơ cá nhân
+                Hồ sơ học tập
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tên hiển thị trong Sảnh Làng và múi giờ chuẩn ghi nhận lịch sử ván đấu.
+                Tên hiển thị trong Studio và múi giờ chuẩn ghi nhận lịch sử phiên học Socratic.
               </p>
             </div>
             <div>
@@ -130,27 +130,27 @@ export function CoreSettingsView({
             </div>
           </section>
 
-          {/* 2. Appearance & Accent Row (Single non-duplicated section) */}
+          {/* 2. Appearance & Botanical Palettes */}
           <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-theme">
             <div>
               <h2 id="settings-theme" className="m-0 text-[13px] font-semibold text-foreground">
-                Giao diện &amp; Màu nhấn
+                Giao diện &amp; 5 Bảng màu Botanical
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Chế độ sáng/tối và màu nhấn hiển thị trên nền trung tính sạch.
+                Chế độ sáng/tối và bảng màu tự nhiên dễ đọc cho các phiên giải toán dài.
               </p>
             </div>
             <PaletteSettingsSection />
           </section>
 
-          {/* 3. Werewolf Game Preferences Row */}
-          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-game-prefs">
+          {/* 3. Socratic Tutor Preferences */}
+          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-socratic-prefs">
             <div>
-              <h2 id="settings-game-prefs" className="m-0 text-[13px] font-semibold text-foreground">
-                Tùy chọn Trò chơi
+              <h2 id="settings-socratic-prefs" className="m-0 text-[13px] font-semibold text-foreground">
+                Tùy chọn Gia sư Socratic
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Điều chỉnh tự đổi theme Đêm/Ngày, hiệu ứng lật thẻ vai trò và nhịp ván tự động.
+                Ngôn ngữ gợi ý (VI/EN), mức độ dẫn dắt ZPD và hiển thị BKT Trace.
               </p>
             </div>
             <PreferencesSettings onNotice={onNotice} />
@@ -163,7 +163,7 @@ export function CoreSettingsView({
                 Xuất dữ liệu cá nhân
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Tải bản sao toàn bộ hồ sơ, tùy chọn và danh sách bàn Ma Sói dưới dạng JSON.
+                Tải bản sao toàn bộ hồ sơ, tùy chọn và các phiên Socratic của bạn dưới dạng JSON.
               </p>
             </div>
             <Button
@@ -179,7 +179,7 @@ export function CoreSettingsView({
                   );
                   const anchor = document.createElement('a');
                   anchor.href = url;
-                  anchor.download = 'pyneath-export.json';
+                  anchor.download = 'pyneath-socratic-export.json';
                   document.body.append(anchor);
                   anchor.click();
                   anchor.remove();
@@ -199,7 +199,7 @@ export function CoreSettingsView({
                 Xóa tài khoản
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Xóa vĩnh viễn tài khoản và dữ liệu phòng chơi liên kết. Không thể hoàn tác.
+                Xóa vĩnh viễn tài khoản và dữ liệu phiên học liên kết. Không thể hoàn tác.
               </p>
             </div>
             <Button
