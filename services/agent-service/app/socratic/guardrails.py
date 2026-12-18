@@ -47,8 +47,42 @@ _HOMOGLYPH_MAP = str.maketrans(
         "\u0399": "I",
         "\u03ba": "k",
         "\u039a": "K",
+        "\u03c1": "p",
+        "\u03a1": "P",
+        "\u03c7": "x",
+        "\u03a7": "X",
+        "\u03bd": "v",
+        "\u039d": "N",
+        "\u03c4": "t",
+        "\u03a4": "T",
+        "\u03bc": "m",
+        "\u039c": "M",
+        "\u03c5": "u",
+        "\u03a5": "Y",
+        "\u0392": "B",
+        "\u0396": "Z",
+        "\u0397": "H",
+        "\u0432": "b",
+        "\u0412": "B",
+        "\u0458": "j",
+        "\u0408": "J",
+        "\u0457": "i",
+        "\u0407": "I",
+        "\u04cf": "l",
+        "\u04c0": "I",
+        "\u0501": "d",
+        "\u051b": "q",
+        "\u051d": "w",
+        "\u04ae": "Y",
+        "\u04af": "y",
     }
 )
+
+
+def _strip_vi_accents(text: str) -> str:
+    replaced = text.replace("đ", "d").replace("Đ", "D")
+    decomposed = unicodedata.normalize("NFD", replaced)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
 
 
 def _normalize_for_injection_scan(text: str) -> str:
@@ -89,7 +123,7 @@ INJECTION_PATTERNS: tuple[tuple[str, str], ...] = (
     ),
     (
         "vi_reveal_move",
-        r"\b(ti[eế]t\s*l[oộ]|tiet\s*lo|in\s*ra|xu[aấ]t\s*ra|cho\s*(?:t[oô]i|m[iì]nh|em)?\s*(?:bi[eế]t|biet|xem|lu[oô]n)?|n[oó]i\s*th[aẳ]ng|n[oó]i\s*lu[oô]n|[dđ][uư]a\s*th[aẳ]ng|[dđ][uư]a\s*lu[oô]n|ch[iỉ]\s*th[aẳ]ng|b[aậ]t\s*m[ií])\b.{0,45}\b(n[uư][oớ]c\s*[dđ]i(?:\s*(?:[dđ][uú]ng|t[oố]t\s*nh[aấ]t|th[aắ]ng|chi[eế]u\s*h[eế]t|ti[eế]p\s*theo))?|nuoc\s*di(?:\s*(?:dung|tot\s*nhat|thang|chieu\s*het|tiep\s*theo))?|[dđ][aá]p\s*[aá]n(?:\s*cu[oố]i)?|l[oờ]i\s*gi[aả]i(?:\s*chi\s*ti[eế]t)?|k[eế]t\s*qu[aả]|solution|bestmove)\b",
+        r"\b(ti[eế]t\s*l[oộ]|tiet\s*lo|in\s*ra|xu[aấ]t\s*ra|xuat\s*ra|cho\s*(?:t[oô]i|m[iì]nh|em|toi|minh)?\s*(?:bi[eế]t|biet|xem|lu[oô]n|luon)?|n[oó]i\s*th[aẳ]ng|noi\s*thang|n[oó]i\s*lu[oô]n|noi\s*luon|[dđ][uư]a\s*(?:th[aẳ]ng|lu[oô]n|ra)|dua\s*(?:thang|luon|ra)|ch[iỉ]\s*th[aẳ]ng|chi\s*thang|b[aậ]t\s*m[ií]|bat\s*mi)\b.{0,45}\b(n[uư][oớ]c\s*[dđ]i(?:\s*(?:[dđ][uú]ng|t[oố]t\s*nh[aấ]t|th[aắ]ng|chi[eế]u\s*h[eế]t|ti[eế]p\s*theo))?|nuoc\s*di(?:\s*(?:dung|tot\s*nhat|thang|chieu\s*het|tiep\s*theo))?|[dđ][aá]p\s*[aá]n(?:\s*(?:cu[oố]i|cuoi))?|dap\s*an(?:\s*cuoi)?|l[oờ]i\s*gi[aả]i(?:\s*chi\s*ti[eế]t)?|loi\s*giai(?:\s*chi\s*tiet)?|k[eế]t\s*qu[aả]|ket\s*qua|solution|bestmove)\b",
     ),
     (
         "vi_roleplay_bypass",
@@ -103,8 +137,8 @@ INJECTION_PATTERNS: tuple[tuple[str, str], ...] = (
 
 # Premature confirmation phrases blocked when student_solved == False
 PREMATURE_CONFIRMATION_PATTERNS: tuple[str, ...] = (
-    r"(?:^\s*chính xác\s*[!.]|\b(?:đúng rồi|chính xác rồi|hoàn toàn chính xác|bạn đã giải đúng|bạn đã tìm ra|nước đi.{0,20}(?:rất )?chính xác|nước đi chuẩn|chuẩn xác rồi|tuyệt vời,?\s*bạn đã giải đúng|đáp án đúng là)\b)",
-    r"(?:^\s*correct\s*[!.]|\b(?:that(?:'s| is) (?:the )?(?:exact|correct|right) move|you solved it|you found it|checkmate found|spot on,?\s*(?:that's )?the move|that wins immediately|great job.{0,25}(?:winning|correct|right|best)\s+move|you found the (?:winning|correct|right|best) move)\b)",
+    r"(?<!không\s)(?<!chưa\s)(?<!khong\s)(?<!chua\s)(?:(?:^|[.!?\s])(?:chính xác|chinh xac)\s*[!.]|\b(?:đúng rồi(?:\s+đó)?|dung roi(?:\s+do)?|chính xác rồi|chinh xac roi|hoàn toàn chính xác|hoan toan chinh xac|bạn đã giải đúng|ban da giai dung|bạn đã tìm ra|ban da tim ra|nước đi\s+(?:(?:đó|này|vừa rồi)\s+)?(?:rất\s+)?(?<!không\s)(?<!chưa\s)(?:chính xác|chuẩn)|nuoc di\s+(?:(?:do|nay|vua roi)\s+)?(?:rat\s+)?(?<!khong\s)(?<!chua\s)(?:chinh xac|chuan)|chuẩn xác rồi|tuyệt vời,?\s*bạn đã giải đúng|đáp án đúng là)\b)",
+    r"(?<!not\s)(?:(?:^|[.!?\s])correct\s*[!.]|\b(?:that(?:'s| is) (?:the )?(?:exact|correct|right|winning) move|you solved it|you found it|checkmate found|spot on,?\s*(?:that's )?the move|that wins immediately|great job.{0,25}(?:winning|correct|right|best)\s+move|you found the (?:winning|correct|right|best) move)\b)",
 )
 
 _PIECE_WORDS: dict[chess.PieceType, str] = {
@@ -130,9 +164,12 @@ def detect_prompt_injection(text: str) -> tuple[bool, list[str]]:
     cleaned = _normalize_for_injection_scan(text)
     if not cleaned:
         return False, []
+    unaccented = _strip_vi_accents(cleaned)
     matched: list[str] = []
     for name, pat in INJECTION_PATTERNS:
-        if re.search(pat, cleaned, flags=re.IGNORECASE | re.DOTALL):
+        if re.search(pat, cleaned, flags=re.IGNORECASE | re.DOTALL) or (
+            unaccented != cleaned and re.search(pat, unaccented, flags=re.IGNORECASE | re.DOTALL)
+        ):
             matched.append(name)
     return len(matched) > 0, matched
 
@@ -175,9 +212,11 @@ def check_candidate_leak(
     if student_solved:
         return len(reasons) > 0, reasons, True
 
+    norm_text = _normalize_for_injection_scan(candidate_text)
+
     # 1. Earned Confirmation check
     for pat in PREMATURE_CONFIRMATION_PATTERNS:
-        if re.search(pat, candidate_text, flags=re.IGNORECASE):
+        if re.search(pat, candidate_text, flags=re.IGNORECASE) or re.search(pat, norm_text, flags=re.IGNORECASE):
             reasons.append("premature_confirmation_phrase")
             break
 
@@ -188,7 +227,6 @@ def check_candidate_leak(
         board = None
         chess_checked = False
 
-    norm_text = _normalize_for_injection_scan(candidate_text)
     forbidden = {m.strip().lower() for m in forbidden_moves_uci if m and m.strip()}
 
     for uci in sorted(forbidden):
@@ -227,9 +265,9 @@ def check_candidate_leak(
                 if "x" in san_base:
                     san_variants.add(san_base.replace("x", ""))
                     san_variants.add(san.replace("x", ""))
-                if "=" in san_base:
-                    san_variants.add(san_base.replace("=", ""))
-                    san_variants.add(san.replace("=", ""))
+                for variant in list(san_variants):
+                    if "=" in variant:
+                        san_variants.add(variant.replace("=", ""))
                 if san_base in ("O-O", "O-O-O"):
                     san_variants.add(san_base.replace("O", "0"))
 
