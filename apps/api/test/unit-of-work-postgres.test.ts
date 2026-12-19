@@ -6,15 +6,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { accounts } from '../src/modules/identity/infrastructure/identity.schema';
-import {
-  chessPuzzles,
-  chessSkills,
-} from '../src/modules/socratic/infrastructure/socratic.schema';
+import { organizations, users } from '../src/modules/identity/infrastructure/identity.schema';
 import type { DatabaseService } from '../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-work';
-import { DrizzleProfileRepository } from '../src/modules/profile/infrastructure/profile.repository';
-import { DrizzleSocraticRepository } from '../src/modules/socratic/infrastructure/socratic.repository';
+import { DrizzlePreferencesRepository } from '../src/modules/preferences/infrastructure/preferences.repository';
+import { DrizzleReconciliationRepository } from '../src/modules/reconciliation/infrastructure/reconciliation.repository';
 
 test('owner repositories roll back together and commit together on the same PostgreSQL transaction', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async () => {
   const schema = `uow_test_${randomBytes(8).toString('hex')}`;
@@ -28,74 +24,60 @@ test('owner repositories roll back together and commit together on the same Post
       await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     }
     pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
-    const db = drizzle(pool), accountId = randomUUID(), sessionId = randomUUID();
-    await db.insert(accounts).values({ id: accountId, email: 'uow@example.test', passwordHash: 'fixture' });
-    await db.insert(chessSkills).values({
-      id: 'chess_hanging_piece',
-      code: 'CHESS-SK-01',
-      tier: 1,
-      chapterNumber: 1,
-      chapterTitleVi: 'An toàn quân & Chiếu hết',
-      chapterTitleEn: 'Piece Safety & Checkmate',
-      titleVi: 'Bắt quân không được bảo vệ & Tránh treo quân',
-      titleEn: 'Hanging Pieces & Piece Safety',
-      descriptionVi: 'Mô tả',
-      descriptionEn: 'Description',
-      bktParamsJson: { pL0: 0.42, pT: 0.28, pG: 0.18, pS: 0.12 },
-      targetMastery: 0.85,
-    });
-    await db.insert(chessPuzzles).values({
-      id: 'puzzle_uow_01',
-      slug: 'uow-hanging-01',
-      skillId: 'chess_hanging_piece',
-      difficulty: 'foundational',
-      titleVi: 'Thế cờ UOW',
-      titleEn: 'UOW Chess Puzzle',
-      promptVi: 'Bắt quân đang treo',
-      promptEn: 'Capture the hanging piece',
-      fen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
-      sideToMove: 'w',
-      solutionMovesJson: ['e1e4'],
-      solutionSanJson: ['Rxe4'],
-      tacticalMotifNotes: 'Rxe4 wins the hanging bishop',
-      isCustom: false,
+    const db = drizzle(pool);
+    const orgId = randomUUID();
+    const userId = randomUUID();
+    const vendorId = randomUUID();
+
+    await db.insert(organizations).values({ id: orgId, name: 'UOW Org', taxCode: '0100109106' });
+    await db.insert(users).values({
+      id: userId,
+      organizationId: orgId,
+      email: 'uow@example.test',
+      fullName: 'UOW Admin',
+      passwordHash: 'fixture',
+      role: 'admin',
     });
 
     const transactions = new PostgresUnitOfWork({ db } as unknown as DatabaseService);
-    const profiles = new DrizzleProfileRepository(transactions);
-    const socratic = new DrizzleSocraticRepository(transactions);
+    const preferences = new DrizzlePreferencesRepository(transactions);
+    const reconciliation = new DrizzleReconciliationRepository(transactions);
 
-    const write = async (fail: boolean) => transactions.run(async context => {
-      await profiles.save({ accountId, displayName: 'Fixture', timezone: 'UTC', updatedAt: new Date() }, context);
-      await socratic.createSession({
-        id: sessionId,
-        accountId,
-        mode: 'puzzle',
-        botElo: null,
-        playerColor: 'w',
-        skillId: 'chess_hanging_piece',
-        puzzleId: 'puzzle_uow_01',
-        currentFen: 'r1bq1rk1/ppp2ppp/2np4/8/2B1b3/5N2/PPPP1PPP/RNBQR1K1 w - - 0 8',
-        status: 'active',
-        language: 'vi',
-        currentHintLevel: 1,
-      }, context);
-      assert.ok(await profiles.get(accountId, context));
-      if (fail) throw new Error('fixture failure after second owner write');
-    });
+    const write = async (fail: boolean) =>
+      transactions.run(async context => {
+        await preferences.save(userId, { ocrConfidenceThreshold: 91, locale: 'en' }, new Date(), context);
+        const vendor = await reconciliation.createVendor(
+          {
+            organizationId: orgId,
+            code: 'V-UOW',
+            name: 'Vendor UOW',
+            taxCode: '0100109106',
+            email: 'vendor-uow@example.test',
+          },
+          context,
+        );
+        assert.ok(vendor);
+        assert.equal((await preferences.get(userId, context))?.ocrConfidenceThreshold, 91);
+        if (fail) throw new Error('fixture failure after second owner write');
+        return vendor.id;
+      });
+
     await assert.rejects(write(true), /fixture failure/);
-    assert.equal(await profiles.get(accountId), null);
-    assert.equal(await socratic.findSessionById(sessionId), undefined);
-    await write(false);
-    assert.equal((await profiles.get(accountId))?.displayName, 'Fixture');
-    assert.equal((await socratic.findSessionById(sessionId))?.puzzleId, 'puzzle_uow_01');
-    // A second connection commits while the first holds a repeatable-read snapshot.
+    assert.equal(await preferences.get(userId), undefined);
+    assert.equal((await reconciliation.listVendors(orgId)).length, 0);
+
+    const savedVendorId = await write(false);
+    assert.equal((await preferences.get(userId))?.ocrConfidenceThreshold, 91);
+    assert.equal((await reconciliation.listVendors(orgId))[0]?.id, savedVendorId);
+    assert.notEqual(vendorId, savedVendorId);
+
+    // Repeatable read snapshot isolation check
     await transactions.run(async context => {
-      assert.equal((await profiles.get(accountId, context))?.displayName, 'Fixture');
-      await profiles.save({ accountId, displayName: 'Updated elsewhere', timezone: 'UTC', updatedAt: new Date() });
-      assert.equal((await profiles.get(accountId, context))?.displayName, 'Fixture');
+      assert.equal((await preferences.get(userId, context))?.locale, 'en');
+      await preferences.save(userId, { locale: 'vi' }, new Date());
+      assert.equal((await preferences.get(userId, context))?.locale, 'en');
     }, { isolationLevel: 'repeatable read' });
-    assert.equal((await profiles.get(accountId))?.displayName, 'Updated elsewhere');
+    assert.equal((await preferences.get(userId))?.locale, 'vi');
   } finally {
     await pool?.end();
     await setup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

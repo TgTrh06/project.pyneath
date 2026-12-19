@@ -3,170 +3,80 @@ from __future__ import annotations
 import json
 from typing import Iterator
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
 
-from .security import verify_internal_secret
-from .socratic.benchmarks import run_benchmark_suite
-from .socratic.chess_engine import analyze_fen_position, choose_bot_move
-from .socratic.graph import run_chess_chat, run_chess_move, stream_chess_chat
-from .socratic.knowledge_graph import build_knowledge_graph, get_kg_backend_status
-from .socratic.models import (
-    BenchmarkRunRequest,
-    BotMoveRequest,
-    BotMoveResponse,
-    ChessBenchmarkReport,
-    ChessChatRequest,
-    ChessMoveRequest,
-    ChessTurnEngineResponse,
-    FenAnalyzeRequest,
-    FenAnalyzeResponse,
-    KgGraph,
+from .reconciliation.document_extractor import extract_document, get_tesseract_status
+from .reconciliation.graph import run_reconcile_pipeline, stream_reconcile_pipeline
+from .reconciliation.llm_client import default_llm_client
+from .reconciliation.models import (
+    ExtractDocumentRequest,
+    ExtractDocumentResponse,
+    ReconcileBundleRequest,
+    ReconcileBundleResponse,
+    ShowcaseScenarioDescriptor,
 )
+from .reconciliation.sample_generator import get_scenarios
+from .security import verify_internal_secret
 
 app = FastAPI(
-    title="VIN-02 Pyneath Chess Socratic Coach Compute Engine",
-    version="4.0.0",
+    title="Pyneath B2B Invoice & Document Reconciliation Agent Service",
+    version="1.0.0",
 )
 
 
 @app.get("/health")
 def health() -> dict:
-    kg_backend = get_kg_backend_status()
+    tesseract_ok, langs = get_tesseract_status()
     return {
         "status": "ok",
-        "service": "pyneath-chess-socratic-agent",
-        "contractVersion": "4.0.0",
-        "kgBackend": kg_backend,
-        "capabilities": [
-            "python_chess_alphabeta_quiescence_pst",
-            "deterministic_corbett_anderson_bkt",
-            "hint_discounted_transition",
-            "zpd_16_skill_knowledge_graph",
-            "neo4j_cypher_with_memory_fallback",
-            "chess_16_tactical_misconception_detector",
-            "dual_layer_chess_move_spoiler_guardrail",
-            "langgraph_3_agent_chess_coach",
-            "safe_stage_sse_streaming",
-            "custom_fen_ingestion",
-            "automated_chess_benchmark_lab",
-        ],
+        "service": "pyneath-reconciliation-agent",
+        "contractVersion": "1.0.0",
+        "tesseractAvailable": tesseract_ok,
+        "tesseractLanguages": langs,
+        "llmMode": default_llm_client.mode(),
+        "llmLiveConfigured": default_llm_client.is_live_configured(),
     }
 
 
-@app.get(
-    "/internal/v1/chess/kg",
-    response_model=KgGraph,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def get_chess_kg() -> KgGraph:
-    return build_knowledge_graph()
-
-
 @app.post(
-    "/internal/v1/chess/fen/analyze",
-    response_model=FenAnalyzeResponse,
+    "/internal/v1/reconciliation/extract",
+    response_model=ExtractDocumentResponse,
     dependencies=[Depends(verify_internal_secret)],
 )
-def post_analyze_fen(req: FenAnalyzeRequest) -> FenAnalyzeResponse:
+def post_extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
     try:
-        res = analyze_fen_position(req.customFen, language=req.language)
+        return extract_document(req)
     except ValueError as err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_FEN", "message": str(err)},
+            detail={"code": "DOCUMENT_EXTRACTION_ERROR", "message": str(err)},
         ) from err
-
-    return FenAnalyzeResponse(
-        fen=res.fen,
-        sideToMove=res.side_to_move,
-        evalCp=res.eval_cp,
-        bestMoveUci=res.best_move_uci,
-        bestMoveSan=res.best_move_san,
-        skillId=res.skill_id,
-        difficulty=res.difficulty,
-        titleVi=res.title_vi,
-        titleEn=res.title_en,
-        promptVi=res.prompt_vi,
-        promptEn=res.prompt_en,
-        tacticalMotifNotes=res.tactical_motif_notes,
-        boardAnnotations=res.board_annotations,
-    )
 
 
 @app.post(
-    "/internal/v1/chess/bot-move",
-    response_model=BotMoveResponse,
+    "/internal/v1/reconciliation/evaluate",
+    response_model=ReconcileBundleResponse,
     dependencies=[Depends(verify_internal_secret)],
 )
-def post_bot_move(req: BotMoveRequest) -> BotMoveResponse:
+def post_evaluate_bundle(req: ReconcileBundleRequest) -> ReconcileBundleResponse:
     try:
-        res = choose_bot_move(req.fen, bot_elo=req.botElo, seed_key=req.seedKey)
+        return run_reconcile_pipeline(req)
     except ValueError as err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_FEN", "message": str(err)},
-        ) from err
-
-    return BotMoveResponse(
-        moveUci=res.move_uci,
-        moveSan=res.move_san,
-        fenAfter=res.fen_after,
-        evalCp=res.eval_cp,
-        isCheckmate=res.is_checkmate,
-        isStalemate=res.is_stalemate,
-        isGameOver=res.is_game_over,
-    )
-
-
-@app.post(
-    "/internal/v1/chess/move",
-    response_model=ChessTurnEngineResponse,
-    dependencies=[Depends(verify_internal_secret)],
-)
-def post_chess_move(req: ChessMoveRequest) -> ChessTurnEngineResponse:
-    try:
-        return run_chess_move(req, allow_live=True)
-    except KeyError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "UNKNOWN_SKILL", "message": str(err)},
-        ) from err
-    except ValueError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_CHESS_MOVE", "message": str(err)},
+            detail={"code": "RECONCILIATION_EVAL_ERROR", "message": str(err)},
         ) from err
 
 
 @app.post(
-    "/internal/v1/chess/chat",
-    response_model=ChessTurnEngineResponse,
+    "/internal/v1/reconciliation/evaluate/stream",
     dependencies=[Depends(verify_internal_secret)],
 )
-def post_chess_chat(req: ChessChatRequest) -> ChessTurnEngineResponse:
-    try:
-        return run_chess_chat(req, allow_live=True)
-    except KeyError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "UNKNOWN_SKILL", "message": str(err)},
-        ) from err
-    except ValueError as err:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={"code": "INVALID_FEN", "message": str(err)},
-        ) from err
-
-
-@app.post(
-    "/internal/v1/chess/chat/stream",
-    dependencies=[Depends(verify_internal_secret)],
-)
-def post_chess_chat_stream(req: ChessChatRequest) -> StreamingResponse:
+def post_evaluate_bundle_stream(req: ReconcileBundleRequest) -> StreamingResponse:
     def event_generator() -> Iterator[str]:
         try:
-            for event_name, payload in stream_chess_chat(req, allow_live=True):
+            for event_name, payload in stream_reconcile_pipeline(req):
                 encoded = json.dumps(payload, ensure_ascii=False)
                 yield f"event: {event_name}\ndata: {encoded}\n\n"
         except Exception as err:
@@ -191,10 +101,41 @@ def post_chess_chat_stream(req: ChessChatRequest) -> StreamingResponse:
     )
 
 
-@app.post(
-    "/internal/v1/chess/benchmarks/run",
-    response_model=ChessBenchmarkReport,
+@app.get(
+    "/internal/v1/showcase/scenarios",
+    response_model=list[ShowcaseScenarioDescriptor],
     dependencies=[Depends(verify_internal_secret)],
 )
-def post_run_benchmarks(req: BenchmarkRunRequest) -> ChessBenchmarkReport:
-    return run_benchmark_suite(mode=req.mode, max_items=req.maxItems)
+def get_showcase_scenarios() -> list[ShowcaseScenarioDescriptor]:
+    scenarios = get_scenarios()
+    return [sc.descriptor for sc in scenarios.values()]
+
+
+@app.get(
+    "/internal/v1/showcase/scenarios/{scenario_id}/download/{filename}",
+    dependencies=[Depends(verify_internal_secret)],
+)
+def download_showcase_file(scenario_id: str, filename: str) -> Response:
+    scenarios = get_scenarios()
+    scenario = scenarios.get(scenario_id)
+    if scenario is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "SCENARIO_NOT_FOUND", "message": f"Unknown scenario '{scenario_id}'"},
+        )
+    if "/" in filename or "\\" in filename or ".." in filename:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_FILENAME", "message": "Invalid filename"},
+        )
+    sample_file = scenario.files.get(filename)
+    if sample_file is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "FILE_NOT_FOUND", "message": f"Unknown file '{filename}' in '{scenario_id}'"},
+        )
+    return Response(
+        content=sample_file.content,
+        media_type=sample_file.mimeType,
+        headers={"Content-Disposition": f'attachment; filename="{sample_file.filename}"'},
+    )

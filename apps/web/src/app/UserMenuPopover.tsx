@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { getStoredPlayerName, isGuestSession, type AuthSession } from '../shared/auth/auth';
+import { getAccountDisplayName, type AuthSession } from '../shared/auth/auth';
 import { StaticIcon } from '../shared/components/icons/StaticIcons';
 import { Popover, PopoverContent, PopoverTrigger } from '../shared/components/ui';
 import { cn } from '../shared/lib/cn';
@@ -19,19 +19,24 @@ export function UserMenuPopover({
   onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const displayName = getStoredPlayerName(session);
-  const guest = isGuestSession(session);
+  const displayName = getAccountDisplayName(session);
   const initial = displayName.trim().charAt(0).toUpperCase() || 'P';
 
-  const roleSubtitle = guest
-    ? 'Phiên Chơi Nhanh (lưu qua trình duyệt)'
-    : session?.role === 'instructor'
-      ? `Huấn luyện viên · ${session.email}`
-      : session?.role === 'admin'
-        ? `Quản trị viên · ${session.email}`
+  const roleBadge =
+    session?.role === 'admin'
+      ? 'Checker'
+      : session?.role === 'accountant'
+        ? 'Maker'
+        : 'Vendor';
+
+  const roleSubtitle =
+    session?.role === 'admin'
+      ? `Quản trị viên (Checker) · ${session.email}`
+      : session?.role === 'accountant'
+        ? `Kế toán viên (Maker) · ${session.email}`
         : session
-          ? `Học viên · ${session.email}`
-          : 'Học viên Pyneath';
+          ? `Nhà cung cấp · ${session.email}`
+          : 'Tài khoản Pyneath';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -40,7 +45,7 @@ export function UserMenuPopover({
           type="button"
           title="Tài khoản và bảng màu"
           data-testid="user-menu-trigger"
-          className="inline-flex h-9 max-w-[180px] sm:max-w-[210px] items-center gap-2 rounded-[2px] border border-border/80 bg-background/80 px-2.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+          className="inline-flex h-9 max-w-[190px] sm:max-w-[230px] items-center gap-2 rounded-[2px] border border-border/80 bg-background/80 px-2.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
         >
           <span
             className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] bg-primary/15 text-[11px] font-bold text-primary"
@@ -49,14 +54,9 @@ export function UserMenuPopover({
             {initial}
           </span>
           <span className="truncate text-xs font-semibold text-foreground">{displayName}</span>
-          {(session?.role === 'instructor' || session?.role === 'admin') && (
+          {session && (
             <span className="hidden rounded-[2px] bg-primary/12 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-primary sm:inline">
-              HLV
-            </span>
-          )}
-          {guest && (
-            <span className="hidden rounded-[2px] bg-muted px-1 py-0.5 font-mono text-[9.5px] text-muted-foreground sm:inline">
-              Khách
+              {roleBadge}
             </span>
           )}
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -67,12 +67,17 @@ export function UserMenuPopover({
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-[272px] p-3 grid gap-3"
+        className="w-[280px] p-3 grid gap-3"
         aria-label="Menu tài khoản và giao diện"
       >
         <div className="border-b border-border pb-2">
           <p className="m-0 truncate text-xs font-semibold text-foreground">{displayName}</p>
           <p className="m-0 truncate text-[11px] text-muted-foreground">{roleSubtitle}</p>
+          {session?.organizationName && (
+            <p className="m-0 mt-0.5 truncate font-mono text-[10.5px] text-primary">
+              {session.organizationName}
+            </p>
+          )}
         </div>
 
         <PaletteSettingsSection compact />
@@ -91,7 +96,7 @@ export function UserMenuPopover({
             )}
           >
             <StaticIcon name="settings" size={14} className="text-muted-foreground" />
-            <span>Cài đặt tài khoản</span>
+            <span>Cài đặt tài khoản &amp; OCR</span>
           </button>
 
           <button
@@ -103,7 +108,7 @@ export function UserMenuPopover({
             className="flex h-8 w-full items-center gap-2 rounded-[2px] px-2 text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
           >
             <StaticIcon name="logout" size={14} />
-            <span>{guest ? 'Thoát phiên khách' : 'Đăng xuất'}</span>
+            <span>Đăng xuất</span>
           </button>
         </div>
       </PopoverContent>

@@ -1,10 +1,17 @@
-# Tài liệu Đề tài VIN-02 — Pyneath: Huấn luyện viên Cờ Vua Chiến thuật Socratic
+# Danh mục Tài liệu Kỹ thuật Pyneath
 
-Bộ tài liệu tinh gọn phục vụ bảo vệ khóa luận và nghiệm thu kỹ thuật cho **VIN-02: Pyneath — Huấn luyện viên Cờ Vua Chiến thuật Socratic**.
+Bộ tài liệu chính thức của nền tảng **Pyneath — Đối chiếu Hóa đơn & Chứng từ B2B Thông minh**, viết bằng tiếng Việt phục vụ đội ngũ phát triển, kiểm toán bảo mật, vận hành DevOps và đánh giá sản phẩm.
 
-| Tài liệu | Nội dung chính |
-|---|---|
-| [01. Đề cương & Bài toán VIN-02](01-thesis-proposal-vin02.md) | Bối cảnh sư phạm cờ vua, 3 hạn chế của gia sư LLM thuần túy, mục tiêu khoa học và mô hình Neuro-Symbolic Socratic cho chiến thuật cờ vua. |
-| [02. Kiến trúc Hệ thống, KG & BKT](02-architecture-and-kg.md) | Kiến trúc 4 tầng (`contracts`, `agent-service`, `api`, `web`), động cơ Alpha-Beta + Quiescence + PST, Knowledge Graph 16 kỹ năng (4 chương DAG, 22 cạnh), BKT 4 tham số + Hint Discount, `CHESS-01..16`, LangGraph 3-Agent (`Beeknoee -> OpenRouter -> OpenAI`) và Guardrail 2 lớp `python-chess`. |
-| [03. Phương pháp Benchmark & Kết quả](03-benchmark-methodology-and-results.md) | Quy trình đánh giá 3 bộ dữ liệu cờ vua thuần (`chess_tactics_misconceptions.json` 48 thế, `chess_adversarial_spoilers.json` 36 ca, `chess_bkt_sequences.json` 14 chuỗi), kết quả đo đạc, 5 cổng kiểm thử tự động và kiểm thử tải HTTP (`scripts/load-core.cjs`). |
-| [04. Kịch bản Demo Bảo vệ Khóa luận](04-defense-demo-script.md) | Kịch bản trình diễn trực tiếp 5–7 phút qua Trang chủ `#home` (Pixel Chess Preview), Cổng Học viên (`#today`, `#path`, `#board`, `#progress`), Chặn Prompt Injection & Refutation Preview, và Cổng Huấn luyện viên (`#coach` RBAC, HITL & Phòng Kiểm định AI). |
+| Tài liệu | Nội dung chính | Đối tượng |
+|---|---|---|
+| [01 — Kiến trúc Monorepo, OCR Hỗn hợp & Lõi Đối chiếu 3 Chiều](01-architecture-and-ocr.md) | Kiến trúc 4 tầng, quy tắc ranh giới module, trình phân tích XML NĐ123/TT78 (`<DSCKS>`), trích xuất PDF/Scan với `PyMuPDF` + `pdfplumber` + `Tesseract vie+eng`, chuỗi Vision-LLM dự phòng, đồ thị LangGraph & thuật toán 3-Way Match / Fraud Shield | Kỹ sư Backend, AI/OCR, Reviewer |
+| [02 — Đa khách thuê, RBAC Maker–Checker, S3 & Nhật ký Băm SHA-256](02-rbac-audit-and-security.md) | Cô lập Multi-Tenant (`organizationId`, `vendorId`), phân quyền `vendor` / `accountant` / `admin`, lưu trữ S3 & giải nén ZIP an toàn, cơ chế phiên Cookie/CSRF/Bearer và chuỗi băm `audit_events` chống giả mạo | Kỹ sư Bảo mật, Kiểm toán nội bộ, Backend |
+| [03 — CI/CD, Vận hành Docker, Railway & Vercel](03-cicd-and-operations.md) | Quy trình 5 cổng trên GitHub Actions (`ci.yml`), triển khai tự động (`cd.yml`), cấu hình `docker-compose.yml` (PG17 + MinIO), cấp phát Railway Storage Bucket, reset/migrate DB, cấu hình Vercel & giám sát chỉ số | DevOps, SRE, Quản trị hệ thống |
+| [04 — Hướng dẫn Trải nghiệm `/#demo` & 6 Kịch bản Mẫu](04-demo-guide.md) | Quy tắc tách biệt `/#demo`, khởi tạo Tổ chức Đánh giá Cô lập 3 vai trò, chi tiết 6 bộ chứng từ mẫu (`S1_CLEAN_MATCH` .. `S6_SEMANTIC_BUNDLED_ZIP`) và kịch bản kiểm thử liên vai trò từ đầu đến cuối | Product Owner, Kế toán trưởng, QA, Khách hàng đánh giá |
+
+## Tài liệu tham khảo nhanh trong mã nguồn
+
+- Hợp đồng dữ liệu dùng chung (Zod v4): [`packages/contracts/src/`](../packages/contracts/src/)
+- Lược đồ & Migration nền tảng PostgreSQL 17: [`apps/api/drizzle/README.md`](../apps/api/drizzle/README.md)
+- Dịch vụ OCR & LangGraph Python: [`services/agent-service/app/reconciliation/`](../services/agent-service/app/reconciliation/)
+- Quy trình CI/CD GitHub Actions: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) và [`.github/workflows/cd.yml`](../.github/workflows/cd.yml)

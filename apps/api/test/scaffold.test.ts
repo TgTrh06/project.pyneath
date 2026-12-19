@@ -33,16 +33,26 @@ test('application composition, HTTP foundation and fail-closed access', async t 
   await app.init();
   t.after(() => app.close());
   const server = app.getHttpServer();
+
   await t.test('target core modules compose and removed legacy routes stay absent', async () => {
-    const expected = ['Identity', 'Profile', 'Privacy', 'Preferences', 'Socratic'].map(name => `${name}Module`);
-    const names = [...app.get(ModulesContainer).values()].map(module => module.metatype.name);
+    const expected = ['Identity', 'Preferences', 'Reconciliation'].map(name => `${name}Module`);
+    const names = [...app.get(ModulesContainer).values()].map(m => m.metatype.name);
     for (const name of expected) assert.ok(names.includes(name), `${name} missing`);
-    for (const route of ['/api/v1/camps', '/api/v1/me/pacts', '/api/v1/me/projects', '/api/v1/focus-sessions']) {
+    for (const absent of ['SocraticModule', 'PrivacyModule', 'ProfileModule']) {
+      assert.ok(!names.includes(absent), `${absent} should be removed`);
+    }
+    for (const route of [
+      '/api/v1/camps',
+      '/api/v1/me/pacts',
+      '/api/v1/me/profile',
+      '/api/v1/chess/sessions',
+    ]) {
       const response = await request(server).get(route).expect(404);
       assert.equal(response.body.code, 'NOT_FOUND');
     }
     await request(server).get('/api/v1/auth/session').expect(503);
   });
+
   await t.test('liveness works without DB and readiness reports unavailable truthfully', async () => {
     const response = await request(server).get('/health/live').expect(200);
     assert.equal(response.body.stage, 'core');
@@ -53,51 +63,85 @@ test('application composition, HTTP foundation and fail-closed access', async t 
     assert.equal(notReady.body.code, 'SERVICE_UNAVAILABLE');
     assert.equal(notReady.body.requestId, notReady.headers['x-request-id']);
   });
+
   await t.test('private routes reject absent or forged credentials', async () => {
-    for (const headers of [{}, { Authorization: 'Bearer fabricated', Cookie: 'PYNEATH_SESSION=fabricated', 'X-User-ID': 'owner' }]) {
+    for (const headers of [
+      {},
+      { Authorization: 'Bearer fabricated', Cookie: 'PYNEATH_SESSION=fabricated', 'X-User-ID': 'owner' },
+    ]) {
       const response = await request(server).get('/test-only/protected').set(headers).expect(401);
       assert.equal(response.body.code, 'UNAUTHENTICATED');
       assert.ok(!JSON.stringify(response.body).includes('shouldNeverReach'));
     }
     await request(server).post('/test-only/protected').send({ userId: 'owner' }).expect(401);
-    await request(server).post('/api/v1/chess/sessions').send({ puzzleId: 'puzzle_hanging_01' }).expect(401);
-    await request(server).get('/api/v1/chess/puzzles').expect(401);
+    await request(server).get('/api/v1/reconciliation/bundles').expect(401);
+    await request(server).get('/api/v1/reconciliation/vendors').expect(401);
+    await request(server).get('/api/v1/me/preferences').expect(401);
+    await request(server).get('/api/v1/admin/users').expect(401);
   });
-  await t.test('malformed and oversized JSON use safe error envelopes', async () => {
-    const invalid = await request(server).post('/test-only/protected').set('Content-Type', 'application/json').send('{"secret":').expect(400);
+
+  await t.test('malformed and oversized JSON (>256kb) use safe error envelopes', async () => {
+    const invalid = await request(server)
+      .post('/test-only/protected')
+      .set('Content-Type', 'application/json')
+      .send('{"secret":')
+      .expect(400);
     assert.equal(invalid.body.code, 'VALIDATION_FAILED');
     assert.ok(!JSON.stringify(invalid.body).includes('secret'));
-    await request(server).post('/test-only/protected').send({ content: 'x'.repeat(40000) }).expect(413);
+    await request(server).post('/test-only/protected').send({ content: 'x'.repeat(280000) }).expect(413);
   });
+
   await t.test('unexpected errors redact private exception details', async () => {
     const response = await request(server).get('/test-only/failure').expect(500);
     assert.equal(response.body.code, 'INTERNAL_ERROR');
     assert.ok(!JSON.stringify(response.body).includes('private-database'));
   });
+
   await t.test('compressed JSON is rejected safely and leaves the API available', async () => {
     for (const encoding of ['gzip', 'deflate', 'br']) {
-      const result = await request(server).post('/test-only/protected').set('Content-Type', 'application/json')
-        .set('Content-Encoding', encoding).send(gzipSync('{"private":"text"}')).expect(415);
+      const result = await request(server)
+        .post('/test-only/protected')
+        .set('Content-Type', 'application/json')
+        .set('Content-Encoding', encoding)
+        .send(gzipSync('{"private":"text"}'))
+        .expect(415);
       assert.equal(result.body.code, 'UNSUPPORTED_MEDIA_TYPE');
       assert.ok(!JSON.stringify(result.body).includes('private'));
       await request(server).get('/health/live').expect(200);
     }
   });
+
   await t.test('all browser command preflights permit method, CSRF and idempotency headers', async () => {
-    for (const [path, method] of [['/api/v1/me/profile', 'PATCH'], ['/api/v1/chess/sessions', 'POST'], ['/api/v1/chess/coach/benchmarks/run', 'POST']]) {
-      const result = await request(server).options(path).set('Origin', config.API_WEB_ORIGIN)
-        .set('Access-Control-Request-Method', method).set('Access-Control-Request-Headers', 'content-type,x-xsrf-token,idempotency-key').expect(204);
+    for (const [path, method] of [
+      ['/api/v1/me/preferences', 'PATCH'],
+      ['/api/v1/reconciliation/bundles', 'POST'],
+      ['/api/v1/reconciliation/bundles/00000000-0000-4000-8000-000000000001/decision', 'POST'],
+    ]) {
+      const result = await request(server)
+        .options(path)
+        .set('Origin', config.API_WEB_ORIGIN)
+        .set('Access-Control-Request-Method', method)
+        .set('Access-Control-Request-Headers', 'content-type,x-xsrf-token,idempotency-key')
+        .expect(204);
       assert.ok(result.headers['access-control-allow-methods'].split(',').includes(method));
       const headers = result.headers['access-control-allow-headers'].toLowerCase().split(',');
       for (const header of ['content-type', 'x-xsrf-token', 'idempotency-key']) assert.ok(headers.includes(header));
       assert.equal(result.headers['access-control-allow-credentials'], 'true');
-      const denied = await request(server).options(path).set('Origin', 'https://other.example').set('Access-Control-Request-Method', method).expect(204);
+      const denied = await request(server)
+        .options(path)
+        .set('Origin', 'https://other.example')
+        .set('Access-Control-Request-Method', method)
+        .expect(204);
       assert.notEqual(denied.headers['access-control-allow-origin'], 'https://other.example');
     }
   });
+
   await t.test('CORS uses the configured origin and does not reflect arbitrary origins', async () => {
-    const allowed = await request(server).options('/health/live').set('Origin', config.API_WEB_ORIGIN)
-      .set('Access-Control-Request-Method', 'GET').expect(204);
+    const allowed = await request(server)
+      .options('/health/live')
+      .set('Origin', config.API_WEB_ORIGIN)
+      .set('Access-Control-Request-Method', 'GET')
+      .expect(204);
     assert.equal(allowed.headers['access-control-allow-origin'], config.API_WEB_ORIGIN);
     const denied = await request(server).get('/health/live').set('Origin', 'https://other.example').expect(200);
     assert.notEqual(denied.headers['access-control-allow-origin'], 'https://other.example');

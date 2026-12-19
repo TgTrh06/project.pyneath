@@ -2,19 +2,21 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SiteFooter } from './SiteFooter';
 
-describe('SiteFooter botanical chess rest-stop', () => {
-  it('renders Marten coach card, grass back-to-top button, and zero algorithm/math jargon', () => {
-    const html = renderToStaticMarkup(<SiteFooter />);
+describe('SiteFooter B2B botanical rest-stop', () => {
+  it('renders single discreet #demo link when unauthenticated', () => {
+    const html = renderToStaticMarkup(<SiteFooter signedIn={false} />);
 
     expect(html).toContain('footer-botanical-surface');
-    expect(html).toContain('Đọc vị bàn cờ. Tự tìm nước đi hay.');
-    expect(html).toContain('data-testid="footer-marten-card"');
+    expect(html).toContain('data-testid="footer-trust-card"');
     expect(html).toContain('data-testid="footer-grass-top-button"');
-    expect(html).toContain('aria-label="Về đầu trang"');
-    expect(html).toContain('pixel-grass-tuft');
+    expect(html).toContain('href="#demo"');
+    expect(html).toContain('Trải nghiệm bộ chứng từ mẫu');
+  });
 
-    for (const forbidden of ['VIN-02', 'SymPy', 'BKT', 'Guardrail', 'LangGraph', '18-Node']) {
-      expect(html).not.toContain(forbidden);
-    }
+  it('hides the #demo link completely once signed in', () => {
+    const html = renderToStaticMarkup(<SiteFooter signedIn={true} />);
+
+    expect(html).not.toContain('href="#demo"');
+    expect(html).not.toContain('Trải nghiệm bộ chứng từ mẫu');
   });
 });

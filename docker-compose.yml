@@ -18,6 +18,39 @@ services:
     volumes:
       - pyneath_stack_postgres:/var/lib/postgresql/data
 
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-pyneath_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-pyneath_minio_secret}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - pyneath_stack_minio:/data
+
+  minio-init:
+    image: minio/mc:latest
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-pyneath_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-pyneath_minio_secret}
+      S3_BUCKET: ${S3_BUCKET:-pyneath-documents}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" && mc mb --ignore-existing "local/$${S3_BUCKET}"
+
   migrate:
     build:
       context: .
@@ -37,12 +70,14 @@ services:
     environment:
       PORT: 8090
       AGENT_INTERNAL_SECRET: ${AGENT_INTERNAL_SECRET:-pyneath-docker-agent-secret-16c}
+      AGENT_LLM_MODE: ${AGENT_LLM_MODE:-auto}
       BEEKNOEE_API_KEY: ${BEEKNOEE_API_KEY:-}
       BEEKNOEE_BASE_URL: ${BEEKNOEE_BASE_URL:-https://platform.beeknoee.com/v1}
       BEEKNOEE_MODEL: ${BEEKNOEE_MODEL:-bee/gpt-6-luna}
-      AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-deepseek/deepseek-v4-flash-0731}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health').read()"]
       interval: 5s
@@ -57,6 +92,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
       agent-service:
@@ -72,17 +109,23 @@ services:
       API_COOKIE_SAME_SITE: ${API_COOKIE_SAME_SITE:-lax}
       API_COOKIE_DOMAIN: ${API_COOKIE_DOMAIN:-}
       API_DATABASE_URL: postgresql://${POSTGRES_USER:-pyneath}:${POSTGRES_PASSWORD:-pyneath_stack_password}@postgres:5432/${POSTGRES_DB:-pyneath}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:-pyneath-documents}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-pyneath_minio}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-pyneath_minio_secret}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      LOCAL_STORAGE_DIR: ${LOCAL_STORAGE_DIR:-/tmp/pyneath-storage}
       API_AGENT_SERVICE_URL: http://agent-service:8090
       API_AGENT_SERVICE_SECRET: ${AGENT_INTERNAL_SECRET:-pyneath-docker-agent-secret-16c}
-      API_ASSISTANCE_PROVIDER: ${API_ASSISTANCE_PROVIDER:-disabled}
+      API_AGENT_TIMEOUT_MS: ${API_AGENT_TIMEOUT_MS:-30000}
       BEEKNOEE_API_KEY: ${BEEKNOEE_API_KEY:-}
       BEEKNOEE_BASE_URL: ${BEEKNOEE_BASE_URL:-https://platform.beeknoee.com/v1}
       BEEKNOEE_MODEL: ${BEEKNOEE_MODEL:-bee/gpt-6-luna}
-      BEEKNOEE_RESPONSE_FORMAT: ${BEEKNOEE_RESPONSE_FORMAT:-json_schema}
-      API_EMBEDDING_URL: ${API_EMBEDDING_URL:-}
-      API_EMBEDDING_MODEL: ${API_EMBEDDING_MODEL:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-deepseek/deepseek-v4-flash-0731}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
@@ -110,3 +153,5 @@ services:
 volumes:
   pyneath_stack_postgres:
     name: pyneath-stack-postgres
+  pyneath_stack_minio:
+    name: pyneath-stack-minio

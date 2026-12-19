@@ -1,191 +1,87 @@
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { AnimatePresence, m, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import {
+  ForestHorizonBackdrop,
+  PixelCornerTicks,
+  PixelGrassCtaAccent,
+} from '../../shared/components/botanical/PineGrassAccents';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
 import { SiteFooter } from '../../shared/components/site/SiteFooter';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import { buttonVariants } from '../../shared/components/ui';
+import { Badge, buttonVariants } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { SOFT_EASE } from '../../shared/lib/motion';
-import { ChessHeroPreview } from './ChessHeroPreview';
-import {
-  ChessPathMiniVisual,
-  DigitalPineScrollRail,
-  FloatingLightMotes,
-  LandingAmbientCanvas,
-  LandingParallaxForest,
-  MartenSanctuaryStage,
-  PixelCornerTicks,
-  PixelGrassCtaAccent,
-  RefutationPreviewMiniVisual,
-  SectionSkyParallax,
-  TacticalGuideMiniVisual,
-  type MiddleSectionId,
-} from './LandingVisuals';
 
 const FAQ_ITEMS = [
   {
-    id: 'no-spoiler',
-    question: 'Huấn luyện viên giúp tôi tiến bộ bằng cách nào mà không đọc sẵn đáp án?',
+    id: 'nd123-xml',
+    question: 'Pyneath xử lý hóa đơn điện tử XML theo NĐ123/TT78 và bản scan PDF như thế nào?',
     answer:
-      'Thay vì chỉ hiện mũi tên nước đi đúng nhất, Pyneath đặt câu hỏi định hướng theo từng cấp độ: từ nhắc vùng nguy hiểm trên bàn cờ đến gợi ý quân cần chú ý, giúp bạn tự tính biến và ghi nhớ sâu hơn.',
+      'Hệ thống tách lớp XML chuẩn NĐ123/2020/NĐ-CP và TT78/2021/TT-BTC để xác thực chữ ký số <DSCKS> và công thức thuế GTGT, đồng thời chạy OCR song ngữ Việt-Anh (vie+eng) kèm khung tọa độ bounding box cho bản scan PDF hoặc ảnh chụp chứng từ.',
   },
   {
-    id: 'refutation',
-    question: 'Khi tôi đi nhầm nước, bàn cờ sẽ phản hồi ra sao?',
+    id: 'three-way-match',
+    question: 'Cơ chế đối chiếu 3 chiều PO ↔ GRN ↔ Hóa đơn hoạt động ra sao?',
     answer:
-      'Khi bạn đi một nước bỏ sót đòn chiến thuật hoặc treo quân, bàn cờ sẽ chiếu nhanh đòn phản công của đối thủ trong khoảng 1 giây rồi tự lùi lại thế cờ trước đó để bạn bình tĩnh tìm phương án tốt hơn.',
+      'Mỗi bộ chứng từ được ghép đối chiếu giữa Đơn đặt hàng (PO), Phiếu nhập kho (GRN) và Hóa đơn theo từng dòng hàng. Hệ thống hỗ trợ khớp ngữ nghĩa AI cho các mô tả khác câu chữ và kiểm tra dung sai đơn giá, số lượng, tổng tiền theo chính sách của doanh nghiệp.',
   },
   {
-    id: 'modes',
-    question: 'Tôi có thể vừa giải thế cờ vừa đấu tập với máy hoặc nhập thế cờ riêng không?',
+    id: 'fraud-shield',
+    question: 'Lá chắn gian lận BEC & MST phát hiện những rủi ro nào?',
     answer:
-      'Có! Ngoài kho thế cờ theo 4 chương lộ trình, bạn có thể chọn chế độ đấu ván thực chiến với 3 mức độ (600, 1000, 1400 Elo) hoặc dán mã FEN bất kỳ để phân tích cùng huấn luyện viên.',
+      'Pyneath đối chiếu chéo XML gốc với bản PDF để phát hiện sửa số liệu (XML-PDF Tamper), kiểm tra checksum Mã số thuế 10/13 chữ số, tra cứu danh sách MST rủi ro, cảnh báo đổi tài khoản ngân hàng chưa xác minh (BEC) và chặn hóa đơn trùng lặp theo SHA-256.',
   },
   {
-    id: 'who-for',
-    question: 'Pyneath phù hợp với người mới bắt đầu hay người đã biết chơi cờ?',
+    id: 'maker-checker',
+    question: 'Quy trình phê duyệt Maker-Checker và nhật ký kiểm toán có gì đặc biệt?',
     answer:
-      'Bài kiểm tra xếp lớp nhanh ở bước làm quen giúp hệ thống nhận diện trình độ hiện tại của bạn từ Chương 1 (An toàn quân & Chiếu hết) tới Chương 4 (Tàn cuộc & Tính biến sâu).',
+      'Kế toán viên (Maker) rà soát các trường OCR có độ tin cậy thấp, trao đổi làm rõ trực tiếp với Nhà cung cấp và đề xuất phê duyệt. Quản trị viên (Checker) thực hiện quyết định cuối cùng. Mọi thao tác được ghi vào chuỗi băm SHA-256 liên hoàn không thể sửa xóa ngầm.',
+  },
+] as const;
+
+const PILLARS = [
+  {
+    num: '01',
+    icon: 'scan' as const,
+    title: 'Trích xuất lai XML NĐ123 & OCR vie+eng',
+    body: 'Đọc trực tiếp XML hóa đơn điện tử kèm kiểm tra <DSCKS> và nhận diện vùng chữ trên PDF/ảnh scan với định vị bounding box, đánh dấu vùng cần rà soát khi độ tin cậy dưới ngưỡng.',
+  },
+  {
+    num: '02',
+    icon: 'gitCompare' as const,
+    title: 'Đối chiếu 3 chiều PO ↔ GRN ↔ Hóa đơn',
+    body: 'Đối chiếu từng dòng hàng theo đơn giá, số lượng thực nhập kho và dung sai doanh nghiệp; kết hợp AI khớp ngữ nghĩa cho mô tả hàng hóa khác câu chữ.',
+  },
+  {
+    num: '03',
+    icon: 'shield' as const,
+    title: 'Lá chắn BEC, MST & Chuỗi băm SHA-256',
+    body: 'Phát hiện chỉnh sửa PDF so với XML, chặn tài khoản ngân hàng lạ, kiểm tra checksum MST Việt Nam và lưu vết kiểm toán toàn vẹn bằng chuỗi băm SHA-256.',
   },
 ] as const;
 
 export function LandingPage({
   signedIn = false,
-  defaultSignedInHash = '#today',
+  defaultSignedInHash = '#accountant',
 }: {
   signedIn?: boolean;
   defaultSignedInHash?: string;
 }) {
-  const heroRef = useRef<HTMLElement>(null);
-  const howRef = useRef<HTMLElement>(null);
-  const experienceRef = useRef<HTMLElement>(null);
-  const faqRef = useRef<HTMLElement>(null);
-  const closingRef = useRef<HTMLElement>(null);
   const prefersReduced = useReducedMotion();
   const faqGroupId = useId();
-  const [openFaqId, setOpenFaqId] = useState<string>('no-spoiler');
-  const [railState, setRailState] = useState<{
-    visible: boolean;
-    activeId: MiddleSectionId | null;
-    progress: number;
-  }>({ visible: false, activeId: null, progress: 0 });
-
-  useEffect(() => {
-    let rafId = 0;
-    const updateRail = () => {
-      rafId = 0;
-      const howEl = howRef.current;
-      const expEl = experienceRef.current;
-      const faqEl = faqRef.current;
-      if (!howEl || !expEl || !faqEl) return;
-
-      const mid = window.innerHeight * 0.5;
-      const howRect = howEl.getBoundingClientRect();
-      const expRect = expEl.getBoundingClientRect();
-      const faqRect = faqEl.getBoundingClientRect();
-
-      let activeId: MiddleSectionId | null = null;
-      if (howRect.top <= mid && howRect.bottom > mid) {
-        activeId = 'how-it-works';
-      } else if (expRect.top <= mid && expRect.bottom > mid) {
-        activeId = 'experience';
-      } else if (faqRect.top <= mid && faqRect.bottom > mid) {
-        activeId = 'before-you-start';
-      }
-
-      const visible = activeId !== null;
-      const totalSpan = Math.max(1, faqRect.bottom - howRect.top - window.innerHeight * 0.6);
-      const rawProgress = (mid - howRect.top) / totalSpan;
-      const progress = Math.round(Math.max(0, Math.min(1, rawProgress)) * 100) / 100;
-
-      setRailState(prev =>
-        prev.visible === visible && prev.activeId === activeId && prev.progress === progress
-          ? prev
-          : { visible, activeId, progress },
-      );
-    };
-
-    const scheduleUpdate = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(updateRail);
-    };
-
-    updateRail();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-    };
-  }, []);
-
-  const { scrollYProgress: howProgress } = useScroll({ target: howRef, offset: ['start end', 'end start'] });
-  const bentoY0 = useTransform(howProgress, [0, 1], [24, -18]);
-  const bentoY1 = useTransform(howProgress, [0, 1], [10, -10]);
-  const bentoY2 = useTransform(howProgress, [0, 1], [30, -24]);
-  const bentoParallax = [bentoY0, bentoY1, bentoY2];
-
-  const { scrollYProgress: expProgress } = useScroll({ target: experienceRef, offset: ['start end', 'end start'] });
-  const expLeftY = useTransform(expProgress, [0, 1], [20, -18]);
-  const expRightY = useTransform(expProgress, [0, 1], [-18, 22]);
-
-  const { scrollYProgress: faqProgress } = useScroll({ target: faqRef, offset: ['start end', 'end start'] });
-  const faqCardY = useTransform(faqProgress, [0, 1], [22, -18]);
-
-  const rawPointerX = useMotionValue(0);
-  const rawPointerY = useMotionValue(0);
-  const pointerX = useSpring(rawPointerX, { stiffness: 55, damping: 22, mass: 0.9 });
-  const pointerY = useSpring(rawPointerY, { stiffness: 55, damping: 22, mass: 0.9 });
-
-  const handleHeroPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (prefersReduced || event.pointerType !== 'mouse') return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    rawPointerX.set(Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)));
-    rawPointerY.set(Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1)));
-  };
-
-  const handleHeroPointerLeave = () => {
-    rawPointerX.set(0);
-    rawPointerY.set(0);
-  };
-
-  const bentoPillars = [
-    {
-      num: '01',
-      title: 'Gợi mở chiến thuật từng bước.',
-      body: 'Huấn luyện viên phân tích nước đi của bạn theo thế cờ thực tế và đặt câu hỏi định hướng thay vì tiết lộ đáp án.',
-      visual: <TacticalGuideMiniVisual />,
-    },
-    {
-      num: '02',
-      title: 'Lộ trình 4 chương & Đấu máy.',
-      body: 'Đi từ an toàn quân và chiếu hết cơ bản tới đòn chiến thuật, khai cuộc, tàn cuộc và đấu tập cùng máy.',
-      visual: <ChessPathMiniVisual />,
-    },
-    {
-      num: '03',
-      title: 'Xem phản đòn trực quan.',
-      body: 'Khi mắc sai lầm, bàn cờ chiếu nhanh đòn đáp trả của đối thủ rồi tự lùi lại thế cờ để bạn thử lại ngay.',
-      visual: <RefutationPreviewMiniVisual />,
-    },
-  ];
+  const [openFaqId, setOpenFaqId] = useState<string>('nd123-xml');
 
   const revealMotion = prefersReduced
     ? {}
     : {
-        initial: { opacity: 0, y: 18 },
+        initial: { opacity: 0, y: 16 },
         whileInView: { opacity: 1, y: 0 },
         viewport: { once: true, amount: 0.18 },
       };
 
   return (
     <div className="public-page relative min-h-dvh overflow-x-clip bg-background text-foreground" id="home">
-      <LandingAmbientCanvas />
-      <DigitalPineScrollRail visible={railState.visible} activeId={railState.activeId} progress={railState.progress} />
-
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[2px] focus:border focus:border-border focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground focus:shadow-lg"
         href="#landing-main"
@@ -196,43 +92,39 @@ export function LandingPage({
       <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} showTheme={true} />
 
       <main id="landing-main" tabIndex={-1} className="relative z-10 focus:outline-none">
-        {/* Section 1: Hero + Interactive 16-bit Chess Preview */}
+        {/* Hero */}
         <section
-          ref={heroRef}
-          onPointerMove={handleHeroPointerMove}
-          onPointerLeave={handleHeroPointerLeave}
-          className="ethereal-sky relative flex min-h-dvh w-full flex-col justify-center overflow-hidden border-b border-border/70 pt-24 pb-24 sm:pb-28"
+          className="ethereal-sky relative flex min-h-[92dvh] w-full flex-col justify-center overflow-hidden border-b border-border/70 pt-24 pb-24"
           aria-labelledby="lp-title"
         >
           <div
             aria-hidden="true"
             className="ethereal-aurora pointer-events-none absolute -top-24 left-1/2 h-[380px] w-[min(780px,95vw)] -translate-x-1/2 rounded-full bg-[var(--canopy-glow)] blur-3xl"
           />
-          <FloatingLightMotes pointerX={pointerX} pointerY={pointerY} />
 
           <div data-testid="hero-content" className="relative z-10 mx-auto w-full max-w-6xl px-5 py-2 sm:px-8">
-            <div data-testid="hero-grid" className="grid items-center gap-8 lg:grid-cols-[0.86fr_1.14fr] lg:gap-10">
+            <div data-testid="hero-grid" className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
               <m.div
                 initial={prefersReduced ? false : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.52, ease: SOFT_EASE }}
+                transition={{ duration: 0.5, ease: SOFT_EASE }}
                 className="grid min-w-0 justify-items-center gap-4 text-center lg:justify-items-start lg:text-left"
               >
                 <span className="ethereal-glass-pixel relative inline-flex items-center gap-2 rounded-[2px] px-3.5 py-1 text-[11px] font-semibold tracking-wide text-primary">
-                  <StaticIcon name="sparkle" size={12} />
-                  <span>Pyneath · Huấn luyện viên Cờ Vua Chiến thuật</span>
+                  <StaticIcon name="shield" size={12} />
+                  <span>Pyneath · Nền tảng Đối chiếu Hóa đơn B2B</span>
                 </span>
 
                 <h1
                   id="lp-title"
-                  className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[48px] lg:leading-[1.09]"
+                  className="m-0 text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[46px] lg:leading-[1.1]"
                 >
-                  Đọc vị bàn cờ.{' '}
-                  <span className="block text-primary">Tự tìm nước đi hay.</span>
+                  Đối chiếu hóa đơn 3 chiều.{' '}
+                  <span className="block text-primary">Kiểm soát gian lận chuẩn xác.</span>
                 </h1>
 
                 <p className="m-0 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
-                  Luyện tư duy cờ vua chiến thuật trên bàn cờ pixel 16-bit: nhận cảnh báo khi mắc sai lầm, xem trước đòn phản công và được gợi mở từng bước mà không bị đọc sẵn đáp án.
+                  Tự động trích xuất XML NĐ123/TT78 và OCR song ngữ Việt-Anh, khớp PO ↔ GRN ↔ Hóa đơn bằng AI ngữ nghĩa, bảo vệ thanh toán khỏi gian lận BEC/MST với quy trình Maker-Checker minh bạch.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1 lg:justify-start">
@@ -246,8 +138,8 @@ export function LandingPage({
                   >
                     <PixelGrassCtaAccent />
                     <span className="relative z-10 inline-flex items-center gap-2">
-                      <StaticIcon name="play" size={15} />
-                      <span>{signedIn ? 'Tiếp tục luyện tập' : 'Bắt đầu học miễn phí'}</span>
+                      <StaticIcon name="building" size={15} />
+                      <span>{signedIn ? 'Mở không gian làm việc' : 'Đăng ký doanh nghiệp'}</span>
                     </span>
                   </a>
 
@@ -259,66 +151,98 @@ export function LandingPage({
                       'ethereal-glass-pixel h-11 rounded-[2px] px-5',
                     )}
                   >
-                    <span>{signedIn ? 'Mở không gian học' : 'Đăng nhập'}</span>
+                    <span>{signedIn ? 'Vào trang quản trị' : 'Đăng nhập'}</span>
                   </a>
                 </div>
               </m.div>
 
+              {/* Architecture Overview Card (real capability blueprint, zero fake metrics) */}
               <m.div
                 initial={prefersReduced ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.56, delay: prefersReduced ? 0 : 0.1, ease: SOFT_EASE }}
-                className="w-full min-w-0"
+                transition={{ duration: 0.54, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
+                className="ethereal-glass-pixel relative grid gap-4 rounded-[2px] p-5 sm:p-6"
               >
-                <ChessHeroPreview />
+                <PixelCornerTicks />
+                <div className="flex items-center justify-between border-b border-border/80 pb-3">
+                  <div className="flex items-center gap-2">
+                    <StaticIcon name="receipt" size={16} className="text-primary" />
+                    <span className="text-xs font-semibold text-foreground">Kiến trúc Kiểm soát Chứng từ B2B</span>
+                  </div>
+                  <Badge variant="success" dot>NĐ123 / TT78</Badge>
+                </div>
+
+                <div className="grid gap-2.5 text-xs">
+                  <div className="flex items-start gap-3 rounded-[2px] border border-border/75 bg-background/70 p-3">
+                    <StaticIcon name="scan" size={16} className="mt-0.5 shrink-0 text-primary" />
+                    <div className="grid gap-0.5">
+                      <strong className="text-foreground">1. Tiếp nhận &amp; Trích xuất Lai</strong>
+                      <span className="text-muted-foreground">
+                        XML hóa đơn điện tử + PDF vector/scan + nén ZIP tự động gom bộ chứng từ.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3 rounded-[2px] border border-border/75 bg-background/70 p-3">
+                    <StaticIcon name="gitCompare" size={16} className="mt-0.5 shrink-0 text-primary" />
+                    <div className="grid gap-0.5">
+                      <strong className="text-foreground">2. Đối chiếu 3 chiều &amp; Lá chắn BEC</strong>
+                      <span className="text-muted-foreground">
+                        So khớp PO ↔ GRN ↔ Hóa đơn, kiểm tra &lt;DSCKS&gt;, MST và tài khoản ngân hàng.
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3 rounded-[2px] border border-border/75 bg-background/70 p-3">
+                    <StaticIcon name="lock" size={16} className="mt-0.5 shrink-0 text-primary" />
+                    <div className="grid gap-0.5">
+                      <strong className="text-foreground">3. Maker-Checker &amp; Chuỗi băm SHA-256</strong>
+                      <span className="text-muted-foreground">
+                        Phân quyền Vendor / Accountant / Admin tách biệt và nhật ký kiểm toán bất biến.
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </m.div>
             </div>
           </div>
 
-          <LandingParallaxForest
-            targetRef={heroRef}
-            variant="hero"
-            pointerX={pointerX}
-            pointerY={pointerY}
-            className="absolute inset-x-0 bottom-0 z-0"
-          />
+          <ForestHorizonBackdrop variant="landing" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 opacity-75" />
         </section>
 
-        {/* Section 2: 3 Coaching Pillars */}
+        {/* Core Capabilities */}
         <section
-          ref={howRef}
-          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
-          id="how-it-works"
+          id="features"
           tabIndex={-1}
-          aria-labelledby="lp-how-title"
+          aria-labelledby="lp-features-title"
+          className="relative scroll-mt-24 border-b border-border/70 py-20 lg:py-24"
         >
-          <SectionSkyParallax targetRef={howRef} variant="bento" />
-          <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8">
             <m.div {...revealMotion} transition={{ duration: 0.36, ease: SOFT_EASE }} className="mx-auto max-w-2xl text-center">
               <p className="m-0 mb-2 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                PHƯƠNG PHÁP HUẤN LUYỆN
+                NĂNG LỰC LÕI
               </p>
-              <h2 id="lp-how-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Hiểu rõ bản chất từng thế cờ.{' '}
-                <span className="text-muted-foreground">Không học vẹt đáp án.</span>
+              <h2 id="lp-features-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Từ chứng từ thô đến quyết định thanh toán an toàn.
               </h2>
             </m.div>
 
             <ol className="m-0 grid list-none gap-5 p-0 md:grid-cols-3">
-              {bentoPillars.map((item, idx) => (
+              {PILLARS.map((item, idx) => (
                 <m.li
                   key={item.num}
                   {...revealMotion}
-                  style={prefersReduced ? undefined : { y: bentoParallax[idx] }}
-                  transition={{ duration: 0.38, delay: prefersReduced ? 0 : idx * 0.1, ease: SOFT_EASE }}
-                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5 will-change-transform transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/40"
+                  transition={{ duration: 0.38, delay: prefersReduced ? 0 : idx * 0.08, ease: SOFT_EASE }}
+                  className="ethereal-glass-pixel relative grid content-start gap-4 rounded-[2px] p-5"
                 >
                   <PixelCornerTicks />
-                  {item.visual}
-                  <div className="grid gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-[2px] border border-primary/30 bg-primary/10 text-primary">
+                      <StaticIcon name={item.icon} size={18} />
+                    </span>
                     <span className="font-mono text-xs font-medium text-primary" aria-hidden="true">
                       {item.num}
                     </span>
+                  </div>
+                  <div className="grid gap-1.5">
                     <h3 className="m-0 text-base font-semibold text-foreground">{item.title}</h3>
                     <p className="m-0 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
                   </div>
@@ -328,101 +252,83 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Section 3: 4-Chapter Chess Trail & Marten Stage */}
+        {/* Workflow */}
         <section
-          ref={experienceRef}
-          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 bg-muted/20 py-20 lg:py-24"
-          id="experience"
+          id="workflow"
           tabIndex={-1}
-          aria-labelledby="lp-return-title"
+          aria-labelledby="lp-workflow-title"
+          className="relative scroll-mt-24 border-b border-border/70 bg-muted/20 py-20 lg:py-24"
         >
-          <SectionSkyParallax targetRef={experienceRef} variant="marten" />
-          <div className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-            <m.div
-              initial={prefersReduced ? undefined : { opacity: 0, x: -16 }}
-              whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              style={prefersReduced ? undefined : { y: expLeftY }}
-              transition={{ duration: 0.38, ease: SOFT_EASE }}
-              className="grid gap-4 will-change-transform"
-            >
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:items-center">
+            <div className="grid gap-4">
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                LỘ TRÌNH CHIẾN THUẬT CÁ NHÂN HÓA
+                QUY TRÌNH MAKER-CHECKER ĐA VAI TRÒ
               </p>
-              <h2 id="lp-return-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Từ an toàn quân đến tàn cuộc. <span className="text-primary">Từng bước vững vàng.</span>
+              <h2 id="lp-workflow-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Phân tách trách nhiệm rành mạch giữa Nhà cung cấp, Kế toán và Kiểm duyệt.
               </h2>
-              <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Theo dõi chuỗi luyện tập mỗi ngày, nhận diện những đòn chiến thuật bạn hay bỏ sót và ôn tập kỹ năng nền tảng ngay khi cần.
-              </p>
               <ul className="m-0 grid list-none gap-2.5 p-0 pt-1 text-sm text-foreground">
                 <li className="flex items-start gap-2.5">
-                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Gợi ý nhiều cấp độ giúp bạn tự tính biến và chốt nước đi chuẩn</span>
+                  <StaticIcon name="check" size={15} className="mt-0.5 shrink-0 text-primary" />
+                  <span><strong>Nhà cung cấp (Vendor):</strong> Nộp lô XML/PDF/ZIP, theo dõi tiến trình xử lý SSE trực tiếp, trao đổi làm rõ theo từng dòng hàng và nộp lại phiên bản v2.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Chế độ đấu tập với máy 600, 1000, 1400 Elo kèm nhận xét sau mỗi nước</span>
+                  <StaticIcon name="check" size={15} className="mt-0.5 shrink-0 text-primary" />
+                  <span><strong>Kế toán viên (Maker):</strong> Rà soát OCR tương tác với khung định vị tô vàng trường dưới ngưỡng tin cậy, sửa nội tuyến để tính lại đối chiếu 3 chiều và đề xuất duyệt.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Nháp tính biến ngay cạnh bàn cờ và phân tích thế cờ tự nhập (FEN)</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <StaticIcon name="check" size={14} className="mt-0.5 shrink-0 text-primary" />
-                  <span>Thống kê điểm mạnh, điểm cần ôn lại và ước lượng Elo theo quá trình học</span>
+                  <StaticIcon name="check" size={15} className="mt-0.5 shrink-0 text-primary" />
+                  <span><strong>Quản trị viên (Checker):</strong> Phê duyệt, từ chối hoặc duyệt ngoại lệ kèm lý do bắt buộc; quản lý dữ liệu chuẩn PO/GRN/Ngân hàng và kiểm chứng chuỗi băm SHA-256.</span>
                 </li>
               </ul>
-              <div className="pt-1">
-                <a className="text-sm font-semibold text-primary hover:underline" href={signedIn ? defaultSignedInHash : '#register'}>
-                  {signedIn ? 'Mở không gian luyện tập →' : 'Bắt đầu học miễn phí →'}
-                </a>
-              </div>
-            </m.div>
+            </div>
 
-            <m.div
-              initial={prefersReduced ? undefined : { opacity: 0, x: 16 }}
-              whileInView={prefersReduced ? undefined : { opacity: 1, x: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              style={prefersReduced ? undefined : { y: expRightY }}
-              transition={{ duration: 0.42, delay: prefersReduced ? 0 : 0.08, ease: SOFT_EASE }}
-              className="will-change-transform"
-            >
-              <MartenSanctuaryStage />
-            </m.div>
+            <div className="ethereal-glass-pixel relative grid gap-3 rounded-[2px] p-5">
+              <PixelCornerTicks />
+              <div className="text-xs font-semibold text-foreground">Chuẩn dữ liệu &amp; Kiểm soát tích hợp</div>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-[2px] border border-border bg-background/80 p-3">
+                  <div className="font-mono text-[11px] text-primary">XML NĐ123/TT78</div>
+                  <p className="mt-1 mb-0 text-muted-foreground">Kiểm tra thẻ &lt;DSCKS&gt; và sai số làm tròn VAT theo quy định.</p>
+                </div>
+                <div className="rounded-[2px] border border-border bg-background/80 p-3">
+                  <div className="font-mono text-[11px] text-primary">Tesseract vie+eng</div>
+                  <p className="mt-1 mb-0 text-muted-foreground">Trích xuất tọa độ chuẩn hóa [x, y, w, h] hỗ trợ phóng to vùng mờ.</p>
+                </div>
+                <div className="rounded-[2px] border border-border bg-background/80 p-3">
+                  <div className="font-mono text-[11px] text-primary">Lá chắn BEC &amp; MST</div>
+                  <p className="mt-1 mb-0 text-muted-foreground">Kiểm tra checksum MST 10/13 số, danh sách đen và STK xác thực.</p>
+                </div>
+                <div className="rounded-[2px] border border-border bg-background/80 p-3">
+                  <div className="font-mono text-[11px] text-primary">SHA-256 Hash Chain</div>
+                  <p className="mt-1 mb-0 text-muted-foreground">Kiểm chứng toàn vẹn chuỗi sự kiện và xuất báo cáo CSV/JSON.</p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Section 4: FAQ */}
+        {/* Security & FAQ */}
         <section
-          ref={faqRef}
-          className="relative flex min-h-dvh w-full scroll-mt-24 flex-col justify-center overflow-hidden border-b border-border/70 py-20 lg:py-24"
-          id="before-you-start"
+          id="security-faq"
           tabIndex={-1}
-          aria-labelledby="lp-before-title"
+          aria-labelledby="lp-faq-title"
+          className="relative scroll-mt-24 border-b border-border/70 py-20 lg:py-24"
         >
-          <SectionSkyParallax targetRef={faqRef} variant="faq" />
-          <m.div
-            {...revealMotion}
-            transition={{ duration: 0.36, ease: SOFT_EASE }}
-            className="relative z-10 mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]"
-          >
+          <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.85fr_1.15fr]">
             <div className="grid content-start gap-2.5">
               <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                CÂU HỎI THƯỜNG GẶP
+                BẢO MẬT &amp; HỎI ĐÁP
               </p>
-              <h2 id="lp-before-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                Giải đáp trước khi vào bàn cờ.
+              <h2 id="lp-faq-title" className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Câu hỏi thường gặp về vận hành.
               </h2>
               <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-                Tìm hiểu cách Pyneath hướng dẫn chiến thuật, cảnh báo sai lầm và đồng hành cùng bạn ở mọi trình độ.
+                Chi tiết cách Pyneath cô lập dữ liệu đa doanh nghiệp, xử lý OCR và bảo vệ quy trình duyệt chi.
               </p>
             </div>
 
-            <m.div
-              style={prefersReduced ? undefined : { y: faqCardY }}
-              className="ethereal-glass-pixel relative grid divide-y divide-border/80 overflow-hidden rounded-[2px] will-change-transform"
-            >
+            <div className="ethereal-glass-pixel relative grid divide-y divide-border/80 overflow-hidden rounded-[2px]">
               <PixelCornerTicks />
               {FAQ_ITEMS.map(item => {
                 const isOpen = openFaqId === item.id;
@@ -464,57 +370,47 @@ export function LandingPage({
                   </div>
                 );
               })}
-            </m.div>
-          </m.div>
+            </div>
+          </div>
         </section>
 
-        {/* Section 5: Closing Horizon CTA + Footer */}
-        <div className="flex min-h-dvh flex-col justify-between">
-          <section
-            ref={closingRef}
-            className="ethereal-sky relative flex min-h-[68dvh] flex-1 flex-col justify-center w-full overflow-hidden pt-24 pb-32 sm:pb-40"
-            aria-labelledby="lp-closing-title"
-          >
-            <FloatingLightMotes />
-            <m.div
-              {...revealMotion}
-              transition={{ duration: 0.4, ease: SOFT_EASE }}
-              className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 py-8 text-center sm:px-8"
-            >
-              <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
-                SẴN SÀNG VÀO VÁN ĐẦU TIÊN
-              </p>
-              <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
-                Tư duy sắc bén. <span className="text-primary">Từng nước đi chắc tay.</span>
-              </h2>
-              <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
-                Tạo tài khoản miễn phí để lưu lộ trình chiến thuật và bắt đầu giải những thế cờ đầu tiên cùng Pyneath.
-              </p>
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href={signedIn ? defaultSignedInHash : '#register'}
-                  className={cn(
-                    buttonVariants({ size: 'lg' }),
-                    'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
-                  )}
-                >
-                  <PixelGrassCtaAccent />
-                  <span className="relative z-10">{signedIn ? 'Tiếp tục luyện tập' : 'Bắt đầu học miễn phí'}</span>
-                </a>
-                <a
-                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
-                  href={signedIn ? defaultSignedInHash : '#login'}
-                >
-                  {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
-                </a>
-              </div>
-            </m.div>
+        {/* Closing CTA + Footer */}
+        <section
+          className="ethereal-sky relative flex flex-col justify-center overflow-hidden pt-20 pb-24"
+          aria-labelledby="lp-closing-title"
+        >
+          <div className="relative z-10 mx-auto grid max-w-6xl justify-items-center gap-3.5 px-5 text-center sm:px-8">
+            <p className="m-0 font-mono text-[11px] font-medium tracking-wider text-primary uppercase">
+              SẴN SÀNG TRIỂN KHAI CHO DOANH NGHIỆP
+            </p>
+            <h2 id="lp-closing-title" className="m-0 text-balance text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+              Chuẩn hóa kiểm soát hóa đơn ngay hôm nay.
+            </h2>
+            <p className="m-0 max-w-lg text-sm text-muted-foreground sm:text-base">
+              Khởi tạo không gian doanh nghiệp riêng biệt cho đội ngũ kế toán, kiểm duyệt và nhà cung cấp của bạn.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={signedIn ? defaultSignedInHash : '#register'}
+                className={cn(
+                  buttonVariants({ size: 'lg' }),
+                  'group relative h-11 overflow-visible rounded-[2px] px-6 shadow-sm',
+                )}
+              >
+                <PixelGrassCtaAccent />
+                <span className="relative z-10">{signedIn ? 'Mở không gian làm việc' : 'Đăng ký doanh nghiệp'}</span>
+              </a>
+              <a
+                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'ethereal-glass-pixel h-11 rounded-[2px] px-5')}
+                href={signedIn ? defaultSignedInHash : '#login'}
+              >
+                {signedIn ? 'Vào trang quản trị' : 'Đăng nhập'}
+              </a>
+            </div>
+          </div>
+        </section>
 
-            <LandingParallaxForest targetRef={closingRef} variant="closing" className="absolute inset-x-0 bottom-0 z-0 opacity-95" />
-          </section>
-
-          <SiteFooter />
-        </div>
+        <SiteFooter signedIn={signedIn} />
       </main>
     </div>
   );

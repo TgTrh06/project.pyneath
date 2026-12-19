@@ -1,5 +1,5 @@
 import { Subject } from 'rxjs';
-import type { ApiConfig } from '../../src/platform/config/api-config';
+import { readApiConfig, type ApiConfig } from '../../src/platform/config/api-config';
 import type { DatabaseService } from '../../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../../src/platform/database/postgres-unit-of-work';
 import type { IdentityRepository } from '../../src/modules/identity/application/identity.ports';
@@ -8,17 +8,18 @@ import { DrizzleAccountRepository } from '../../src/modules/identity/infrastruct
 import { identityCrypto } from '../../src/modules/identity/infrastructure/identity-crypto';
 import { DrizzleIdentityRepository } from '../../src/modules/identity/infrastructure/identity.repository';
 import { IdentityHttpAdapter } from '../../src/modules/identity/presentation/identity-http.adapter';
-import type { AccountRemoval, IdentityAccess } from '../../src/modules/identity/public-api';
 import { PreferencesService } from '../../src/modules/preferences/application/preferences.service';
 import { DrizzlePreferencesRepository } from '../../src/modules/preferences/infrastructure/preferences.repository';
-import { PrivacyService } from '../../src/modules/privacy/application/privacy.service';
-import { DrizzleProfileRepository } from '../../src/modules/profile/infrastructure/profile.repository';
-import { SocraticService } from '../../src/modules/socratic/application/socratic.service';
-import { HttpSocraticAgentClient } from '../../src/modules/socratic/infrastructure/socratic-agent.client';
-import { DrizzleSocraticRepository } from '../../src/modules/socratic/infrastructure/socratic.repository';
-import { readApiConfig } from '../../src/platform/config/api-config';
+import { ReconciliationService } from '../../src/modules/reconciliation/application/reconciliation.service';
+import { ShowcaseService } from '../../src/modules/reconciliation/application/showcase.service';
+import { HttpReconciliationAgentClient } from '../../src/modules/reconciliation/infrastructure/agent-client';
+import { HybridDocumentStorage } from '../../src/modules/reconciliation/infrastructure/document-storage';
+import { InMemoryReconciliationEvents } from '../../src/modules/reconciliation/infrastructure/reconciliation-events';
+import { DrizzleReconciliationRepository } from '../../src/modules/reconciliation/infrastructure/reconciliation.repository';
+import { SafeAdmZipExtractor } from '../../src/modules/reconciliation/infrastructure/zip-extractor';
 
 const transactionOwners = new WeakMap<DatabaseService, PostgresUnitOfWork>();
+
 export function transactionsFor(database: DatabaseService) {
   let transactions = transactionOwners.get(database);
   if (!transactions) {
@@ -47,29 +48,25 @@ export function createPreferences(database: DatabaseService) {
   return new PreferencesService(new DrizzlePreferencesRepository(transactions), { now: () => new Date() });
 }
 
-export function createSocratic(database: DatabaseService) {
+export function createReconciliation(database: DatabaseService, config: ApiConfig = readApiConfig({})) {
   const transactions = transactionsFor(database);
-  return new SocraticService(
-    new DrizzleSocraticRepository(transactions),
-    new HttpSocraticAgentClient(readApiConfig({})),
-    { emitSessionUpdated: () => undefined, emitMasteryUpdated: () => undefined },
-    new DrizzleAccountRepository(transactions),
+  return new ReconciliationService(
+    new DrizzleReconciliationRepository(transactions),
+    new HybridDocumentStorage(config),
+    new SafeAdmZipExtractor(),
+    new HttpReconciliationAgentClient(config),
+    new InMemoryReconciliationEvents(),
     transactions,
     { now: () => new Date() },
   );
 }
 
-export function createPrivacy(database: DatabaseService, identity: IdentityAccess, accountRemoval?: AccountRemoval) {
+export function createShowcase(database: DatabaseService, config: ApiConfig = readApiConfig({})) {
   const transactions = transactionsFor(database);
-  const socratic = createSocratic(database);
-  return new PrivacyService(
-    {
-      preferences: createPreferences(database),
-      profile: new DrizzleProfileRepository(transactions),
-      socratic,
-    },
-    accountRemoval ?? new DrizzleAccountRepository(transactions),
-    identity,
+  return new ShowcaseService(
+    new DrizzleReconciliationRepository(transactions),
+    new DrizzleAccountRepository(transactions),
+    new HttpReconciliationAgentClient(config),
     transactions,
     { now: () => new Date() },
   );

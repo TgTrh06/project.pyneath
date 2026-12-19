@@ -9,23 +9,26 @@ export interface NavItem {
   mobileLabel: string;
 }
 
-export const learnerNavigationItems: NavItem[] = [
-  { view: 'today', label: 'Hôm nay', mobileLabel: 'Hôm nay' },
-  { view: 'path', label: 'Lộ trình', mobileLabel: 'Lộ trình' },
-  { view: 'board', label: 'Bàn cờ', mobileLabel: 'Bàn cờ' },
-  { view: 'progress', label: 'Tiến bộ', mobileLabel: 'Tiến bộ' },
+export const vendorNavigationItems: NavItem[] = [
+  { view: 'vendor', label: 'Cổng Nhà cung cấp', mobileLabel: 'Hồ sơ' },
+  { view: 'settings', label: 'Cài đặt', mobileLabel: 'Cài đặt' },
 ];
 
-export const coachNavigationItems: NavItem[] = [
-  { view: 'coach', label: 'Huấn luyện viên', mobileLabel: 'Huấn luyện' },
+export const accountantNavigationItems: NavItem[] = [
+  { view: 'accountant', label: 'Bàn đối chiếu (Maker)', mobileLabel: 'Đối chiếu' },
+  { view: 'settings', label: 'Cài đặt', mobileLabel: 'Cài đặt' },
+];
+
+export const adminNavigationItems: NavItem[] = [
+  { view: 'admin', label: 'Kiểm duyệt & Quản trị', mobileLabel: 'Quản trị' },
+  { view: 'accountant', label: 'Bàn đối chiếu', mobileLabel: 'Đối chiếu' },
   { view: 'settings', label: 'Cài đặt', mobileLabel: 'Cài đặt' },
 ];
 
 export function getNavigationItemsForRole(role?: AccountRole): NavItem[] {
-  if (role === 'instructor' || role === 'admin') {
-    return coachNavigationItems;
-  }
-  return learnerNavigationItems;
+  if (role === 'admin') return adminNavigationItems;
+  if (role === 'accountant') return accountantNavigationItems;
+  return vendorNavigationItems;
 }
 
 const readRoute = (): AppRoute => resolveHashRoute(location.hash);

@@ -3,31 +3,34 @@ import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '../../shared/components/ui';
 import { AuthView } from './AuthView';
 
-describe('AuthView role restrictions and collapsible quick demo access', () => {
-  it('renders Register tab locked to student with zero role input or demo overload', () => {
+describe('AuthView B2B organization registration and pure login', () => {
+  it('renders Register tab with organizationName, taxCode, fullName, email, password', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <AuthView mode="register" connectionError="" onRetry={vi.fn()} onSuccess={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Tạo tài khoản học viên');
-    expect(html).not.toContain('name="role"');
-    expect(html).not.toContain('value="instructor"');
-    expect(html).not.toContain('VIN-02');
+    expect(html).toContain('Đăng ký Doanh nghiệp &amp; Quản trị viên');
+    expect(html).toContain('name="organizationName"');
+    expect(html).toContain('name="taxCode"');
+    expect(html).toContain('name="fullName"');
+    expect(html).toContain('name="email"');
+    expect(html).toContain('name="password"');
   });
 
-  it('renders subtle collapsible quick-demo-details at bottom of Login tab', () => {
+  it('renders Login tab with pure Email/Password and zero demo or guest shortcuts', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <AuthView mode="login" connectionError="" onRetry={vi.fn()} onSuccess={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('data-testid="quick-demo-details"');
-    expect(html).toContain('Trải nghiệm nhanh không cần tài khoản');
-    expect(html).toContain('data-testid="demo-student-btn"');
-    expect(html).toContain('data-testid="demo-instructor-btn"');
-    expect(html).toContain('data-testid="open-guest-mode-btn"');
+    expect(html).toContain('Đăng nhập Pyneath');
+    expect(html).toContain('name="email"');
+    expect(html).toContain('name="password"');
+    expect(html).not.toContain('quick-demo-details');
+    expect(html).not.toContain('demo-student-btn');
+    expect(html).not.toContain('open-guest-mode-btn');
   });
 });

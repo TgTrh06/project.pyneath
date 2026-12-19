@@ -1,22 +1,20 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { m } from 'motion/react';
-import type { AuthSession } from '../shared/auth/auth';
-import type { View } from '../shared/types/domain';
-import { getNavigationItemsForRole } from './router';
+import { getDefaultViewForRole, type AuthSession } from '../shared/auth/auth';
 import { PixelCornerTicks, PixelPineLogo } from '../shared/components/botanical/PineGrassAccents';
 import { StaticIcon, type StaticIconName } from '../shared/components/icons/StaticIcons';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { cn } from '../shared/lib/cn';
 import { VIEW_TRANSITION } from '../shared/lib/motion';
 import { ThemeSelect } from '../shared/theme/ThemeSelect';
+import type { View } from '../shared/types/domain';
+import { getNavigationItemsForRole } from './router';
 import { UserMenuPopover } from './UserMenuPopover';
 
 function toIconName(view: View): StaticIconName {
-  if (view === 'today') return 'home';
-  if (view === 'path') return 'dag';
-  if (view === 'board') return 'play';
-  if (view === 'progress') return 'dashboard';
-  if (view === 'coach') return 'shield';
+  if (view === 'vendor') return 'upload';
+  if (view === 'accountant') return 'gitCompare';
+  if (view === 'admin') return 'shield';
   if (view === 'settings') return 'settings';
   return 'menu';
 }
@@ -36,27 +34,20 @@ export function AppLayout({
 }) {
   const contentRef = useRef<HTMLElement>(null);
   const navItems = getNavigationItemsForRole(session?.role);
-  const isCoach = session?.role === 'instructor' || session?.role === 'admin';
-  const brandTarget: View = isCoach ? 'coach' : 'today';
+  const brandTarget: View = getDefaultViewForRole(session?.role);
 
   useEffect(() => {
     contentRef.current?.focus();
     const titlePrefix =
-      view === 'today'
-        ? 'Hôm nay'
-        : view === 'path'
-          ? 'Lộ trình'
-          : view === 'board'
-            ? 'Bàn cờ'
-            : view === 'progress'
-              ? 'Tiến bộ'
-              : view === 'onboarding'
-                ? 'Làm quen'
-                : view === 'coach'
-                  ? 'Huấn luyện viên'
-                  : view === 'settings'
-                    ? 'Cài đặt'
-                    : 'Pyneath Cờ Vua';
+      view === 'vendor'
+        ? 'Cổng Nhà cung cấp'
+        : view === 'accountant'
+          ? 'Bàn đối chiếu (Maker)'
+          : view === 'admin'
+            ? 'Kiểm duyệt & Quản trị'
+            : view === 'settings'
+              ? 'Cài đặt'
+              : 'Pyneath B2B';
     document.title = `${titlePrefix} — Pyneath`;
   }, [view]);
 
@@ -73,7 +64,6 @@ export function AppLayout({
         Đến nội dung chính
       </a>
 
-      {/* Clean Botanical Top Bar */}
       <header className="sticky top-0 z-30 w-full pt-2.5 pb-1">
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-6">
           <div
@@ -87,7 +77,7 @@ export function AppLayout({
                 type="button"
                 className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-[2px] py-0.5 text-[15px] font-bold tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 onClick={() => onNavigate(brandTarget)}
-                aria-label={isCoach ? 'Pyneath, về bảng Huấn luyện viên' : 'Pyneath, về Hôm nay'}
+                aria-label="Pyneath, về trang làm việc chính"
               >
                 <PixelPineLogo className="h-5 w-5 text-primary" />
                 <span>
@@ -137,11 +127,10 @@ export function AppLayout({
             </div>
           </div>
 
-          {/* Mobile Compact Tabs */}
           <nav
             className={cn(
               'mt-1.5 grid gap-1 rounded-[2px] border border-border bg-card/95 p-1 md:hidden',
-              navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-4',
+              navItems.length === 2 ? 'grid-cols-2' : 'grid-cols-3',
             )}
             aria-label="Điều hướng nhanh"
           >

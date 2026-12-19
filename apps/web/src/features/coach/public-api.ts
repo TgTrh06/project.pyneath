@@ -1,1 +1,0 @@
-export { CoachPortalView } from './CoachPortalView';

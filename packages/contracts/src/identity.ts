@@ -1,42 +1,95 @@
-import { z } from "zod";
-import { idSchema } from "./shared";
+import { z } from 'zod';
+import { dateTimeSchema, idSchema } from './shared';
 
-export const accountRoleSchema = z.enum(["student", "instructor", "admin"]);
+export const accountRoleSchema = z.enum(['admin', 'accountant', 'vendor']);
 export type AccountRole = z.infer<typeof accountRoleSchema>;
 
-export const credentialsSchema = z.object({
-    email: z.string().trim().toLowerCase().email().max(320),
-    password: z.string().min(12).max(64)
-}).strict();
+const emailInputSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(320)
+  .pipe(z.email());
 
-export const registerCredentialsSchema = z.object({
-    email: z.string().trim().toLowerCase().email().max(320),
-    password: z.string().min(12).max(64),
-    role: z.literal("student").optional()
-}).strict();
-
-export const guestLoginSchema = z.object({
-    displayName: z.string().trim().min(2).max(40)
-}).strict();
-
-export const demoLoginSchema = z.object({
-    role: z.enum(["student", "instructor"])
-}).strict();
+export const taxCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{10}(?:-\d{3})?$/, 'Mã số thuế phải gồm 10 chữ số hoặc 10-3 chữ số');
 
 export const accountSchema = z.object({
-    id: idSchema,
-    email: z.string().email(),
-    role: accountRoleSchema.default("student")
+  id: idSchema,
+  email: z.email(),
+  fullName: z.string().trim().min(1).max(160),
+  role: accountRoleSchema,
+  organizationId: idSchema,
+  organizationName: z.string().trim().min(1).max(200),
+  vendorId: idSchema.nullable(),
 });
 
-export const accountSessionSchema = z.object({
+export const registerOrgAdminSchema = z
+  .object({
+    organizationName: z.string().trim().min(2).max(200),
+    taxCode: taxCodeSchema,
+    fullName: z.string().trim().min(2).max(160),
+    email: emailInputSchema,
+    password: z.string().min(12).max(64),
+  })
+  .strict();
+
+export const credentialsSchema = z
+  .object({
+    email: emailInputSchema,
+    password: z.string().min(12).max(64),
+  })
+  .strict();
+
+export const createUserSchema = z
+  .object({
+    email: emailInputSchema,
+    fullName: z.string().trim().min(2).max(160),
+    password: z.string().min(12).max(64),
+    role: accountRoleSchema,
+    vendorId: idSchema.nullable().optional(),
+  })
+  .strict();
+
+export const updateUserStatusSchema = z
+  .object({
+    status: z.enum(['active', 'disabled']),
+  })
+  .strict();
+
+export const adminUserSummarySchema = accountSchema.extend({
+  status: z.enum(['active', 'disabled']),
+  createdAt: dateTimeSchema,
+});
+
+export const accountSessionSchema = z
+  .object({
     authenticated: z.boolean(),
     account: accountSchema.nullable(),
-    csrfToken: z.string().regex(/^[a-f0-9]{64}$/)
-}).refine(value => value.authenticated === Boolean(value.account));
+    csrfToken: z.string().regex(/^[a-f0-9]{64}$/),
+  })
+  .refine(value => value.authenticated === Boolean(value.account), {
+    message: 'Session authentication state mismatch',
+  });
 
-export type AccountSessionPayload = z.infer<typeof accountSessionSchema>;
+export const authLoginResponseSchema = z
+  .object({
+    authenticated: z.boolean(),
+    account: accountSchema.nullable(),
+    csrfToken: z.string().regex(/^[a-f0-9]{64}$/),
+    bearerToken: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  })
+  .refine(value => value.authenticated === Boolean(value.account), {
+    message: 'Session authentication state mismatch',
+  });
+
 export type Account = z.infer<typeof accountSchema>;
-export type RegisterCredentials = z.infer<typeof registerCredentialsSchema>;
-export type GuestLoginInput = z.infer<typeof guestLoginSchema>;
-export type DemoLoginInput = z.infer<typeof demoLoginSchema>;
+export type RegisterOrgAdminInput = z.infer<typeof registerOrgAdminSchema>;
+export type CredentialsInput = z.infer<typeof credentialsSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
+export type AdminUserSummary = z.infer<typeof adminUserSummarySchema>;
+export type AccountSessionPayload = z.infer<typeof accountSessionSchema>;
+export type AuthLoginResponsePayload = z.infer<typeof authLoginResponseSchema>;

@@ -1,8 +1,13 @@
 name: CD
 
 on:
-  push:
-    branches: [main]
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -11,104 +16,49 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish-api:
-    name: Build & Push API Image
+  deploy-railway:
+    name: Deploy Agent Service & Core API to Railway
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      image_tag: ${{ steps.meta.outputs.tags }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
-      - id: meta
-        uses: docker/metadata-action@v5
+      - uses: actions/setup-node@v4
         with:
-          images: ghcr.io/${{ github.repository }}-api
-          tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest
+          node-version: 22
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/api/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Trigger API deploy hook (optional)
+      - name: Deploy agent-service and api to Railway
         env:
-          API_DEPLOY_HOOK_URL: ${{ secrets.API_DEPLOY_HOOK_URL }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT: ${{ secrets.RAILWAY_ENVIRONMENT || 'production' }}
         run: |
-          if [ -n "$API_DEPLOY_HOOK_URL" ]; then
-            curl --fail --silent --show-error -X POST "$API_DEPLOY_HOOK_URL"
-          else
-            echo "API_DEPLOY_HOOK_URL not configured; skipping webhook."
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::error::RAILWAY_TOKEN secret is not configured."
+            exit 1
           fi
+          npm install -g @railway/cli@latest
+          PROJECT_FLAG=""
+          if [ -n "$RAILWAY_PROJECT_ID" ]; then
+            PROJECT_FLAG="-p $RAILWAY_PROJECT_ID"
+          fi
+          railway up ./services/agent-service --path-as-root -s agent-service -e "$RAILWAY_ENVIRONMENT" $PROJECT_FLAG -c
+          railway up -s api -e "$RAILWAY_ENVIRONMENT" $PROJECT_FLAG -c
 
-  publish-agent-service:
-    name: Build & Push Agent Service Image
+  deploy-vercel:
+    name: Deploy Web Frontend to Vercel Production
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}-agent-service
-          tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: ./services/agent-service
-          file: services/agent-service/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Trigger Agent Service deploy hook (optional)
-        env:
-          AGENT_DEPLOY_HOOK_URL: ${{ secrets.AGENT_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -n "$AGENT_DEPLOY_HOOK_URL" ]; then
-            curl --fail --silent --show-error -X POST "$AGENT_DEPLOY_HOOK_URL"
-          else
-            echo "AGENT_DEPLOY_HOOK_URL not configured; skipping webhook."
-          fi
-
-  deploy-web:
-    name: Build & Deploy Web
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: [publish-api, publish-agent-service]
-    steps:
-      - uses: actions/checkout@v4
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - uses: pnpm/action-setup@v4
         with:
@@ -119,27 +69,89 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @pyneath/contracts build
-      - run: pnpm --filter @pyneath/web build
-
-      - name: Deploy Web to Vercel (when secrets configured)
+      - name: Deploy Web to Vercel Production
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
-            npx vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
-          else
-            echo "Vercel secrets not configured; skipping Vercel deploy."
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "::error::Vercel deployment secrets (VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID) are required."
+            exit 1
           fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
 
-      - name: Write CD Summary
+  production-smoke:
+    name: Post-Deploy Production Smoke Verification
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    needs:
+      - deploy-railway
+      - deploy-vercel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WEB_URL: https://pyneath.vercel.app
+      API_URL: https://api-production-f39495da.up.railway.app
+    steps:
+      - name: Verify Production Web, API Readiness, Showcase Scenarios & RBAC Guards
         run: |
+          set -euo pipefail
+
+          echo "1. Checking Vercel Web Frontend: $WEB_URL"
+          web_status=$(curl -sS -o /tmp/web.html -w "%{http_code}" "$WEB_URL")
+          echo "Web HTTP status: $web_status"
+          test "$web_status" = "200"
+          grep -qi "Pyneath" /tmp/web.html
+
+          echo "2. Waiting for Railway API readiness: $API_URL/health/ready"
+          ready_ok=0
+          for attempt in $(seq 1 20); do
+            if curl -fsS "$API_URL/health/ready" -o /tmp/ready.json; then
+              if grep -q '"status":"UP"' /tmp/ready.json; then
+                ready_ok=1
+                break
+              fi
+            fi
+            sleep 3
+          done
+          cat /tmp/ready.json || true
+          test "$ready_ok" = "1"
+
+          echo "3. Checking Showcase Scenarios endpoint: $API_URL/api/v1/showcase/scenarios"
+          curl -fsS "$API_URL/api/v1/showcase/scenarios" -o /tmp/scenarios.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/scenarios.json', 'r', encoding='utf-8') as f:
+              data = json.load(f)
+          items = data['scenarios'] if isinstance(data, dict) else data
+          ids = {item['id'] for item in items}
+          expected = {
+              'S1_CLEAN_MATCH',
+              'S2_PRICE_QTY_MISMATCH',
+              'S3_XML_PDF_TAMPER',
+              'S4_SCANNED_LOW_CONFIDENCE',
+              'S5_BEC_RISKY_MST',
+              'S6_SEMANTIC_BUNDLED_ZIP',
+          }
+          missing = expected - ids
+          assert not missing, f"Missing scenarios: {missing}"
+          print(f"Verified all {len(expected)} showcase scenarios: {sorted(ids)}")
+          PY
+
+          echo "4. Verifying unauthenticated & RBAC protection (401/403)"
+          bundles_code=$(curl -sS -o /dev/null -w "%{http_code}" "$API_URL/api/v1/reconciliation/bundles")
+          audit_code=$(curl -sS -o /dev/null -w "%{http_code}" "$API_URL/api/v1/reconciliation/audit-events")
+          post_code=$(curl -sS -X POST -o /dev/null -w "%{http_code}" "$API_URL/api/v1/reconciliation/audit-events/verify")
+          echo "RBAC unauth codes -> bundles=$bundles_code audit=$audit_code post_verify=$post_code"
+          test "$bundles_code" = "401"
+          test "$audit_code" = "401"
+          test "$post_code" = "401" -o "$post_code" = "403"
+
           {
-            echo "### Pyneath CD Summary"
-            echo "- API image published to \`ghcr.io/${{ github.repository }}-api\`"
-            echo "- Agent Compute image published to \`ghcr.io/${{ github.repository }}-agent-service\`"
-            echo "- Web bundle built successfully (\`apps/web/dist\`)"
+            echo "### Pyneath Production Smoke Passed"
+            echo "- Web: \`$WEB_URL\` (HTTP \`$web_status\`)"
+            echo "- API Readiness: \`$API_URL/health/ready\` (\`UP\`)"
+            echo "- Showcase Scenarios: 6/6 verified"
+            echo "- RBAC Unauthenticated Guards: \`bundles=$bundles_code\`, \`audit=$audit_code\`, \`verify=$post_code\`"
           } >> "$GITHUB_STEP_SUMMARY"

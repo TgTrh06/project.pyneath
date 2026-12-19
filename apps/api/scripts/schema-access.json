@@ -3,27 +3,19 @@
     "source": "modules/preferences/infrastructure/preferences.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
-      "accounts"
+      "users"
     ],
     "kind": "foreign_key",
-    "reason": "Existing foreign-key references; no schema definition changes."
+    "reason": "User-scoped preferences reference users.id with cascade delete."
   },
   {
-    "source": "modules/profile/infrastructure/profile.schema.ts",
+    "source": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
-      "accounts"
+      "organizations",
+      "users"
     ],
     "kind": "foreign_key",
-    "reason": "Existing foreign-key references; no schema definition changes."
-  },
-  {
-    "source": "modules/socratic/infrastructure/socratic.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "accounts"
-    ],
-    "kind": "foreign_key",
-    "reason": "Account ownership and cascade/null handling for chess puzzles, learner profiles, mastery states, sessions, audits, HITL notes, and benchmark runs."
+    "reason": "Multi-tenant B2B invoice reconciliation entities reference organizations and users."
   }
 ]

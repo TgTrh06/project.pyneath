@@ -1,20 +1,15 @@
 import { useEffect, useId, useRef, useState, type SubmitEventHandler } from 'react';
-import { demoLogin, guestLogin, login, register } from '../../shared/auth/auth';
-import { updateProfile } from '../../shared/api/clients/profile';
+import { getDefaultViewForRole, login, register } from '../../shared/auth/auth';
 import {
   ForestHorizonBackdrop,
-  MartenMeadowCluster,
   PixelCornerTicks,
   PixelGrassCtaAccent,
   PixelPineLogo,
 } from '../../shared/components/botanical/PineGrassAccents';
 import { StaticIcon } from '../../shared/components/icons/StaticIcons';
-import { MartenMascot } from '../../shared/components/marten/MartenMascot';
 import { Button, Input, Label } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { ThemeSelect } from '../../shared/theme/ThemeSelect';
-
-const RANDOM_PLAYER_NAMES = ['Minh Anh', 'Gia Bảo', 'Thảo Nguyên', 'Quốc Huy', 'Khánh Linh', 'Tuấn Kiệt'] as const;
 
 export function AuthView({
   mode,
@@ -22,117 +17,84 @@ export function AuthView({
   onRetry,
   onSuccess,
 }: {
-  mode: 'guest' | 'login' | 'register';
+  mode: 'login' | 'register';
   connectionError: string;
   onRetry: () => void;
-  onSuccess: (preferredDestination?: string, options?: { isNewRegistration?: boolean }) => void;
+  onSuccess: (preferredDestination?: string) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<'guest' | 'login' | 'register'>(mode);
+  const [activeTab, setActiveTab] = useState<'login' | 'register'>(mode);
   const heading = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const submissionGeneration = useRef(0);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [demoBusyRole, setDemoBusyRole] = useState<'student' | 'instructor' | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [guestName, setGuestName] = useState('Minh Anh');
+
+  const orgNameId = useId();
+  const taxCodeId = useId();
+  const fullNameId = useId();
   const emailId = useId();
-  const guestNameId = useId();
 
   useEffect(() => {
     setActiveTab(mode);
   }, [mode]);
 
   const creating = activeTab === 'register';
-  const isGuest = activeTab === 'guest';
 
   useEffect(() => {
     submissionGeneration.current++;
     setBusy(false);
-    setDemoBusyRole(null);
     setMessage('');
     setShowPassword(false);
     formRef.current?.reset();
-    document.title = `${isGuest ? 'Chơi nhanh' : creating ? 'Đăng ký' : 'Đăng nhập'} — Pyneath`;
+    document.title = `${creating ? 'Đăng ký doanh nghiệp' : 'Đăng nhập'} — Pyneath`;
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [activeTab, creating, isGuest]);
+  }, [activeTab, creating]);
 
-  const handleDemoLogin = async (role: 'student' | 'instructor') => {
-    if (busy || demoBusyRole) return;
-    const generation = submissionGeneration.current;
-    setDemoBusyRole(role);
-    setMessage('');
-    try {
-      await demoLogin(role);
-      if (generation === submissionGeneration.current) {
-        onSuccess(role === 'instructor' ? 'coach' : 'today');
-      }
-    } catch (error) {
-      if (generation === submissionGeneration.current) {
-        setMessage(error instanceof Error ? error.message : 'Chưa thể khởi tạo phiên trải nghiệm.');
-      }
-    } finally {
-      if (generation === submissionGeneration.current) setDemoBusyRole(null);
-    }
-  };
-
-  const submitCredentialsForm: SubmitEventHandler<HTMLFormElement> = async event => {
+  const submitForm: SubmitEventHandler<HTMLFormElement> = async event => {
     event.preventDefault();
-    if (busy || demoBusyRole) return;
+    if (busy) return;
     const generation = submissionGeneration.current;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const password = String(data.get('password'));
-    if (creating && password !== data.get('confirm')) {
-      setMessage('Mật khẩu xác nhận chưa khớp.');
-      (form.elements.namedItem('confirm') as HTMLInputElement)?.focus();
-      return;
+    const email = String(data.get('email') ?? '').trim();
+    const password = String(data.get('password') ?? '');
+
+    if (creating) {
+      if (password !== String(data.get('confirm') ?? '')) {
+        setMessage('Mật khẩu xác nhận chưa khớp.');
+        (form.elements.namedItem('confirm') as HTMLInputElement | null)?.focus();
+        return;
+      }
+      const taxCode = String(data.get('taxCode') ?? '').trim();
+      if (!/^\d{10}(?:-\d{3})?$/.test(taxCode)) {
+        setMessage('Mã số thuế phải gồm 10 chữ số hoặc dạng 10-3 chữ số.');
+        (form.elements.namedItem('taxCode') as HTMLInputElement | null)?.focus();
+        return;
+      }
     }
+
     setBusy(true);
     setMessage('');
     try {
-      const session = await (creating
-        ? register({ email: String(data.get('email')), password, role: 'student' })
-        : login({ email: String(data.get('email')), password }));
+      const session = creating
+        ? await register({
+            organizationName: String(data.get('organizationName') ?? '').trim(),
+            taxCode: String(data.get('taxCode') ?? '').trim(),
+            fullName: String(data.get('fullName') ?? '').trim(),
+            email,
+            password,
+          })
+        : await login({ email, password });
+
       if (generation === submissionGeneration.current) {
         form.reset();
-        const isCoach = session.role === 'instructor' || session.role === 'admin';
-        onSuccess(isCoach ? 'coach' : creating ? 'onboarding' : undefined, { isNewRegistration: creating });
+        onSuccess(getDefaultViewForRole(session.role));
       }
     } catch (error) {
       if (generation === submissionGeneration.current) {
         setMessage(error instanceof Error ? error.message : 'Chưa thể kết nối dịch vụ tài khoản.');
-      }
-    } finally {
-      if (generation === submissionGeneration.current) setBusy(false);
-    }
-  };
-
-  const submitGuestForm: SubmitEventHandler<HTMLFormElement> = async event => {
-    event.preventDefault();
-    if (busy || demoBusyRole) return;
-    const trimmed = guestName.trim();
-    if (trimmed.length < 2) {
-      setMessage('Tên hiển thị cần từ 2 đến 40 ký tự.');
-      return;
-    }
-    const generation = submissionGeneration.current;
-    setBusy(true);
-    setMessage('');
-    try {
-      await guestLogin(trimmed);
-      try {
-        await updateProfile({ displayName: trimmed });
-      } catch {
-        // Best-effort profile name sync
-      }
-      if (generation === submissionGeneration.current) {
-        onSuccess('today');
-      }
-    } catch (error) {
-      if (generation === submissionGeneration.current) {
-        setMessage(error instanceof Error ? error.message : 'Không thể tạo phiên chơi nhanh lúc này.');
       }
     } finally {
       if (generation === submissionGeneration.current) setBusy(false);
@@ -182,31 +144,28 @@ export function AuthView({
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 pb-20" id="auth-main" tabIndex={-1}>
-        <div className="ethereal-glass-pixel relative grid w-full max-w-[448px] gap-4 rounded-[2px] p-6 sm:p-7">
+        <div className="ethereal-glass-pixel relative grid w-full max-w-[468px] gap-4 rounded-[2px] p-6 sm:p-7">
           <PixelCornerTicks />
 
           <div className="grid gap-1.5">
-            <div className="flex items-center gap-3">
-              <div className="flex shrink-0 flex-col items-center">
-                <MartenMascot size="xs" pose="guiding" />
-                <MartenMeadowCluster className="-mt-1 scale-75" />
-              </div>
+            <div className="flex items-center gap-2">
+              <StaticIcon name="shield" size={16} className="text-primary" />
               <span className="text-xs font-semibold text-primary">
-                Pyneath · Cờ Vua Chiến thuật
+                Pyneath · Đối chiếu Hóa đơn &amp; Chứng từ B2B
               </span>
             </div>
 
             <nav
-              aria-label="Chọn hình thức tài khoản"
+              aria-label="Chọn hình thức xác thực"
               className="mt-1 mb-1 grid grid-cols-2 gap-1 rounded-[2px] border border-border bg-muted/60 p-1"
             >
               <a
                 href="#login"
-                aria-current={!creating && !isGuest ? 'page' : undefined}
+                aria-current={!creating ? 'page' : undefined}
                 onClick={() => setActiveTab('login')}
                 className={cn(
                   'inline-flex h-8 items-center justify-center rounded-[2px] px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
-                  !creating && !isGuest
+                  !creating
                     ? 'border border-border bg-background text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
@@ -224,7 +183,7 @@ export function AuthView({
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                Tạo tài khoản
+                Đăng ký doanh nghiệp
               </a>
             </nav>
 
@@ -233,14 +192,12 @@ export function AuthView({
               tabIndex={-1}
               className="m-0 text-xl font-semibold tracking-tight text-foreground focus:outline-none"
             >
-              {isGuest ? 'Chơi nhanh không cần mật khẩu' : creating ? 'Tạo tài khoản học viên' : 'Đăng nhập Pyneath'}
+              {creating ? 'Đăng ký Doanh nghiệp & Quản trị viên' : 'Đăng nhập Pyneath'}
             </h1>
             <p className="m-0 text-sm text-muted-foreground">
-              {isGuest
-                ? 'Nhập tên hiển thị để vào ngay bàn cờ luyện tập và lưu tiến trình qua trình duyệt.'
-                : creating
-                  ? 'Đăng ký miễn phí để lưu chuỗi ngày luyện tập, lộ trình 4 chương và ước lượng Elo của bạn.'
-                  : 'Đăng nhập để tiếp tục lộ trình chiến thuật và các ván cờ đang luyện dở.'}
+              {creating
+                ? 'Khởi tạo không gian làm việc riêng cho doanh nghiệp với tài khoản Quản trị viên (Checker) đầu tiên.'
+                : 'Sử dụng email công việc và mật khẩu để truy cập cổng Nhà cung cấp, Kế toán hoặc Quản trị.'}
             </p>
           </div>
 
@@ -256,118 +213,128 @@ export function AuthView({
             </div>
           )}
 
-          {isGuest ? (
-            <form onSubmit={submitGuestForm} aria-busy={busy} className="grid gap-3.5">
+          <form ref={formRef} onSubmit={submitForm} aria-busy={busy} className="grid gap-3.5">
+            <fieldset disabled={busy} className="grid gap-3.5">
+              {creating && (
+                <>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={orgNameId}>Tên doanh nghiệp</Label>
+                    <Input
+                      id={orgNameId}
+                      name="organizationName"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={200}
+                      placeholder="VD: Công ty TNHH Thương mại Hoàng Gia"
+                    />
+                  </div>
+                  <div className="grid gap-1.5 sm:grid-cols-2 sm:gap-3">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={taxCodeId}>Mã số thuế (MST)</Label>
+                      <Input
+                        id={taxCodeId}
+                        name="taxCode"
+                        type="text"
+                        required
+                        placeholder="0312345678"
+                        pattern="^\d{10}(?:-\d{3})?$"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={fullNameId}>Họ tên Quản trị viên</Label>
+                      <Input
+                        id={fullNameId}
+                        name="fullName"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={160}
+                        placeholder="Nguyễn Minh Anh"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div className="grid gap-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor={guestNameId}>Tên hiển thị</Label>
-                  <button
-                    type="button"
-                    className="cursor-pointer font-mono text-[11px] font-medium text-primary hover:underline"
-                    onClick={() => {
-                      const next = RANDOM_PLAYER_NAMES[Math.floor(Math.random() * RANDOM_PLAYER_NAMES.length)];
-                      setGuestName(next);
-                    }}
-                  >
-                    Đổi tên gợi ý
-                  </button>
-                </div>
+                <Label htmlFor={emailId}>Email doanh nghiệp</Label>
                 <Input
-                  id={guestNameId}
-                  value={guestName}
-                  onChange={e => setGuestName(e.target.value)}
+                  id={emailId}
+                  name="email"
+                  type="email"
                   required
-                  minLength={2}
-                  maxLength={40}
-                  placeholder="VD: Minh Anh"
-                  data-testid="guest-name-input"
+                  maxLength={320}
+                  autoComplete="email"
+                  placeholder="ketoan@doanhnghiep.vn"
                 />
               </div>
 
-              <Button
-                className="group relative mt-1 h-10 w-full overflow-visible rounded-[2px]"
-                type="submit"
-                disabled={busy || demoBusyRole !== null}
-                data-testid="guest-play-btn"
-              >
+              <div className="grid gap-1.5">
+                <Label htmlFor="auth-password">Mật khẩu</Label>
+                <div className="relative flex items-center">
+                  <Input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={12}
+                    maxLength={64}
+                    autoComplete={creating ? 'new-password' : 'current-password'}
+                    aria-describedby={creating ? 'password-hint' : undefined}
+                    className="pr-9"
+                  />
+                  <button
+                    className="absolute right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                    type="button"
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-controls={creating ? 'auth-password auth-confirm' : 'auth-password'}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword(value => !value)}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                      />
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
+                      {showPassword && <path d="m4 3 16 18" stroke="currentColor" strokeWidth="1.6" />}
+                    </svg>
+                  </button>
+                </div>
+                {creating && (
+                  <p id="password-hint" className="m-0 text-[11px] text-muted-foreground">
+                    Dùng từ 12 đến 64 ký tự.
+                  </p>
+                )}
+              </div>
+
+              {creating && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="auth-confirm">Nhập lại mật khẩu</Label>
+                  <Input
+                    id="auth-confirm"
+                    name="confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    aria-invalid={message === 'Mật khẩu xác nhận chưa khớp.'}
+                    aria-describedby={message ? 'auth-error' : undefined}
+                    required
+                    minLength={12}
+                    maxLength={64}
+                    autoComplete="new-password"
+                  />
+                </div>
+              )}
+
+              <Button className="group relative mt-1 h-10 w-full overflow-visible rounded-[2px]" type="submit" data-testid="auth-submit-btn">
                 <PixelGrassCtaAccent />
                 <span className="relative z-10">
-                  {busy ? 'Đang vào bàn cờ…' : 'Vào bàn cờ ngay'}
+                  {busy ? 'Đang xử lý…' : creating ? 'Tạo tài khoản Doanh nghiệp' : 'Đăng nhập'}
                 </span>
               </Button>
-            </form>
-          ) : (
-            <form ref={formRef} onSubmit={submitCredentialsForm} aria-busy={busy} className="grid gap-3.5">
-              <fieldset disabled={busy || demoBusyRole !== null} className="grid gap-3.5">
-                <div className="grid gap-1.5">
-                  <Label htmlFor={emailId}>Email</Label>
-                  <Input id={emailId} name="email" type="email" required maxLength={320} autoComplete="email" />
-                </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="auth-password">Mật khẩu</Label>
-                  <div className="relative flex items-center">
-                    <Input
-                      id="auth-password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={12}
-                      maxLength={64}
-                      autoComplete={creating ? 'new-password' : 'current-password'}
-                      aria-describedby={creating ? 'password-hint' : undefined}
-                      className="pr-9"
-                    />
-                    <button
-                      className="absolute right-1.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
-                      type="button"
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      aria-controls={creating ? 'auth-password auth-confirm' : 'auth-password'}
-                      aria-pressed={showPassword}
-                      onClick={() => setShowPassword(value => !value)}
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path
-                          d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                        />
-                        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
-                        {showPassword && <path d="m4 3 16 18" stroke="currentColor" strokeWidth="1.6" />}
-                      </svg>
-                    </button>
-                  </div>
-                  {creating && (
-                    <p id="password-hint" className="m-0 text-[11px] text-muted-foreground">
-                      Dùng từ 12 đến 64 ký tự.
-                    </p>
-                  )}
-                </div>
-
-                {creating && (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="auth-confirm">Nhập lại mật khẩu</Label>
-                    <Input
-                      id="auth-confirm"
-                      name="confirm"
-                      type={showPassword ? 'text' : 'password'}
-                      aria-invalid={message === 'Mật khẩu xác nhận chưa khớp.'}
-                      aria-describedby={message ? 'auth-error' : undefined}
-                      required
-                      minLength={12}
-                      maxLength={64}
-                      autoComplete="new-password"
-                    />
-                  </div>
-                )}
-
-                <Button className="group relative mt-1 h-10 w-full overflow-visible rounded-[2px]" type="submit">
-                  <PixelGrassCtaAccent />
-                  <span className="relative z-10">{busy ? 'Đang xử lý…' : creating ? 'Tạo tài khoản miễn phí' : 'Đăng nhập'}</span>
-                </Button>
-              </fieldset>
-            </form>
-          )}
+            </fieldset>
+          </form>
 
           {message && (
             <p
@@ -377,54 +344,6 @@ export function AuthView({
             >
               {message}
             </p>
-          )}
-
-          {/* Subtle collapsible Demo / Guest Access at bottom of #login */}
-          {!creating && !isGuest && (
-            <details
-              data-testid="quick-demo-details"
-              className="mt-1 rounded-[2px] border border-border/80 bg-muted/35 px-3 py-2 text-xs"
-            >
-              <summary className="cursor-pointer select-none font-medium text-muted-foreground transition-colors hover:text-foreground">
-                Trải nghiệm nhanh không cần tài khoản
-              </summary>
-              <div className="mt-2.5 grid gap-2 border-t border-border/70 pt-2.5">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="demo-student-btn"
-                    disabled={busy || demoBusyRole !== null}
-                    onClick={() => void handleDemoLogin('student')}
-                    className="h-8 justify-center gap-1.5 rounded-[2px] text-xs font-semibold"
-                  >
-                    <StaticIcon name="play" size={12} />
-                    <span>{demoBusyRole === 'student' ? 'Đang vào…' : 'Demo Học viên'}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="demo-instructor-btn"
-                    disabled={busy || demoBusyRole !== null}
-                    onClick={() => void handleDemoLogin('instructor')}
-                    className="h-8 justify-center gap-1.5 rounded-[2px] text-xs font-semibold"
-                  >
-                    <StaticIcon name="shield" size={12} className="text-primary" />
-                    <span>{demoBusyRole === 'instructor' ? 'Đang mở…' : 'Demo Huấn luyện viên'}</span>
-                  </Button>
-                </div>
-                <button
-                  type="button"
-                  data-testid="open-guest-mode-btn"
-                  onClick={() => setActiveTab('guest')}
-                  className="cursor-pointer text-left text-[11px] font-medium text-primary hover:underline"
-                >
-                  Hoặc nhập tên chơi nhanh với tư cách khách →
-                </button>
-              </div>
-            </details>
           )}
         </div>
       </main>

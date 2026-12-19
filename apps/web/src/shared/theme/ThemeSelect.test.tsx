@@ -5,7 +5,7 @@ import { TooltipProvider } from '../components/ui';
 import { runThemeTransition } from './theme';
 import { ThemeSelect } from './ThemeSelect';
 
-describe('Pixel Sky-Window ThemeSelect & clean Chess Landing CTA', () => {
+describe('Pixel Sky-Window ThemeSelect & clean B2B Landing CTA', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -28,7 +28,7 @@ describe('Pixel Sky-Window ThemeSelect & clean Chess Landing CTA', () => {
     expect(html).toContain('var(--pine-deep)');
   });
 
-  it('renders Đăng nhập CTA in SiteHeader and clean Chess navigation without algorithm jargon', () => {
+  it('renders Đăng nhập CTA in SiteHeader and clean B2B navigation', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <SiteHeader signedIn={false} />
@@ -37,11 +37,12 @@ describe('Pixel Sky-Window ThemeSelect & clean Chess Landing CTA', () => {
 
     expect(html).toContain('Đăng nhập');
     expect(html).toContain('href="#login"');
-    expect(html).toContain('Phương pháp');
-    expect(html).toContain('Lộ trình');
-    expect(html).toContain('Hỏi đáp');
-    expect(html).not.toContain('BKT');
-    expect(html).not.toContain('Vào Studio');
+    expect(html).toContain('Đăng ký doanh nghiệp');
+    expect(html).toContain('href="#register"');
+    expect(html).toContain('Năng lực lõi');
+    expect(html).toContain('Quy trình 3 chiều');
+    expect(html).toContain('Bảo mật &amp; Hỏi đáp');
+    expect(html).not.toContain('href="#demo"');
     expect(html).toContain('max-w-6xl px-2 sm:px-3');
     expect(html).toContain('lg:grid-cols-[1fr_auto_1fr]');
   });

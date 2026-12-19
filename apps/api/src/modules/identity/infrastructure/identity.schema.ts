@@ -1,16 +1,41 @@
-import { pgTable, uuid, text, timestamp, index } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-export const accounts = pgTable('identity_accounts', {
+export const organizations = pgTable('organizations', {
   id: uuid('id').defaultRandom().primaryKey(),
-  email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
-  role: text('role').notNull().default('student'),
+  name: text('name').notNull(),
+  taxCode: text('tax_code').notNull(),
+  status: text('status').notNull().default('active'),
+  isEvaluation: boolean('is_evaluation').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const sessions = pgTable('identity_sessions', {
-  tokenHash: text('token_hash').primaryKey(),
-  accountId: uuid('account_id').references(() => accounts.id, { onDelete: 'cascade' }),
-  csrfToken: text('csrf_token').notNull(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-}, table => [index('identity_sessions_expiry_idx').on(table.expiresAt)]);
+// Note: vendor_id FK -> vendors(id) is enforced at the SQL layer via a deferred
+// constraint in 0001_pyneath_reconciliation.sql so identity.schema.ts stays acyclic.
+export const users = pgTable(
+  'users',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    vendorId: uuid('vendor_id'),
+    email: text('email').notNull().unique(),
+    fullName: text('full_name').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    role: text('role').notNull(),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [index('users_org_idx').on(table.organizationId)],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    csrfToken: text('csrf_token').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  table => [index('sessions_expires_at_idx').on(table.expiresAt)],
+);

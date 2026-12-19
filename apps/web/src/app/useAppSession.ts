@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { initializeAuth, subscribeToAuth, logout, type AuthSession } from '../shared/auth/auth';
+import {
+  getDefaultViewForRole,
+  initializeAuth,
+  logout,
+  subscribeToAuth,
+  type AuthSession,
+} from '../shared/auth/auth';
 import { pushToast } from '../shared/components/toast/toastStore';
 import { useHashRouter } from './router';
+
+const PUBLIC_VIEWS = new Set(['landing', 'login', 'register', 'demo']);
 
 /** Owns session initialization, intended destination and account-navigation transitions. */
 export function useAppSession() {
@@ -34,7 +42,7 @@ export function useAppSession() {
   }, [retry]);
 
   useEffect(() => {
-    if (!session && !['landing', 'login', 'register', 'guest'].includes(route.view)) {
+    if (!session && !PUBLIC_VIEWS.has(route.view)) {
       pendingRoute.current = route.id ? `${route.view}/${route.id}` : route.view;
     }
     if (route.view === 'landing') pendingRoute.current = null;
@@ -56,7 +64,8 @@ export function useAppSession() {
 
   const authenticated = (preferredDestination?: string) => {
     setNotice('');
-    const destination = preferredDestination ?? pendingRoute.current ?? 'today';
+    const fallback = getDefaultViewForRole(session?.role);
+    const destination = preferredDestination ?? pendingRoute.current ?? fallback;
     pendingRoute.current = null;
     navigate(destination);
   };

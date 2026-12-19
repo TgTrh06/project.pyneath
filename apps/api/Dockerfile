@@ -19,8 +19,10 @@ RUN pnpm --filter @pyneath/contracts build \
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
-    API_PORT=8081
+    API_PORT=8081 \
+    LOCAL_STORAGE_DIR=/tmp/pyneath-storage
 WORKDIR /app
+RUN mkdir -p /tmp/pyneath-storage && chown node:node /tmp/pyneath-storage
 COPY --from=build --chown=node:node /api-runtime ./
 COPY --from=build --chown=node:node /workspace/apps/api/drizzle ./drizzle
 COPY --from=build --chown=node:node /workspace/apps/api/scripts/migrate.cjs ./scripts/migrate.cjs

@@ -1,0 +1,1 @@
+export { VendorPortalView } from './VendorPortalView';

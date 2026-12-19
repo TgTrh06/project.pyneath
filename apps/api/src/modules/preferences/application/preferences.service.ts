@@ -4,24 +4,18 @@ import { defaultPreferences, preferencePatch, projectPreferences } from '../doma
 import type { PreferencesAccess, PreferencesRepository } from './preferences.ports';
 
 export class PreferencesService implements PreferencesAccess {
-  async exportPreferences(accountId: string) {
-    return (await this.repository.get(accountId)) ?? null;
-  }
-
   constructor(
-    private readonly repository: DrizzlePreferencesAccessRepository | PreferencesRepository,
+    private readonly repository: PreferencesRepository,
     private readonly clock: Clock,
   ) {}
 
-  async get(accountId: string): Promise<Preferences> {
-    const row = await this.repository.get(accountId);
+  async get(userId: string): Promise<Preferences> {
+    const row = await this.repository.get(userId);
     return row ? projectPreferences(row) : { ...defaultPreferences };
   }
 
-  async update(accountId: string, patch: UpdatePreferences): Promise<Preferences> {
-    const saved = await this.repository.save(accountId, preferencePatch(patch), this.clock.now());
+  async update(userId: string, patch: UpdatePreferences): Promise<Preferences> {
+    const saved = await this.repository.save(userId, preferencePatch(patch), this.clock.now());
     return projectPreferences(saved);
   }
 }
-
-type DrizzlePreferencesAccessRepository = PreferencesRepository;

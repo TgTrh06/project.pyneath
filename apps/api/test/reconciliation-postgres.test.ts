@@ -1,0 +1,102 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { eq } from 'drizzle-orm';
+import { readApiConfig } from '../src/platform/config/api-config';
+import type { DatabaseService } from '../src/platform/database/database.service';
+import { auditEvents } from '../src/modules/reconciliation/infrastructure/reconciliation.schema';
+import { verifyAuditEventChain } from '../src/modules/reconciliation/domain/hash-chain';
+import { createReconciliation, createShowcase } from './helpers/module-fixtures';
+
+test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detection', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async t => {
+  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-pg-recon-'));
+  t.after(() => rm(tempDir, { recursive: true, force: true }));
+
+  const schema = `recon_test_${randomBytes(8).toString('hex')}`;
+  const setup = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
+  let pool: Pool | undefined;
+  try {
+    await setup.query(`CREATE SCHEMA "${schema}"`);
+    await setup.query(`SET search_path TO "${schema}"`);
+    const migrations = resolve(__dirname, '../../drizzle');
+    for (const name of readdirSync(migrations).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
+      await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
+    }
+    pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
+    const db = drizzle(pool);
+    const database = { db } as unknown as DatabaseService;
+    const config = readApiConfig({
+      LOCAL_STORAGE_DIR: tempDir,
+      API_AGENT_SERVICE_URL: 'http://127.0.0.1:59999',
+    });
+
+    const showcase = createShowcase(database, config);
+    const recon = createReconciliation(database, config);
+
+    const evalOrg = await showcase.createEvaluationOrg();
+    assert.equal(evalOrg.accounts.length, 3);
+    const adminAcc = evalOrg.accounts.find(a => a.role === 'admin')!;
+    const accAcc = evalOrg.accounts.find(a => a.role === 'accountant')!;
+    const vendorAcc = evalOrg.accounts.find(a => a.role === 'vendor')!;
+
+    const adminIdentity = {
+      id: randomBytes(16).toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-4$3-8$4-$5').slice(0, 36),
+      email: adminAcc.email,
+      fullName: adminAcc.fullName,
+      role: 'admin' as const,
+      organizationId: evalOrg.organizationId,
+      organizationName: evalOrg.organizationName,
+      vendorId: null,
+    };
+    const { users } = await import('../src/modules/identity/infrastructure/identity.schema');
+    const orgUsers = await db.select().from(users).where(eq(users.organizationId, evalOrg.organizationId));
+    const dbAdmin = orgUsers.find(u => u.role === 'admin')!;
+    const dbAcc = orgUsers.find(u => u.role === 'accountant')!;
+    const dbVendor = orgUsers.find(u => u.role === 'vendor')!;
+    assert.ok(dbAdmin && dbAcc && dbVendor);
+
+    const actorAdmin = { ...adminIdentity, id: dbAdmin.id };
+    const actorAcc = { ...adminIdentity, id: dbAcc.id, email: accAcc.email, role: 'accountant' as const };
+    const actorVendor = {
+      ...adminIdentity,
+      id: dbVendor.id,
+      email: vendorAcc.email,
+      role: 'vendor' as const,
+      vendorId: dbVendor.vendorId,
+    };
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TAA</KHHDon><SHDon>INV-PG-001</SHDon><NLap>2026-12-10</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>NCC Thông Xanh</Ten><MST>0100109106</MST><STKNHang>19034567890011</STKNHang></NBan><DSHHDVu><HHDVu><STT>1</STT><THHDVu>Giấy in A4</THHDVu><DVTinh>thùng</DVTinh><SLuong>10</SLuong><DGia>450000</DGia><TSuat>10%</TSuat><ThTien>4500000</ThTien><TThue>450000</TThue></HHDVu></DSHHDVu><TToan><TgTCThue>4500000</TgTCThue><TgTThue>450000</TgTThue><TgTTTBSo>4950000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><NBan><Signature><SignatureValue>SIG</SignatureValue></Signature></NBan></DSCKS></HDon>`;
+
+    const [created] = await recon.createBundles(actorVendor, {
+      files: [{ originalname: 'INV-PG-001.xml', mimetype: 'application/xml', buffer: Buffer.from(xml) }],
+    });
+    assert.equal(created.status, 'proposed_approval');
+
+    await recon.proposeApproval(actorAcc, created.id, 'Ready');
+    const approved = await recon.decideBundle(actorAdmin, created.id, { decision: 'approve', reason: '' });
+    assert.equal(approved.status, 'approved');
+
+    const chainOk = await recon.verifyAuditChain(actorAdmin);
+    assert.equal(chainOk.valid, true);
+    assert.ok(chainOk.checkedCount >= 4);
+
+    // Tamper one audit row in DB and verify chain catches it
+    await db.update(auditEvents).set({ action: 'FORGED' }).where(eq(auditEvents.seq, 2));
+    const eventsAfterTamper = await recon.listAuditEvents(actorAdmin);
+    const ascEvents = [...eventsAfterTamper].sort((a, b) => a.seq - b.seq);
+    const chainTampered = verifyAuditEventChain(ascEvents);
+    assert.equal(chainTampered.valid, false);
+    assert.equal(chainTampered.brokenAtSeq, 2);
+  } finally {
+    await pool?.end();
+    await setup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    await setup.end();
+  }
+});

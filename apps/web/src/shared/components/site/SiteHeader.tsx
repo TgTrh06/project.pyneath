@@ -3,10 +3,11 @@ import { StaticIcon } from '../icons/StaticIcons';
 import { Button, buttonVariants } from '../ui';
 import { cn } from '../../lib/cn';
 import { ThemeSelect } from '../../theme/ThemeSelect';
+import { PixelCornerTicks, PixelPineLogo } from '../botanical/PineGrassAccents';
 
 export function SiteHeader({
   signedIn = false,
-  signedInHref = '#today',
+  signedInHref = '#accountant',
   showTheme = true,
   actions,
 }: {
@@ -81,54 +82,53 @@ export function SiteHeader({
             data-testid="navbar-bar"
             className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
           >
-            <span className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
-              <span className="absolute top-1 left-1 h-[3px] w-[3px] bg-primary/55" />
-              <span className="absolute top-1 right-1 h-[3px] w-[3px] bg-primary/55" />
-              <span className="absolute bottom-1 left-1 h-[3px] w-[3px] bg-primary/55" />
-              <span className="absolute right-1 bottom-1 h-[3px] w-[3px] bg-primary/55" />
-            </span>
+            <PixelCornerTicks />
 
             <a
               className="flex items-center gap-2 justify-self-start rounded-[2px] py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
               href="#home"
               aria-label="Pyneath, trang giới thiệu"
             >
-              <svg className="h-5 w-5 text-primary" viewBox="0 0 24 24" aria-hidden="true" fill="none" shapeRendering="crispEdges">
-                <rect x="11" y="18" width="2" height="4" fill="currentColor" />
-                <rect x="4" y="14" width="16" height="4" fill="currentColor" />
-                <rect x="6" y="10" width="12" height="4" fill="currentColor" />
-                <rect x="8" y="6" width="8" height="4" fill="currentColor" />
-                <rect x="10" y="3" width="4" height="3" fill="currentColor" />
-              </svg>
+              <PixelPineLogo className="h-5 w-5 text-primary" />
               <span>
                 Pyneath<span className="text-primary">.</span>
               </span>
             </a>
 
-            <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Trang giới thiệu">
-              <a className="transition-colors hover:text-foreground" href="#how-it-works">
-                Phương pháp
+            <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Điều hướng giới thiệu">
+              <a className="transition-colors hover:text-foreground" href="#features">
+                Năng lực lõi
               </a>
-              <a className="transition-colors hover:text-foreground" href="#experience">
-                Lộ trình
+              <a className="transition-colors hover:text-foreground" href="#workflow">
+                Quy trình 3 chiều
               </a>
-              <a className="transition-colors hover:text-foreground" href="#before-you-start">
-                Hỏi đáp
+              <a className="transition-colors hover:text-foreground" href="#security-faq">
+                Bảo mật &amp; Hỏi đáp
               </a>
             </nav>
 
             <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
               {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
               {actions}
+              {!signedIn && (
+                <a
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'default' }),
+                    'rounded-[2px] border-border/90 bg-background/75',
+                  )}
+                  href="#register"
+                >
+                  Đăng ký doanh nghiệp
+                </a>
+              )}
               <a
                 className={cn(
-                  buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
+                  buttonVariants({ variant: signedIn ? 'default' : 'default', size: 'default' }),
                   'rounded-[2px]',
-                  !signedIn && 'border-border/90 bg-background/75',
                 )}
                 href={targetHref}
               >
-                {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
+                {signedIn ? 'Mở không gian làm việc' : 'Đăng nhập'}
               </a>
             </div>
 
@@ -155,7 +155,7 @@ export function SiteHeader({
         ref={menuRef}
         id={menuId}
         className={cn(
-          'm-auto w-[min(92vw,22rem)] rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px] transition-opacity duration-150',
+          'm-auto w-[min(92vw,22rem)] rounded-[2px] border border-border bg-popover p-4 text-popover-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px] transition-opacity duration-150',
           menuClosing ? 'opacity-0' : 'opacity-100',
         )}
         aria-label="Menu Pyneath"
@@ -185,39 +185,54 @@ export function SiteHeader({
 
         <nav className="grid gap-1.5 py-3" aria-label="Menu trang giới thiệu">
           <a
-            className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#how-it-works"
+            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            href="#features"
             onClick={event => {
               event.preventDefault();
-              closeMenu('#how-it-works');
+              closeMenu('#features');
             }}
           >
-            Phương pháp
+            Năng lực lõi
           </a>
           <a
-            className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#experience"
+            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            href="#workflow"
             onClick={event => {
               event.preventDefault();
-              closeMenu('#experience');
+              closeMenu('#workflow');
             }}
           >
-            Lộ trình
+            Quy trình 3 chiều
           </a>
           <a
-            className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#before-you-start"
+            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            href="#security-faq"
             onClick={event => {
               event.preventDefault();
-              closeMenu('#before-you-start');
+              closeMenu('#security-faq');
             }}
           >
-            Hỏi đáp
+            Bảo mật &amp; Hỏi đáp
           </a>
+          {!signedIn && (
+            <a
+              className={cn(
+                buttonVariants({ variant: 'outline', size: 'default' }),
+                'mt-1 w-full justify-center rounded-[2px]',
+              )}
+              href="#register"
+              onClick={event => {
+                event.preventDefault();
+                closeMenu('#register');
+              }}
+            >
+              Đăng ký doanh nghiệp
+            </a>
+          )}
           <a
             className={cn(
-              buttonVariants({ variant: signedIn ? 'default' : 'outline', size: 'default' }),
-              'mt-1.5 w-full justify-center rounded-[2px]',
+              buttonVariants({ variant: 'default', size: 'default' }),
+              'mt-1 w-full justify-center rounded-[2px]',
             )}
             href={targetHref}
             onClick={event => {
@@ -225,7 +240,7 @@ export function SiteHeader({
               closeMenu(targetHref);
             }}
           >
-            {signedIn ? 'Mở bàn cờ' : 'Đăng nhập'}
+            {signedIn ? 'Mở không gian làm việc' : 'Đăng nhập'}
           </a>
         </nav>
 

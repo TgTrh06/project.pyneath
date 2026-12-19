@@ -1,22 +1,32 @@
 import type { ComponentType } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   Bot,
+  Building2,
   CalendarDays,
   Check,
   CheckCircle2,
   ChevronRight,
   Clock,
   Command,
+  Copy,
   CornerUpLeft,
+  Download,
+  ExternalLink,
+  FileCheck2,
+  FileText,
   Flame,
   FolderKanban,
+  GitCompareArrows,
   GitFork,
   Home,
   Keyboard,
   Layers,
+  Lock,
   LogOut,
+  Mail,
   Menu,
   Moon,
   Palette,
@@ -25,7 +35,13 @@ import {
   Pause,
   Play,
   Plus,
+  Printer,
+  ReceiptText,
+  RefreshCw,
+  ScanLine,
   Search,
+  Send,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -34,7 +50,10 @@ import {
   Undo2,
   Upload,
   User,
+  Users,
   X,
+  ZoomIn,
+  ZoomOut,
   type LucideProps,
 } from 'lucide-react';
 
@@ -58,6 +77,7 @@ export type StaticIconName =
   | 'sparkle'
   | 'clock'
   | 'shield'
+  | 'shieldAlert'
   | 'arrowRight'
   | 'search'
   | 'command'
@@ -73,7 +93,25 @@ export type StaticIconName =
   | 'x'
   | 'chevronRight'
   | 'plus'
-  | 'layers';
+  | 'layers'
+  | 'fileText'
+  | 'fileCheck'
+  | 'alertTriangle'
+  | 'building'
+  | 'receipt'
+  | 'scan'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'download'
+  | 'copy'
+  | 'lock'
+  | 'refresh'
+  | 'mail'
+  | 'send'
+  | 'externalLink'
+  | 'gitCompare'
+  | 'users'
+  | 'printer';
 
 const ICON_MAP: Record<StaticIconName, ComponentType<LucideProps>> = {
   home: Home,
@@ -95,6 +133,7 @@ const ICON_MAP: Record<StaticIconName, ComponentType<LucideProps>> = {
   sparkle: Sparkles,
   clock: Clock,
   shield: ShieldCheck,
+  shieldAlert: ShieldAlert,
   arrowRight: ArrowRight,
   search: Search,
   command: Command,
@@ -111,6 +150,24 @@ const ICON_MAP: Record<StaticIconName, ComponentType<LucideProps>> = {
   chevronRight: ChevronRight,
   plus: Plus,
   layers: Layers,
+  fileText: FileText,
+  fileCheck: FileCheck2,
+  alertTriangle: AlertTriangle,
+  building: Building2,
+  receipt: ReceiptText,
+  scan: ScanLine,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  download: Download,
+  copy: Copy,
+  lock: Lock,
+  refresh: RefreshCw,
+  mail: Mail,
+  send: Send,
+  externalLink: ExternalLink,
+  gitCompare: GitCompareArrows,
+  users: Users,
+  printer: Printer,
 };
 
 export function StaticIcon({

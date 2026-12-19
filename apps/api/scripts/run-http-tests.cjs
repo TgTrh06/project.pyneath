@@ -17,7 +17,7 @@ async function main() {
   const database = new Pool({ connectionString: dbUrl, connectionTimeoutMillis: 3000 });
   try {
     await verifyDatabaseIdentity(database, target.database);
-    await database.query('select 1 from identity_accounts limit 1');
+    await database.query('select 1 from users limit 1');
   } finally {
     await database.end();
   }
@@ -27,18 +27,18 @@ async function main() {
 
   const testDir = resolve(__dirname, '../dist-test/test');
   const files = readdirSync(testDir)
-    .filter(name => name.endsWith('.test.js') && (name.startsWith('socratic') || name.endsWith('postgres.test.js')))
+    .filter(name => name.endsWith('.test.js') && (name.startsWith('reconciliation') || name.endsWith('postgres.test.js')))
     .map(name => resolve(testDir, name));
 
   if (files.length === 0) {
-    throw new Error('No compiled VIN-02 HTTP/Postgres test suites found in dist-test/test');
+    throw new Error('No compiled Pyneath HTTP/Postgres test suites found in dist-test/test');
   }
 
   const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], {
     stdio: 'inherit',
     env: process.env,
   });
-  if (result.error || result.status !== 0) throw new Error('VIN-02 HTTP integration tests failed');
+  if (result.error || result.status !== 0) throw new Error('Pyneath HTTP integration tests failed');
 }
 
 main().catch(error => {

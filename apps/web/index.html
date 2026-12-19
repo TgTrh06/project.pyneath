@@ -8,13 +8,13 @@
     <script>
       (() => { let theme = 'system'; try { theme = localStorage.getItem('pyneath.theme') ?? localStorage.getItem('beneath-the-pine.theme'); } catch {} const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#202521' : '#FAFAF7'; })();
     </script>
-    <meta name="description" content="Pyneath — Huấn luyện viên Cờ Vua Chiến thuật: rèn tư duy cờ vua qua từng nước đi trên bàn cờ pixel 16-bit, gợi ý từng bước không lộ đáp án và lộ trình chiến thuật cá nhân hóa." />
-    <meta property="og:title" content="Pyneath — Huấn luyện viên Cờ Vua Chiến thuật" />
-    <meta property="og:description" content="Học cờ vua chiến thuật bằng phương pháp gợi mở: nhận diện sai lầm chiến thuật, xem phản đòn trực quan trên bàn cờ pixel và nâng tầm tư duy tính biến." />
+    <meta name="description" content="Pyneath — Nền tảng đối chiếu hóa đơn và chứng từ B2B thông minh: trích xuất XML NĐ123/TT78, OCR vie+eng, đối chiếu 3 chiều PO-GRN-Hóa đơn, lá chắn gian lận BEC & MST và quy trình Maker-Checker." />
+    <meta property="og:title" content="Pyneath — Đối chiếu Hóa đơn & Chứng từ B2B Thông minh" />
+    <meta property="og:description" content="Tự động hóa đối chiếu 3 chiều PO ↔ GRN ↔ Hóa đơn, phát hiện gian lận MST/BEC và lưu vết kiểm toán chuỗi băm SHA-256." />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary" />
-    <title>Pyneath — Huấn luyện viên Cờ Vua Chiến thuật</title>
+    <title>Pyneath — Đối chiếu Hóa đơn & Chứng từ B2B</title>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

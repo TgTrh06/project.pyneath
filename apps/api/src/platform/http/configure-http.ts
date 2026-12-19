@@ -9,7 +9,18 @@ export function configureHttp(app: NestExpressApplication, config: ApiConfig): v
   app.disable('x-powered-by');
   if (config.API_TRUST_PROXY === 'true') app.set('trust proxy', 1);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      frameguard: false,
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          frameAncestors: ["'self'", config.API_WEB_ORIGIN],
+        },
+      },
+    }),
+  );
 
   app.use((_request: Request, response: Response, next: NextFunction) => {
     // Generate at the server boundary, so untrusted input never reaches logs.
@@ -26,7 +37,7 @@ export function configureHttp(app: NestExpressApplication, config: ApiConfig): v
     exposedHeaders: ['X-Request-ID']
   });
 
-  app.useBodyParser('json', { limit: '32kb', inflate: false });
+  app.useBodyParser('json', { limit: '256kb', inflate: false });
 
   app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
     const type = (error as { type?: string }).type;

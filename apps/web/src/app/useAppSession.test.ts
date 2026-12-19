@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
   logout: vi.fn(),
   unsubscribe: vi.fn(),
   listener: null as ((session: AuthSession | null) => void) | null,
-  route: { view: 'today' } as AppRoute,
+  route: { view: 'accountant' } as AppRoute,
   navigate: vi.fn(),
 }));
 
@@ -21,6 +21,7 @@ vi.mock('react', async () => {
 vi.mock('../shared/auth/auth', () => ({
   initializeAuth: h.initialize,
   logout: h.logout,
+  getDefaultViewForRole: (role?: string) => (role === 'admin' ? 'admin' : role === 'accountant' ? 'accountant' : 'vendor'),
   subscribeToAuth: (listener: (session: AuthSession | null) => void) => {
     h.listener = listener;
     return h.unsubscribe;
@@ -38,27 +39,27 @@ const flush = async () => {
 beforeEach(() => {
   h.hooks!.reset();
   vi.clearAllMocks();
-  h.route = { view: 'today' };
+  h.route = { view: 'accountant' };
   h.initialize.mockResolvedValue(null);
   h.logout.mockResolvedValue(undefined);
 });
 afterEach(() => h.hooks!.cleanup());
 
-it('returns to a protected route after login and defaults to today when returning from landing', async () => {
-  h.route = { view: 'coach' };
+it('returns to a protected route after login and ignores public routes like landing/demo', async () => {
+  h.route = { view: 'admin' };
   render();
   await flush();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('coach');
+  expect(h.navigate).toHaveBeenLastCalledWith('admin');
 
-  h.route = { view: 'today' };
+  h.route = { view: 'demo' };
   render();
   h.route = { view: 'landing' };
   render();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('today');
+  expect(h.navigate).toHaveBeenLastCalledWith('vendor');
 });
 
 it('renders initialization errors, retries, and follows authentication expiry cleanly', async () => {
@@ -67,19 +68,27 @@ it('renders initialization errors, retries, and follows authentication expiry cl
   await flush();
   expect(render()).toMatchObject({ checking: false, session: null, notice: 'Chưa thể kết nối dịch vụ tài khoản.' });
 
-  const account: AuthSession = { subject: 'fixture-account', email: 'student@example.test', role: 'student' };
+  const account: AuthSession = {
+    subject: 'fixture-account',
+    email: 'maker@example.test',
+    fullName: 'Kế toán viên',
+    role: 'accountant',
+    organizationId: 'org-1',
+    organizationName: 'Pyneath Corp',
+    vendorId: null,
+  };
   h.initialize.mockResolvedValue(account);
   render().retryConnection();
   render();
   await flush();
   expect(render()).toMatchObject({ session: account, notice: '', checking: false });
 
-  h.route = { view: 'board', id: 'fixture-session' };
+  h.route = { view: 'accountant', id: 'bundle-1234' };
   h.listener?.(null);
   render();
   h.route = { view: 'login' };
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('board/fixture-session');
+  expect(h.navigate).toHaveBeenLastCalledWith('accountant/bundle-1234');
 });
 
 it('navigates only after successful logout and unsubscribes on unmount', async () => {

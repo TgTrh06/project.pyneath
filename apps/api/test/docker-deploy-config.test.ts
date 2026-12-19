@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ConfigError, readApiConfig } from '../src/platform/config/api-config';
 import { sessionCookieOptions } from '../src/platform/http/session-cookie';
 
-test('readApiConfig parses proxy, cookie, and agent service URL fields while staying isolated from legacy DATABASE_URL', () => {
+test('readApiConfig parses proxy, cookie, S3, and agent service URL fields while staying isolated from legacy DATABASE_URL', () => {
   const railway = readApiConfig({
     PORT: '9000',
     API_PORT: '8081',
@@ -14,6 +14,13 @@ test('readApiConfig parses proxy, cookie, and agent service URL fields while sta
     API_WEB_ORIGIN: 'https://pyneath.vercel.app',
     API_COOKIE_SAME_SITE: 'none',
     API_COOKIE_DOMAIN: '.pyneath.vn',
+    S3_ENDPOINT: 'https://storage.railway.app',
+    S3_BUCKET: 'pyneath-docs',
+    S3_ACCESS_KEY_ID: 'key-id',
+    S3_SECRET_ACCESS_KEY: 'secret-key',
+    S3_REGION: 'auto',
+    S3_FORCE_PATH_STYLE: 'true',
+    LOCAL_STORAGE_DIR: '/tmp/pyneath-storage',
     BEEKNOEE_BASE_URL: 'https://platform.beeknoee.com/v1/',
   });
 
@@ -23,6 +30,8 @@ test('readApiConfig parses proxy, cookie, and agent service URL fields while sta
   assert.equal(railway.API_TRUST_PROXY, 'true');
   assert.equal(railway.API_COOKIE_SAME_SITE, 'none');
   assert.equal(railway.API_COOKIE_DOMAIN, '.pyneath.vn');
+  assert.equal(railway.S3_ENDPOINT, 'https://storage.railway.app');
+  assert.equal(railway.S3_BUCKET, 'pyneath-docs');
   assert.equal(railway.BEEKNOEE_BASE_URL, 'https://platform.beeknoee.com/v1');
 
   const isolated = readApiConfig({
@@ -30,11 +39,15 @@ test('readApiConfig parses proxy, cookie, and agent service URL fields while sta
     BEEKNOEE_API_KEY: '',
     OPENROUTER_API_KEY: '',
     API_COOKIE_DOMAIN: '',
+    S3_ENDPOINT: '',
+    S3_BUCKET: '',
   });
   assert.equal(isolated.API_DATABASE_URL, undefined);
   assert.equal(isolated.BEEKNOEE_API_KEY, undefined);
   assert.equal(isolated.OPENROUTER_API_KEY, undefined);
   assert.equal(isolated.API_COOKIE_DOMAIN, undefined);
+  assert.equal(isolated.S3_ENDPOINT, undefined);
+  assert.equal(isolated.S3_BUCKET, undefined);
 });
 
 test('readApiConfig rejects SameSite=None without HTTPS origin and sessionCookieOptions computes cookie attributes', () => {

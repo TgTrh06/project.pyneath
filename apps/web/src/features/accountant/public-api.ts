@@ -1,0 +1,1 @@
+export { AccountantWorkbenchView } from './AccountantWorkbenchView';
