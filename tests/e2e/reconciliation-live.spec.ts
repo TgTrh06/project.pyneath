@@ -107,7 +107,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     // 1. Visit /#demo, verify all 6 scenarios & download real sample files
     // ------------------------------------------------------------------
     await page.goto('/#demo');
-    await expect(page.getByRole('heading', { level: 1, name: /Trải nghiệm Bộ Chứng từ Mẫu/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Bộ Chứng từ Mẫu/ })).toBeVisible();
 
     const scenarioIds = [
       'S1_CLEAN_MATCH',
@@ -252,24 +252,29 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     ).toBe(403);
 
     // ------------------------------------------------------------------
-    // 4. Vendor UI login (#vendor), footer #demo link hidden, upload S1/S3/S4/S5 + SSE + v1->v2
+    // 4. Vendor UI login (#vendor/bundles), footer #demo link hidden, upload S1/S3/S4/S5 + SSE + v1->v2
     //    and Accountant uploads S2 & S6 (.zip) for vendorNetwork/vendorSemantic
     // ------------------------------------------------------------------
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
-    await expect(page.getByRole('heading', { level: 1, name: 'Cổng Nhà cung cấp' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
 
     // Confirm #demo footer link is completely hidden after login (both in portal and on #home)
     await expect(page.getByTestId('footer-demo-link')).toHaveCount(0);
     await page.goto('/#home');
     await expect(page.locator('#home')).toBeVisible();
     await expect(page.getByTestId('footer-demo-link')).toHaveCount(0);
-    await page.goto('/#vendor');
-    await expect(page.getByRole('heading', { level: 1, name: 'Cổng Nhà cung cấp' })).toBeVisible();
+    await page.goto('/#vendor/bundles');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
 
-    // Helper to upload via #vendor UI and capture created bundle ID
+    // Helper to upload via #vendor/upload UI and capture created bundle ID
     const uploadViaVendorUi = async (
       files: Array<{ name: string; mimeType: string; buffer: Buffer }>,
+      checkSse = false,
     ): Promise<string> => {
+      if (!page.url().includes('#vendor/upload')) {
+        await page.goto('/#vendor/upload');
+        await expect(page.getByRole('heading', { level: 1, name: 'Nộp chứng từ mới' })).toBeVisible();
+      }
       const uploadResPromise = page.waitForResponse(
         res => res.url().endsWith('/reconciliation/bundles') && res.request().method() === 'POST',
       );
@@ -278,17 +283,24 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       const uploadRes = await uploadResPromise;
       expect(uploadRes.status(), `Upload failed: ${await uploadRes.text()}`).toBeLessThan(300);
       const json = (await uploadRes.json()) as { bundles: Array<{ id: string }> };
+      if (checkSse) {
+        await expect(page.getByTestId('vendor-sse-progress')).toBeVisible();
+      }
+      await page.goto('/#vendor/bundles');
+      await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
       return json.bundles[0].id;
     };
 
     // S1 Clean Match via Vendor UI + check SSE progress card
-    const s1BundleId = await uploadViaVendorUi([
-      { name: 'INV-2026-0001.xml', mimeType: 'application/xml', buffer: s1Xml },
-      { name: 'INV-2026-0001.pdf', mimeType: 'application/pdf', buffer: s1Pdf },
-      { name: 'PO-2026-001.pdf', mimeType: 'application/pdf', buffer: s1Po },
-      { name: 'GRN-2026-001.pdf', mimeType: 'application/pdf', buffer: s1Grn },
-    ]);
-    await expect(page.getByTestId('vendor-sse-progress')).toBeVisible();
+    const s1BundleId = await uploadViaVendorUi(
+      [
+        { name: 'INV-2026-0001.xml', mimeType: 'application/xml', buffer: s1Xml },
+        { name: 'INV-2026-0001.pdf', mimeType: 'application/pdf', buffer: s1Pdf },
+        { name: 'PO-2026-001.pdf', mimeType: 'application/pdf', buffer: s1Po },
+        { name: 'GRN-2026-001.pdf', mimeType: 'application/pdf', buffer: s1Grn },
+      ],
+      true,
+    );
     await expect(page.getByTestId(`vendor-bundle-${s1BundleId}`)).toContainText('Chờ Checker duyệt');
 
     // S3 XML-vs-PDF Tamper via Vendor UI
@@ -314,7 +326,9 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
 
     // Vendor v1 -> v2 resubmission on S1
     await page.getByTestId(`vendor-bundle-${s1BundleId}`).click();
+    await page.waitForURL(url => url.hash.includes(`#vendor/bundles/${s1BundleId}`), { timeout: 10_000 });
     await page.getByTestId('vendor-resubmit-btn').click();
+    await page.waitForURL(url => url.hash.includes('#vendor/upload'), { timeout: 10_000 });
     const s1V2BundleId = await uploadViaVendorUi([
       { name: 'INV-2026-0001.xml', mimeType: 'application/xml', buffer: s1Xml },
     ]);
@@ -400,41 +414,50 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     ).toBe(403);
 
     // ------------------------------------------------------------------
-    // 5. Accountant (Maker) Workbench: OCR < 85% yellow boxes, inline edit -> 3-Way Match & Field Correction Rate,
+    // 5. Accountant (Maker) Multi-Page Workbench: OCR < 85% yellow boxes, inline edit -> 3-Way Match & Field Correction Rate,
     //    clarification thread + vendor reply, and Maker Propose Approval
     // ------------------------------------------------------------------
     await uiLogout(page);
     await uiLogin(page, accountantAcct.email, accountantAcct.password, '#accountant');
-    await expect(page.getByRole('heading', { level: 1, name: 'Bàn đối chiếu Kế toán (Maker)' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi đối chiếu (Maker)' })).toBeVisible();
 
-    // Check S6 semantic matches visible in Workbench
+    // Check S6 semantic matches visible in Split-Pane Detail
     await page.getByTestId(`queue-bundle-${s6BundleId}`).click();
+    await page.waitForURL(url => url.hash.includes(`#accountant/bundles/${s6BundleId}`), { timeout: 10_000 });
     await expect(page.getByTestId('three-way-match-card')).toContainText('3/3');
 
-    // Check S4 scanned low-confidence OCR viewer (< 85% yellow highlight + click/zoom + inline edit)
+    // Return to queue -> open S4 scanned low-confidence OCR viewer (< 85% yellow highlight + auto-tab switch + inline edit)
+    await page.getByTestId('detail-back-btn').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi đối chiếu (Maker)' })).toBeVisible();
     await page.getByTestId(`queue-bundle-${s4BundleId}`).click();
+    await page.waitForURL(url => url.hash.includes(`#accountant/bundles/${s4BundleId}`), { timeout: 10_000 });
     const bboxViewer = page.getByTestId('ocr-bbox-viewer');
     await expect(bboxViewer).toBeVisible();
     const yellowBoxes = bboxViewer.locator('[data-needs-review="true"]');
     expect(await yellowBoxes.count()).toBeGreaterThan(0);
 
+    // Clicking yellow box must auto-switch right inspector to "Hiệu chỉnh OCR" tab
     await yellowBoxes.first().click();
+    await expect(page.locator('#ocr-invoiceNumber')).toBeVisible();
     await page.locator('#ocr-invoiceNumber').fill('INV-2026-0004-REV');
     await page.getByTestId('save-ocr-edits-btn').click();
     await expect(page.getByTestId('field-correction-rate-badge')).not.toContainText('Tỷ lệ sửa OCR: 0%');
-    await expect(page.getByTestId(`queue-bundle-${s4BundleId}`)).toContainText('Chờ Checker duyệt');
+    await expect(page.locator('main')).toContainText('Chờ Checker duyệt');
 
-    // Send clarification thread on S4 (and verify vendor reply flow)
+    // Send clarification thread on S4 (switch to "Giải trình & AI" tab)
+    await page.getByTestId('inspector-tab-clarify').click();
     await page.getByPlaceholder('Tiêu đề yêu cầu làm rõ').fill('Yêu cầu làm rõ hóa đơn scan INV-2026-0004-REV');
     await page.getByPlaceholder('Nội dung chi tiết gửi Nhà cung cấp…').fill('Vui lòng xác nhận số hóa đơn và tổng tiền sau hiệu chỉnh OCR.');
     await page.getByRole('button', { name: 'Gửi yêu cầu làm rõ' }).click();
     await expect(page.locator('strong', { hasText: 'Yêu cầu làm rõ hóa đơn scan INV-2026-0004-REV' })).toBeVisible();
 
     // Open S2 (discrepancy) and Propose approval (Maker) on S2
+    await page.getByTestId('detail-back-btn').click();
     await page.getByTestId(`queue-bundle-${s2BundleId}`).click();
+    await page.waitForURL(url => url.hash.includes(`#accountant/bundles/${s2BundleId}`), { timeout: 10_000 });
     await expect(page.getByTestId('three-way-match-card')).toContainText('Lệch đối chiếu');
     await page.getByTestId('maker-propose-btn').click();
-    await expect(page.getByTestId(`queue-bundle-${s2BundleId}`)).toContainText('Chờ Checker duyệt');
+    await expect(page.locator('main')).toContainText('Chờ Checker duyệt');
 
     // Verify Accountant cannot decide as Checker via API (403)
     expect(
@@ -446,48 +469,53 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       ).status(),
     ).toBe(403);
 
-    // Vendor replies to clarification thread in #vendor
+    // Vendor replies to clarification thread in #vendor/bundles/:id
     await uiLogout(page);
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
     await page.getByTestId(`vendor-bundle-${s4BundleId}`).click();
+    await page.waitForURL(url => url.hash.includes(`#vendor/bundles/${s4BundleId}`), { timeout: 10_000 });
+    await page.getByTestId('vendor-detail-tab-clarifications').click();
     await page.getByPlaceholder('Nhập giải trình hoặc đính chính từ Nhà cung cấp…').fill('Đã kiểm tra và xác nhận đúng số hóa đơn scan.');
     await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
     await expect(page.locator('text=Đã kiểm tra và xác nhận đúng số hóa đơn scan.')).toBeVisible();
 
     // ------------------------------------------------------------------
-    // 6. Admin (Checker) decisions, SHA-256 Audit Chain verify & CSV/JSON export, Metrics & Pipeline logs,
+    // 6. Admin (Checker) Multi-Page decisions, SHA-256 Audit Chain verify & CSV/JSON export, Metrics & Pipeline logs,
     //    and authenticated Axe WCAG AA + horizontal overflow checks across 3 viewports
     // ------------------------------------------------------------------
     await uiLogout(page);
     await uiLogin(page, adminAcct.email, adminAcct.password, '#admin');
-    await expect(page.getByRole('heading', { level: 1, name: 'Bảng Kiểm duyệt & Quản trị (Checker)' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi phê duyệt (Checker)' })).toBeVisible();
 
     // Checker Approve on S4 (proposed by Accountant -> distinct Maker/Checker)
     await page.getByTestId(`admin-bundle-${s4BundleId}`).click();
-    await expect(page.locator('main strong').filter({ hasText: new RegExp(s4BundleId.slice(0, 6), 'i') }).first()).toBeVisible();
+    await page.waitForURL(url => url.hash.includes(`#admin/bundles/${s4BundleId}`), { timeout: 10_000 });
     await page.getByTestId('checker-approve-btn').click();
-    await expect(page.locator('text=Đã phê duyệt').first()).toBeVisible();
+    await expect(page.locator('main')).toContainText('Đã phê duyệt');
 
     // Checker Override with mandatory reason (>= 5 chars) on S2
+    await page.getByTestId('detail-back-btn').click();
     await page.getByTestId(`admin-bundle-${s2BundleId}`).click();
-    await expect(page.locator('main strong').filter({ hasText: new RegExp(s2BundleId.slice(0, 6), 'i') }).first()).toBeVisible();
+    await page.waitForURL(url => url.hash.includes(`#admin/bundles/${s2BundleId}`), { timeout: 10_000 });
     await page.getByTestId('checker-override-btn').click();
     await page.locator('#checker-reason-input').fill('abc');
     await expect(page.getByTestId('confirm-decision-btn')).toBeDisabled();
     await page.locator('#checker-reason-input').fill('Chấp nhận chênh lệch giá theo phụ lục hợp đồng đã ký');
     await page.getByTestId('confirm-decision-btn').click();
-    await expect(page.locator('text=Đã duyệt ngoại lệ').first()).toBeVisible();
+    await expect(page.locator('main')).toContainText('Đã duyệt ngoại lệ');
 
     // Checker Reject with mandatory reason on S3
+    await page.getByTestId('detail-back-btn').click();
     await page.getByTestId(`admin-bundle-${s3BundleId}`).click();
-    await expect(page.locator('main strong').filter({ hasText: new RegExp(s3BundleId.slice(0, 6), 'i') }).first()).toBeVisible();
+    await page.waitForURL(url => url.hash.includes(`#admin/bundles/${s3BundleId}`), { timeout: 10_000 });
     await page.getByTestId('checker-reject-btn').click();
     await page.locator('#checker-reason-input').fill('Từ chối do phát hiện chỉnh sửa tổng tiền PDF khác XML gốc');
     await page.getByTestId('confirm-decision-btn').click();
-    await expect(page.locator('text=Đã từ chối').first()).toBeVisible();
+    await expect(page.locator('main')).toContainText('Đã từ chối');
 
-    // Audit Trail tab -> Verify Chain Integrity & CSV/JSON export
-    await page.getByTestId('admin-tab-audit').click();
+    // Sidebar -> Audit Trail page -> Verify Chain Integrity & CSV/JSON export
+    await page.getByTestId('nav-tab-admin-audit').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nhật ký Kiểm toán Chuỗi băm SHA-256' })).toBeVisible();
     await page.getByTestId('verify-chain-btn').click();
     await expect(page.getByTestId('chain-verify-result')).toBeVisible();
     await expect(page.getByTestId('chain-verify-result')).toContainText('CHUỖI TOÀN VẸN HỢP LỆ');
@@ -505,38 +533,54 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     const jsonExport = (await jsonRes.json()) as { events: unknown[] };
     expect(jsonExport.events.length).toBeGreaterThan(0);
 
-    // Metrics & Pipeline Logs tab
-    await page.getByTestId('admin-tab-metrics').click();
+    // Sidebar -> Metrics & Pipeline Logs page
+    await page.getByTestId('nav-tab-admin-metrics').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan & Chỉ số Pipeline' })).toBeVisible();
     await expect(page.locator('text=Structured Pipeline Logs')).toBeVisible();
 
     // Authenticated WCAG AA + Overflow + Visual QA across 1440x900, 1280x800, 390x844
     fs.mkdirSync(VISUAL_QA_DIR, { recursive: true });
-    await page.getByTestId('admin-tab-checker').click();
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
-      await page.goto('/#admin');
-      await expect(page.getByRole('heading', { level: 1, name: 'Bảng Kiểm duyệt & Quản trị (Checker)' })).toBeVisible();
-      await page.getByTestId('admin-tab-checker').click();
-      await assertNoHorizontalOverflow(page, `#admin @ ${vp.name}`);
+      await page.goto('/#admin/approvals');
+      await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi phê duyệt (Checker)' })).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#admin/approvals @ ${vp.name}`);
       await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-admin-${vp.name}.png`) });
-      await runAxeWcagAA(page, `#admin @ ${vp.name}`);
+      await runAxeWcagAA(page, `#admin/approvals @ ${vp.name}`);
 
-      await page.goto('/#accountant');
-      await expect(page.getByRole('heading', { level: 1, name: 'Bàn đối chiếu Kế toán (Maker)' })).toBeVisible();
-      await assertNoHorizontalOverflow(page, `#accountant @ ${vp.name}`);
+      await page.goto(`/#admin/bundles/${s4BundleId}`);
+      await expect(page.getByTestId('checker-approve-btn')).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#admin/bundles/:id @ ${vp.name}`);
+      if (vp.name === 'desktop-1440') {
+        await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-admin-detail-${vp.name}.png`) });
+      }
+      await runAxeWcagAA(page, `#admin/bundles/:id @ ${vp.name}`);
+
+      await page.goto('/#accountant/queue');
+      await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi đối chiếu (Maker)' })).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#accountant/queue @ ${vp.name}`);
       await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-accountant-${vp.name}.png`) });
-      await runAxeWcagAA(page, `#accountant @ ${vp.name}`);
+      await runAxeWcagAA(page, `#accountant/queue @ ${vp.name}`);
+
+      await page.goto(`/#accountant/bundles/${s4BundleId}`);
+      await expect(page.getByTestId('maker-propose-btn')).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#accountant/bundles/:id @ ${vp.name}`);
+      if (vp.name === 'desktop-1440') {
+        await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-accountant-detail-${vp.name}.png`) });
+      }
+      await runAxeWcagAA(page, `#accountant/bundles/:id @ ${vp.name}`);
     }
 
     await uiLogout(page);
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await expect(page.getByRole('heading', { level: 1, name: 'Cổng Nhà cung cấp' })).toBeVisible();
-      await assertNoHorizontalOverflow(page, `#vendor @ ${vp.name}`);
+      await page.goto('/#vendor/bundles');
+      await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#vendor/bundles @ ${vp.name}`);
       await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-vendor-${vp.name}.png`) });
-      await runAxeWcagAA(page, `#vendor @ ${vp.name}`);
+      await runAxeWcagAA(page, `#vendor/bundles @ ${vp.name}`);
     }
 
     await vendorApi.ctx.dispose();

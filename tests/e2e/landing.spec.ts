@@ -191,8 +191,8 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
   await expect(page.getByRole('heading', { level: 1, name: /Đối chiếu hóa đơn 3 chiều/ })).toBeVisible();
 
   // Real B2B product CTAs to #register & #login
-  const ctaRegister = page.getByTestId('hero-cta-register');
-  const ctaLogin = page.getByTestId('hero-cta-login');
+  const ctaRegister = page.getByTestId('hero-register-cta');
+  const ctaLogin = page.getByTestId('hero-login-cta');
   await expect(ctaRegister).toBeVisible();
   await expect(ctaRegister).toContainText('Đăng ký doanh nghiệp');
   await expect(ctaRegister).toHaveAttribute('href', '#register');
@@ -222,7 +222,7 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
   const footerDemoLinks = page.locator('footer a[href="#demo"]');
   await expect(footerDemoLinks).toHaveCount(1);
   await expect(page.getByTestId('footer-demo-link')).toBeVisible();
-  await expect(page.getByTestId('footer-demo-link')).toContainText('Trải nghiệm bộ chứng từ mẫu');
+  await expect(page.getByTestId('footer-demo-link')).toContainText('Tài liệu & Bộ chứng từ mẫu');
 
   // Keyboard skip-link must focus #landing-main
   const skipLink = page.getByRole('link', { name: 'Đến nội dung chính' });
@@ -235,8 +235,8 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
   await page.keyboard.press('Enter');
   await expect(page.locator('#landing-main')).toBeFocused();
 
-  // FAQ accordion interactivity
-  const faqBtn = page.getByRole('button', { name: /Cơ chế đối chiếu 3 chiều/ });
+  // FAQ accordion interactivity (2nd item starts collapsed)
+  const faqBtn = page.getByRole('button', { name: /Hệ thống bảo vệ dữ liệu/ });
   await expect(faqBtn).toHaveAttribute('aria-expanded', 'false');
   await faqBtn.click();
   await expect(faqBtn).toHaveAttribute('aria-expanded', 'true');
@@ -254,17 +254,17 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
   expect(await page.locator('body').innerText()).not.toMatch(/Trải nghiệm nhanh|Chơi nhanh|Khách/i);
 
   // Switch to #register and verify zero demo/guest buttons
-  const authTabs = page.getByRole('navigation', { name: 'Chọn hình thức xác thực' });
-  await authTabs.getByRole('link', { name: 'Đăng ký doanh nghiệp' }).click();
-  await expect(authTabs.getByRole('link', { name: 'Đăng ký doanh nghiệp' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { level: 1, name: 'Đăng ký Doanh nghiệp & Quản trị viên' })).toBeVisible();
+  const authTabs = page.getByRole('tablist', { name: 'Chọn đăng nhập hoặc đăng ký' });
+  await authTabs.getByRole('tab', { name: 'Đăng ký doanh nghiệp' }).click();
+  await expect(authTabs.getByRole('tab', { name: 'Đăng ký doanh nghiệp' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng ký doanh nghiệp' })).toBeVisible();
   await expect(page.getByTestId('init-eval-org-btn')).toHaveCount(0);
   await expect(page.getByTestId('quick-demo-details')).toHaveCount(0);
 
   // Navigate via public footer link from #home to standalone #demo showcase
   await page.goto('/#home');
   await page.getByTestId('footer-demo-link').click();
-  await expect(page.getByRole('heading', { level: 1, name: /Trải nghiệm Bộ Chứng từ Mẫu/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Bộ Chứng từ Mẫu/ })).toBeVisible();
   await expect(page.getByTestId('init-eval-org-btn')).toBeVisible();
   for (const scenarioId of [
     'S1_CLEAN_MATCH',
@@ -299,7 +299,7 @@ test('public routes (#home, #login, #register, #demo) have zero overflow, zero b
   const routes = [
     { slug: 'home', hash: '/#home', readySelector: 'h1#lp-title' },
     { slug: 'login', hash: '/#login', readySelector: 'h1:has-text("Đăng nhập Pyneath")' },
-    { slug: 'register', hash: '/#register', readySelector: 'h1:has-text("Đăng ký Doanh nghiệp")' },
+    { slug: 'register', hash: '/#register', readySelector: 'h1:has-text("Đăng ký doanh nghiệp")' },
     { slug: 'demo', hash: '/#demo', readySelector: '[data-testid="scenario-card-S6_SEMANTIC_BUNDLED_ZIP"]' },
   ] as const;
 

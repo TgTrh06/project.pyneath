@@ -109,7 +109,7 @@ export function AccountantQueuePage({
       </div>
 
       {/* 4 Enterprise KPI Cards */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="rounded-xl">
           <CardContent className="p-4">
             <p className="m-0 text-xs font-medium text-muted-foreground">Tổng hồ sơ</p>

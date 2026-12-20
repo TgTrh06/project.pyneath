@@ -123,10 +123,10 @@ export function VendorBundlesPage({
                       onClick={() => onSelectBundle(bundle.id)}
                       className="cursor-pointer hover:bg-muted/50"
                     >
-                      <TableCell className="font-mono font-semibold text-primary tabular-nums">
+                      <TableCell className="font-mono font-semibold text-primary whitespace-nowrap tabular-nums">
                         {bundle.bundleCode}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-foreground">
+                      <TableCell className="font-mono text-xs text-foreground whitespace-nowrap">
                         {bundle.invoiceNumber ?? 'Đang trích xuất'}
                       </TableCell>
                       <TableCell className="font-mono text-xs tabular-nums">v{bundle.version}</TableCell>

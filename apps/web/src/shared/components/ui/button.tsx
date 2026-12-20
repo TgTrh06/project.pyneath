@@ -13,7 +13,7 @@ export const buttonVariants = cva(
         outline: 'border border-input bg-background text-foreground hover:bg-muted/70',
         ghost: 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
         destructive:
-          'border border-destructive/35 bg-destructive/5 text-destructive hover:bg-destructive/12 hover:border-destructive/50',
+          'border border-rose-500/35 bg-rose-500/8 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 hover:border-rose-500/50',
         link: 'text-primary underline-offset-4 hover:underline px-1',
       },
       size: {

@@ -195,7 +195,7 @@ export function ShowcaseView({
                 return (
                   <Card
                     key={scenario.id}
-                    data-testid={`showcase-card-${scenario.id}`}
+                    data-testid={`scenario-card-${scenario.id}`}
                     className="flex flex-col rounded-xl"
                   >
                     <CardHeader className="pb-3">

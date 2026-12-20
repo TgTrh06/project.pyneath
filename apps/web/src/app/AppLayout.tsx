@@ -293,7 +293,7 @@ export function AppLayout({
           className="relative flex min-w-0 flex-1 flex-col focus:outline-none"
         >
           <m.div
-            key={`${route.view}-${route.section ?? ''}-${route.id ?? ''}`}
+            key={route.view}
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={VIEW_TRANSITION}
