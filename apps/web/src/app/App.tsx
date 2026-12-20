@@ -95,13 +95,17 @@ export function App() {
       ) : activeView === 'accountant' ? (
         <AccountantWorkbenchView
           session={session}
-          initialBundleId={route.id}
+          section={route.section}
+          bundleId={route.id}
+          onNavigate={navigate}
           onNotice={notify}
         />
       ) : (
         <AdminConsoleView
           session={session}
-          initialBundleId={route.id}
+          section={route.section}
+          bundleId={route.id}
+          onNavigate={navigate}
           onNotice={notify}
         />
       )}

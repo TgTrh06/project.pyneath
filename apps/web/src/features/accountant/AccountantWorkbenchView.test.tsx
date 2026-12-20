@@ -15,15 +15,14 @@ const accountantSession: AuthSession = {
 };
 
 describe('AccountantWorkbenchView', () => {
-  it('renders Maker Workbench header, queue filter, and Vietnamese UI labels', () => {
+  it('renders Maker queue page with KPI cards, org badge, and refresh button', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <AccountantWorkbenchView session={accountantSession} onNotice={vi.fn()} />
+        <AccountantWorkbenchView session={accountantSession} section="queue" onNotice={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Bàn đối chiếu Kế toán (Maker)');
-    expect(html).toContain('Hàng đợi hồ sơ');
+    expect(html).toContain('Hàng đợi đối chiếu (Maker)');
     expect(html).toContain('Công ty Pyneath');
     expect(html).toContain('aria-label="Làm mới hàng đợi hồ sơ"');
   });

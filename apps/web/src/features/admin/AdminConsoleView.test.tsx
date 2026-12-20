@@ -15,19 +15,35 @@ const adminSession: AuthSession = {
 };
 
 describe('AdminConsoleView', () => {
-  it('renders Checker console tabs including Audit Trail SHA-256 and Pipeline Metrics', () => {
+  it('renders approvals queue by default with refresh button', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <AdminConsoleView session={adminSession} onNotice={vi.fn()} />
+        <AdminConsoleView session={adminSession} section="approvals" onNotice={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Bảng Kiểm duyệt &amp; Quản trị (Checker)');
-    expect(html).toContain('data-testid="admin-tab-checker"');
-    expect(html).toContain('data-testid="admin-tab-master"');
-    expect(html).toContain('data-testid="admin-tab-users"');
-    expect(html).toContain('data-testid="admin-tab-audit"');
-    expect(html).toContain('data-testid="admin-tab-metrics"');
+    expect(html).toContain('Hàng đợi phê duyệt (Checker)');
     expect(html).toContain('aria-label="Làm mới hàng đợi kiểm duyệt"');
+  });
+
+  it('renders audit trail page with SHA-256 chain verify control', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <AdminConsoleView session={adminSession} section="audit" onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(html).toContain('Nhật ký Kiểm toán Chuỗi băm SHA-256');
+    expect(html).toContain('data-testid="verify-chain-btn"');
+  });
+
+  it('renders pipeline metrics page', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <AdminConsoleView session={adminSession} section="metrics" onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(html).toContain('Tổng quan &amp; Chỉ số Pipeline');
   });
 });
