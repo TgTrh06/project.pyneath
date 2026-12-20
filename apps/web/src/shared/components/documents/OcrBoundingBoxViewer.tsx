@@ -42,7 +42,7 @@ export function OcrBoundingBoxViewer({
 
   if (!document) {
     return (
-      <div className="rounded-[2px] border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+      <div className="rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
         Chọn một chứng từ để xem khung định vị OCR.
       </div>
     );
@@ -60,7 +60,7 @@ export function OcrBoundingBoxViewer({
   return (
     <div className="grid gap-3" data-testid="ocr-bbox-viewer">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-border bg-muted/35 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <StaticIcon name="scan" size={14} className="shrink-0 text-primary" />
           <span className="truncate text-xs font-semibold text-foreground">{document.filename}</span>
@@ -155,7 +155,7 @@ export function OcrBoundingBoxViewer({
         tabIndex={0}
         role="region"
         aria-label="Vùng xem và phóng to khung nhận diện OCR"
-        className="relative max-h-[520px] overflow-auto rounded-[2px] border border-border bg-muted/25 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        className="relative max-h-[600px] overflow-auto rounded-lg border border-border bg-muted/25 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <div
           className="relative mx-auto origin-top-left border border-border bg-white text-zinc-900 shadow-xs transition-[width] duration-150"

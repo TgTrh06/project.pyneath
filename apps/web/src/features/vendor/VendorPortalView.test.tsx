@@ -15,17 +15,26 @@ const vendorSession: AuthSession = {
 };
 
 describe('VendorPortalView', () => {
-  it('renders Batch Upload, Auto-Bundle toggle, and Vendor portal header', () => {
+  it('renders bundles list by default with refresh control', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
-        <VendorPortalView session={vendorSession} onNotice={vi.fn()} />
+        <VendorPortalView session={vendorSession} section="bundles" onNotice={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Cổng Nhà cung cấp');
-    expect(html).toContain('Nộp bộ chứng từ mới (Batch Upload)');
+    expect(html).toContain('Hồ sơ đã nộp');
+    expect(html).toContain('aria-label="Làm mới danh sách hồ sơ"');
+  });
+
+  it('renders Batch Upload and Auto-Bundle toggle on upload section', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <VendorPortalView session={vendorSession} section="upload" onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(html).toContain('Nộp chứng từ mới');
     expect(html).toContain('Auto-Bundle');
     expect(html).toContain('data-testid="vendor-upload-submit"');
-    expect(html).toContain('aria-label="Làm mới danh sách hồ sơ"');
   });
 });

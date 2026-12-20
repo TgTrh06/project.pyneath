@@ -46,7 +46,7 @@ export function XmlPdfPreviewer({
 
   if (documents.length === 0) {
     return (
-      <div className="rounded-[2px] border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
+      <div className="rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
         Chưa có chứng từ nào trong bộ hồ sơ.
       </div>
     );
@@ -67,7 +67,7 @@ export function XmlPdfPreviewer({
                 aria-selected={active}
                 onClick={() => selectDoc(doc.id)}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-xs font-medium transition-colors',
+                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
                   active
                     ? 'border-primary bg-primary/12 text-foreground'
                     : 'border-border bg-background text-muted-foreground hover:text-foreground',
@@ -75,7 +75,7 @@ export function XmlPdfPreviewer({
               >
                 <StaticIcon name="fileText" size={13} className={active ? 'text-primary' : ''} />
                 <span className="max-w-44 truncate">{doc.filename}</span>
-                <span className="rounded-[2px] bg-muted px-1 font-mono text-[10px]">
+                <span className="rounded-md bg-muted px-1 font-mono text-[10px]">
                   {doc.docType}
                 </span>
               </button>
@@ -84,7 +84,7 @@ export function XmlPdfPreviewer({
         </div>
 
         {/* Mode switch */}
-        <div className="inline-flex rounded-[2px] border border-border bg-muted/50 p-0.5">
+        <div className="inline-flex rounded-md border border-border bg-muted/50 p-0.5">
           {[
             { id: 'ocr' as const, label: 'OCR & BBox' },
             { id: 'xml' as const, label: 'XML NĐ123' },
@@ -95,7 +95,7 @@ export function XmlPdfPreviewer({
               type="button"
               onClick={() => setViewMode(tab.id)}
               className={cn(
-                'cursor-pointer rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                'cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
                 viewMode === tab.id
                   ? 'bg-background text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -121,7 +121,7 @@ export function XmlPdfPreviewer({
 
       {/* Mode 2: NĐ123/TT78 XML Metadata & Signature View */}
       {viewMode === 'xml' && (
-        <div className="grid gap-3 rounded-[2px] border border-border bg-card p-4" data-testid="xml-metadata-panel">
+        <div className="grid gap-3 rounded-lg border border-border bg-card p-4" data-testid="xml-metadata-panel">
           {!xmlFields ? (
             <p className="m-0 text-xs text-muted-foreground">
               Bộ chứng từ này chưa có dữ liệu XML hóa đơn điện tử NĐ123/TT78.
@@ -146,7 +146,7 @@ export function XmlPdfPreviewer({
                 )}
               </div>
 
-              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 rounded-[2px] border border-border/80 bg-muted/20 p-3 text-xs sm:grid-cols-3">
+              <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border/80 bg-muted/20 p-3 text-xs sm:grid-cols-3">
                 <div>
                   <dt className="text-[11px] text-muted-foreground">Số / Ký hiệu HĐ</dt>
                   <dd className="m-0 font-mono font-semibold text-foreground">
@@ -186,7 +186,10 @@ export function XmlPdfPreviewer({
               </dl>
 
               {xmlFields.lineItems.length > 0 && (
-                <div className="overflow-x-auto rounded-[2px] border border-border">
+                <div
+                  tabIndex={0}
+                  className="overflow-x-auto rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                >
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -222,7 +225,7 @@ export function XmlPdfPreviewer({
 
       {/* Mode 3: Binary Document Stream Preview */}
       {viewMode === 'raw' && activeDoc && (
-        <div className="grid gap-2.5 rounded-[2px] border border-border bg-card p-3">
+        <div className="grid gap-2.5 rounded-lg border border-border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               Lưu trữ: <span className="font-mono text-foreground">{activeDoc.storageBackend.toUpperCase()}</span> · SHA-256:{' '}
@@ -242,13 +245,13 @@ export function XmlPdfPreviewer({
             <img
               src={getDocumentContentUrl(activeDoc.id)}
               alt={activeDoc.filename}
-              className="max-h-[440px] w-full rounded-[2px] border border-border object-contain bg-white"
+              className="max-h-[440px] w-full rounded-lg border border-border object-contain bg-white"
             />
           ) : (
             <iframe
               title={`Xem tệp ${activeDoc.filename}`}
               src={getDocumentContentUrl(activeDoc.id)}
-              className="h-[420px] w-full rounded-[2px] border border-border bg-white"
+              className="h-[420px] w-full rounded-lg border border-border bg-white"
             />
           )}
         </div>

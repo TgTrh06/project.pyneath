@@ -87,7 +87,9 @@ export function App() {
       ) : activeView === 'vendor' ? (
         <VendorPortalView
           session={session}
-          initialBundleId={route.id}
+          section={route.section}
+          bundleId={route.id}
+          onNavigate={navigate}
           onNotice={notify}
         />
       ) : activeView === 'accountant' ? (

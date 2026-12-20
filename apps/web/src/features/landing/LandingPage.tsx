@@ -82,9 +82,16 @@ export function LandingPage({
 
   return (
     <div className="flex min-h-dvh w-full flex-col bg-background text-foreground">
+      <a
+        href="#landing-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground"
+      >
+        Đến nội dung chính
+      </a>
+
       <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} />
 
-      <main id="landing-main" className="flex flex-1 flex-col">
+      <main id="landing-main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
         {/* Hero Section */}
         <section id="home" className="fintech-grid-bg relative border-b border-border">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
