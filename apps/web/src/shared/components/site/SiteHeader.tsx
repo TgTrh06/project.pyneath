@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { StaticIcon } from '../icons/StaticIcons';
+import { Menu, X } from 'lucide-react';
+import { PyneathLogo } from '../brand/BrandMark';
 import { Button, buttonVariants } from '../ui';
 import { cn } from '../../lib/cn';
-import { ThemeSelect } from '../../theme/ThemeSelect';
-import { PixelCornerTicks, PixelPineLogo } from '../botanical/PineGrassAccents';
+import { ThemeToggle } from '../../theme/ThemeSelect';
 
 export function SiteHeader({
   signedIn = false,
-  signedInHref = '#accountant',
+  signedInHref = '#accountant/queue',
   showTheme = true,
   actions,
 }: {
@@ -18,23 +18,14 @@ export function SiteHeader({
 }) {
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuClosing, setMenuClosing] = useState(false);
-
   const pendingMenuHref = useRef<string | null>(null);
+  const menuRef = useRef<HTMLDialogElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
   const closeMenu = (href?: string) => {
     pendingMenuHref.current = href ?? null;
-    setMenuClosing(true);
+    setMenuOpen(false);
   };
-
-  useEffect(() => {
-    if (!menuClosing) return;
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150;
-    const timer = window.setTimeout(() => {
-      setMenuOpen(false);
-      setMenuClosing(false);
-    }, duration);
-    return () => window.clearTimeout(timer);
-  }, [menuClosing]);
 
   useEffect(() => {
     if (menuOpen || !pendingMenuHref.current) return;
@@ -48,9 +39,6 @@ export function SiteHeader({
     });
     return () => cancelAnimationFrame(frame);
   }, [menuOpen]);
-
-  const menuRef = useRef<HTMLDialogElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -76,179 +64,152 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 w-full pt-3">
-        <div className="mx-auto w-full max-w-6xl px-2 sm:px-3">
-          <div
-            data-testid="navbar-bar"
-            className="ethereal-glass-pixel pointer-events-auto relative flex h-14 items-center justify-between gap-4 rounded-[2px] px-3 sm:px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-card/90 backdrop-blur-md">
+        <div
+          data-testid="navbar-bar"
+          className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+        >
+          <a
+            className="inline-flex w-fit items-center gap-2.5 justify-self-start rounded-md py-1 text-[16px] font-bold tracking-tight text-foreground"
+            href="#home"
+            aria-label="Pyneath, trang giới thiệu"
           >
-            <PixelCornerTicks />
+            <PyneathLogo className="h-6 w-6 text-primary" />
+            <span>Pyneath</span>
+          </a>
 
-            <a
-              className="flex items-center gap-2 justify-self-start rounded-[2px] py-0.5 text-[15px] font-semibold tracking-tight text-foreground"
-              href="#home"
-              aria-label="Pyneath, trang giới thiệu"
-            >
-              <PixelPineLogo className="h-5 w-5 text-primary" />
-              <span>
-                Pyneath<span className="text-primary">.</span>
-              </span>
+          <nav
+            className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center"
+            aria-label="Điều hướng giới thiệu"
+          >
+            <a className="transition-colors hover:text-foreground" href="#features">
+              Năng lực lõi
             </a>
+            <a className="transition-colors hover:text-foreground" href="#workflow">
+              Quy trình 3 chiều
+            </a>
+            <a className="transition-colors hover:text-foreground" href="#security-faq">
+              Bảo mật &amp; Hỏi đáp
+            </a>
+          </nav>
 
-            <nav className="hidden items-center gap-7 text-sm font-medium text-muted-foreground lg:flex lg:justify-self-center" aria-label="Điều hướng giới thiệu">
-              <a className="transition-colors hover:text-foreground" href="#features">
-                Năng lực lõi
-              </a>
-              <a className="transition-colors hover:text-foreground" href="#workflow">
-                Quy trình 3 chiều
-              </a>
-              <a className="transition-colors hover:text-foreground" href="#security-faq">
-                Bảo mật &amp; Hỏi đáp
-              </a>
-            </nav>
-
-            <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
-              {showTheme && <ThemeSelect variant="window" side="bottom" align="end" />}
-              {actions}
-              {!signedIn && (
-                <a
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'default' }),
-                    'rounded-[2px] border-border/90 bg-background/75',
-                  )}
-                  href="#register"
-                >
-                  Đăng ký doanh nghiệp
-                </a>
-              )}
-              <a
-                className={cn(
-                  buttonVariants({ variant: signedIn ? 'default' : 'default', size: 'default' }),
-                  'rounded-[2px]',
+          <div className="hidden items-center gap-2.5 lg:flex lg:justify-self-end">
+            {showTheme && <ThemeToggle />}
+            {actions ?? (
+              <>
+                {!signedIn && (
+                  <a
+                    href="#register"
+                    data-testid="header-register-btn"
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-9 px-3.5 text-[13px] font-medium')}
+                  >
+                    Đăng ký doanh nghiệp
+                  </a>
                 )}
-                href={targetHref}
-              >
-                {signedIn ? 'Mở không gian làm việc' : 'Đăng nhập'}
-              </a>
-            </div>
+                <a
+                  href={targetHref}
+                  data-testid="header-login-btn"
+                  className={cn(buttonVariants({ size: 'sm' }), 'h-9 px-4 text-[13px] font-semibold')}
+                >
+                  {signedIn ? 'Vào hệ thống' : 'Đăng nhập'}
+                </a>
+              </>
+            )}
+          </div>
 
+          <div className="flex items-center gap-2 lg:hidden">
+            {showTheme && <ThemeToggle />}
             <Button
               ref={menuButtonRef}
-              variant="outline"
-              size="sm"
-              className="rounded-[2px] lg:hidden"
               type="button"
+              variant="outline"
+              size="icon"
               aria-label="Mở menu"
               aria-expanded={menuOpen}
               aria-controls={menuId}
-              aria-haspopup="dialog"
               onClick={() => setMenuOpen(true)}
             >
-              <span>Menu</span>
-              <StaticIcon name="menu" size={14} />
+              <Menu className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </div>
       </header>
 
       <dialog
-        ref={menuRef}
         id={menuId}
-        className={cn(
-          'm-auto w-[min(92vw,22rem)] rounded-[2px] border border-border bg-popover p-4 text-popover-foreground shadow-xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px] transition-opacity duration-150',
-          menuClosing ? 'opacity-0' : 'opacity-100',
-        )}
-        aria-label="Menu Pyneath"
-        onCancel={event => {
-          event.preventDefault();
+        ref={menuRef}
+        aria-label="Menu điều hướng"
+        onCancel={e => {
+          e.preventDefault();
           closeMenu();
         }}
-        onClick={event => {
-          if (event.target !== event.currentTarget) return;
-          const bounds = event.currentTarget.getBoundingClientRect();
-          if (
-            event.clientX < bounds.left ||
-            event.clientX > bounds.right ||
-            event.clientY < bounds.top ||
-            event.clientY > bounds.bottom
-          ) {
-            closeMenu();
-          }
-        }}
+        className="m-0 h-dvh w-screen max-w-none bg-background p-0 text-foreground backdrop:bg-black/40"
       >
-        <div className="flex items-center justify-between border-b border-border pb-2.5">
-          <span className="text-xs font-semibold text-foreground">Điều hướng</span>
-          <Button type="button" variant="ghost" size="icon" aria-label="Đóng menu" onClick={() => closeMenu()}>
-            <StaticIcon name="x" size={14} />
-          </Button>
-        </div>
-
-        <nav className="grid gap-1.5 py-3" aria-label="Menu trang giới thiệu">
-          <a
-            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#features"
-            onClick={event => {
-              event.preventDefault();
-              closeMenu('#features');
-            }}
-          >
-            Năng lực lõi
-          </a>
-          <a
-            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#workflow"
-            onClick={event => {
-              event.preventDefault();
-              closeMenu('#workflow');
-            }}
-          >
-            Quy trình 3 chiều
-          </a>
-          <a
-            className="rounded-[2px] px-2.5 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
-            href="#security-faq"
-            onClick={event => {
-              event.preventDefault();
-              closeMenu('#security-faq');
-            }}
-          >
-            Bảo mật &amp; Hỏi đáp
-          </a>
-          {!signedIn && (
+        <div className="flex h-full flex-col">
+          <div className="flex h-16 items-center justify-between border-b border-border px-4 sm:px-6">
             <a
-              className={cn(
-                buttonVariants({ variant: 'outline', size: 'default' }),
-                'mt-1 w-full justify-center rounded-[2px]',
-              )}
-              href="#register"
-              onClick={event => {
-                event.preventDefault();
-                closeMenu('#register');
-              }}
+              href="#home"
+              onClick={() => closeMenu('#home')}
+              className="inline-flex items-center gap-2.5 text-[16px] font-bold text-foreground"
             >
-              Đăng ký doanh nghiệp
+              <PyneathLogo className="h-6 w-6 text-primary" />
+              <span>Pyneath</span>
             </a>
-          )}
-          <a
-            className={cn(
-              buttonVariants({ variant: 'default', size: 'default' }),
-              'mt-1 w-full justify-center rounded-[2px]',
-            )}
-            href={targetHref}
-            onClick={event => {
-              event.preventDefault();
-              closeMenu(targetHref);
-            }}
-          >
-            {signedIn ? 'Mở không gian làm việc' : 'Đăng nhập'}
-          </a>
-        </nav>
-
-        {showTheme && (
-          <div className="border-t border-border pt-2.5">
-            <ThemeSelect className="w-full" />
+            <Button type="button" variant="outline" size="icon" aria-label="Đóng menu" onClick={() => closeMenu()}>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
-        )}
+          <div className="grid gap-1 p-4 text-sm font-medium">
+            <a
+              href="#features"
+              onClick={e => {
+                e.preventDefault();
+                closeMenu('#features');
+              }}
+              className="rounded-md px-3 py-2.5 text-foreground hover:bg-muted"
+            >
+              Năng lực lõi
+            </a>
+            <a
+              href="#workflow"
+              onClick={e => {
+                e.preventDefault();
+                closeMenu('#workflow');
+              }}
+              className="rounded-md px-3 py-2.5 text-foreground hover:bg-muted"
+            >
+              Quy trình 3 chiều
+            </a>
+            <a
+              href="#security-faq"
+              onClick={e => {
+                e.preventDefault();
+                closeMenu('#security-faq');
+              }}
+              className="rounded-md px-3 py-2.5 text-foreground hover:bg-muted"
+            >
+              Bảo mật &amp; Hỏi đáp
+            </a>
+            <div className="mt-4 grid gap-2 border-t border-border pt-4">
+              {!signedIn && (
+                <a
+                  href="#register"
+                  onClick={() => closeMenu()}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'w-full justify-center')}
+                >
+                  Đăng ký doanh nghiệp
+                </a>
+              )}
+              <a
+                href={targetHref}
+                onClick={() => closeMenu()}
+                className={cn(buttonVariants(), 'w-full justify-center')}
+              >
+                {signedIn ? 'Vào hệ thống' : 'Đăng nhập'}
+              </a>
+            </div>
+          </div>
+        </div>
       </dialog>
     </>
   );

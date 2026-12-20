@@ -9,6 +9,7 @@ import { VendorPortalView } from '../features/vendor/public-api';
 import { getDefaultViewForRole } from '../shared/auth/auth';
 import type { View } from '../shared/types/domain';
 import { AppLayout } from './AppLayout';
+import { getDefaultHashForRole } from './router';
 import { useAppSession } from './useAppSession';
 
 function resolveAllowedView(role: 'admin' | 'accountant' | 'vendor', requested: View): View {
@@ -23,17 +24,18 @@ export function App() {
   const { route, navigate, session, checking, notice, notify, signOut, retryConnection, authenticated } = useAppSession();
 
   const defaultSignedInView = getDefaultViewForRole(session?.role);
+  const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
 
   useEffect(() => {
     if (!session) return;
     if (route.view === 'login' || route.view === 'register') {
-      navigate(defaultSignedInView);
+      navigate(getDefaultHashForRole(session.role));
       return;
     }
     if (route.view === 'landing' || route.view === 'demo') return;
     const allowed = resolveAllowedView(session.role, route.view);
     if (allowed !== route.view) {
-      navigate(allowed);
+      navigate(getDefaultHashForRole(session.role));
     }
   }, [session, route.view, defaultSignedInView, navigate]);
 
@@ -41,7 +43,7 @@ export function App() {
     return (
       <LandingPage
         signedIn={Boolean(session)}
-        defaultSignedInHash={`#${defaultSignedInView}`}
+        defaultSignedInHash={defaultSignedInHash}
       />
     );
   }
@@ -50,7 +52,7 @@ export function App() {
     return (
       <ShowcaseView
         signedIn={Boolean(session)}
-        defaultSignedInHash={`#${defaultSignedInView}`}
+        defaultSignedInHash={defaultSignedInHash}
         onNotice={notify}
       />
     );
@@ -70,17 +72,36 @@ export function App() {
   }
 
   const activeView = resolveAllowedView(session.role, route.view);
+  const activeRoute = { ...route, view: activeView };
 
   return (
-    <AppLayout key={session.subject} view={activeView} onNavigate={navigate} session={session} onLogout={signOut}>
+    <AppLayout
+      key={session.subject}
+      route={activeRoute}
+      onNavigate={navigate}
+      session={session}
+      onLogout={signOut}
+    >
       {activeView === 'settings' ? (
         <CoreSettingsView session={session} onNotice={notify} />
       ) : activeView === 'vendor' ? (
-        <VendorPortalView session={session} initialBundleId={route.id} onNotice={notify} />
+        <VendorPortalView
+          session={session}
+          initialBundleId={route.id}
+          onNotice={notify}
+        />
       ) : activeView === 'accountant' ? (
-        <AccountantWorkbenchView session={session} initialBundleId={route.id} onNotice={notify} />
+        <AccountantWorkbenchView
+          session={session}
+          initialBundleId={route.id}
+          onNotice={notify}
+        />
       ) : (
-        <AdminConsoleView session={session} initialBundleId={route.id} onNotice={notify} />
+        <AdminConsoleView
+          session={session}
+          initialBundleId={route.id}
+          onNotice={notify}
+        />
       )}
     </AppLayout>
   );

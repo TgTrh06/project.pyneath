@@ -1,7 +1,7 @@
 import type { AuthSession } from '../../shared/auth/auth';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { Badge } from '../../shared/components/ui';
-import { PaletteSettingsSection } from '../../shared/theme/ThemeSelect';
+import { ThemeSettingsSection } from '../../shared/theme/ThemeSelect';
 import { PreferencesSettings } from './PreferencesSettings';
 
 export function CoreSettingsView({
@@ -29,53 +29,52 @@ export function CoreSettingsView({
 
       <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
         <div className="divide-y divide-border">
-          {/* 1. Profile & Organization Summary */}
           <section className="grid gap-4 pb-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-profile">
             <div>
-              <h2 id="settings-profile" className="m-0 text-[13px] font-semibold text-foreground">
+              <h2 id="settings-profile" className="m-0 text-sm font-semibold text-foreground">
                 Hồ sơ &amp; Tổ chức
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
                 Thông tin định danh doanh nghiệp và vai trò phân quyền hiện tại.
               </p>
             </div>
-            <dl className="m-0 grid gap-2 rounded-[2px] border border-border bg-card/85 p-3.5 text-xs sm:grid-cols-2">
+            <dl className="m-0 grid gap-3 rounded-lg border border-border bg-card p-4 text-xs sm:grid-cols-2">
               <div>
                 <dt className="text-[11px] text-muted-foreground">Họ và tên</dt>
-                <dd className="m-0 font-semibold text-foreground">{session.fullName}</dd>
+                <dd className="m-0 mt-0.5 font-semibold text-foreground">{session.fullName}</dd>
               </div>
               <div>
                 <dt className="text-[11px] text-muted-foreground">Email</dt>
-                <dd className="m-0 font-mono text-foreground">{session.email}</dd>
+                <dd className="m-0 mt-0.5 font-mono text-foreground">{session.email}</dd>
               </div>
               <div>
                 <dt className="text-[11px] text-muted-foreground">Doanh nghiệp</dt>
-                <dd className="m-0 font-medium text-foreground">{session.organizationName}</dd>
+                <dd className="m-0 mt-0.5 font-medium text-foreground">{session.organizationName}</dd>
               </div>
               <div>
                 <dt className="text-[11px] text-muted-foreground">Vai trò</dt>
-                <dd className="m-0 font-semibold text-primary">{roleLabel}</dd>
+                <dd className="m-0 mt-0.5 font-semibold text-primary">{roleLabel}</dd>
               </div>
             </dl>
           </section>
 
-          {/* 2. Appearance & Botanical Palettes */}
           <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-theme">
             <div>
-              <h2 id="settings-theme" className="m-0 text-[13px] font-semibold text-foreground">
-                Giao diện &amp; 5 Bảng màu Botanical
+              <h2 id="settings-theme" className="m-0 text-sm font-semibold text-foreground">
+                Giao diện Sáng / Tối
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Chế độ sáng/tối và bảng màu tự nhiên dịu mắt khi đối chiếu chứng từ dài.
+                Chọn chế độ hiển thị phù hợp môi trường làm việc hoặc tự động theo hệ điều hành.
               </p>
             </div>
-            <PaletteSettingsSection />
+            <div className="rounded-lg border border-border bg-card p-4">
+              <ThemeSettingsSection />
+            </div>
           </section>
 
-          {/* 3. OCR Confidence & Locale Preferences */}
           <section className="grid gap-4 pt-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-ocr-prefs">
             <div>
-              <h2 id="settings-ocr-prefs" className="m-0 text-[13px] font-semibold text-foreground">
+              <h2 id="settings-ocr-prefs" className="m-0 text-sm font-semibold text-foreground">
                 Tùy chọn OCR &amp; Ngôn ngữ
               </h2>
               <p className="mt-1 mb-0 text-xs text-muted-foreground">

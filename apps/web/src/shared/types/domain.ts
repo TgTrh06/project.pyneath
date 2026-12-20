@@ -8,4 +8,8 @@ export type View =
   | 'admin'
   | 'settings';
 
-export type AppRoute = { view: View; id?: string };
+export type AppRoute = {
+  view: View;
+  section?: string;
+  id?: string;
+};

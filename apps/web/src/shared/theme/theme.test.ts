@@ -1,25 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { PALETTES, resolveTheme, setPalette, usePalette, validPalette, validTheme } from './theme';
+import { resolveTheme, setTheme, validTheme } from './theme';
 
-describe('2-axis theme and nature palettes', () => {
-  it('exposes 5 distinct named nature palettes and preserves validTheme/resolveTheme contracts', () => {
-    expect(PALETTES.map(p => p.id)).toEqual(['pine', 'coastal', 'cedar', 'slate', 'berry']);
+describe('Enterprise FinTech Light/Dark theme', () => {
+  it('validates and resolves light, dark, and system modes cleanly', () => {
     expect(validTheme('light')).toBe('light');
     expect(validTheme('dark')).toBe('dark');
-    expect(validTheme('other')).toBe('system');
-    expect(resolveTheme('system', true)).toBe('dark');
+    expect(validTheme('system')).toBe('system');
+    expect(validTheme('invalid')).toBe('system');
+
     expect(resolveTheme('light', true)).toBe('light');
+    expect(resolveTheme('dark', false)).toBe('dark');
+    expect(resolveTheme('system', true)).toBe('dark');
+    expect(resolveTheme('system', false)).toBe('light');
   });
 
-  it('validates palette ids safely with pine fallback and updates preference cleanly', () => {
-    expect(validPalette('coastal')).toBe('coastal');
-    expect(validPalette('cedar')).toBe('cedar');
-    expect(validPalette('slate')).toBe('slate');
-    expect(validPalette('berry')).toBe('berry');
-    expect(validPalette('unknown-color')).toBe('pine');
-    expect(typeof usePalette).toBe('function');
-
-    setPalette('cedar');
-    setPalette('pine');
+  it('persists theme changes safely without throwing outside browser', () => {
+    expect(() => setTheme('dark')).not.toThrow();
+    expect(() => setTheme('light')).not.toThrow();
+    expect(() => setTheme('system')).not.toThrow();
   });
 });

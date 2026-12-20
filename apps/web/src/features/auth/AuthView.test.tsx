@@ -11,7 +11,7 @@ describe('AuthView B2B organization registration and pure login', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Đăng ký Doanh nghiệp &amp; Quản trị viên');
+    expect(html).toContain('Đăng ký doanh nghiệp');
     expect(html).toContain('name="organizationName"');
     expect(html).toContain('name="taxCode"');
     expect(html).toContain('name="fullName"');
