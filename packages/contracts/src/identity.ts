@@ -59,6 +59,12 @@ export const updateUserStatusSchema = z
   })
   .strict();
 
+export const updateUserRoleSchema = z
+  .object({
+    role: z.enum(['admin', 'accountant']),
+  })
+  .strict();
+
 export const adminUserSummarySchema = accountSchema.extend({
   status: z.enum(['active', 'disabled']),
   createdAt: dateTimeSchema,
@@ -90,6 +96,7 @@ export type RegisterOrgAdminInput = z.infer<typeof registerOrgAdminSchema>;
 export type CredentialsInput = z.infer<typeof credentialsSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
+export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;
 export type AdminUserSummary = z.infer<typeof adminUserSummarySchema>;
 export type AccountSessionPayload = z.infer<typeof accountSessionSchema>;
 export type AuthLoginResponsePayload = z.infer<typeof authLoginResponseSchema>;

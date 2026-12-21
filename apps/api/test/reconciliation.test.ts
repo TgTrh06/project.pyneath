@@ -136,6 +136,14 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
     return dto;
   }
 
+  async updateOrgUserRole(orgId: string, userId: string, role: 'admin' | 'accountant') {
+    const user = this.users.find(u => u.id === userId && u.organizationId === orgId);
+    if (!user) return undefined;
+    user.role = role;
+    const { passwordHash: _p, ...dto } = user;
+    return dto;
+  }
+
   async vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
     const v = await this.reconciliationRepo?.findVendorById(vendorId);
     return Boolean(v && v.organizationId === organizationId);
@@ -933,8 +941,7 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
   assert.equal(v2Res.body.bundle.parentBundleId, scanBundle.id);
   assert.equal(v2Res.body.bundle.bundleCode, scanBundle.bundleCode);
 
-  // 7. Maker-Checker workflow & self-approval block
-  // Admin1 proposes approval, then Admin1 tries to approve -> 403! Admin2 approves -> 200!
+  // 7. Admin full-authority workflow & self-approval audit flag
   await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/propose-approval`)
     .set('Authorization', `Bearer ${vendorAuth.bearer}`)
@@ -953,27 +960,67 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .send({ decision: 'approve' })
     .expect(403);
 
-  // Proposer cannot decide own proposal (403)
-  await request(server)
-    .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`)
-    .set('Authorization', `Bearer ${adminAuth.bearer}`)
-    .send({ decision: 'approve' })
-    .expect(403);
-
-  // Reject/override requires >= 5 chars reason (400)
+  // Reject/override still requires >= 5 chars reason (400)
   await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`)
     .set('Authorization', `Bearer ${admin2Auth.bearer}`)
     .send({ decision: 'reject', reason: 'no' })
     .expect(400);
 
-  // Second Admin approves cleanly
+  // Admin can directly approve even own proposal, logging selfApprovedByAdmin = true
   const approvedRes = await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`)
-    .set('Authorization', `Bearer ${admin2Auth.bearer}`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
     .send({ decision: 'approve' })
     .expect(200);
   assert.equal(approvedRes.body.bundle.status, 'approved');
+
+  const decisionEvents = await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc');
+  const lastDecision = [...decisionEvents].reverse().find(e => e.action === 'CHECKER_DECISION');
+  assert.ok(lastDecision);
+  assert.equal(lastDecision.payload.selfApprovedByAdmin, true);
+
+  // 7b. Admin role switching (Accountant <-> Admin) with guards
+  const usersListRes = await request(server)
+    .get('/api/v1/admin/users')
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .expect(200);
+  const accUserRow = usersListRes.body.users.find((u: { role: string }) => u.role === 'accountant');
+  const vendorUserRow = usersListRes.body.users.find((u: { role: string }) => u.role === 'vendor');
+  const selfAdminRow = usersListRes.body.users.find((u: { email: string }) => u.email === evalAdminCreds.email);
+  assert.ok(accUserRow && vendorUserRow && selfAdminRow);
+
+  await request(server)
+    .patch(`/api/v1/admin/users/${accUserRow.id}/role`)
+    .set('Authorization', `Bearer ${accAuth.bearer}`)
+    .send({ role: 'admin' })
+    .expect(403);
+
+  await request(server)
+    .patch(`/api/v1/admin/users/${selfAdminRow.id}/role`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .send({ role: 'accountant' })
+    .expect(409);
+
+  await request(server)
+    .patch(`/api/v1/admin/users/${vendorUserRow.id}/role`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .send({ role: 'accountant' })
+    .expect(409);
+
+  const promotedRes = await request(server)
+    .patch(`/api/v1/admin/users/${accUserRow.id}/role`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .send({ role: 'admin' })
+    .expect(200);
+  assert.equal(promotedRes.body.user.role, 'admin');
+
+  const demotedRes = await request(server)
+    .patch(`/api/v1/admin/users/${accUserRow.id}/role`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .send({ role: 'accountant' })
+    .expect(200);
+  assert.equal(demotedRes.body.user.role, 'accountant');
 
   // 8. Hash-chained Audit Verification, Export & Metrics
   const verifyRes = await request(server)

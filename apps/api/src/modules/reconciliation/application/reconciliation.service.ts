@@ -1401,12 +1401,13 @@ export class ReconciliationService {
     if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
       throw new BusinessError('STATE_CONFLICT');
     }
-    if (bundle.proposedBy && bundle.proposedBy === actor.id) {
-      throw new BusinessError('FORBIDDEN');
-    }
     if (input.decision === 'approve' && bundle.status === 'fraud_flagged') {
       throw new BusinessError('STATE_CONFLICT');
     }
+
+    const selfApprovedByAdmin =
+      (bundle.proposedBy !== null && bundle.proposedBy === actor.id) ||
+      (bundle.submittedBy !== null && bundle.submittedBy === actor.id);
 
     const nextStatus: 'approved' | 'rejected' | 'overridden' =
       input.decision === 'approve'
@@ -1441,6 +1442,7 @@ export class ReconciliationService {
             nextStatus,
             reason: input.reason || '',
             proposedBy: bundle.proposedBy,
+            selfApprovedByAdmin,
           },
           createdAt: now,
         },

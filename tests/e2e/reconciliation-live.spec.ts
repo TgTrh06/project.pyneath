@@ -480,14 +480,62 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await expect(page.locator('text=Đã kiểm tra và xác nhận đúng số hóa đơn scan.')).toBeVisible();
 
     // ------------------------------------------------------------------
-    // 6. Admin (Checker) Multi-Page decisions, SHA-256 Audit Chain verify & CSV/JSON export, Metrics & Pipeline logs,
-    //    and authenticated Axe WCAG AA + horizontal overflow checks across 3 viewports
+    // 6. Admin (Full Authority) unified workflow: create transaction via #admin/upload,
+    //    edit OCR directly + self-approve, Override/Reject, role switch Accountant<->Admin,
+    //    SHA-256 Audit Chain verify & CSV/JSON export, Metrics & WCAG AA across 3 viewports
     // ------------------------------------------------------------------
     await uiLogout(page);
     await uiLogin(page, adminAcct.email, adminAcct.password, '#admin');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi phê duyệt (Checker)' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ & Phê duyệt (Admin)' })).toBeVisible();
 
-    // Checker Approve on S4 (proposed by Accountant -> distinct Maker/Checker)
+    // Admin creates a fresh transaction directly via #admin/upload (distinct invoiceNumber to avoid DUPLICATE_INVOICE)
+    await page.getByTestId('nav-tab-admin-upload').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tạo giao dịch mới' })).toBeVisible();
+    const adminFreshXml = Buffer.from(
+      s1Xml.toString('utf8').replaceAll('INV-2026-0001', 'INV-2026-ADM1').replaceAll('<SHDon>1</SHDon>', '<SHDon>9001</SHDon>').replaceAll('<SHDon>0001</SHDon>', '<SHDon>9001</SHDon>'),
+      'utf8',
+    );
+    const adminUploadPromise = page.waitForResponse(
+      res => res.url().endsWith('/reconciliation/bundles') && res.request().method() === 'POST',
+    );
+    await page.getByTestId('internal-file-input').setInputFiles([
+      { name: 'INV-2026-ADM1.xml', mimeType: 'application/xml', buffer: adminFreshXml },
+    ]);
+    await page.getByTestId('internal-upload-submit').click();
+    const adminUploadRes = await adminUploadPromise;
+    expect(adminUploadRes.status()).toBeLessThan(300);
+    const adminCreatedJson = (await adminUploadRes.json()) as { bundles: Array<{ id: string }> };
+    const adminCreatedId = adminCreatedJson.bundles[0].id;
+    await expect(page.getByTestId('internal-sse-progress')).toBeVisible();
+    await page.getByTestId('internal-open-created-btn').click();
+    await page.waitForURL(url => url.hash.includes(`#admin/bundles/${adminCreatedId}`), { timeout: 10_000 });
+    await expect(page.getByTestId('admin-inspector-tab-ocr')).toBeVisible();
+    await expect(page.getByTestId('admin-inspector-tab-clarify')).toBeVisible();
+    await page.getByTestId('admin-inspector-tab-ocr').click();
+    await page.locator('#ocr-invoiceNumber').fill('INV-2026-ADM1-OK');
+    await page.getByTestId('save-ocr-edits-btn').click();
+    await expect(page.getByTestId('field-correction-rate-badge')).not.toContainText('Tỷ lệ sửa OCR: 0%');
+    await page.getByTestId('checker-approve-btn').click();
+    await expect(page.locator('main')).toContainText('Đã phê duyệt');
+    await page.getByTestId('admin-inspector-tab-decision').click();
+    await expect(page.locator('main')).toContainText('selfApprovedByAdmin');
+
+    // Admin promotes Accountant -> Admin and switches back via #admin/users
+    await page.getByTestId('nav-tab-admin-users').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nhân sự & Phân quyền (RBAC)' })).toBeVisible();
+    const promoteBtn = page.getByRole('button', { name: 'Nâng lên Admin' }).first();
+    await expect(promoteBtn).toBeVisible();
+    await promoteBtn.click();
+    const demoteBtn = page.getByRole('button', { name: 'Chuyển về Kế toán' }).first();
+    await expect(demoteBtn).toBeVisible();
+    await demoteBtn.click();
+    await expect(page.getByRole('button', { name: 'Nâng lên Admin' }).first()).toBeVisible();
+
+    // Return to approvals list
+    await page.getByTestId('nav-tab-admin-approvals').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ & Phê duyệt (Admin)' })).toBeVisible();
+
+    // Admin Approve on S4 (proposed by Accountant -> distinct Maker/Checker)
     await page.getByTestId(`admin-bundle-${s4BundleId}`).click();
     await page.waitForURL(url => url.hash.includes(`#admin/bundles/${s4BundleId}`), { timeout: 10_000 });
     await page.getByTestId('checker-approve-btn').click();
@@ -544,10 +592,18 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
       await page.goto('/#admin/approvals');
-      await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi phê duyệt (Checker)' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ & Phê duyệt (Admin)' })).toBeVisible();
       await assertNoHorizontalOverflow(page, `#admin/approvals @ ${vp.name}`);
       await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-admin-${vp.name}.png`) });
       await runAxeWcagAA(page, `#admin/approvals @ ${vp.name}`);
+
+      await page.goto('/#admin/upload');
+      await expect(page.getByRole('heading', { level: 1, name: 'Tạo giao dịch mới' })).toBeVisible();
+      await assertNoHorizontalOverflow(page, `#admin/upload @ ${vp.name}`);
+      if (vp.name === 'desktop-1440') {
+        await page.screenshot({ path: path.join(VISUAL_QA_DIR, `auth-admin-upload-${vp.name}.png`) });
+      }
+      await runAxeWcagAA(page, `#admin/upload @ ${vp.name}`);
 
       await page.goto(`/#admin/bundles/${s4BundleId}`);
       await expect(page.getByTestId('checker-approve-btn')).toBeVisible();

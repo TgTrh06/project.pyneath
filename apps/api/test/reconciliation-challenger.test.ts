@@ -134,6 +134,14 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
     return dto;
   }
 
+  async updateOrgUserRole(orgId: string, userId: string, role: 'admin' | 'accountant') {
+    const user = this.users.find(u => u.id === userId && u.organizationId === orgId);
+    if (!user) return undefined;
+    user.role = role;
+    const { passwordHash: _p, ...dto } = user;
+    return dto;
+  }
+
   async vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
     const v = await this.reconciliationRepo?.findVendorById(vendorId);
     return Boolean(v && v.organizationId === organizationId);
@@ -898,16 +906,11 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
     .send({ decision: 'approve' })
     .expect(403);
 
-  // Maker-Checker invariants
+  // Admin full-authority invariants: admin1 can propose then decide directly, logging selfApprovedByAdmin
   await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2BundleId}/propose-approval`)
     .set('Authorization', `Bearer ${admin1.bearer}`)
     .expect(200);
-  await request(server)
-    .post(`/api/v1/reconciliation/bundles/${v2BundleId}/decision`)
-    .set('Authorization', `Bearer ${admin1.bearer}`)
-    .send({ decision: 'reject', reason: 'Valid reason here' })
-    .expect(403);
   for (const badDecision of [
     { decision: 'reject' },
     { decision: 'reject', reason: '    ' },
@@ -922,6 +925,11 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
       .send(badDecision)
       .expect(400);
   }
+  await request(server)
+    .post(`/api/v1/reconciliation/bundles/${v2BundleId}/decision`)
+    .set('Authorization', `Bearer ${admin1.bearer}`)
+    .send({ decision: 'reject', reason: 'Valid admin direct reject' })
+    .expect(200);
 
   // Hash-chain 1-char tamper checks
   const events = await reconRepo.listAuditEvents(evalOrg.body.organizationId as string, 'asc');

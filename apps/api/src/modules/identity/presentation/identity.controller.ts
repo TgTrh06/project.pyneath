@@ -15,6 +15,7 @@ import {
   credentialsSchema,
   idSchema,
   registerOrgAdminSchema,
+  updateUserRoleSchema,
   updateUserStatusSchema,
 } from '@pyneath/contracts';
 import { principal } from '../../../platform/http/request';
@@ -90,6 +91,16 @@ export class IdentityController {
     const input = updateUserStatusSchema.safeParse(req.body);
     if (!input.success) throw new BadRequestException();
     const user = await this.identity.core.updateOrgUserStatus(principal(req), parsedId.data, input.data.status);
+    return { user };
+  }
+
+  @Patch('admin/users/:id/role')
+  async updateUserRole(@Req() req: Request, @Param('id') id: string) {
+    const parsedId = idSchema.safeParse(id);
+    if (!parsedId.success) throw new BadRequestException();
+    const input = updateUserRoleSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    const user = await this.identity.core.updateOrgUserRole(principal(req), parsedId.data, input.data.role);
     return { user };
   }
 }

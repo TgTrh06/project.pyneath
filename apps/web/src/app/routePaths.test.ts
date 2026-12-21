@@ -18,10 +18,13 @@ describe('routePaths multi-page reconciliation routing', () => {
     expect(resolveHashRoute('#vendor/bundles/abc12345')).toEqual({ view: 'vendor', section: 'bundles', id: 'abc12345' });
 
     expect(resolveHashRoute('#accountant')).toEqual({ view: 'accountant', section: 'queue' });
+    expect(resolveHashRoute('#accountant/upload')).toEqual({ view: 'accountant', section: 'upload' });
     expect(resolveHashRoute('#accountant/references')).toEqual({ view: 'accountant', section: 'references' });
     expect(resolveHashRoute('#accountant/bundles/b-9988')).toEqual({ view: 'accountant', section: 'queue', id: 'b-9988' });
 
     expect(resolveHashRoute('#admin')).toEqual({ view: 'admin', section: 'approvals' });
+    expect(resolveHashRoute('#admin/upload')).toEqual({ view: 'admin', section: 'upload' });
+    expect(resolveHashRoute('#admin/clarifications')).toEqual({ view: 'admin', section: 'clarifications' });
     expect(resolveHashRoute('#admin/metrics')).toEqual({ view: 'admin', section: 'metrics' });
     expect(resolveHashRoute('#admin/audit')).toEqual({ view: 'admin', section: 'audit' });
     expect(resolveHashRoute('#admin/master-data')).toEqual({ view: 'admin', section: 'master-data' });

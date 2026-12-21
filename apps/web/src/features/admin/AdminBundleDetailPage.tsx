@@ -1,9 +1,15 @@
-import { useState } from 'react';
-import { Check, ShieldAlert, Sparkles } from 'lucide-react';
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import { useMemo, useState } from 'react';
+import { Check, FileUp, ShieldAlert, Sparkles } from 'lucide-react';
+import type {
+  OcrBoundingBox,
+  ReconciliationBundleDetail,
+  ReconciliationBundleSummary,
+} from '@pyneath/contracts';
 import { submitCheckerDecision } from '../../shared/api/clients/reconciliation';
 import { BundleDetailHeader } from '../../shared/components/documents/BundleDetailHeader';
 import { XmlPdfPreviewer } from '../../shared/components/documents/XmlPdfPreviewer';
+import { BundleClarificationPanel } from '../../shared/components/reconciliation/BundleClarificationPanel';
+import { OcrInlineEditorCard } from '../../shared/components/reconciliation/OcrInlineEditorCard';
 import {
   Badge,
   Button,
@@ -25,23 +31,24 @@ import {
 import { cn } from '../../shared/lib/cn';
 import {
   BUNDLE_STATUS_META,
-  CLARIFICATION_STATUS_LABELS,
   formatDateTimeVi,
   formatPct,
   formatVnd,
   FRAUD_CODE_LABELS,
   MATCH_STATUS_META,
-  ROLE_LABELS,
   SEMANTIC_STATUS_LABELS,
 } from '../../shared/lib/format';
 
-type CheckerTab = 'match' | 'decision' | 'clarifications';
+type AdminDetailTab = 'match' | 'ocr' | 'clarify' | 'decision';
 
 export function AdminBundleDetailPage({
   detail,
   loading,
   error,
+  confidenceThreshold,
   onBack,
+  onResubmit,
+  onReloadDetail,
   onUpdated,
   onReloadList,
   onNotice,
@@ -49,16 +56,37 @@ export function AdminBundleDetailPage({
   detail: ReconciliationBundleDetail | null;
   loading: boolean;
   error: string;
+  confidenceThreshold: number;
   onBack: () => void;
+  onResubmit: (bundle: ReconciliationBundleSummary) => void;
+  onReloadDetail: () => void;
   onUpdated: (bundle: ReconciliationBundleDetail) => void;
   onReloadList: () => void;
   onNotice: (text: string) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<CheckerTab>('match');
+  const [activeTab, setActiveTab] = useState<AdminDetailTab>('match');
+  const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
   const [decisionModal, setDecisionModal] = useState<'reject' | 'override' | null>(null);
   const [decisionReason, setDecisionReason] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [decisionError, setDecisionError] = useState('');
+
+  const lowConfidenceKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const doc of detail?.documents ?? []) {
+      for (const box of doc.boundingBoxes) {
+        if (box.needsReview || box.confidence < confidenceThreshold) {
+          keys.add(box.fieldKey);
+        }
+      }
+    }
+    return keys;
+  }, [detail?.documents, confidenceThreshold]);
+
+  const handleSelectOcrBox = (fieldKey: string, _box: OcrBoundingBox) => {
+    setSelectedFieldKey(fieldKey);
+    setActiveTab('ocr');
+  };
 
   const executeDecision = async (decision: 'approve' | 'reject' | 'override', reason: string) => {
     if (!detail || deciding) return;
@@ -76,13 +104,13 @@ export function AdminBundleDetailPage({
       onReloadList();
       onNotice(
         decision === 'approve'
-          ? 'Checker đã phê duyệt bộ chứng từ.'
+          ? 'Admin đã phê duyệt bộ chứng từ.'
           : decision === 'reject'
-            ? 'Checker đã từ chối bộ chứng từ.'
-            : 'Checker đã phê duyệt ngoại lệ (Override).',
+            ? 'Admin đã từ chối bộ chứng từ.'
+            : 'Admin đã ghi đè ngoại lệ (Override).',
       );
     } catch (err) {
-      setDecisionError(err instanceof Error ? err.message : 'Không thể ghi nhận quyết định Checker.');
+      setDecisionError(err instanceof Error ? err.message : 'Không thể ghi nhận quyết định.');
     } finally {
       setDeciding(false);
     }
@@ -101,11 +129,14 @@ export function AdminBundleDetailPage({
       <div className="mx-auto grid w-full max-w-4xl gap-4 px-4 py-8 sm:px-6">
         <ErrorMessage message={error || 'Không tìm thấy bộ chứng từ.'} />
         <Button type="button" variant="outline" size="sm" onClick={onBack} className="w-fit">
-          Quay lại hàng đợi
+          Quay lại danh sách
         </Button>
       </div>
     );
   }
+
+  const isFinal = ['approved', 'rejected', 'overridden'].includes(detail.status);
+  const canNormalApprove = !isFinal && detail.status !== 'fraud_flagged';
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -114,18 +145,30 @@ export function AdminBundleDetailPage({
         version={detail.version}
         status={detail.status}
         riskLevel={detail.riskLevel}
-        subtitle={`Tổng HĐ: ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)} · PO: ${formatVnd(detail.matchResult?.threeWaySummary.poTotalVnd)}`}
+        subtitle={`NCC: ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · Tổng HĐ: ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)}`}
         fieldCorrectionRate={detail.fieldCorrectionRate}
         ocrEditedFieldsCount={detail.ocrEditedFieldsCount}
         ocrTotalFieldsCount={detail.ocrTotalFieldsCount}
-        backLabel="Hàng đợi phê duyệt"
+        backLabel="Hồ sơ & Phê duyệt"
         onBack={onBack}
         actions={
           <>
             <Button
               type="button"
               size="sm"
-              disabled={deciding}
+              variant="outline"
+              onClick={() => onResubmit(detail)}
+              data-testid="admin-resubmit-btn"
+              className="h-8 gap-1.5 text-xs"
+            >
+              <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Nộp lại v{detail.version + 1}</span>
+              <span className="sm:hidden">v{detail.version + 1}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={deciding || !canNormalApprove}
               data-testid="checker-approve-btn"
               onClick={() => void executeDecision('approve', '')}
               className="h-8 gap-1.5 text-xs"
@@ -137,7 +180,7 @@ export function AdminBundleDetailPage({
               type="button"
               size="sm"
               variant="outline"
-              disabled={deciding}
+              disabled={deciding || isFinal}
               data-testid="checker-override-btn"
               onClick={() => {
                 setDecisionError('');
@@ -152,7 +195,7 @@ export function AdminBundleDetailPage({
               type="button"
               size="sm"
               variant="destructive"
-              disabled={deciding}
+              disabled={deciding || isFinal}
               data-testid="checker-reject-btn"
               onClick={() => {
                 setDecisionError('');
@@ -179,31 +222,37 @@ export function AdminBundleDetailPage({
         <div className="min-w-0 xl:sticky xl:top-[128px]">
           <Card className="rounded-xl">
             <CardContent className="p-4">
-              <XmlPdfPreviewer documents={detail.documents} />
+              <XmlPdfPreviewer
+                documents={detail.documents}
+                confidenceThreshold={confidenceThreshold}
+                selectedFieldKey={selectedFieldKey}
+                onSelectOcrField={handleSelectOcrBox}
+              />
             </CardContent>
           </Card>
         </div>
 
-        {/* Right 3-Tab Inspector */}
+        {/* Right Unified 4-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
           <div
             role="tablist"
-            aria-label="Khu vực kiểm duyệt hồ sơ"
-            className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/60 p-1"
+            aria-label="Khu vực xử lý và kiểm duyệt hồ sơ"
+            className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/60 p-1 sm:grid-cols-4"
           >
             <button
               type="button"
               role="tab"
+              data-testid="admin-inspector-tab-match"
               aria-selected={activeTab === 'match'}
               onClick={() => setActiveTab('match')}
               className={cn(
-                'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold transition-colors',
+                'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors',
                 activeTab === 'match'
                   ? 'border border-border/70 bg-card text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <span className="truncate">Đối chiếu &amp; Gian lận</span>
+              <span className="truncate">Đối chiếu</span>
               {(detail.matchResult?.fraudFindings.length ?? 0) > 0 && (
                 <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">
                   {detail.matchResult!.fraudFindings.length}
@@ -213,30 +262,57 @@ export function AdminBundleDetailPage({
             <button
               type="button"
               role="tab"
+              data-testid="admin-inspector-tab-ocr"
+              aria-selected={activeTab === 'ocr'}
+              onClick={() => setActiveTab('ocr')}
+              className={cn(
+                'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors',
+                activeTab === 'ocr'
+                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span className="truncate">Hiệu chỉnh OCR</span>
+              {lowConfidenceKeys.size > 0 && (
+                <Badge variant="chestnut" className="h-4 px-1.5 text-[10px]">
+                  {lowConfidenceKeys.size}
+                </Badge>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="admin-inspector-tab-clarify"
+              aria-selected={activeTab === 'clarify'}
+              onClick={() => setActiveTab('clarify')}
+              className={cn(
+                'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors',
+                activeTab === 'clarify'
+                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span className="truncate">Giải trình &amp; AI</span>
+              {detail.clarifications.length > 0 && (
+                <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+                  {detail.clarifications.length}
+                </Badge>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="admin-inspector-tab-decision"
               aria-selected={activeTab === 'decision'}
               onClick={() => setActiveTab('decision')}
               className={cn(
-                'h-8 cursor-pointer truncate rounded-md px-2 text-xs font-semibold transition-colors',
+                'flex h-8 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors',
                 activeTab === 'decision'
                   ? 'border border-border/70 bg-card text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              Quyết định &amp; Tóm tắt
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'clarifications'}
-              onClick={() => setActiveTab('clarifications')}
-              className={cn(
-                'h-8 cursor-pointer truncate rounded-md px-2 text-xs font-semibold transition-colors',
-                activeTab === 'clarifications'
-                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Giải trình NCC ({detail.clarifications.length})
+              <span className="truncate">Quyết định</span>
             </button>
           </div>
 
@@ -357,10 +433,30 @@ export function AdminBundleDetailPage({
             </div>
           )}
 
+          {activeTab === 'ocr' && (
+            <OcrInlineEditorCard
+              detail={detail}
+              confidenceThreshold={confidenceThreshold}
+              selectedFieldKey={selectedFieldKey}
+              onUpdated={onUpdated}
+              onReloadList={onReloadList}
+              onNotice={onNotice}
+            />
+          )}
+
+          {activeTab === 'clarify' && (
+            <BundleClarificationPanel
+              detail={detail}
+              onReloadDetail={onReloadDetail}
+              onReloadList={onReloadList}
+              onNotice={onNotice}
+            />
+          )}
+
           {activeTab === 'decision' && (
             <Card className="rounded-xl">
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Trạng thái phê duyệt 4 mắt &amp; Tóm tắt AI</CardTitle>
+                <CardTitle className="text-sm">Trạng thái phê duyệt &amp; Tóm tắt kiểm toán</CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3 text-xs">
                 <div className="grid gap-2 rounded-lg border border-border bg-muted/25 p-3">
@@ -371,13 +467,19 @@ export function AdminBundleDetailPage({
                     </Badge>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">Đề xuất bởi (Maker)</span>
-                    <span className="font-mono">{detail.proposedAt ? formatDateTimeVi(detail.proposedAt) : 'Chưa đề xuất'}</span>
+                    <span className="text-muted-foreground">Đề xuất bởi</span>
+                    <span className="font-mono">{detail.proposedAt ? formatDateTimeVi(detail.proposedAt) : 'Chưa qua bước đề xuất'}</span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">Quyết định bởi (Checker)</span>
+                    <span className="text-muted-foreground">Quyết định bởi (Admin)</span>
                     <span className="font-mono">{detail.decidedAt ? formatDateTimeVi(detail.decidedAt) : 'Chưa quyết định'}</span>
                   </div>
+                  {detail.decidedBy && (detail.decidedBy === detail.proposedBy || detail.decidedBy === detail.submittedBy) && (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-amber-900 dark:text-amber-300">
+                      <span>Admin tự xử lý &amp; phê duyệt trực tiếp</span>
+                      <Badge variant="chestnut">selfApprovedByAdmin</Badge>
+                    </div>
+                  )}
                   {detail.decisionReason && (
                     <div className="mt-1 rounded-md border border-border bg-card p-2.5 text-foreground">
                       <strong className="block text-[11px] text-muted-foreground">Lý do quyết định:</strong>
@@ -397,42 +499,6 @@ export function AdminBundleDetailPage({
                 )}
               </CardContent>
             </Card>
-          )}
-
-          {activeTab === 'clarifications' && (
-            <div className="grid gap-3">
-              {detail.clarifications.length === 0 ? (
-                <Card className="rounded-xl">
-                  <CardContent className="p-6 text-center text-xs text-muted-foreground">
-                    Chưa có luồng trao đổi làm rõ nào cho hồ sơ này.
-                  </CardContent>
-                </Card>
-              ) : (
-                detail.clarifications.map(thread => (
-                  <Card key={thread.id} className="rounded-xl">
-                    <CardHeader className="pb-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <CardTitle className="text-sm">{thread.subject}</CardTitle>
-                        <Badge variant={thread.status === 'resolved' ? 'success' : 'chestnut'}>
-                          {CLARIFICATION_STATUS_LABELS[thread.status] ?? thread.status}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="grid gap-2 text-xs">
-                      {thread.messages.map(msg => (
-                        <div key={msg.id} className="rounded-md bg-muted/40 px-3 py-2">
-                          <div className="flex justify-between gap-2 text-[10.5px] text-muted-foreground">
-                            <strong className="text-foreground">{ROLE_LABELS[msg.authorRole] ?? msg.authorRole}</strong>
-                            <span className="font-mono">{formatDateTimeVi(msg.createdAt)}</span>
-                          </div>
-                          <p className="mt-0.5 mb-0 whitespace-pre-wrap text-foreground">{msg.body}</p>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                ))
-              )}
-            </div>
           )}
         </div>
       </div>

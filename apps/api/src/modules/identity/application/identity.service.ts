@@ -135,6 +135,22 @@ export class IdentityService implements IdentityAccess {
     return updated;
   }
 
+  async updateOrgUserRole(
+    actor: AccountIdentity,
+    userId: string,
+    role: 'admin' | 'accountant',
+  ): Promise<AdminUserRecord> {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    if (userId === actor.id && role !== 'admin') throw new BusinessError('STATE_CONFLICT');
+    const users = await this.repository.listOrgUsers(actor.organizationId);
+    const target = users.find(u => u.id === userId);
+    if (!target) throw new BusinessError('NOT_FOUND');
+    if (target.role === 'vendor') throw new BusinessError('STATE_CONFLICT');
+    const updated = await this.repository.updateOrgUserRole(actor.organizationId, userId, role);
+    if (!updated) throw new BusinessError('NOT_FOUND');
+    return updated;
+  }
+
   async csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean) {
     const current = await this.session(token);
     const expected = current?.session.csrfToken;

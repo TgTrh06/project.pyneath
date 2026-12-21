@@ -216,6 +216,37 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     });
   }
 
+  updateOrgUserRole(
+    organizationId: string,
+    userId: string,
+    role: 'admin' | 'accountant',
+  ): Promise<AdminUserRecord | undefined> {
+    return this.run(async () => {
+      const db = this.transactions.reader();
+      const [updated] = await db
+        .update(users)
+        .set({ role })
+        .where(and(eq(users.id, userId), eq(users.organizationId, organizationId)))
+        .returning();
+      if (!updated) return undefined;
+      const [org] = await db
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId));
+      return {
+        id: updated.id,
+        email: updated.email,
+        fullName: updated.fullName,
+        role: normalizeRole(updated.role),
+        status: normalizeStatus(updated.status),
+        organizationId: updated.organizationId,
+        organizationName: org?.name ?? '',
+        vendorId: updated.vendorId ?? null,
+        createdAt: updated.createdAt,
+      };
+    });
+  }
+
   vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
     return this.run(async () => {
       const result = await this.transactions

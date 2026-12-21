@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, FilePlus2, RefreshCw, Search } from 'lucide-react';
 import type { BundleStatus, ReconciliationBundleSummary } from '@pyneath/contracts';
 import {
   Badge,
@@ -40,6 +40,7 @@ export function AccountantQueuePage({
   error,
   onReload,
   onSelectBundle,
+  onGoUpload,
 }: {
   organizationName: string;
   confidenceThreshold: number;
@@ -48,6 +49,7 @@ export function AccountantQueuePage({
   error: string;
   onReload: () => void;
   onSelectBundle: (id: string) => void;
+  onGoUpload: () => void;
 }) {
   const [statusFilter, setStatusFilter] = useState<'all' | BundleStatus>('all');
   const [query, setQuery] = useState('');
@@ -94,18 +96,28 @@ export function AccountantQueuePage({
             Rà soát vùng OCR tin cậy thấp, hiệu chỉnh nội tuyến để tính lại 3-Way Match và đề xuất Checker phê duyệt.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Làm mới hàng đợi hồ sơ"
-          title="Làm mới hàng đợi hồ sơ"
-          onClick={onReload}
-          className="gap-1.5"
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Làm mới</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Làm mới hàng đợi hồ sơ"
+            title="Làm mới hàng đợi hồ sơ"
+            onClick={onReload}
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            data-testid="accountant-go-upload-btn"
+            onClick={onGoUpload}
+            className="gap-1.5"
+          >
+            <FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Tạo giao dịch mới</span>
+          </Button>
+        </div>
       </div>
 
       {/* 4 Enterprise KPI Cards */}

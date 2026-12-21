@@ -1,6 +1,7 @@
 import type {
   AdminUserSummary,
   CreateUserInput,
+  UpdateUserRoleInput,
   UpdateUserStatusInput,
 } from '@pyneath/contracts';
 import { mutation, request } from '../transport';
@@ -13,3 +14,6 @@ export const createAdminUser = (input: CreateUserInput) =>
 
 export const updateAdminUserStatus = (userId: string, input: UpdateUserStatusInput) =>
   mutation<{ user: AdminUserSummary }>(`/admin/users/${encodeURIComponent(userId)}`, 'PATCH', input);
+
+export const updateAdminUserRole = (userId: string, input: UpdateUserRoleInput) =>
+  mutation<{ user: AdminUserSummary }>(`/admin/users/${encodeURIComponent(userId)}/role`, 'PATCH', input);

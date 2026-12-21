@@ -2,8 +2,8 @@ import type { AppRoute, View } from '../shared/types/domain';
 
 const landingSections = new Set(['', 'home', 'features', 'workflow', 'security-faq', 'landing-main']);
 const vendorSections = new Set(['upload', 'bundles', 'clarifications']);
-const accountantSections = new Set(['queue', 'clarifications', 'references']);
-const adminSections = new Set(['approvals', 'metrics', 'audit', 'master-data', 'users']);
+const accountantSections = new Set(['upload', 'queue', 'clarifications', 'references']);
+const adminSections = new Set(['upload', 'approvals', 'clarifications', 'metrics', 'audit', 'master-data', 'users']);
 
 export function resolveHashView(hash: string): View {
   return resolveHashRoute(hash).view;

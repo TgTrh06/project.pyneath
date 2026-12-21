@@ -34,6 +34,7 @@ function setup(rotateSession: IdentityRepository['rotateSession']) {
     listOrgUsers: async () => [],
     createOrgUser: async () => undefined,
     updateOrgUserStatus: async () => undefined,
+    updateOrgUserRole: async () => undefined,
     vendorBelongsToOrg: async () => false,
     findSession: async () => undefined,
     rotateSession,

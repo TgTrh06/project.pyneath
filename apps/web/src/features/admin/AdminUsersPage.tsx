@@ -4,6 +4,7 @@ import type { AccountRole } from '@pyneath/contracts';
 import {
   createAdminUser,
   listAdminUsers,
+  updateAdminUserRole,
   updateAdminUserStatus,
 } from '../../shared/api/clients/identity';
 import { listVendors } from '../../shared/api/clients/reconciliation';
@@ -25,7 +26,13 @@ import {
 } from '../../shared/components/ui';
 import { formatDateTimeVi, ROLE_LABELS, USER_STATUS_LABELS } from '../../shared/lib/format';
 
-export function AdminUsersPage({ onNotice }: { onNotice: (text: string) => void }) {
+export function AdminUsersPage({
+  currentUserId,
+  onNotice,
+}: {
+  currentUserId: string;
+  onNotice: (text: string) => void;
+}) {
   const usersRes = useResource(listAdminUsers);
   const vendorsRes = useResource(listVendors);
 
@@ -116,26 +123,55 @@ export function AdminUsersPage({ onNotice }: { onNotice: (text: string) => void 
                 {formatDateTimeVi(user.createdAt)}
               </TableCell>
               <TableCell className="text-right">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-[11px]"
-                  onClick={() =>
-                    void updateAdminUserStatus(user.id, {
-                      status: user.status === 'active' ? 'disabled' : 'active',
-                    })
-                      .then(() => {
-                        usersRes.reload();
-                        onNotice('Đã cập nhật trạng thái tài khoản.');
+                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  {user.role !== 'vendor' && user.id !== currentUserId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      data-testid={`toggle-role-${user.id}`}
+                      className="h-7 text-[11px]"
+                      onClick={() => {
+                        const nextRole = user.role === 'accountant' ? 'admin' : 'accountant';
+                        void updateAdminUserRole(user.id, { role: nextRole })
+                          .then(() => {
+                            usersRes.reload();
+                            onNotice(
+                              nextRole === 'admin'
+                                ? `Đã nâng quyền ${user.fullName} lên Admin.`
+                                : `Đã chuyển ${user.fullName} về Kế toán.`,
+                            );
+                          })
+                          .catch(err => {
+                            onNotice(err instanceof Error ? err.message : 'Chưa thể đổi vai trò tài khoản.');
+                          });
+                      }}
+                    >
+                      {user.role === 'accountant' ? 'Nâng lên Admin' : 'Chuyển về Kế toán'}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={user.id === currentUserId}
+                    className="h-7 text-[11px]"
+                    onClick={() =>
+                      void updateAdminUserStatus(user.id, {
+                        status: user.status === 'active' ? 'disabled' : 'active',
                       })
-                      .catch(err => {
-                        onNotice(err instanceof Error ? err.message : 'Chưa thể cập nhật trạng thái tài khoản.');
-                      })
-                  }
-                >
-                  {user.status === 'active' ? 'Khóa' : 'Mở khóa'}
-                </Button>
+                        .then(() => {
+                          usersRes.reload();
+                          onNotice('Đã cập nhật trạng thái tài khoản.');
+                        })
+                        .catch(err => {
+                          onNotice(err instanceof Error ? err.message : 'Chưa thể cập nhật trạng thái tài khoản.');
+                        })
+                    }
+                  >
+                    {user.status === 'active' ? 'Khóa' : 'Mở khóa'}
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

@@ -22,6 +22,7 @@ export const vendorNavigationItems: NavItem[] = [
 ];
 
 export const accountantNavigationItems: NavItem[] = [
+  { key: 'accountant-upload', hash: 'accountant/upload', view: 'accountant', section: 'upload', label: 'Tạo giao dịch mới', icon: 'upload', group: 'Đối chiếu (Maker)' },
   { key: 'accountant-queue', hash: 'accountant/queue', view: 'accountant', section: 'queue', label: 'Hàng đợi đối chiếu', icon: 'gitCompare', group: 'Đối chiếu (Maker)' },
   { key: 'accountant-clarifications', hash: 'accountant/clarifications', view: 'accountant', section: 'clarifications', label: 'Yêu cầu làm rõ', icon: 'send', group: 'Đối chiếu (Maker)' },
   { key: 'accountant-references', hash: 'accountant/references', view: 'accountant', section: 'references', label: 'Tra cứu PO & GRN', icon: 'layers', group: 'Đối chiếu (Maker)' },
@@ -29,8 +30,9 @@ export const accountantNavigationItems: NavItem[] = [
 ];
 
 export const adminNavigationItems: NavItem[] = [
-  { key: 'admin-approvals', hash: 'admin/approvals', view: 'admin', section: 'approvals', label: 'Hàng đợi phê duyệt', icon: 'shield', group: 'Kiểm duyệt' },
-  { key: 'accountant-queue', hash: 'accountant/queue', view: 'accountant', section: 'queue', label: 'Bàn đối chiếu Maker', icon: 'gitCompare', group: 'Kiểm duyệt' },
+  { key: 'admin-upload', hash: 'admin/upload', view: 'admin', section: 'upload', label: 'Tạo giao dịch mới', icon: 'upload', group: 'Giao dịch & Kiểm duyệt' },
+  { key: 'admin-approvals', hash: 'admin/approvals', view: 'admin', section: 'approvals', label: 'Hồ sơ & Phê duyệt', icon: 'shield', group: 'Giao dịch & Kiểm duyệt' },
+  { key: 'admin-clarifications', hash: 'admin/clarifications', view: 'admin', section: 'clarifications', label: 'Yêu cầu làm rõ', icon: 'send', group: 'Giao dịch & Kiểm duyệt' },
   { key: 'admin-metrics', hash: 'admin/metrics', view: 'admin', section: 'metrics', label: 'Tổng quan & Chỉ số', icon: 'dashboard', group: 'Quản trị & Kiểm toán' },
   { key: 'admin-audit', hash: 'admin/audit', view: 'admin', section: 'audit', label: 'Nhật ký Kiểm toán', icon: 'lock', group: 'Quản trị & Kiểm toán' },
   { key: 'admin-master-data', hash: 'admin/master-data', view: 'admin', section: 'master-data', label: 'Dữ liệu chuẩn', icon: 'building', group: 'Quản trị & Kiểm toán' },

@@ -92,6 +92,18 @@ class MemoryIdentityStore implements IdentityRepository {
     return dto;
   }
 
+  async updateOrgUserRole(
+    organizationId: string,
+    userId: string,
+    role: 'admin' | 'accountant',
+  ): Promise<AdminUserRecord | undefined> {
+    const user = this.users.find(u => u.id === userId && u.organizationId === organizationId);
+    if (!user) return undefined;
+    user.role = role;
+    const { passwordHash: _pw, ...dto } = user;
+    return dto;
+  }
+
   async vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
     return this.vendors.get(vendorId) === organizationId;
   }

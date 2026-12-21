@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
 import { getPreferences } from '../../shared/api/clients/preferences';
 import { getBundle, listBundles } from '../../shared/api/clients/reconciliation';
 import { useResource } from '../../shared/api/useResource';
 import type { AuthSession } from '../../shared/auth/auth';
+import { InternalBundleUploadView } from '../../shared/components/reconciliation/InternalBundleUploadView';
 import { AccountantBundleDetailPage } from './AccountantBundleDetailPage';
 import { AccountantClarificationsPage } from './AccountantClarificationsPage';
 import { AccountantQueuePage } from './AccountantQueuePage';
@@ -31,6 +32,7 @@ export function AccountantWorkbenchView({
   const [detail, setDetail] = useState<ReconciliationBundleDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
+  const [resubmitParent, setResubmitParent] = useState<ReconciliationBundleSummary | null>(null);
 
   const confidenceThreshold = (prefsRes.data?.preferences.ocrConfidenceThreshold ?? 85) / 100;
   const bundles = bundlesRes.data?.bundles ?? [];
@@ -66,14 +68,29 @@ export function AccountantWorkbenchView({
         error={detailError}
         confidenceThreshold={confidenceThreshold}
         onBack={() => navigate('accountant/queue')}
-        onUpdated={next => {
-          if (next === detail) {
-            void loadBundle(effectiveBundleId);
-          } else {
-            setDetail(next);
-          }
+        onResubmit={bundle => {
+          setResubmitParent(bundle);
+          navigate('accountant/upload');
         }}
+        onReloadDetail={() => void loadBundle(effectiveBundleId)}
+        onUpdated={setDetail}
         onReloadList={bundlesRes.reload}
+        onNotice={onNotice}
+      />
+    );
+  }
+
+  if (section === 'upload') {
+    return (
+      <InternalBundleUploadView
+        roleLabel="Kế toán (Maker)"
+        resubmitParent={resubmitParent}
+        onClearResubmit={() => setResubmitParent(null)}
+        onBundleCreated={() => bundlesRes.reload()}
+        onUploaded={id => {
+          bundlesRes.reload();
+          navigate(`accountant/bundles/${id}`);
+        }}
         onNotice={onNotice}
       />
     );
@@ -101,6 +118,7 @@ export function AccountantWorkbenchView({
       error={bundlesRes.error}
       onReload={bundlesRes.reload}
       onSelectBundle={id => navigate(`accountant/bundles/${id}`)}
+      onGoUpload={() => navigate('accountant/upload')}
     />
   );
 }

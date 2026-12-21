@@ -15,15 +15,27 @@ const adminSession: AuthSession = {
 };
 
 describe('AdminConsoleView', () => {
-  it('renders approvals queue by default with refresh button', () => {
+  it('renders unified approvals queue by default with create CTA and refresh button', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <AdminConsoleView session={adminSession} section="approvals" onNotice={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Hàng đợi phê duyệt (Checker)');
+    expect(html).toContain('Hồ sơ &amp; Phê duyệt (Admin)');
+    expect(html).toContain('data-testid="admin-go-upload-btn"');
     expect(html).toContain('aria-label="Làm mới hàng đợi kiểm duyệt"');
+  });
+
+  it('renders internal upload page on upload section', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <AdminConsoleView session={adminSession} section="upload" onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(html).toContain('Tạo giao dịch mới');
+    expect(html).toContain('data-testid="internal-upload-submit"');
   });
 
   it('renders audit trail page with SHA-256 chain verify control', () => {

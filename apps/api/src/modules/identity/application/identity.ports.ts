@@ -37,6 +37,11 @@ export interface IdentityRepository {
     userId: string,
     status: AccountStatus,
   ): Promise<AdminUserRecord | undefined>;
+  updateOrgUserRole(
+    organizationId: string,
+    userId: string,
+    role: 'admin' | 'accountant',
+  ): Promise<AdminUserRecord | undefined>;
   vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean>;
   findSession(tokenHash: string): Promise<SessionIdentity | undefined>;
   rotateSession(oldHash: string | undefined, value: SessionRecord): Promise<void>;
