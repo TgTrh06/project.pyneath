@@ -1,3 +1,4 @@
+import { ReconciliationModule } from '../reconciliation/reconciliation.module';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { PREFERENCES_ACCESS } from './application/preferences.ports';
@@ -6,7 +7,7 @@ import { DrizzlePreferencesRepository } from './infrastructure/preferences.repos
 import { PreferencesController } from './presentation/preferences.controller';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, ReconciliationModule],
   controllers: [PreferencesController],
   providers: [
     DrizzlePreferencesRepository,

@@ -117,3 +117,8 @@ export function subscribeBundleStream(
     source.close();
   };
 }
+
+export const reviewOcrFields = (bundleId: string, input: import('@pyneath/contracts').ReviewCommand) =>
+  mutation<{ bundle: ReconciliationBundleDetail }>(`/reconciliation/bundles/${encodeURIComponent(bundleId)}/ocr-review`, 'POST', input);
+export const verifyExceptionEvidence = (bundleId: string, input: import('@pyneath/contracts').ExceptionEvidence) =>
+  mutation<{ bundle: ReconciliationBundleDetail }>(`/reconciliation/bundles/${encodeURIComponent(bundleId)}/exception-evidence`, 'POST', input);

@@ -151,7 +151,7 @@ export function AdminApprovalsPage({
                     <TruncatedText text={bundle.invoiceNumber ?? '—'} />
                   </TableCell>
                   <TableCell>
-                    <Badge variant={statusMeta.variant} dot>{bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
+                    <Badge variant={statusMeta.variant} dot>{bundle.workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
                   </TableCell>
                   <TableCell data-label="Rủi ro">
                     <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>

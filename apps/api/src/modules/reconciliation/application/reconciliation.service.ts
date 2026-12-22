@@ -1,5 +1,7 @@
+import { projectBundleSummary, projectBundleDetail } from './reconciliation.projection';
+import { SmartReviewService, projectSmartDetail } from './smart-review.service';
 import { classifyWork } from './work-classification';
-import { getApprovalBlockers, getApprovalMethod } from '@pyneath/contracts';
+import { getApprovalMethod } from '@pyneath/contracts';
 import { randomUUID } from 'node:crypto';
 import type {
   BundleStatus,
@@ -24,12 +26,9 @@ import type { UnitOfWork } from '../../../shared/kernel/unit-of-work';
 import type { AccountIdentity } from '../../identity/public-api';
 import { verifyAuditEventChain } from '../domain/hash-chain';
 import {
-  computeFieldCorrectionRate,
   computeOcrTotalFieldsCount,
   inferDocType,
-  LINE_ITEM_OCR_EDITABLE_KEYS,
   normalizeBundleStem,
-  SCALAR_OCR_EDITABLE_KEYS,
   type AuditEventRecord,
   type BundleRecord,
   type DocumentRecord,
@@ -65,96 +64,6 @@ export interface CreateBundlesCommand {
   parentBundleId?: string;
   autoBundle?: boolean;
   files: UploadedFileInput[];
-}
-
-function projectBundleSummary(bundle: BundleRecord): ReconciliationBundleSummary {
-  return {
-    id: bundle.id,
-    organizationId: bundle.organizationId,
-    vendorId: bundle.vendorId,
-    ...(bundle.vendorName ? { vendorName: bundle.vendorName } : {}),
-    purchaseOrderId: bundle.purchaseOrderId,
-    grnId: bundle.grnId,
-    bundleCode: bundle.bundleCode,
-    version: bundle.version,
-    parentBundleId: bundle.parentBundleId,
-    invoiceNumber: bundle.invoiceNumber,
-    invoiceSeries: bundle.invoiceSeries,
-    vendorTaxCode: bundle.vendorTaxCode,
-    status: bundle.status,
-    riskLevel: bundle.riskLevel,
-    fieldCorrectionRate: bundle.fieldCorrectionRate,
-    ocrEditedFieldsCount: bundle.ocrEditedFieldsCount,
-    ocrTotalFieldsCount: bundle.ocrTotalFieldsCount,
-    editedFieldKeys: bundle.editedFieldKeys,
-    submittedBy: bundle.submittedBy,
-    proposedBy: bundle.proposedBy,
-    proposedAt: bundle.proposedAt ? bundle.proposedAt.toISOString() : null,
-    decidedBy: bundle.decidedBy,
-    decisionReason: bundle.decisionReason,
-    decidedAt: bundle.decidedAt ? bundle.decidedAt.toISOString() : null,
-    createdAt: bundle.createdAt.toISOString(),
-    updatedAt: bundle.updatedAt.toISOString(),
-  };
-}
-
-function projectBundleDetail(detail: BundleDetailRecord): ReconciliationBundleDetail {
-  return {
-    ...projectBundleSummary(detail.bundle),
-    vendor: detail.vendor
-      ? {
-          ...detail.vendor,
-          createdAt: detail.vendor.createdAt.toISOString(),
-        }
-      : null,
-    purchaseOrder: detail.purchaseOrder
-      ? {
-          ...detail.purchaseOrder,
-          issuedAt: detail.purchaseOrder.issuedAt.toISOString(),
-          createdAt: detail.purchaseOrder.createdAt.toISOString(),
-        }
-      : null,
-    grn: detail.grn
-      ? {
-          ...detail.grn,
-          receivedAt: detail.grn.receivedAt.toISOString(),
-          createdAt: detail.grn.createdAt.toISOString(),
-        }
-      : null,
-    documents: detail.documents.map(doc => ({
-      id: doc.id,
-      bundleId: doc.bundleId,
-      docType: doc.docType,
-      filename: doc.filename,
-      mimeType: doc.mimeType,
-      byteSize: doc.byteSize,
-      sha256: doc.sha256,
-      storageBackend: doc.storageBackend,
-      extractionStatus: doc.extractionStatus,
-      extractionProvider: doc.extractionProvider,
-      ocrPayload: doc.ocrPayload,
-      boundingBoxes: doc.boundingBoxes,
-      xmlParsedFields: doc.xmlParsedFields,
-      editedFields: doc.editedFields,
-      createdAt: doc.createdAt.toISOString(),
-    })),
-    lineItems: detail.lineItems,
-    matchResult: detail.matchResult
-      ? {
-          ...detail.matchResult,
-          computedAt: detail.matchResult.computedAt.toISOString(),
-        }
-      : null,
-    clarifications: detail.clarifications.map(thread => ({
-      ...thread,
-      createdAt: thread.createdAt.toISOString(),
-      updatedAt: thread.updatedAt.toISOString(),
-      messages: thread.messages.map(msg => ({
-        ...msg,
-        createdAt: msg.createdAt.toISOString(),
-      })),
-    })),
-  };
 }
 
 function csvCell(value: unknown): string {
@@ -369,6 +278,8 @@ export class ReconciliationService {
           qtyTolerancePct: input.qtyTolerancePct,
           amountToleranceVnd: input.amountToleranceVnd,
           autoApproveMaxVnd: input.autoApproveMaxVnd,
+          ocrRequiredThreshold: input.ocrRequiredThreshold,
+          exceptionCodes: input.exceptionCodes,
           isDefault: input.isDefault,
           updatedAt: now,
         },
@@ -387,6 +298,8 @@ export class ReconciliationService {
             priceTolerancePct: policy.priceTolerancePct,
             qtyTolerancePct: policy.qtyTolerancePct,
             amountToleranceVnd: policy.amountToleranceVnd,
+            ocrRequiredThreshold: policy.ocrRequiredThreshold ?? 85,
+            exceptionCodes: policy.exceptionCodes ?? [],
           },
           createdAt: now,
         },
@@ -768,6 +681,7 @@ export class ReconciliationService {
             }
           : null,
         tolerancePolicy: {
+          ocrRequiredThreshold: tolerancePolicy.ocrRequiredThreshold ?? 85,
           name: tolerancePolicy.name,
           priceTolerancePct: tolerancePolicy.priceTolerancePct,
           qtyTolerancePct: tolerancePolicy.qtyTolerancePct,
@@ -853,6 +767,7 @@ export class ReconciliationService {
               ocrEditedFieldsCount: 0,
               ocrTotalFieldsCount,
               editedFieldKeys: [],
+              reviewLedger: { evaluatedPolicyRevision: tolerancePolicy.updatedAt.toISOString() },
               submittedBy: actor.id,
             },
             documents: extractedDocs.map(doc => ({
@@ -871,6 +786,7 @@ export class ReconciliationService {
               ocrPayload: {
                 rawText: doc.extracted.rawText,
                 ocrFields: doc.extracted.ocrFields,
+                lineItems: doc.extracted.lineItems,
                 overallConfidence: doc.extracted.overallConfidence,
                 warnings: doc.extracted.warnings,
               },
@@ -978,15 +894,36 @@ export class ReconciliationService {
       return result;
     };
     const documents = group(evidence.documents), matches = group(evidence.matches), threads = group(evidence.threads);
-    return rows.map(row => ({ ...projectBundleSummary(row), invoiceTotalVnd: matches.get(row.id)?.[0]?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row,
-      documents.get(row.id) ?? [], matches.get(row.id)?.[0], threads.get(row.id) ?? []) }));
+    const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId);
+    return rows.map(row => {
+      const docs = documents.get(row.id) ?? [], match = matches.get(row.id)?.[0], clarifications = threads.get(row.id) ?? [];
+      if (actor.role === 'vendor') return { ...projectBundleSummary(row), invoiceTotalVnd: match?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row, docs, match, clarifications) };
+      const detail: BundleDetailRecord = { bundle: row, vendor: null, documents: docs, lineItems: [], matchResult: match ?? null, clarifications,
+        purchaseOrder: evidence.purchaseOrders?.find(p => p.id === row.purchaseOrderId) ?? null, grn: evidence.grns?.find(g => g.id === row.grnId) ?? null };
+      const projected = projectSmartDetail(detail, policy), reasons = new Set<import('@pyneath/contracts').WorkReason>();
+      for (const blocker of projected.eligibility!.blockers) {
+        if (blocker.code === 'ocr' || blocker.code === 'stale_policy' || blocker.code === 'processing') reasons.add('ocr_review');
+        if (blocker.code === 'references' || blocker.code === 'invoice') reasons.add('missing_documents');
+        if (blocker.code === 'risk') reasons.add('risk_verification');
+        if (blocker.code === 'extraction') reasons.add('extraction_failed');
+        if (blocker.code === 'discrepancy' || blocker.code === 'quantity_clarification') reasons.add('discrepancy');
+      }
+      if (clarifications.some(t => t.status === 'vendor_replied')) reasons.add('response_received');
+      if (projected.workflowState === 'ready_to_submit') reasons.add('ready_to_submit');
+      const workGroup = projected.workflowState === 'completed' ? 'completed' : projected.workflowState === 'processing' ? 'waiting' : projected.workflowState === 'awaiting_approval' ? 'awaiting_approval' :
+        reasons.size === 0 && clarifications.some(t => t.status === 'open') ? 'waiting' : 'needs_action';
+      if (workGroup === 'waiting') reasons.add(projected.workflowState === 'processing' ? 'system_processing' : 'awaiting_response');
+      return { ...projectBundleSummary(row), correctionRate: projected.correctionRate, reviewRequiredCount: projected.reviewRequiredCount, workflowState: projected.workflowState,
+        invoiceTotalVnd: match?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, workGroup, workReasons: workGroup === 'completed' ? [] : [...reasons] };
+    });
   }
 
   async getBundleDetail(actor: AccountIdentity, bundleId: string): Promise<ReconciliationBundleDetail> {
     const detail = await this.repository.getBundleDetail(bundleId);
     if (!detail) throw new BusinessError('NOT_FOUND');
     this.assertBundleReadAccess(actor, detail.bundle);
-    return projectBundleDetail(detail);
+    if (actor.role === 'vendor') return projectBundleDetail(detail);
+    return projectSmartDetail(detail, await this.repository.ensureDefaultTolerancePolicy(actor.organizationId));
   }
 
   async getDocumentContent(
@@ -1006,247 +943,42 @@ export class ReconciliationService {
 
   // --- OCR Inline Edit ---
 
-  async editOcrFields(
-    actor: AccountIdentity,
-    bundleId: string,
-    input: OcrFieldEditInput,
-  ): Promise<ReconciliationBundleDetail> {
+  async editOcrFields(actor: AccountIdentity, bundleId: string, input: OcrFieldEditInput): Promise<ReconciliationBundleDetail> {
     this.assertAdminOrAccountant(actor);
-    const detail = await this.repository.getBundleDetail(bundleId);
-    if (!detail) throw new BusinessError('NOT_FOUND');
-    this.assertOrgAccess(actor, detail.bundle.organizationId);
-
-    if (['approved', 'rejected', 'overridden'].includes(detail.bundle.status)) {
-      throw new BusinessError('STATE_CONFLICT');
+    if (!input.expectedUpdatedAt || !input.documentId) throw new BusinessError('VALIDATION_FAILED');
+    const detail = await this.smartReviewService().detail(actor, bundleId);
+    const policy = detail.smartReview!.policy;
+    const fields = detail.smartReview!.fields.filter(f => f.documentId === input.documentId);
+    const items: import('@pyneath/contracts').ReviewCommand['items'] = [];
+    for (const [key, value] of Object.entries(input)) {
+      if (['documentId', 'expectedUpdatedAt', 'lineItems'].includes(key) || value === undefined) continue;
+      const canonical = key === 'vendorTaxCode' ? 'sellerTaxCode' : key;
+      const field = fields.find(f => f.fieldKey === canonical);
+      if (!field) throw new BusinessError('VALIDATION_FAILED');
+      if (field.value !== value) items.push({ fieldKey: canonical, action: 'edit', value: value as string | number });
     }
-
-    const targetDoc: DocumentRecord | undefined = input.documentId
-      ? detail.documents.find(doc => doc.id === input.documentId)
-      : (detail.documents.find(doc => doc.docType === 'invoice_image') ??
-          detail.documents.find(doc => doc.docType === 'invoice_pdf') ??
-          detail.documents.find(doc => doc.docType === 'invoice_xml') ??
-          detail.documents[0]);
-    if (!targetDoc) throw new BusinessError('NOT_FOUND');
-
-    const editedKeys = new Set(detail.bundle.editedFieldKeys);
-    const nextDocEditedFields: Record<string, unknown> = {
-      ...(targetDoc.editedFields ?? {}),
-      _reviewed: true,
-    };
-
-    for (const key of SCALAR_OCR_EDITABLE_KEYS) {
-      const value = input[key];
-      if (value !== undefined) {
-        editedKeys.add(key);
-        nextDocEditedFields[key] = value;
-        if (key === 'vendorTaxCode') {
-          nextDocEditedFields.sellerTaxCode = value;
-        }
-      }
+    for (const line of input.lineItems ?? []) for (const [key, value] of Object.entries(line)) {
+      if (key === 'lineNo' || value === undefined) continue;
+      const fieldKey = `lineItems.${line.lineNo}.${key}`;
+      const field = fields.find(f => f.fieldKey === fieldKey);
+      if (!field) throw new BusinessError('VALIDATION_FAILED');
+      if (field.value !== value) items.push({ fieldKey, action: 'edit', value: value as string | number });
     }
+    if (detail.updatedAt !== input.expectedUpdatedAt) throw new BusinessError('STATE_CONFLICT');
+    if (!items.length) return detail;
+    return this.smartReviewService().review(actor, bundleId, { documentId: input.documentId,
+      expectedUpdatedAt: input.expectedUpdatedAt, expectedPolicyRevision: policy.revision,
+      operationId: randomUUID(), group: false, items });
+  }
 
-    const nextLineItems: InvoiceLineItemRecord[] = detail.lineItems.map(line => ({ ...line }));
-    if (input.lineItems && input.lineItems.length > 0) {
-      for (const edit of input.lineItems) {
-        const existing = nextLineItems.find(item => item.lineNo === edit.lineNo);
-        if (!existing) continue;
-        for (const field of LINE_ITEM_OCR_EDITABLE_KEYS) {
-          const val = edit[field];
-          if (val !== undefined) {
-            editedKeys.add(`lineItems.${edit.lineNo}.${field}`);
-            (existing as unknown as Record<string, unknown>)[field] = val;
-          }
-        }
-        if (edit.lineTotalVnd === undefined && (edit.quantity !== undefined || edit.unitPriceVnd !== undefined)) {
-          existing.lineTotalVnd = Math.round(existing.quantity * existing.unitPriceVnd);
-        }
-        existing.vatAmountVnd = Math.round((existing.lineTotalVnd * existing.vatRate) / 100);
-        existing.confidence = 1;
-      }
-      nextDocEditedFields.lineItems = nextLineItems.map(item => ({
-        lineNo: item.lineNo,
-        description: item.description,
-        unit: item.unit,
-        quantity: item.quantity,
-        unitPriceVnd: item.unitPriceVnd,
-        vatRate: item.vatRate,
-        vatAmountVnd: item.vatAmountVnd,
-        lineTotalVnd: item.lineTotalVnd,
-        confidence: 1,
-      }));
-    }
-
-    const [tolerancePolicy, bankAccounts, watchlist] = await Promise.all([
-      this.repository.ensureDefaultTolerancePolicy(actor.organizationId),
-      this.repository.listVendorBankAccounts(actor.organizationId, detail.bundle.vendorId),
-      this.repository.listMstWatchlist(actor.organizationId),
-    ]);
-
-    const excludeIds = [detail.bundle.id];
-    if (detail.bundle.parentBundleId) excludeIds.push(detail.bundle.parentBundleId);
-    const { existingInvoiceKeys, existingDocHashes } =
-      await this.repository.findExistingDuplicateInputs(actor.organizationId, excludeIds);
-
-    const evalResult = await this.agentClient.evaluateBundle({
-      bundleId: detail.bundle.id,
-      organizationId: actor.organizationId,
-      documents: detail.documents.map(doc => {
-        const isTarget = doc.id === targetDoc.id;
-        const ocrFields =
-          doc.ocrPayload && typeof doc.ocrPayload.ocrFields === 'object' && doc.ocrPayload.ocrFields
-            ? (doc.ocrPayload.ocrFields as Record<string, unknown>)
-            : {};
-        return {
-          documentId: doc.id,
-          filename: doc.filename,
-          docType: doc.docType,
-          xmlParsedFields: doc.xmlParsedFields,
-          ocrFields,
-          editedFields: isTarget ? nextDocEditedFields : (doc.editedFields ?? {}),
-          lineItems: (isTarget ? nextLineItems : detail.lineItems).map(item => ({
-            lineNo: item.lineNo,
-            description: item.description,
-            unit: item.unit,
-            quantity: item.quantity,
-            unitPriceVnd: item.unitPriceVnd,
-            vatRate: item.vatRate,
-            vatAmountVnd: item.vatAmountVnd,
-            lineTotalVnd: item.lineTotalVnd,
-            confidence: item.confidence,
-          })),
-          sha256: doc.sha256,
-          boundingBoxes: doc.boundingBoxes,
-        };
-      }),
-      purchaseOrder: detail.purchaseOrder
-        ? {
-            id: detail.purchaseOrder.id,
-            poNumber: detail.purchaseOrder.poNumber,
-            vendorTaxCode: detail.vendor?.taxCode ?? detail.bundle.vendorTaxCode ?? '',
-            currency: detail.purchaseOrder.currency,
-            subtotalVnd: detail.purchaseOrder.subtotalVnd,
-            vatVnd: detail.purchaseOrder.vatVnd,
-            totalVnd: detail.purchaseOrder.totalVnd,
-            lineItems: detail.purchaseOrder.lineItems,
-          }
-        : null,
-      grn: detail.grn
-        ? {
-            id: detail.grn.id,
-            grnNumber: detail.grn.grnNumber,
-            warehouse: detail.grn.warehouse,
-            lineItems: detail.grn.lineItems,
-          }
-        : null,
-      tolerancePolicy: {
-        name: tolerancePolicy.name,
-        priceTolerancePct: tolerancePolicy.priceTolerancePct,
-        qtyTolerancePct: tolerancePolicy.qtyTolerancePct,
-        amountToleranceVnd: tolerancePolicy.amountToleranceVnd,
-        autoApproveMaxVnd: tolerancePolicy.autoApproveMaxVnd,
-      },
-      verifiedBankAccounts: bankAccounts.map(account => ({
-        bankName: account.bankName,
-        accountNumber: account.accountNumber,
-        accountHolder: account.accountHolder,
-        isVerified: account.isVerified,
-        isPrimary: account.isPrimary,
-      })),
-      mstWatchlist: watchlist.map(entry => ({
-        taxCode: entry.taxCode,
-        companyName: entry.companyName,
-        riskLevel: entry.riskLevel,
-        reason: entry.reason,
-      })),
-      existingInvoiceKeys,
-      existingDocHashes,
-    });
-
-    const editedFieldKeys = [...editedKeys];
-    const ocrEditedFieldsCount = editedFieldKeys.length;
-    const totalFieldsCount = Math.max(detail.bundle.ocrTotalFieldsCount, ocrEditedFieldsCount, 1);
-    const fieldCorrectionRate = computeFieldCorrectionRate(ocrEditedFieldsCount, totalFieldsCount);
-    const semByLineNo = new Map(evalResult.semanticMatches.map(match => [match.invoiceLineNo, match]));
-    const now = this.clock.now();
-
-    await this.transactions.run(async context => {
-      // OCR can finish after another request has already decided this bundle.
-      const current = await this.repository.findBundleRawById(detail.bundle.id, context);
-      if (!current || current.status !== detail.bundle.status || current.proposedBy !== detail.bundle.proposedBy
-        || current.updatedAt.getTime() !== detail.bundle.updatedAt.getTime()) {
-        throw new BusinessError('STATE_CONFLICT');
-      }
-      await this.repository.updateBundleAfterOcrEdit(
-        {
-          bundleId: detail.bundle.id,
-          documentId: targetDoc.id,
-          editedFields: nextDocEditedFields,
-          status: evalResult.recommendedStatus,
-          riskLevel: evalResult.riskLevel,
-          invoiceNumber: input.invoiceNumber ?? detail.bundle.invoiceNumber,
-          invoiceSeries: input.invoiceSeries ?? detail.bundle.invoiceSeries,
-          vendorTaxCode: input.vendorTaxCode ?? detail.bundle.vendorTaxCode,
-          editedFieldKeys,
-          ocrEditedFieldsCount,
-          ocrTotalFieldsCount: totalFieldsCount,
-          fieldCorrectionRate,
-          lineItems: nextLineItems.map(item => {
-            const sem = semByLineNo.get(item.lineNo);
-            return {
-              lineNo: item.lineNo,
-              description: item.description,
-              unit: item.unit,
-              quantity: item.quantity,
-              unitPriceVnd: item.unitPriceVnd,
-              vatRate: item.vatRate,
-              vatAmountVnd: item.vatAmountVnd,
-              lineTotalVnd: item.lineTotalVnd,
-              confidence: item.confidence,
-              matchedPoLineId: sem?.poLineId ?? item.matchedPoLineId,
-              matchedGrnLineId: sem?.grnLineId ?? item.matchedGrnLineId,
-              semanticScore: sem?.similarityScore ?? item.semanticScore,
-              matchExplanation: sem?.explanationVi ?? item.matchExplanation,
-            };
-          }),
-          matchResult: {
-            overallStatus: evalResult.overallStatus,
-            threeWaySummary: evalResult.threeWaySummary,
-            discrepancies: evalResult.discrepancies,
-            fraudFindings: evalResult.fraudFindings,
-            semanticMatches: evalResult.semanticMatches,
-            aiTriageSummary: evalResult.aiTriageSummary,
-            aiDraftClarification: evalResult.aiDraftClarification,
-            pipelineTrace: evalResult.pipelineTrace,
-          },
-          updatedAt: now,
-        },
-        context,
-      );
-
-      await this.repository.appendAuditEvent(
-        {
-          organizationId: actor.organizationId,
-          bundleId: detail.bundle.id,
-          actorId: actor.id,
-          actorRole: actor.role,
-          action: 'OCR_FIELDS_EDITED',
-          targetType: 'reconciliation_bundle',
-          targetId: detail.bundle.id,
-          payload: {
-            editedFieldKeys,
-            ocrEditedFieldsCount,
-            fieldCorrectionRate,
-            nextStatus: evalResult.recommendedStatus,
-          },
-          createdAt: now,
-        },
-        context,
-      );
-    });
-
-    const updated = await this.repository.getBundleDetail(bundleId);
-    if (!updated) throw new BusinessError('NOT_FOUND');
-    return projectBundleDetail(updated);
+  private smartReviewService(): SmartReviewService {
+    return new SmartReviewService(this.repository, this.agentClient, this.transactions, this.clock);
+  }
+  async reviewOcrFields(actor: AccountIdentity, bundleId: string, input: import('@pyneath/contracts').ReviewCommand) {
+    return this.smartReviewService().review(actor, bundleId, input);
+  }
+  async verifyException(actor: AccountIdentity, bundleId: string, input: import('@pyneath/contracts').ExceptionEvidence) {
+    return this.smartReviewService().verifyException(actor, bundleId, input);
   }
 
   // --- Clarifications ---
@@ -1268,6 +1000,13 @@ export class ReconciliationService {
 
     const now = this.clock.now();
     return this.transactions.run(async context => {
+      const current = await this.repository.findBundleRawById(bundleId, context);
+      if (!current) throw new BusinessError('NOT_FOUND');
+      this.assertBundleReadAccess(actor, current);
+      if (!['approved', 'rejected', 'overridden'].includes(current.status)) {
+        const ledger = { ...current.reviewLedger }; delete ledger.exception; delete ledger.proposalKind;
+        await this.repository.saveReviewLedger(bundleId, ledger, new Date(Math.max(now.getTime(), current.updatedAt.getTime() + 1)), context, true);
+      }
       const thread = await this.repository.createClarificationThread(
         {
           bundleId,
@@ -1325,6 +1064,13 @@ export class ReconciliationService {
     const now = this.clock.now();
 
     return this.transactions.run(async context => {
+      const current = await this.repository.findBundleRawById(found.bundle.id, context);
+      if (!current) throw new BusinessError('NOT_FOUND');
+      this.assertBundleReadAccess(actor, current);
+      if (!['approved', 'rejected', 'overridden'].includes(current.status)) {
+        const ledger = { ...current.reviewLedger }; delete ledger.exception; delete ledger.proposalKind;
+        await this.repository.saveReviewLedger(found.bundle.id, ledger, new Date(Math.max(now.getTime(), current.updatedAt.getTime() + 1)), context, true);
+      }
       const result = await this.repository.addClarificationMessage(
         {
           threadId,
@@ -1373,9 +1119,10 @@ export class ReconciliationService {
   async proposeApproval(
     actor: AccountIdentity,
     bundleId: string,
-    note?: string,
+    options?: string | import('@pyneath/contracts').MakerProposeInput,
   ): Promise<ReconciliationBundleDetail> {
     this.assertAdminOrAccountant(actor);
+    const input = typeof options === 'string' ? { note: options } : options ?? {};
     await this.transactions.run(async context => {
       const bundle = await this.repository.findBundleRawById(bundleId, context);
       if (!bundle) throw new BusinessError('NOT_FOUND');
@@ -1387,9 +1134,15 @@ export class ReconciliationService {
         throw new BusinessError('STATE_CONFLICT');
       }
 
-      if (bundle.proposedBy || bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime() ||
-        getApprovalBlockers(projectBundleDetail(evidence)).length) throw new BusinessError('STATE_CONFLICT');
-      const now = this.clock.now();
+      const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId, context);
+      const eligibility = projectSmartDetail(evidence, policy).eligibility!;
+      const kind = input.kind ?? 'normal';
+      if (input.expectedUpdatedAt && bundle.updatedAt.toISOString() !== input.expectedUpdatedAt ||
+        input.expectedPolicyRevision && policy.updatedAt.toISOString() !== input.expectedPolicyRevision ||
+        bundle.proposedBy || bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime() ||
+        !(kind === 'normal' ? eligibility.normalAllowed : eligibility.exceptionAllowed)) throw new BusinessError('STATE_CONFLICT');
+      const now = new Date(Math.max(this.clock.now().getTime(), bundle.updatedAt.getTime() + 1));
+      await this.repository.saveReviewLedger(bundleId, { ...bundle.reviewLedger, proposalKind: kind }, now, context, false);
       await this.repository.proposeBundleApproval(bundleId, actor.id, now, context);
       await this.repository.appendAuditEvent(
         {
@@ -1400,7 +1153,7 @@ export class ReconciliationService {
           action: 'APPROVAL_PROPOSED',
           targetType: 'reconciliation_bundle',
           targetId: bundleId,
-          payload: { note: note ?? '' },
+          payload: { note: input.note ?? '', kind, policyRevision: policy.updatedAt.toISOString() },
           createdAt: now,
         },
         context,
@@ -1409,7 +1162,7 @@ export class ReconciliationService {
 
     const updated = await this.repository.getBundleDetail(bundleId);
     if (!updated) throw new BusinessError('NOT_FOUND');
-    return projectBundleDetail(updated);
+    return projectSmartDetail(updated, await this.repository.ensureDefaultTolerancePolicy(actor.organizationId));
   }
 
   async decideBundle(
@@ -1434,7 +1187,10 @@ export class ReconciliationService {
 
       if (input.expectedUpdatedAt && bundle.updatedAt.toISOString() !== input.expectedUpdatedAt) throw new BusinessError('STATE_CONFLICT');
       if (bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime()) throw new BusinessError('STATE_CONFLICT');
-      if (input.decision !== 'reject' && getApprovalBlockers(projectBundleDetail(evidence)).length) {
+      const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId, context);
+      const eligibility = projectSmartDetail(evidence, policy).eligibility!;
+      if (input.expectedPolicyRevision && policy.updatedAt.toISOString() !== input.expectedPolicyRevision) throw new BusinessError('STATE_CONFLICT');
+      if (input.decision === 'approve' && !eligibility.normalAllowed || input.decision === 'override' && !eligibility.ready) {
         throw new BusinessError('STATE_CONFLICT');
       }
 
@@ -1472,6 +1228,9 @@ export class ReconciliationService {
             approvalMethod: input.decision === 'reject' ? null : getApprovalMethod(bundle, actor.id),
             selfApprovedByAdmin: input.decision !== 'reject' && bundle.proposedBy === actor.id,
             decidedByUploader: bundle.submittedBy === actor.id,
+            policyRevision: policy.updatedAt.toISOString(),
+            proposalKind: bundle.reviewLedger?.proposalKind ?? null,
+            exceptionEvidence: input.decision === 'override' ? bundle.reviewLedger?.exception ?? null : null,
           },
           createdAt: now,
         },
@@ -1481,7 +1240,7 @@ export class ReconciliationService {
 
     const updated = await this.repository.getBundleDetail(bundleId);
     if (!updated) throw new BusinessError('NOT_FOUND');
-    return projectBundleDetail(updated);
+    return projectSmartDetail(updated, await this.repository.ensureDefaultTolerancePolicy(actor.organizationId));
   }
 
   // --- Audit Trail, Verification, Export & Metrics ---
@@ -1561,6 +1320,8 @@ export class ReconciliationService {
 
   async getMetrics(actor: AccountIdentity): Promise<PipelineMetrics> {
     this.assertAdminOrAccountant(actor);
-    return this.repository.getPipelineMetrics(actor.organizationId);
+    const [metrics, rows] = await Promise.all([this.repository.getPipelineMetrics(actor.organizationId), this.listBundles(actor)]);
+    const rates = rows.flatMap(row => row.correctionRate == null ? [] : [row.correctionRate]);
+    return { ...metrics, workflowCounts: { readyToSubmit: rows.filter(r => r.workflowState === 'ready_to_submit').length, awaitingApproval: rows.filter(r => r.workflowState === 'awaiting_approval').length, needsAction: rows.filter(r => r.workflowState === 'needs_action').length }, queueCounts: { ...metrics.queueCounts, proposed_approval: rows.filter(r => r.workflowState === 'awaiting_approval').length }, avgFieldCorrectionRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null };
   }
 }

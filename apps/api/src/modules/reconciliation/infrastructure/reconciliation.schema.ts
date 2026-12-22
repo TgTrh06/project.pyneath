@@ -1,7 +1,9 @@
+import { sql } from 'drizzle-orm';
 import {
   AnyPgColumn,
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -80,6 +82,8 @@ export const mstWatchlist = pgTable(
 );
 
 export const tolerancePolicies = pgTable('tolerance_policies', {
+  ocrRequiredThreshold: integer('ocr_required_threshold').notNull().default(85),
+  exceptionCodes: jsonb('exception_codes').$type<string[]>().notNull().default([]),
   id: uuid('id').defaultRandom().primaryKey(),
   organizationId: uuid('organization_id')
     .notNull()
@@ -91,7 +95,7 @@ export const tolerancePolicies = pgTable('tolerance_policies', {
   autoApproveMaxVnd: bigint('auto_approve_max_vnd', { mode: 'number' }).notNull().default(0),
   isDefault: boolean('is_default').notNull().default(false),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, table => [check('ocr_required_threshold_range', sql`${table.ocrRequiredThreshold} BETWEEN 50 AND 99`)]);
 
 export const purchaseOrders = pgTable(
   'purchase_orders',
@@ -174,6 +178,7 @@ export const grnLineItems = pgTable(
 export const reconciliationBundles = pgTable(
   'reconciliation_bundles',
   {
+    reviewLedger: jsonb('review_ledger').$type<import('@pyneath/contracts').ReviewLedger>().notNull().default({}),
     id: uuid('id').defaultRandom().primaryKey(),
     organizationId: uuid('organization_id')
       .notNull()

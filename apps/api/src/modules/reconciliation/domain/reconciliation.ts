@@ -114,6 +114,8 @@ export interface MstWatchlistRecord {
 }
 
 export interface TolerancePolicyRecord {
+  ocrRequiredThreshold?: number;
+  exceptionCodes?: string[];
   id: string;
   organizationId: string;
   name: string;
@@ -176,6 +178,7 @@ export interface GrnRecord {
 }
 
 export interface BundleRecord {
+  reviewLedger?: import('@pyneath/contracts').ReviewLedger;
   id: string;
   organizationId: string;
   vendorId: string;

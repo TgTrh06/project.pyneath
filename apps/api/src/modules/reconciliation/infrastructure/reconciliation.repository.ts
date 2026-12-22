@@ -56,6 +56,7 @@ function mapBundleRow(
 ): BundleRecord {
   return {
     id: row.id,
+    reviewLedger: row.reviewLedger ?? {},
     organizationId: row.organizationId,
     vendorId: row.vendorId,
     ...(vendorName ? { vendorName } : {}),
@@ -86,6 +87,8 @@ function mapBundleRow(
 
 function mapPolicyRow(row: typeof tolerancePolicies.$inferSelect): TolerancePolicyRecord {
   return {
+    ocrRequiredThreshold: row.ocrRequiredThreshold,
+    exceptionCodes: row.exceptionCodes,
     id: row.id,
     organizationId: row.organizationId,
     name: row.name,
@@ -118,6 +121,13 @@ function mapAuditRow(row: typeof auditEvents.$inferSelect): AuditEventRecord {
 
 @Injectable()
 export class DrizzleReconciliationRepository implements ReconciliationRepository {
+  saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal = true): Promise<void> {
+    return this.run(async () => {
+      await this.transactions.reader(context).update(reconciliationBundles).set({
+        reviewLedger: ledger, updatedAt: now, ...(resetProposal ? { proposedBy: null, proposedAt: null } : {}),
+      }).where(eq(reconciliationBundles.id, bundleId));
+    });
+  }
   constructor(private readonly transactions: PostgresUnitOfWork) {}
 
   private async run<T>(work: () => Promise<T>): Promise<T> {
@@ -311,11 +321,8 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
   ): Promise<TolerancePolicyRecord> {
     return this.run(async () => {
       const tx = this.transactions.reader(context);
-      const existing = await tx
-        .select()
-        .from(tolerancePolicies)
-        .where(eq(tolerancePolicies.organizationId, organizationId))
-        .orderBy(desc(tolerancePolicies.isDefault));
+      const query = tx.select().from(tolerancePolicies).where(eq(tolerancePolicies.organizationId, organizationId)).orderBy(desc(tolerancePolicies.isDefault));
+      const existing = await (context ? query.for('update') : query);
       if (existing.length > 0) return mapPolicyRow(existing[0]);
 
       const [created] = await tx
@@ -343,6 +350,8 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
       amountToleranceVnd: number;
       autoApproveMaxVnd: number;
       isDefault: boolean;
+      ocrRequiredThreshold?: number;
+      exceptionCodes?: string[];
       updatedAt: Date;
     },
     context?: TransactionContext,
@@ -365,7 +374,9 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
             qtyTolerancePct: input.qtyTolerancePct.toFixed(3),
             amountToleranceVnd: input.amountToleranceVnd,
             autoApproveMaxVnd: input.autoApproveMaxVnd,
-            updatedAt: input.updatedAt,
+            ocrRequiredThreshold: input.ocrRequiredThreshold ?? existing.ocrRequiredThreshold,
+            exceptionCodes: input.exceptionCodes ?? existing.exceptionCodes,
+            updatedAt: new Date(Math.max(input.updatedAt.getTime(), existing.updatedAt.getTime() + 1)),
           })
           .where(eq(tolerancePolicies.id, existing.id))
           .returning();
@@ -388,6 +399,8 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
           qtyTolerancePct: input.qtyTolerancePct.toFixed(3),
           amountToleranceVnd: input.amountToleranceVnd,
           autoApproveMaxVnd: input.autoApproveMaxVnd,
+          ocrRequiredThreshold: input.ocrRequiredThreshold ?? 85,
+          exceptionCodes: input.exceptionCodes ?? [],
           isDefault: input.isDefault,
           updatedAt: input.updatedAt,
         })
@@ -715,17 +728,20 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
   }
 
   async listWorkEvidence(organizationId: string, bundleIds: string[]) {
-    if (!bundleIds.length) return { documents: [], matches: [], threads: [] };
+    if (!bundleIds.length) return { documents: [], matches: [], threads: [], purchaseOrders: [], grns: [] };
     const db = this.transactions.reader();
-    const [docs, matches, threads] = await Promise.all([
-      db.select({ bundleId: reconciliationDocuments.bundleId, docType: reconciliationDocuments.docType, extractionStatus: reconciliationDocuments.extractionStatus, boundingBoxes: reconciliationDocuments.boundingBoxes }).from(reconciliationDocuments).where(and(eq(reconciliationDocuments.organizationId, organizationId), inArray(reconciliationDocuments.bundleId, bundleIds))),
-      db.select({ bundleId: matchResults.bundleId, overallStatus: matchResults.overallStatus, threeWaySummary: matchResults.threeWaySummary, discrepancies: matchResults.discrepancies, fraudFindings: matchResults.fraudFindings }).from(matchResults).where(and(eq(matchResults.organizationId, organizationId), inArray(matchResults.bundleId, bundleIds))),
-      db.select({ bundleId: clarificationThreads.bundleId, status: clarificationThreads.status }).from(clarificationThreads).where(and(eq(clarificationThreads.organizationId, organizationId), inArray(clarificationThreads.bundleId, bundleIds))),
+    const [docs, matches, threads, messages, purchaseOrders, grns] = await Promise.all([
+      db.select().from(reconciliationDocuments).where(and(eq(reconciliationDocuments.organizationId, organizationId), inArray(reconciliationDocuments.bundleId, bundleIds))),
+      db.select().from(matchResults).where(and(eq(matchResults.organizationId, organizationId), inArray(matchResults.bundleId, bundleIds))),
+      db.select().from(clarificationThreads).where(and(eq(clarificationThreads.organizationId, organizationId), inArray(clarificationThreads.bundleId, bundleIds))),
+      db.select({ message: clarificationMessages }).from(clarificationMessages).innerJoin(clarificationThreads, eq(clarificationMessages.threadId, clarificationThreads.id)).where(and(eq(clarificationThreads.organizationId, organizationId), inArray(clarificationThreads.bundleId, bundleIds))),
+      this.listPurchaseOrders(organizationId), this.listGrns(organizationId),
     ]);
     return {
-      documents: docs.map(row => ({ ...row, docType: row.docType as DocType, extractionStatus: row.extractionStatus as ExtractionStatus })),
+      documents: docs.map(row => ({ ...row, docType: row.docType as DocType, extractionStatus: row.extractionStatus as ExtractionStatus, storageBackend: row.storageBackend as 'local' | 's3' })),
       matches: matches.map(row => ({ ...row, overallStatus: row.overallStatus as OverallMatchStatus })),
-      threads: threads.map(row => ({ ...row, status: row.status as ClarificationThreadRecord['status'], messages: [] })),
+      threads: threads.map(row => ({ ...row, status: row.status as ClarificationThreadRecord['status'], messages: messages.filter(m => m.message.threadId === row.id).map(m => m.message) })),
+      purchaseOrders, grns,
     };
   }
 
@@ -987,6 +1003,7 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
         ocrEditedFieldsCount: input.bundle.ocrEditedFieldsCount,
         ocrTotalFieldsCount: input.bundle.ocrTotalFieldsCount,
         editedFieldKeys: input.bundle.editedFieldKeys,
+        reviewLedger: input.bundle.reviewLedger ?? {},
         submittedBy: input.bundle.submittedBy,
       });
 
@@ -1085,27 +1102,15 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
         .where(eq(reconciliationBundles.id, input.bundleId));
 
       if (existingBundle) {
-        await tx.delete(invoiceLineItems).where(eq(invoiceLineItems.bundleId, input.bundleId));
-        if (input.lineItems.length > 0) {
-          await tx.insert(invoiceLineItems).values(
-            input.lineItems.map(line => ({
-              bundleId: input.bundleId,
-              organizationId: existingBundle.organizationId,
-              lineNo: line.lineNo,
-              description: line.description,
-              unit: line.unit,
-              quantity: line.quantity.toFixed(4),
-              unitPriceVnd: line.unitPriceVnd,
-              vatRate: line.vatRate.toFixed(2),
-              vatAmountVnd: line.vatAmountVnd,
-              lineTotalVnd: line.lineTotalVnd,
-              confidence: line.confidence.toFixed(4),
-              matchedPoLineId: line.matchedPoLineId,
-              matchedGrnLineId: line.matchedGrnLineId,
-              semanticScore: line.semanticScore !== null ? line.semanticScore.toFixed(4) : null,
-              matchExplanation: line.matchExplanation,
-            })),
-          );
+        const currentLines = await tx.select().from(invoiceLineItems).where(eq(invoiceLineItems.bundleId, input.bundleId));
+        for (const line of input.lineItems) {
+          const values = { description: line.description, unit: line.unit, quantity: line.quantity.toFixed(4), unitPriceVnd: line.unitPriceVnd,
+            vatRate: line.vatRate.toFixed(2), vatAmountVnd: line.vatAmountVnd, lineTotalVnd: line.lineTotalVnd,
+            confidence: line.confidence.toFixed(4), matchedPoLineId: line.matchedPoLineId, matchedGrnLineId: line.matchedGrnLineId,
+            semanticScore: line.semanticScore !== null ? line.semanticScore.toFixed(4) : null, matchExplanation: line.matchExplanation };
+          const current = currentLines.find(l => l.lineNo === line.lineNo);
+          if (current) await tx.update(invoiceLineItems).set(values).where(eq(invoiceLineItems.id, current.id));
+          else await tx.insert(invoiceLineItems).values({ ...values, bundleId: input.bundleId, organizationId: existingBundle.organizationId, lineNo: line.lineNo });
         }
       }
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { accountRoleSchema, taxCodeSchema } from './identity';
 import { dateTimeSchema, idSchema, vndAmountSchema } from './shared';
+import { approvalEligibilitySchema, smartReviewSchema } from './smart-review';
 
 export const bundleStatusSchema = z.enum([
   'uploaded',
@@ -241,6 +242,8 @@ export const tolerancePolicySchema = z.object({
   id: idSchema,
   organizationId: idSchema,
   name: z.string(),
+  ocrRequiredThreshold: z.number().int().min(50).max(99).optional(),
+  exceptionCodes: z.array(z.string()).optional(),
   priceTolerancePct: z.number().min(0).max(100),
   qtyTolerancePct: z.number().min(0).max(100),
   amountToleranceVnd: vndAmountSchema,
@@ -252,6 +255,8 @@ export type TolerancePolicy = z.infer<typeof tolerancePolicySchema>;
 
 export const upsertTolerancePolicySchema = z
   .object({
+    ocrRequiredThreshold: z.number().int().min(50).max(99).optional(),
+    exceptionCodes: z.array(z.enum(['UNIT_PRICE_MISMATCH', 'QTY_PO_MISMATCH', 'QTY_EXCEEDS_GRN', 'TOTAL_AMOUNT_MISMATCH'])).max(4).optional(),
     name: z.string().trim().min(2).max(120).default('Chính sách mặc định'),
     priceTolerancePct: z.number().min(0).max(100),
     qtyTolerancePct: z.number().min(0).max(100),
@@ -486,6 +491,9 @@ export const reconciliationBundleSummarySchema = z.object({
   status: bundleStatusSchema,
   riskLevel: riskLevelSchema,
   fieldCorrectionRate: z.number().min(0).max(1),
+  correctionRate: z.number().min(0).max(1).nullable().optional(),
+  reviewRequiredCount: z.number().int().nonnegative().optional(),
+  workflowState: z.enum(['processing', 'needs_action', 'ready_to_submit', 'awaiting_approval', 'completed']).optional(),
   ocrEditedFieldsCount: z.number().int().nonnegative(),
   ocrTotalFieldsCount: z.number().int().nonnegative(),
   editedFieldKeys: z.array(z.string()),
@@ -501,6 +509,8 @@ export const reconciliationBundleSummarySchema = z.object({
 export type ReconciliationBundleSummary = z.infer<typeof reconciliationBundleSummarySchema>;
 
 export const reconciliationBundleDetailSchema = reconciliationBundleSummarySchema.extend({
+  smartReview: smartReviewSchema.optional(),
+  eligibility: approvalEligibilitySchema.optional(),
   vendor: vendorSchema.nullable().optional(),
   purchaseOrder: purchaseOrderSchema.nullable().optional(),
   grn: goodsReceiptNoteSchema.nullable().optional(),
@@ -526,6 +536,7 @@ export type OcrLineItemEdit = z.infer<typeof ocrLineItemEditSchema>;
 export const ocrFieldEditSchema = z
   .object({
     documentId: idSchema.optional(),
+    expectedUpdatedAt: dateTimeSchema.optional(),
     invoiceNumber: z.string().trim().max(80).optional(),
     invoiceSeries: z.string().trim().max(40).optional(),
     issueDate: z.string().trim().max(40).optional(),
@@ -555,6 +566,9 @@ export type OcrFieldEditInput = z.infer<typeof ocrFieldEditSchema>;
 export const makerProposeSchema = z
   .object({
     note: z.string().trim().max(1000).optional(),
+    kind: z.enum(['normal', 'exception']).optional(),
+    expectedUpdatedAt: dateTimeSchema.optional(),
+    expectedPolicyRevision: dateTimeSchema.optional(),
   })
   .strict();
 export type MakerProposeInput = z.infer<typeof makerProposeSchema>;
@@ -563,6 +577,7 @@ export const checkerDecisionSchema = z
   .object({
     decision: z.enum(['approve', 'reject', 'override']),
     expectedUpdatedAt: dateTimeSchema.optional(),
+    expectedPolicyRevision: dateTimeSchema.optional(),
     reason: z.string().trim().max(2000).optional().default(''),
   })
   .strict()
@@ -607,7 +622,8 @@ export const pipelineMetricsSchema = z.object({
   totalBundles: z.number().int().nonnegative(),
   queueCounts: z.record(bundleStatusSchema, z.number().int().nonnegative()),
   autoMatchRate: z.number().min(0).max(1),
-  avgFieldCorrectionRate: z.number().min(0).max(1),
+  workflowCounts: z.object({ readyToSubmit: z.number().int().nonnegative(), awaitingApproval: z.number().int().nonnegative(), needsAction: z.number().int().nonnegative() }).optional(),
+  avgFieldCorrectionRate: z.number().min(0).max(1).nullable(),
   fraudAlertsCount: z.number().int().nonnegative(),
   approvedTotalVnd: vndAmountSchema,
   pipelineLogs: z.array(
@@ -700,6 +716,7 @@ export type ReconciliationSseEvent = z.infer<typeof reconciliationSseEventSchema
 
 /** P02.1 evaluates persisted evidence. Advanced exception verification belongs to P05. */
 export function getApprovalBlockers(bundle: ReconciliationBundleDetail): string[] {
+  if (bundle.eligibility) return bundle.eligibility.blockers.map(reason => reason.message);
   const reasons: string[] = [];
   if (['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(bundle.status))
     reasons.push('Hồ sơ đã kết thúc hoặc chưa xử lý xong.');

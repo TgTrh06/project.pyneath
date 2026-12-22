@@ -1,3 +1,4 @@
+import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
 import { getApprovalBlockers } from '@pyneath/contracts';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
 import { HybridWorkspace } from '../../shared/components/reconciliation/HybridWorkspace';
@@ -70,6 +71,8 @@ export function AccountantBundleDetailPage({
   const [proposing, setProposing] = useState(false);
 
   const lowConfidenceKeys = useMemo(() => {
+    if (detail && ['approved', 'rejected', 'overridden'].includes(detail.status)) return new Set<string>();
+    if (detail?.smartReview) return new Set(detail.smartReview.fields.filter(f => f.required && !f.confirmed).map(f => f.id));
     const keys = new Set<string>();
     for (const doc of detail?.documents ?? []) {
       for (const box of doc.boundingBoxes) {
@@ -79,15 +82,10 @@ export function AccountantBundleDetailPage({
       }
     }
     return keys;
-  }, [detail?.documents, confidenceThreshold]);
+  }, [detail?.documents, detail?.smartReview, detail?.status, confidenceThreshold]);
 
   const handleSelectOcrBox = (fieldKey: string, _box: OcrBoundingBox) => {
     setSelectedFieldKey(fieldKey);
-    if (selectedDocId && selectedDocId !== (detail?.documents.find(d=>d.xmlParsedFields) ?? detail?.documents.find(d=>d.docType.startsWith('invoice_')))?.id) {
-      setActiveTab('match');
-      onNotice(`Đã chọn ${fieldKey} trên chứng từ gốc. Hiệu chỉnh OCR hiện áp dụng tài liệu chính.`);
-      return;
-    }
     setActiveTab('ocr');
   };
 
@@ -95,7 +93,7 @@ export function AccountantBundleDetailPage({
     if (!detail || proposing) return;
     setProposing(true);
     try {
-      const res = await proposeApproval(detail.id, { note: makerNote.trim() || undefined });
+      const res = await proposeApproval(detail.id, { note: makerNote.trim() || undefined, kind: detail.eligibility?.exceptionAllowed ? 'exception' : 'normal', expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview?.policy.revision });
       onUpdated(res.bundle);
       onReloadList();
       setMakerNote('');
@@ -135,11 +133,13 @@ export function AccountantBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        proposedBy={detail.proposedBy}
+        workflowState={detail.workflowState}
         riskLevel={detail.riskLevel}
         subtitle={`NCC ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)} · HĐ ${detail.invoiceNumber ?? 'Chưa trích xuất'}`}
-        fieldCorrectionRate={detail.fieldCorrectionRate}
-        ocrEditedFieldsCount={detail.ocrEditedFieldsCount}
-        ocrTotalFieldsCount={detail.ocrTotalFieldsCount}
+        fieldCorrectionRate={detail.correctionRate ?? null}
+        ocrEditedFieldsCount={detail.smartReview?.changedCount}
+        ocrTotalFieldsCount={detail.smartReview?.comparableCount}
         backLabel="Hàng đợi đối chiếu"
         onBack={onBack}
         actions={
@@ -173,7 +173,7 @@ export function AccountantBundleDetailPage({
               className="h-8 gap-1.5 text-xs"
             >
               <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{proposing ? 'Đang gửi…' : 'Đề xuất phê duyệt (Maker)'}</span>
+              <span>{proposing ? 'Đang gửi…' : detail.eligibility?.exceptionAllowed ? 'Trình ngoại lệ' : 'Trình phê duyệt'}</span>
             </Button>
           </>
         }
@@ -202,6 +202,7 @@ export function AccountantBundleDetailPage({
 
         {/* Right 3-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
+          {activeTab !== 'ocr' && <SubmissionEligibility detail={detail}  onUpdated={onUpdated} onReloadList={onReloadList} onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); setActiveTab('ocr'); }} />}
           <div
             role="tablist"
             aria-label="Khu vực kiểm tra chứng từ"
@@ -240,7 +241,7 @@ export function AccountantBundleDetailPage({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <span className="truncate">Hiệu chỉnh OCR</span>
+              <span className="truncate">Rà soát OCR</span>
               {lowConfidenceKeys.size > 0 && (
                 <Badge variant="chestnut" className="h-4 px-1.5 text-[10px]">
                   {lowConfidenceKeys.size}
@@ -281,6 +282,9 @@ export function AccountantBundleDetailPage({
               detail={detail}
               confidenceThreshold={confidenceThreshold}
               selectedFieldKey={selectedFieldKey}
+              selectedDocId={selectedDocId}
+              onSelectDoc={setSelectedDocId}
+              onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); }}
               onUpdated={onUpdated}
               onReloadList={onReloadList}
               onNotice={onNotice}

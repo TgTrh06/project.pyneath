@@ -93,6 +93,7 @@ async function uiLogout(page: Page) {
 }
 
 test.describe('Pyneath Live Stack Reconciliation E2E', () => {
+  test.describe.configure({ mode: 'serial' });
   test.skip(!isLive, 'Live stack E2E tests require PYNEATH_E2E_LIVE=1');
 
   test('full end-to-end flow: /#demo samples, eval org init, RBAC 401/403, S1-S6 upload & SSE, v1->v2 & clarification, OCR review, Maker-Checker, SHA-256 chain verify/export, metrics & WCAG AA', async ({
@@ -431,6 +432,22 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await page.getByTestId(`queue-bundle-${s6BundleId}`).click();
     await page.waitForURL(url => url.hash.includes(`#accountant/bundles/${s6BundleId}`), { timeout: 10_000 });
     await expect(page.getByTestId('three-way-match-card').getByRole('row')).toHaveCount(4);
+    // Unknown per-field confidence in the visual PDF/PO must be explicitly reviewed.
+    let s6Review = (await (await accountantApi.ctx.get(`${API_BASE}/reconciliation/bundles/${s6BundleId}`, { headers: authHeaders(accountantApi.bearerToken) })).json()).bundle;
+    expect(s6Review.smartReview.requiredRemaining).toBeGreaterThan(0);
+    await expect(page.getByTestId('maker-propose-btn')).toBeDisabled();
+    for (let remaining = 0; remaining < 200; remaining++) {
+      const field = s6Review.smartReview.fields.find((f: { required: boolean; confirmed: boolean }) => f.required && !f.confirmed);
+      if (!field) break;
+      expect(field.value !== null || field.fieldKey === '$document').toBe(true);
+      const response = await accountantApi.ctx.post(`${API_BASE}/reconciliation/bundles/${s6BundleId}/ocr-review`, {
+        headers: authHeaders(accountantApi.bearerToken), data: { documentId: field.documentId, expectedUpdatedAt: s6Review.updatedAt, expectedPolicyRevision: s6Review.smartReview.policy.revision, operationId: crypto.randomUUID(), group: false, items: [{ fieldKey: field.fieldKey, action: 'confirm' }] },
+      });
+      expect(response.status(), await response.text()).toBe(200); s6Review = (await response.json()).bundle;
+    }
+    expect(s6Review.smartReview.requiredRemaining).toBe(0); expect(s6Review.correctionRate).toBe(0); expect(s6Review.proposedBy).toBeNull();
+    await page.getByTestId('detail-back-btn').click();
+    await page.getByTestId(`queue-bundle-${s6BundleId}`).click();
     await expect(page.getByTestId('maker-propose-btn')).toBeEnabled();
     const proposalResponse = page.waitForResponse(res => res.url().endsWith(`/bundles/${s6BundleId}/propose-approval`));
     await page.getByTestId('maker-propose-btn').click();
@@ -448,9 +465,10 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await expect(bboxViewer.getByRole('img')).toBeVisible();
     await expect(bboxViewer.getByRole('link', { name: 'Mở tệp gốc' })).toBeVisible();
     await page.getByTestId('inspector-tab-ocr').click();
+    await page.getByRole('button', {name: /^Tất cả ·/}).click();
     await expect(page.locator('#ocr-invoiceNumber')).toBeVisible();
     await page.locator('#ocr-invoiceNumber').fill('INV-2026-0004-REV');
-    await page.getByTestId('save-ocr-edits-btn').click();
+    await page.locator('[data-field="invoiceNumber"]').getByRole('button', {name: 'Lưu và xác nhận'}).click();
     await expect(page.getByTestId('field-correction-rate-badge')).not.toContainText('Tỷ lệ sửa OCR: 0%');
     await expect(page.getByTestId('maker-propose-btn')).toBeDisabled();
 
@@ -530,8 +548,9 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await expect(page.getByTestId('admin-inspector-tab-ocr')).toBeVisible();
     await expect(page.getByTestId('admin-inspector-tab-clarify')).toBeVisible();
     await page.getByTestId('admin-inspector-tab-ocr').click();
+    await page.getByRole('button', {name: /^Tất cả ·/}).click();
     await page.locator('#ocr-invoiceNumber').fill('INV-2026-ADM1-OK');
-    await page.getByTestId('save-ocr-edits-btn').click();
+    await page.locator('[data-field="invoiceNumber"]').getByRole('button', {name: 'Lưu và xác nhận'}).click();
     await expect(page.getByTestId('field-correction-rate-badge')).not.toContainText('Tỷ lệ sửa OCR: 0%');
     await expect(page.getByTestId('checker-approve-btn')).toBeEnabled();
     await page.getByTestId('checker-approve-btn').click();
@@ -706,4 +725,55 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     expect(consoleErrors, `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
     expect(pageErrors, `Page errors: ${pageErrors.join('; ')}`).toEqual([]);
   });
+  test('exception submission requires separate Admin evidence verification and preserves accountant/Admin authority', async ({ page, playwright }) => {
+    test.setTimeout(150000);
+    // Live cases share one loopback IP. Respect the real authentication window without disabling its protection.
+    await test.step('Allow the previous live case authentication window to expire', () => new Promise<void>(resolve => setTimeout(resolve, 61000)));
+    const anon = await playwright.request.newContext();
+    const session = await (await anon.get(`${API_BASE}/auth/session`)).json();
+    const created = await anon.post(`${API_BASE}/showcase/evaluation-org`, { headers: { origin: WEB_ORIGIN, 'x-xsrf-token': session.csrfToken }, data: {} });
+    expect(created.status()).toBe(201);
+    const org = await created.json(), admin = org.accounts.find((a: RoleAccount) => a.role === 'admin'), accountant = org.accounts.find((a: RoleAccount) => a.role === 'accountant');
+    const a = await apiLogin(playwright.request, admin.email, admin.password), c = await apiLogin(playwright.request, accountant.email, accountant.password);
+    const headers = { authorization: `Bearer ${a.bearerToken}` }, accHeaders = { authorization: `Bearer ${c.bearerToken}` };
+    const accountantContext = await page.context().browser()!.newContext({ storageState: await c.ctx.storageState() });
+    const accountantPage = await accountantContext.newPage();
+    try {
+      const policy = await a.ctx.put(`${API_BASE}/reconciliation/tolerance-policies`, { headers, data: { name: 'Chính sách kiểm thử ngoại lệ', priceTolerancePct: 2, qtyTolerancePct: 0, amountToleranceVnd: 50000, autoApproveMaxVnd: 0, isDefault: true, ocrRequiredThreshold: 85, exceptionCodes: ['UNIT_PRICE_MISMATCH', 'TOTAL_AMOUNT_MISMATCH'] } });
+      expect(policy.status()).toBe(200);
+      const pos = (await (await a.ctx.get(`${API_BASE}/reconciliation/purchase-orders`, { headers })).json()).purchaseOrders;
+      const grns = (await (await a.ctx.get(`${API_BASE}/reconciliation/grns`, { headers })).json()).grns;
+      const xml = (await (await anon.get(`${API_BASE}/showcase/scenarios/S1_CLEAN_MATCH/download/INV-2026-0001.xml`)).text()).replaceAll('450000', '500000').replaceAll('4950000', '5500000').replaceAll('INV-2026-0001', 'INV-EXCEPTION');
+      const uploaded = await a.ctx.post(`${API_BASE}/reconciliation/bundles`, { headers, multipart: { purchaseOrderId: pos.find((p: {poNumber: string}) => p.poNumber === 'PO-2026-001').id, grnId: grns.find((g: {grnNumber: string}) => g.grnNumber === 'GRN-2026-001').id, files: { name: 'INV-EXCEPTION.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) } } });
+      expect(uploaded.status(), await uploaded.text()).toBe(201);
+      const id = (await uploaded.json()).bundle.id;
+      let bundle = (await (await a.ctx.get(`${API_BASE}/reconciliation/bundles/${id}`, { headers })).json()).bundle;
+      for (let index = 0; index < 60; index++) {
+        const field = bundle.smartReview.fields.find((f: {required:boolean;confirmed:boolean}) => f.required && !f.confirmed);
+        if (!field) break;
+        const response = await c.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/ocr-review`, { headers: accHeaders, data: { documentId: field.documentId, expectedUpdatedAt: bundle.updatedAt, expectedPolicyRevision: bundle.smartReview.policy.revision, operationId: crypto.randomUUID(), group: false, items: [{ fieldKey: field.fieldKey, action: 'confirm' }] } });
+        expect(response.status(), await response.text()).toBe(200); bundle = (await response.json()).bundle;
+      }
+      expect(bundle.eligibility.exceptionCandidate).toBe(true); expect(bundle.eligibility.exceptionAllowed).toBe(false);
+      expect((await c.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/propose-approval`, { headers: accHeaders, data: { kind: 'normal' } })).status()).toBe(409);
+      expect((await c.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/exception-evidence`, { headers: accHeaders, data: { expectedUpdatedAt: bundle.updatedAt, expectedPolicyRevision: bundle.smartReview.policy.revision, reason: 'Căn cứ điều chỉnh giá', documentIds: [bundle.documents[0].id], messageIds: [] } })).status()).toBe(403);
+      await uiLogin(page, admin.email, admin.password, '#admin'); await page.goto(`/#admin/bundles/${id}`);
+      await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
+      await page.getByLabel('Lý do chấp nhận sai lệch').fill('Chấp nhận theo căn cứ điều chỉnh giá đã kiểm tra');
+      await page.getByRole('checkbox', { name: 'INV-EXCEPTION.xml', exact: true }).check();
+      const verified = page.waitForResponse(r => r.url().endsWith('/exception-evidence'));
+      await page.getByRole('button', { name: 'Xác minh căn cứ', exact: true }).click(); expect((await verified).status()).toBe(200);
+      await expect(page.getByText('Căn cứ ngoại lệ đã xác minh', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('checker-approve-btn')).toBeDisabled();
+      await accountantPage.goto(`${WEB_ORIGIN}/#accountant/bundles/${id}`);
+      await expect(accountantPage.getByTestId('maker-propose-btn')).toHaveText('Trình ngoại lệ'); const proposed = accountantPage.waitForResponse(r => r.url().endsWith('/propose-approval')); await accountantPage.getByTestId('maker-propose-btn').click(); expect((await proposed).status()).toBe(200); await expect(accountantPage.getByTestId('maker-propose-btn')).toBeDisabled();
+      await page.reload();
+      await expect(page.getByTestId('checker-approve-btn')).toBeDisabled(); await page.getByTestId('checker-override-btn').click(); await page.getByLabel('Lý do quyết định').fill('Duyệt ngoại lệ với căn cứ đã xác minh');
+      const decided = page.waitForResponse(r => r.url().endsWith('/decision')); await page.getByTestId('confirm-decision-btn').click(); expect((await decided).status()).toBe(200); await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
+      const final = (await (await a.ctx.get(`${API_BASE}/reconciliation/bundles/${id}`, { headers })).json()).bundle; expect(final.status).toBe('overridden');
+      const events = (await (await a.ctx.get(`${API_BASE}/reconciliation/audit-events`, { headers })).json()).events.filter((event: {bundleId:string}) => event.bundleId === id);
+      for (const action of ['EXCEPTION_EVIDENCE_VERIFIED', 'APPROVAL_PROPOSED', 'CHECKER_DECISION']) expect(events.filter((event: {action:string}) => event.action === action)).toHaveLength(1);
+    } finally { await accountantContext.close(); await anon.dispose(); await a.ctx.dispose(); await c.ctx.dispose(); }
+  });
+
 });

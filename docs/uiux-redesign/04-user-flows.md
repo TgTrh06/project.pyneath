@@ -149,3 +149,8 @@ Sau khi người nộp xác nhận danh sách, tạo v2 gắn với v1. Nếu b�
 Chạy lại OCR cho tài liệu thay đổi có dùng OCR. Đối chiếu toàn bộ nguồn của v2 và kiểm tra lại rủi ro. Xác nhận OCR, kết luận xác minh, lần trình và quyết định cũ chỉ còn trong lịch sử v1. Kế toán xem phần thay đổi, hoàn tất các mục bắt buộc và trình v2 kể cả khi đã khớp hoàn toàn.
 
 Dòng thời gian ví dụ đi từ **v1 đã nhận → yêu cầu bổ sung → phản hồi kèm biên bản → yêu cầu sửa hóa đơn → v2 đang đối chiếu**. Chỉ hiển thị mốc thực sự xảy ra và được chia sẻ. Chủ đề có phản hồi vẫn cần người nội bộ xem trước khi đóng.
+
+
+## P04 · Smart Review đã triển khai để đánh giá
+
+Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.

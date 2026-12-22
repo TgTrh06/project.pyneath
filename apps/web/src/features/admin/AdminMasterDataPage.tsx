@@ -1,4 +1,4 @@
-import { useState, type FormEventHandler } from 'react';
+import { useEffect, useState, type FormEventHandler } from 'react';
 import { Plus } from 'lucide-react';
 import {
   addMstWatchlistEntry,
@@ -71,10 +71,19 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
   const [watchRisk, setWatchRisk] = useState<'high' | 'critical'>('critical');
   const [watchReason, setWatchReason] = useState('');
 
+  const [polOcr, setPolOcr] = useState('85');
+  const [polExceptions, setPolExceptions] = useState<string[]>([]);
   const [polName, setPolName] = useState('Chính sách chuẩn Doanh nghiệp');
   const [polPricePct, setPolPricePct] = useState('2');
   const [polQtyPct, setPolQtyPct] = useState('0');
   const [polAmountVnd, setPolAmountVnd] = useState('50000');
+  useEffect(() => {
+    const policy = policiesRes.data?.defaultPolicy;
+    if (!policy) return;
+    setPolName(policy.name); setPolPricePct(String(policy.priceTolerancePct)); setPolQtyPct(String(policy.qtyTolerancePct));
+    setPolAmountVnd(String(policy.amountToleranceVnd)); setPolOcr(String(policy.ocrRequiredThreshold ?? 85)); setPolExceptions(policy.exceptionCodes ?? []);
+  }, [policiesRes.data]);
+
 
   const [poVendorId, setPoVendorId] = useState('');
   const [poNumber, setPoNumber] = useState('');
@@ -167,6 +176,8 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
         priceTolerancePct: Number(polPricePct) || 0,
         qtyTolerancePct: Number(polQtyPct) || 0,
         amountToleranceVnd: Number.parseInt(polAmountVnd, 10) || 0,
+        ocrRequiredThreshold: Number(polOcr),
+        exceptionCodes: polExceptions as ('UNIT_PRICE_MISMATCH' | 'QTY_PO_MISMATCH' | 'QTY_EXCEEDS_GRN' | 'TOTAL_AMOUNT_MISMATCH')[],
         autoApproveMaxVnd: 0,
         isDefault: true,
       });
@@ -516,6 +527,12 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
                     <Input value={polAmountVnd} onChange={e => setPolAmountVnd(e.target.value)} />
                   </div>
                 </div>
+                <Label htmlFor="policy-ocr-floor">Ngưỡng OCR bắt buộc của doanh nghiệp (%)</Label>
+                <Input id="policy-ocr-floor" type="number" min={50} max={99} step={1} required value={polOcr} onChange={e => setPolOcr(e.target.value)} />
+                <fieldset className="grid gap-2"><legend className="mb-2">Cho phép trình ngoại lệ khi đã xác minh căn cứ</legend>
+                  {([['UNIT_PRICE_MISMATCH', 'Sai lệch đơn giá'], ['QTY_PO_MISMATCH', 'Sai lệch số lượng đặt hàng'], ['QTY_EXCEEDS_GRN', 'Vượt số lượng thực nhận'], ['TOTAL_AMOUNT_MISMATCH', 'Sai lệch tổng tiền']] as const).map(([code, label]) => <label key={code} className="flex items-center gap-2"><input type="checkbox" checked={polExceptions.includes(code)} onChange={e => setPolExceptions(current => e.target.checked ? [...current, code] : current.filter(c => c !== code))} />{label}</label>)}
+                </fieldset>
+                <p className="text-muted-foreground">Thiếu nguồn, OCR chưa xác nhận và cảnh báo gian lận luôn chặn cả trình thường lẫn ngoại lệ.</p>
                 <Button type="submit" size="sm" variant="outline" disabled={busy} className="w-fit">
                   Lưu chính sách mặc định
                 </Button>
@@ -525,7 +542,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2 text-[11px]">
                     <span className="font-semibold">{p.name}</span>
                     <span className="font-mono tabular-nums">
-                      Giá ±{p.priceTolerancePct}% · SL ±{p.qtyTolerancePct}% · Tiền ±{formatVnd(p.amountToleranceVnd)}
+                      Giá ±{p.priceTolerancePct}% · SL ±{p.qtyTolerancePct}% · Tiền ±{formatVnd(p.amountToleranceVnd)} · OCR {p.ocrRequiredThreshold ?? 85}% · {p.exceptionCodes?.length ?? 0} loại ngoại lệ
                     </span>
                   </div>
                 ))}

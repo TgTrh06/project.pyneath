@@ -32,9 +32,11 @@ import type {
 } from '../domain/reconciliation';
 
 export interface WorkEvidence {
-  documents: Pick<DocumentRecord, 'bundleId' | 'docType' | 'extractionStatus' | 'boundingBoxes'>[];
-  matches: Pick<MatchResultRecord, 'bundleId' | 'overallStatus' | 'threeWaySummary' | 'discrepancies' | 'fraudFindings'>[];
-  threads: Pick<ClarificationThreadRecord, 'bundleId' | 'status'>[];
+  documents: DocumentRecord[];
+  matches: MatchResultRecord[];
+  threads: ClarificationThreadRecord[];
+  purchaseOrders?: PurchaseOrderRecord[];
+  grns?: GrnRecord[];
 }
 
 export interface StoredObject {
@@ -95,6 +97,7 @@ export interface ExtractDocumentOutput {
 }
 
 export interface EvaluateBundleInput {
+  requireAuthoritativeEvaluation?: boolean;
   bundleId: string;
   organizationId: string;
   documents: Array<{
@@ -107,6 +110,8 @@ export interface EvaluateBundleInput {
     lineItems: ExtractedLineItemInput[];
     sha256: string;
     boundingBoxes: OcrBoundingBox[];
+    requiredReviewKeys?: string[];
+    confirmedReviewKeys?: string[];
   }>;
   purchaseOrder: {
     id: string;
@@ -142,6 +147,7 @@ export interface EvaluateBundleInput {
     }>;
   } | null;
   tolerancePolicy: {
+    ocrRequiredThreshold?: number;
     name: string;
     priceTolerancePct: number;
     qtyTolerancePct: number;
@@ -226,6 +232,7 @@ export interface AppendAuditEventInput {
 }
 
 export interface ReconciliationRepository {
+  saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal?: boolean): Promise<void>;
   // Master data
   listVendors(organizationId: string): Promise<VendorRecord[]>;
   findVendorById(vendorId: string): Promise<VendorRecord | undefined>;
@@ -276,6 +283,8 @@ export interface ReconciliationRepository {
       amountToleranceVnd: number;
       autoApproveMaxVnd: number;
       isDefault: boolean;
+      ocrRequiredThreshold?: number;
+      exceptionCodes?: string[];
       updatedAt: Date;
     },
     context?: TransactionContext,
@@ -364,6 +373,7 @@ export interface ReconciliationRepository {
         ocrEditedFieldsCount: number;
         ocrTotalFieldsCount: number;
         editedFieldKeys: string[];
+        reviewLedger?: import('@pyneath/contracts').ReviewLedger;
         submittedBy: string;
       };
       documents: Array<{
