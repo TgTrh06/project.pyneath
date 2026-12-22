@@ -17,13 +17,15 @@ function resolverFixture(branch='develop',eventName='workflow_dispatch') {
   const run = {status:'completed',conclusion:'success',path:'.github/workflows/ci.yml',html_url:'https://github.com/owner/app/actions/runs/123',event:'push',head_branch:branch,head_sha:sha,head_repository:{full_name:'owner/app'}};
   const context = {eventName,repo,runId:123,serverUrl:'https://github.com',ref:`refs/heads/${branch}`,sha,payload:{inputs:{ci_run_id:'123'}}};
   const deployment = {id:45,sha,ref:'develop',environment:'staging',task:'deploy',performed_via_github_app:{slug:'github-actions'}};
-  const github = {rest:{git:{getRef:async args=>{assert.equal(args.ref,`heads/${branch}`);return {data:{object:{sha}}};},getCommit:async()=>({data:{tree:{sha:'tree'}}})},actions:{listWorkflowRuns:()=>{},getWorkflowRun:async()=>({data:run})},repos:{listDeployments:()=>{},listDeploymentStatuses:()=>{}}},paginate:async(_method,args)=>{
+  const cdRun = { ...run, path:'.github/workflows/cd.yml', event:'workflow_dispatch', head_branch:'develop' };
+  const successStatus = {state:'success',log_url:'https://github.com/owner/app/actions/runs/456/job/789'};
+  const github = {rest:{git:{getRef:async args=>{assert.equal(args.ref,`heads/${branch}`);return {data:{object:{sha}}};},getCommit:async()=>({data:{tree:{sha:'tree'}}})},actions:{listWorkflowRuns:()=>{},getWorkflowRun:async args=>({data:args.run_id===456?cdRun:run})},repos:{listDeployments:()=>{},listDeploymentStatuses:()=>{}}},paginate:async(_method,args)=>{
     if(args.environment==='staging')return [deployment];
-    if(args.deployment_id)return [{state:'success'}];
+    if(args.deployment_id)return [successStatus];
     assert.equal(args.workflow_id,'ci.yml');assert.equal(args.head_sha,sha);assert.equal(args.status,'success');return [run];
   }};
   const core = {info:()=>{},setOutput:(name,value)=>{outputs[name]=value;}};
-  return {github,context,core,outputs,run,deployment};
+  return {github,context,core,outputs,run,deployment,cdRun,successStatus};
 }
 for (const [branch,environment] of [['develop','staging'],['main','production']]) {
   for (const manual of [true,false]) test(`${manual?'manual recovery':'CI dispatch'} maps ${branch} to ${environment} and uses the verified SHA`,async()=>{
@@ -188,7 +190,8 @@ test('automatic dispatch carries the exact CI identity, skips old HEAD and exclu
 
 test('release evidence matches full trees across merge SHAs and retains historical successful staging',async()=>{
  const fixture=resolverFixture('main');fixture.deployment.sha='b'.repeat(40);
- fixture.github.paginate=async(_method,args)=>args.environment?[fixture.deployment]:[{state:'inactive'},{state:'success'}];
+ fixture.cdRun.head_sha=fixture.deployment.sha;
+ fixture.github.paginate=async(_method,args)=>args.environment?[fixture.deployment]:[{state:'inactive'},fixture.successStatus];
  const evidence=await verifyStagingEvidence({...fixture,sha});assert.equal(evidence.stagingSha,'b'.repeat(40));
  fixture.github.rest.git.getCommit=async args=>({data:{tree:{sha:args.commit_sha===sha?'release-tree':'different-tree'}}});
  await assert.rejects(verifyStagingEvidence({...fixture,sha}),/complete release tree/);
@@ -213,6 +216,27 @@ test('production PRs must originate in this repository develop and have staged c
  fixture.context.payload.pull_request.head.ref='develop';fixture.context.payload.pull_request.head.repo.full_name='outside/fork';
  await assert.rejects(verifyReleasePolicy(fixture),/must come from develop/);
  const feature=resolverFixture('develop','push');assert.equal(await verifyReleasePolicy(feature),undefined);
+});
+
+test('Actions bot deployments with a null app field require their successful matching CD run',async()=>{
+ const fixture=resolverFixture('main');
+ fixture.deployment.performed_via_github_app=null;
+ fixture.deployment.creator={login:'github-actions[bot]',id:41898282,type:'Bot'};
+ assert.equal((await verifyStagingEvidence({...fixture,sha})).deploymentId,45);
+ for(const change of [{conclusion:'failure'},{status:'in_progress'},{path:'.github/workflows/ci.yml'},{head_branch:'main'},{head_sha:'b'.repeat(40)},{head_repository:{full_name:'outside/fork'}},{event:'pull_request'}]){
+  const previous={...fixture.cdRun};Object.assign(fixture.cdRun,change);
+  await assert.rejects(verifyStagingEvidence({...fixture,sha}),/No successful staging/);
+  Object.assign(fixture.cdRun,previous);
+ }
+ fixture.deployment.creator.id=123;
+ await assert.rejects(verifyStagingEvidence({...fixture,sha}),/No successful staging/);
+});
+
+test('staging success without an in-repository CD run URL is not release evidence',async()=>{
+ for(const url of [undefined,'https://outside.test/owner/app/actions/runs/456','https://github.com/outside/fork/actions/runs/456','https://github.com/owner/app/actions/runs/456?other=1']){
+  const fixture=resolverFixture('main');fixture.successStatus.log_url=url;
+  await assert.rejects(verifyStagingEvidence({...fixture,sha}),/No successful staging/);
+ }
 });
 
 test('Railway routing scopes uploads and polls the exact returned deployment until runtime success',async()=>{
