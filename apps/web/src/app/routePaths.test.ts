@@ -1,19 +1,41 @@
-import { describe, expect, it } from "vitest";
-import { resolveHashRoute, resolveHashView } from "./routePaths";
+import { describe, expect, it } from 'vitest';
+import { resolveHashRoute, resolveHashView } from './routePaths';
 
-describe("landing and application routes", () => {
-  it("opens the landing at the root and supports its section links", () => {
-    for (const hash of ["", "#", "#home", "#how-it-works", "#experience", "#before-you-start", "#landing-main"]) {
-      expect(resolveHashView(hash)).toBe("landing");
+describe('routePaths multi-page reconciliation routing', () => {
+  it('resolves public, auth, demo, and settings routes', () => {
+    expect(resolveHashView('')).toBe('landing');
+    expect(resolveHashView('#home')).toBe('landing');
+    expect(resolveHashView('#login')).toBe('login');
+    expect(resolveHashView('#register')).toBe('register');
+    expect(resolveHashView('#demo')).toBe('demo');
+    expect(resolveHashView('#settings')).toBe('settings');
+  });
+
+  it('keeps legacy detail hashes and rejects malformed nested paths', () => {
+    for (const role of ['vendor', 'accountant', 'admin']) {
+      expect(resolveHashRoute('#' + role + '/demo-123')).toEqual(resolveHashRoute('#' + role + '/bundles/demo-123'));
+      expect(resolveHashRoute('#' + role + '/bundles/demo-123/extra')).toEqual({ view: 'login' });
     }
   });
-  it("uses Camp deep links and routes old Circle hashes to the safe fallback", () => {
-    for (const view of ["login", "register", "return", "dashboard", "camps", "memory", "settings"]) {
-      expect(resolveHashView(`#${view}`)).toBe(view);
-    }
-    expect(resolveHashView("#not-a-page")).toBe("return");
-    expect(resolveHashRoute("#camp/f9194eb2-3b02-47da-97fe-9ac81a6095ca")).toEqual({ view: "camp", id: "f9194eb2-3b02-47da-97fe-9ac81a6095ca" });
-    expect(resolveHashView("#circles")).toBe("return");
-    expect(resolveHashView("#circle/f9194eb2-3b02-47da-97fe-9ac81a6095ca")).toBe("return");
+
+  it('resolves nested role sections and bundle detail routes', () => {
+    expect(resolveHashRoute('#vendor')).toEqual({ view: 'vendor', section: 'bundles' });
+    expect(resolveHashRoute('#vendor/upload')).toEqual({ view: 'vendor', section: 'upload' });
+    expect(resolveHashRoute('#vendor/clarifications')).toEqual({ view: 'vendor', section: 'clarifications' });
+    expect(resolveHashRoute('#vendor/bundles/abc12345')).toEqual({ view: 'vendor', section: 'bundles', id: 'abc12345' });
+
+    expect(resolveHashRoute('#accountant')).toEqual({ view: 'accountant', section: 'queue' });
+    expect(resolveHashRoute('#accountant/upload')).toEqual({ view: 'accountant', section: 'upload' });
+    expect(resolveHashRoute('#accountant/references')).toEqual({ view: 'accountant', section: 'references' });
+    expect(resolveHashRoute('#accountant/bundles/b-9988')).toEqual({ view: 'accountant', section: 'queue', id: 'b-9988' });
+
+    expect(resolveHashRoute('#admin')).toEqual({ view: 'admin', section: 'approvals' });
+    expect(resolveHashRoute('#admin/upload')).toEqual({ view: 'admin', section: 'upload' });
+    expect(resolveHashRoute('#admin/clarifications')).toEqual({ view: 'admin', section: 'clarifications' });
+    expect(resolveHashRoute('#admin/metrics')).toEqual({ view: 'admin', section: 'metrics' });
+    expect(resolveHashRoute('#admin/audit')).toEqual({ view: 'admin', section: 'audit' });
+    expect(resolveHashRoute('#admin/master-data')).toEqual({ view: 'admin', section: 'master-data' });
+    expect(resolveHashRoute('#admin/users')).toEqual({ view: 'admin', section: 'users' });
+    expect(resolveHashRoute('#admin/bundles/xyz777')).toEqual({ view: 'admin', section: 'approvals', id: 'xyz777' });
   });
 });

@@ -1,34 +1,324 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
-import type { IdentityRepository } from '../application/identity.ports';
-import type { SessionRecord } from '../domain/identity';
+import type {
+  CreateOrgAndAdminInput,
+  CreateOrgUserInput,
+  IdentityRepository,
+} from '../application/identity.ports';
+import type {
+  AccountRecord,
+  AccountRole,
+  AccountStatus,
+  AdminUserRecord,
+  SessionRecord,
+} from '../domain/identity';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
-import { accounts, sessions } from './identity.schema';
+import { organizations, sessions, users } from './identity.schema';
+
+const normalizeRole = (raw?: string | null): AccountRole =>
+  raw === 'admin' ? 'admin' : raw === 'accountant' ? 'accountant' : 'vendor';
+
+const normalizeStatus = (raw?: string | null): AccountStatus =>
+  raw === 'disabled' ? 'disabled' : 'active';
+
+class DuplicateEmailRollback extends Error {}
 
 @Injectable()
 export class DrizzleIdentityRepository implements IdentityRepository {
   constructor(private readonly transactions: PostgresUnitOfWork) {}
+
   private async run<T>(work: () => Promise<T>): Promise<T> {
-    try { return await work(); } catch { throw new ServiceUnavailableException(); }
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof DuplicateEmailRollback) throw error;
+      throw new ServiceUnavailableException();
+    }
   }
-  findAccount(email: string) { return this.run(async () => (await this.transactions.reader().select().from(accounts).where(eq(accounts.email, email)))[0]); }
-  createAccount(email: string, passwordHash: string) {
-    return this.run(async () => (await this.transactions.reader().insert(accounts).values({ email, passwordHash }).onConflictDoNothing().returning())[0]);
+
+  findAccount(email: string): Promise<AccountRecord | undefined> {
+    return this.run(async () => {
+      const row = (
+        await this.transactions
+          .reader()
+          .select({
+            id: users.id,
+            email: users.email,
+            fullName: users.fullName,
+            role: users.role,
+            status: users.status,
+            passwordHash: users.passwordHash,
+            organizationId: users.organizationId,
+            organizationName: organizations.name,
+            vendorId: users.vendorId,
+            createdAt: users.createdAt,
+          })
+          .from(users)
+          .innerJoin(organizations, eq(users.organizationId, organizations.id))
+          .where(eq(users.email, email))
+      )[0];
+      if (!row) return undefined;
+      return {
+        ...row,
+        role: normalizeRole(row.role),
+        status: normalizeStatus(row.status),
+        vendorId: row.vendorId ?? null,
+      };
+    });
   }
+
+  async createOrgAndAdmin(
+    input: CreateOrgAndAdminInput,
+    context?: TransactionContext,
+  ): Promise<AccountRecord | undefined> {
+    try {
+      return await this.run(async () => {
+        const execute = async (txCtx: TransactionContext) => {
+          const tx = this.transactions.reader(txCtx);
+          const [org] = await tx
+            .insert(organizations)
+            .values({
+              name: input.organizationName,
+              taxCode: input.taxCode,
+              status: 'active',
+              isEvaluation: false,
+            })
+            .returning();
+          const [user] = await tx
+            .insert(users)
+            .values({
+              organizationId: org.id,
+              vendorId: null,
+              email: input.email,
+              fullName: input.fullName,
+              passwordHash: input.passwordHash,
+              role: 'admin',
+              status: 'active',
+            })
+            .onConflictDoNothing()
+            .returning();
+          if (!user) throw new DuplicateEmailRollback();
+          return {
+            id: user.id,
+            email: user.email,
+            fullName: user.fullName,
+            role: 'admin' as const,
+            status: 'active' as const,
+            passwordHash: user.passwordHash,
+            organizationId: org.id,
+            organizationName: org.name,
+            vendorId: null,
+            createdAt: user.createdAt,
+          };
+        };
+        if (context) return execute(context);
+        return this.transactions.run(execute);
+      });
+    } catch (error) {
+      if (error instanceof DuplicateEmailRollback) return undefined;
+      throw error;
+    }
+  }
+
+  listOrgUsers(organizationId: string): Promise<AdminUserRecord[]> {
+    return this.run(async () => {
+      const rows = await this.transactions
+        .reader()
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          role: users.role,
+          status: users.status,
+          organizationId: users.organizationId,
+          organizationName: organizations.name,
+          vendorId: users.vendorId,
+          createdAt: users.createdAt,
+        })
+        .from(users)
+        .innerJoin(organizations, eq(users.organizationId, organizations.id))
+        .where(eq(users.organizationId, organizationId))
+        .orderBy(asc(users.createdAt));
+      return rows.map(row => ({
+        ...row,
+        role: normalizeRole(row.role),
+        status: normalizeStatus(row.status),
+        vendorId: row.vendorId ?? null,
+      }));
+    });
+  }
+
+  createOrgUser(input: CreateOrgUserInput, context?: TransactionContext): Promise<AdminUserRecord | undefined> {
+    return this.run(async () => {
+      const db = this.transactions.reader(context);
+      const [org] = await db
+        .select({ id: organizations.id, name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, input.organizationId));
+      if (!org) return undefined;
+      const [user] = await db
+        .insert(users)
+        .values({
+          organizationId: input.organizationId,
+          vendorId: input.vendorId,
+          email: input.email,
+          fullName: input.fullName,
+          passwordHash: input.passwordHash,
+          role: input.role,
+          status: 'active',
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (!user) return undefined;
+      return {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: normalizeRole(user.role),
+        status: normalizeStatus(user.status),
+        organizationId: org.id,
+        organizationName: org.name,
+        vendorId: user.vendorId ?? null,
+        createdAt: user.createdAt,
+      };
+    });
+  }
+
+  updateOrgUserStatus(
+    organizationId: string,
+    userId: string,
+    status: AccountStatus,
+  ): Promise<AdminUserRecord | undefined> {
+    return this.run(async () => {
+      const db = this.transactions.reader();
+      const [updated] = await db
+        .update(users)
+        .set({ status })
+        .where(and(eq(users.id, userId), eq(users.organizationId, organizationId)))
+        .returning();
+      if (!updated) return undefined;
+      const [org] = await db
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId));
+      return {
+        id: updated.id,
+        email: updated.email,
+        fullName: updated.fullName,
+        role: normalizeRole(updated.role),
+        status: normalizeStatus(updated.status),
+        organizationId: updated.organizationId,
+        organizationName: org?.name ?? '',
+        vendorId: updated.vendorId ?? null,
+        createdAt: updated.createdAt,
+      };
+    });
+  }
+
+  updateOrgUserRole(
+    organizationId: string,
+    userId: string,
+    role: 'admin' | 'accountant',
+  ): Promise<AdminUserRecord | undefined> {
+    return this.run(async () => {
+      const db = this.transactions.reader();
+      const [updated] = await db
+        .update(users)
+        .set({ role })
+        .where(and(eq(users.id, userId), eq(users.organizationId, organizationId)))
+        .returning();
+      if (!updated) return undefined;
+      const [org] = await db
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId));
+      return {
+        id: updated.id,
+        email: updated.email,
+        fullName: updated.fullName,
+        role: normalizeRole(updated.role),
+        status: normalizeStatus(updated.status),
+        organizationId: updated.organizationId,
+        organizationName: org?.name ?? '',
+        vendorId: updated.vendorId ?? null,
+        createdAt: updated.createdAt,
+      };
+    });
+  }
+
+  vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
+    return this.run(async () => {
+      const result = await this.transactions
+        .reader()
+        .execute(sql`SELECT 1 AS found FROM vendors WHERE id = ${vendorId} AND organization_id = ${organizationId} LIMIT 1`);
+      return result.rows.length > 0;
+    });
+  }
+
   findSession(tokenHash: string) {
-    return this.run(async () => (await this.transactions.reader().select({ session: sessions, account: { id: accounts.id, email: accounts.email } })
-      .from(sessions).leftJoin(accounts, eq(sessions.accountId, accounts.id))
-      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date()))))[0]);
+    return this.run(async () => {
+      const row = (
+        await this.transactions
+          .reader()
+          .select({
+            session: sessions,
+            user: {
+              id: users.id,
+              email: users.email,
+              fullName: users.fullName,
+              role: users.role,
+              status: users.status,
+              organizationId: users.organizationId,
+              vendorId: users.vendorId,
+            },
+            orgName: organizations.name,
+          })
+          .from(sessions)
+          .leftJoin(users, eq(sessions.userId, users.id))
+          .leftJoin(organizations, eq(users.organizationId, organizations.id))
+          .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+      )[0];
+      if (!row) return undefined;
+      const activeUser =
+        row.user?.id && row.user?.email && row.user.status === 'active' && row.user.organizationId
+          ? {
+              id: row.user.id,
+              email: row.user.email,
+              fullName: row.user.fullName,
+              role: normalizeRole(row.user.role),
+              organizationId: row.user.organizationId,
+              organizationName: row.orgName ?? '',
+              vendorId: row.user.vendorId ?? null,
+            }
+          : null;
+      return {
+        session: row.session,
+        account: activeUser,
+      };
+    });
   }
+
   rotateSession(oldHash: string | undefined, value: SessionRecord) {
-    return this.run(async () => this.transactions.run(async context => {
-      const tx = this.transactions.reader(context);
-      if (oldHash) await tx.delete(sessions).where(eq(sessions.tokenHash, oldHash));
-      await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-      await tx.insert(sessions).values(value);
-    }));
+    return this.run(async () =>
+      this.transactions.run(async context => {
+        const tx = this.transactions.reader(context);
+        if (oldHash) await tx.delete(sessions).where(eq(sessions.tokenHash, oldHash));
+        await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+        await tx.insert(sessions).values(value);
+      }),
+    );
   }
-  revoke(tokenHash: string) { return this.run(async () => { await this.transactions.reader().delete(sessions).where(eq(sessions.tokenHash, tokenHash)); }); }
-  deleteAccount(accountId: string, context?: TransactionContext) { return this.run(async () => { await this.transactions.reader(context).delete(accounts).where(eq(accounts.id, accountId)); }); }
+
+  revoke(tokenHash: string) {
+    return this.run(async () => {
+      await this.transactions.reader().delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+    });
+  }
+
+  deleteAccount(accountId: string, context?: TransactionContext) {
+    return this.run(async () => {
+      await this.transactions.reader(context).delete(users).where(eq(users.id, accountId));
+    });
+  }
 }

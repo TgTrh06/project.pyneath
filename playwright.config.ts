@@ -36,8 +36,6 @@ export default defineConfig({
     env: {
       ...process.env,
       VITE_API_URL: process.env.PYNEATH_E2E_API_URL ?? '',
-      VITE_REALTIME_URL: process.env.PYNEATH_E2E_REALTIME_URL ?? '',
-      VITE_ASSISTANCE_DEMO: 'false',
     },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

@@ -1,0 +1,73 @@
+# Pyneath · Kế hoạch thiết kế lại UI/UX
+
+**P02.2 đã triển khai để đánh giá.** [Toolbar thích ứng](12-p02.2-adaptive-toolbar.md) dùng chung ba vai trò với badge theo tìm kiếm và phân loại công việc theo quyền. [Checkpoint tiếp tục](11-p02.2-checkpoint.md) lưu kết quả và bằng chứng.
+
+**Cập nhật P02.1 đã duyệt.** [Admin Workspace & Authority](10-p02.1-admin-workspace.md) ghi nhận 17 quyết định mới, thay thế quy định cấm tự duyệt và chỉ kế toán được trình. Admin được trình, tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện. Quản trị đứng bên trái và là điểm vào lần đầu. Phạm vi triển khai theo Q17B.
+
+Pyneath giúp doanh nghiệp vừa và lớn tại Việt Nam nhận ra sai lệch giữa hóa đơn, đơn đặt hàng và phiếu nhập kho trước khi phê duyệt. Mục tiêu quan trọng nhất là giúp người xử lý quyết định đúng và giải thích được quyết định đó. Tiếp theo là tốc độ, sự dễ dàng khi làm quen và cảm nhận thương hiệu.
+
+**Phạm vi đã duyệt ở Q29 là lập mười tài liệu kế hoạch.** Bản này đối chiếu mã tại `1a48839`. Các luồng đích, ví dụ, cấu trúc dữ liệu mới và tiêu chí kiểm thử dưới đây mô tả công việc dự kiến. Chưa kiểm chứng giao diện bằng bản chạy. Việc sửa phần mềm, cài gói, di chuyển dữ liệu và phát hành nằm ngoài lần duyệt này.
+
+## Trải nghiệm đã chọn
+
+- **Nhận diện.** Forest & Ink giữ xanh thông ở thương hiệu, dùng nút đen mực trong chế độ sáng và ngà sáng trong chế độ tối. Không gian nghiệp vụ ưu tiên nền trung tính, chờ phê duyệt xanh lam xám nhẹ và thành công xanh lá nổi bật. Forest Graphite dành cho giao diện tối. Giữ nguyên màu chứng từ gốc trong cả hai chế độ.
+- **Tiếp nhận.** Người dùng kiểm tra nhóm tệp trong Smart Upload, chọn các bộ hợp lệ để nộp và giữ phần còn lại trong Bản nháp. Kế toán và Admin còn có thể thiết lập nhà cung cấp, đơn hàng và phiếu nhập trước khi tải tệp.
+- **Bản nháp.** Tự động lưu khi nội dung thay đổi. Giữ nháp và tệp chưa nộp 7 ngày từ lần chỉnh sửa hợp lệ cuối, cảnh báo trong ứng dụng trước 48 giờ. Kết quả xem trước có hiệu lực 30 phút.
+- **Nộp lại (Q36).** Nhà cung cấp thay tệp đã đổi và xác nhận các nguồn còn hợp lệ. Kế toán và Admin xem phần thay đổi giữa hai phiên bản. Pyneath đối chiếu lại toàn bộ hồ sơ và kiểm tra lại rủi ro trước khi kế toán trình lại.
+- **Đối chiếu.** Hybrid Workspace đặt bằng chứng cạnh sai lệch. Smart Review phân biệt xác nhận đúng với sửa giá trị. Chỉ khoanh vùng khi xác định được vị trí thực.
+- **Rà soát OCR.** Ngưỡng doanh nghiệp quyết định trường bắt buộc kiểm tra. Người dùng có thể tăng mức nhắc nhở riêng. Tỷ lệ hiệu chỉnh chỉ tính trường hiện còn khác giá trị máy đọc ban đầu trong cùng phiên bản.
+- **Trình duyệt.** Kế toán trình thường khi hồ sơ khớp hoặc nằm trong dung sai. Vượt dung sai cần căn cứ và chính sách cho phép trình ngoại lệ. Thiếu chứng từ bắt buộc, chưa hoàn tất rà soát OCR hoặc còn rủi ro chưa xác minh thì chặn cả hai đường trình.
+- **Quyết định.** Chỉ sau khi kế toán trình thành công, hồ sơ mới vào “Chờ duyệt” của Admin. Cùng một Admin có thể xác minh và phê duyệt qua hai thao tác riêng khi đã đủ điều kiện và người duyệt khác người trình.
+
+## Một hồ sơ đi qua Pyneath
+
+Ví dụ minh họa dùng đơn giá đặt hàng 120.000 ₫, hóa đơn 132.000 ₫, dung sai 3%. Đây là số liệu giả định cho thiết kế và kiểm thử.
+
+| Người dùng | Việc cần làm | Dấu hiệu thành công |
+|---|---|---|
+| Nhà cung cấp | Tải hóa đơn và phiếu giao hàng, kiểm tra nhóm tệp trước khi nộp | Tệp chưa ghép nằm riêng. Mỗi bộ có kết quả tiếp nhận riêng. |
+| Kế toán | Xem đơn giá và bằng chứng cạnh nhau | Thấy chênh lệch +10%. Xác nhận OCR đúng vẫn giữ cảnh báo vượt dung sai. |
+| Kế toán và nhà cung cấp | Trao đổi để bổ sung căn cứ điều chỉnh giá | Phụ lục hiện trong trao đổi. Hóa đơn thay thế tạo phiên bản mới. |
+| Admin trong Phê duyệt | Xem lý do, căn cứ và điều kiện còn thiếu | Có thể trả nội bộ hoặc quyết định ngoại lệ khi đủ điều kiện. |
+| Admin trong Quản trị | Kiểm tra cấu hình và lịch sử | Truy được ai đã làm gì, trên phiên bản nào. Chuyển không gian vẫn là cùng tài khoản. |
+
+## Phạm vi và cách đọc
+
+| Tài liệu | Quyết định được làm rõ |
+|---|---|
+| [01 · Nguyên tắc sản phẩm](01-product-design-principles.md) | Ưu tiên trải nghiệm, từ ngữ, cách đo và giới hạn |
+| [02 · Hệ thống thiết kế](02-design-system.md) | Forest & Ink, Forest Graphite, chữ, màu, chuyển động, mật độ và thành phần |
+| [03 · Kiến trúc thông tin](03-information-architecture.md) | Vai trò, địa chỉ màn hình, hai không gian Admin, thiết bị và điều hướng |
+| [04 · Luồng người dùng](04-user-flows.md) | Hai cách nộp, rà soát, duyệt, xác minh, giải trình và phiên bản |
+| [05 · Đặc tả màn hình](05-screen-specifications.md) | Nội dung đầu tiên, hành động chính, trạng thái lỗi và thao tác trên màn hình nhỏ |
+| [06 · Kiến trúc kỹ thuật](06-technical-architecture.md) | Đối chiếu hiện trạng với hợp đồng, lưu trữ và thay đổi dữ liệu dự kiến |
+| [07 · Lộ trình](07-implementation-roadmap.md) | Chín giai đoạn, phụ thuộc, phạm vi thay đổi và cách quay lui |
+| [08 · Tiêu chí nghiệm thu](08-acceptance-criteria.md) | Ca kiểm thử theo luồng, thiết bị, quyền và bộ mẫu S1–S6 |
+| [09 · Nhật ký quyết định](09-decision-log.md) | Q01–Q28, phạm vi Q29, quy tắc Q30–Q36 và các điểm kỹ thuật cần kiểm chứng |
+
+## Thứ tự thực hiện đề xuất
+
+1. **P01–P02** đặt nền tảng thị giác, điều hướng và trạng thái theo vai trò. Kiểm chứng trên một hàng đợi thực tế trước khi nhân rộng.
+2. **P03** dùng một hồ sơ kế toán để kiểm chứng khả năng đọc số tiền, tìm sai lệch và mở bằng chứng, kể cả khi thiếu tọa độ.
+3. **P04–P05** nối rà soát từng trường với chính sách gửi duyệt và hành động của Admin. Kiểm tra quy tắc ở máy chủ trước khi mở thao tác mới.
+4. **P06** hoàn thiện nộp tự động, thiết lập thủ công nội bộ, theo dõi từng bộ và giải trình. Giữ lịch sử khi thay thế chứng từ.
+5. **P07–P08** hoàn thiện trang công khai, đăng ký, demo, hướng dẫn trong ứng dụng và công cụ tăng tốc.
+6. **P09** kiểm chứng xuyên vai trò, sáng tối, thiết bị, bàn phím và dữ liệu cũ. Mỗi giai đoạn vẫn có kiểm thử riêng.
+
+**Mốc kiểm chứng đầu tiên** là đi từ danh sách đã lọc đến một sai lệch và quay lại đúng vị trí. Có thể đánh giá chất lượng trải nghiệm này trước khi thay đổi quy trình duyệt.
+
+## Giới hạn và trạng thái kế hoạch
+
+- Giữ ba vai trò, liên kết cũ, quyền truy cập theo tổ chức và nhà cung cấp. Phê duyệt và Quản trị là hai cách tổ chức công việc của Admin.
+- Giữ dữ liệu gốc, lịch sử và phân tách môi trường demo. Không đưa dữ liệu mẫu vào tổ chức thật. Trạng thái đã duyệt không xác nhận thanh toán.
+- Đã ghi nhận [các quyết định đến Q36](09-decision-log.md). Các phương án kỹ thuật cần được kiểm chứng theo từng giai đoạn.
+- Khi đề nghị thực hiện, cần nêu rõ phạm vi, tệp, giả định, kiểm thử và rủi ro của phần được đề nghị theo quy định dự án. Phát hành và thay đổi production cần ủy quyền riêng.
+
+
+## P03 · Bản triển khai để đánh giá
+
+P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A. Xem [phạm vi, lựa chọn kỹ thuật và giới hạn](14-p03-hybrid-workspace.md) cùng [checkpoint và kết quả kiểm thử](13-p03-checkpoint.md). Dừng sau P03 để người dùng đánh giá trước P04.
+
+Đợt đồng bộ mã lên develop và kiểm chứng CI có [checkpoint riêng](15-develop-publish-checkpoint.md), bổ sung kiểm thử stack thật và các sửa lỗi phát hiện khi rà soát. Không mở rộng sang P04 hoặc chạy CD thủ công trong đợt này.
+
+CI/CD liên tục được triển khai trong đợt riêng đã duyệt, xem [checkpoint 16](16-continuous-cicd-checkpoint.md) và [tài liệu vận hành](../03-cicd-and-operations.md). Kiểm chứng staging tự động, sau đó bàn giao draft PR phát hành main; người dùng tự merge để kích hoạt production.

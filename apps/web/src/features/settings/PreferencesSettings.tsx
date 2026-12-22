@@ -1,47 +1,116 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import type { LocalePreference } from '@pyneath/contracts';
 import { getPreferences, updatePreferences } from '../../shared/api/clients/preferences';
 import { useResource } from '../../shared/api/useResource';
-import { ErrorMessage } from '../../shared/components/ui';
-import type { UpdatePreferences } from '@pyneath/contracts';
-import { ThemeSelect } from '../../shared/theme/ThemeSelect';
+import { Button, ErrorMessage, Label } from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 
-export function PreferencesSettings() {
-  const resource = useResource(getPreferences);
-  const [busy, setBusy] = useState(false);
+export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) => void }) {
+  const prefsRes = useResource(getPreferences);
+  const [threshold, setThreshold] = useState(85);
+  const [locale, setLocale] = useState<LocalePreference>('vi');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
-  const preferences = resource.data?.preferences;
+  const sliderId = useId();
 
-  const save = async (patch: UpdatePreferences, success: string) => {
-    if (!preferences || busy) return;
-    setBusy(true); setError(''); setMessage('');
+  useEffect(() => {
+    if (prefsRes.data?.preferences) {
+      setThreshold(prefsRes.data.preferences.ocrConfidenceThreshold);
+      setLocale(prefsRes.data.preferences.locale);
+    }
+  }, [prefsRes.data]);
+
+  const save = async (patch: { ocrConfidenceThreshold?: number; locale?: LocalePreference }) => {
+    if (saving) return;
+    setSaving(true);
+    setError('');
     try {
-      const result = await updatePreferences(patch);
-      resource.setData(result);
-      setMessage(success);
-      window.dispatchEvent(new Event('pyneath:preferences-updated'));
-    } catch (failure) {
-      setError((failure as Error).message);
+      const res = await updatePreferences(patch);
+      setThreshold(res.preferences.ocrConfidenceThreshold);
+      setLocale(res.preferences.locale);
+      onNotice?.('Đã lưu tùy chọn OCR & ngôn ngữ.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Chưa thể lưu tùy chọn.');
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
-  return <section className="feature-card">
-    <div className="settings-preference-group"><h2>Giao diện</h2><p>Chọn màu nền dễ đọc cho bạn. Cảnh rừng và chuyển động có thể chỉnh riêng ở từng không gian.</p><ThemeSelect/></div>
-    <div className="settings-preference-group">
-    <h2>Hiện diện trong Pact</h2>
-    <p>Luôn hiển thị đã tham gia và đã khép phiên. Bạn chọn chia sẻ thêm trạng thái tập trung, nghỉ và mất kết nối.</p>
-    <ErrorMessage message={resource.error} retry={resource.reload}/>
-    <ErrorMessage message={error}/>
-    {resource.loading && <p role="status">Đang tải lựa chọn riêng tư…</p>}
-    {preferences && <><p role="status">{preferences.sharePresence ? 'Đang chia sẻ trạng thái' : 'Chỉ hiện đã tham gia hoặc đã khép phiên'}</p>
-      <button className="secondary" type="button" disabled={busy} onClick={() => void save({sharePresence:!preferences.sharePresence}, preferences.sharePresence ? 'Đã tắt chia sẻ trạng thái trong Pact.' : 'Đã bật chia sẻ trạng thái trong Pact.')}>{busy ? 'Đang lưu…' : preferences.sharePresence ? 'Tắt chia sẻ' : 'Bật chia sẻ'}</button></>}
-    {message && <p className="notice" role="status">{message}</p>}</div>
-    <div className="settings-preference-group">
-    <h3>Nhắc cuộc hẹn đã nhận</h3>
-    <p>Chỉ nhắc khi bạn đang mở web trong 10 phút trước giờ hẹn, tối đa một lần cho mỗi Pact. Không có email hoặc thông báo khi web đóng.</p>
-    {preferences && <><p role="status">{preferences.remindAcceptedPacts ? 'Đang bật nhắc trong web' : 'Đang tắt nhắc trong web'}</p>
-      <button className="secondary" type="button" disabled={busy} onClick={() => void save({remindAcceptedPacts:!preferences.remindAcceptedPacts}, preferences.remindAcceptedPacts ? 'Đã tắt nhắc Pact.' : 'Đã bật nhắc Pact.')}>{busy ? 'Đang lưu…' : preferences.remindAcceptedPacts ? 'Tắt nhắc' : 'Bật nhắc'}</button></>}</div>
-  </section>;
+  return (
+    <div className="grid gap-3" data-testid="reconciliation-preferences-panel">
+      <ErrorMessage message={prefsRes.error || error} retry={prefsRes.error ? prefsRes.reload : undefined} />
+
+      <div className="grid gap-2 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={sliderId} className="text-xs font-semibold text-foreground">
+            Ngưỡng tin cậy OCR cần tô vàng rà soát
+          </Label>
+          <span className="font-mono text-xs font-bold text-primary" data-testid="ocr-threshold-value">
+            {threshold}%
+          </span>
+        </div>
+        <input
+          id={sliderId}
+          type="range"
+          min={50}
+          max={99}
+          step={1}
+          value={threshold}
+          onChange={e => setThreshold(Number(e.target.value))}
+          className="w-full cursor-pointer accent-[var(--primary)]"
+        />
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>50% (ít cảnh báo)</span>
+          <span>Mặc định: 85%</span>
+          <span>99% (nghiêm ngặt)</span>
+        </div>
+        <div className="pt-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={saving || prefsRes.loading}
+            onClick={() => void save({ ocrConfidenceThreshold: threshold })}
+          >
+            {saving ? 'Đang lưu…' : 'Lưu ngưỡng OCR'}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-1.5 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
+        <strong className="text-xs font-semibold text-foreground">Ngôn ngữ giao diện &amp; đối chiếu</strong>
+        <span className="text-[11px] text-muted-foreground">
+          Áp dụng cho nhãn trường chứng từ và thông báo đối chiếu.
+        </span>
+        <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-label="Ngôn ngữ">
+          {[
+            { value: 'vi' as const, label: 'Tiếng Việt (VI)' },
+            { value: 'en' as const, label: 'English (EN)' },
+          ].map(opt => {
+            const active = locale === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                disabled={saving}
+                onClick={() => {
+                  setLocale(opt.value);
+                  void save({ locale: opt.value });
+                }}
+                className={cn(
+                  'h-8 cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-primary bg-primary/14 text-foreground'
+                    : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }

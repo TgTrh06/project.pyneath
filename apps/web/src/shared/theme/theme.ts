@@ -1,20 +1,37 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore } from 'react';
 import { readBrandValue } from '../brandStorage';
 
-export type Theme = "system" | "light" | "dark";
-export const themeKey = "pyneath.theme";
-export const validTheme = (value: unknown): Theme => value === "light" || value === "dark" ? value : "system";
-export const resolveTheme = (value: Theme, dark: boolean) => value === "system" ? (dark ? "dark" : "light") : value;
+export type Theme = 'system' | 'light' | 'dark';
 
-let preference: Theme = "system";
+export const themeKey = 'pyneath.theme';
+
+export const validTheme = (value: unknown): Theme =>
+  value === 'light' || value === 'dark' ? value : 'system';
+
+export const resolveTheme = (value: Theme, dark: boolean) =>
+  value === 'system' ? (dark ? 'dark' : 'light') : value;
+
+let preference: Theme = 'system';
 const listeners = new Set<() => void>();
 let initialized = false;
 
+function safeMatchMediaDark(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+}
+
 function apply() {
-  const resolved = resolveTheme(preference, matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.colorScheme = resolved;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#202521" : "#FAFAF7");
+  const resolved = resolveTheme(preference, safeMatchMediaDark());
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', resolved === 'dark' ? '#121816' : '#F8F7F2');
+  }
   listeners.forEach(listener => listener());
 }
 
@@ -24,33 +41,51 @@ export function initializeTheme() {
   try {
     preference = validTheme(readBrandValue(localStorage, themeKey));
   } catch {
-    // Storage is optional.
+    preference = 'system';
   }
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
-  window.addEventListener("storage", event => {
-    if (event.key === themeKey || event.key === null) {
-      preference = validTheme(event.newValue);
-      apply();
-    }
-  });
   apply();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+      if (preference === 'system') apply();
+    });
+  } catch {
+    // Environments without matchMedia listeners
+  }
+}
+
+export function getTheme(): Theme {
+  return preference;
 }
 
 export function setTheme(value: Theme) {
-  preference = value;
+  preference = validTheme(value);
   try {
-    localStorage.setItem(themeKey, value);
+    localStorage.setItem(themeKey, preference);
   } catch {
-    // Keep the in-memory choice.
+    // Storage unavailable
   }
   apply();
 }
 
-export function useTheme() {
-  return useSyncExternalStore(listener => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  }, () => preference);
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useTheme(): [Theme, (value: Theme) => void] {
+  const current = useSyncExternalStore(
+    subscribe,
+    () => preference,
+    () => 'system' as Theme,
+  );
+  return [current, setTheme];
+}
+
+export function useResolvedTheme(): 'light' | 'dark' {
+  // System changes can alter the resolved color scheme without changing the preference.
+  return useSyncExternalStore(
+    subscribe,
+    () => resolveTheme(preference, safeMatchMediaDark()),
+    () => 'light',
+  );
 }

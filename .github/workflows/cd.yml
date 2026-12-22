@@ -1,100 +1,142 @@
 name: CD
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: CI run proving the exact branch commit (optional for manual recovery)
+        required: false
+        type: string
+      expected_sha:
+        description: Expected branch HEAD supplied by CI
+        required: false
+        type: string
 
 concurrency:
-  group: cd-${{ github.ref }}
+  group: cd-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  publish-api:
-    name: Build & Push API Image
+  resolve:
+    name: Select environment and verified commit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
     outputs:
-      image_tag: ${{ steps.meta.outputs.tags }}
+      environment: ${{ steps.target.outputs.environment }}
+      branch: ${{ steps.target.outputs.branch }}
+      sha: ${{ steps.target.outputs.sha }}
+      api_service: ${{ steps.target.outputs.api_service }}
+      agent_service: ${{ steps.target.outputs.agent_service }}
+      ci_run_url: ${{ steps.target.outputs.ci_run_url }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - id: meta
-        uses: docker/metadata-action@v5
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        id: target
         with:
-          images: ghcr.io/${{ github.repository }}-api
-          tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest
+          script: |
+            const resolve = require('./.github/scripts/resolve-deployment.cjs');
+            await resolve({ github, context, core });
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Trigger API deploy hook (optional)
-        env:
-          API_DEPLOY_HOOK_URL: ${{ secrets.API_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -n "$API_DEPLOY_HOOK_URL" ]; then
-            curl --fail --silent --show-error -X POST "$API_DEPLOY_HOOK_URL"
-          else
-            echo "API_DEPLOY_HOOK_URL not configured; skipping webhook."
-          fi
-
-  deploy-web:
-    name: Build & Deploy Web
+  deploy:
+    name: Deploy ${{ needs.resolve.outputs.environment }}
+    needs: resolve
+    if: needs.resolve.outputs.sha != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: publish-api
+    timeout-minutes: 40
+    environment:
+      name: ${{ needs.resolve.outputs.environment }}
+      url: ${{ vars.WEB_URL }}
+    env:
+      CI: 'true'
+      DEPLOY_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
+      DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
+      CI_RUN_URL: ${{ needs.resolve.outputs.ci_run_url }}
+      RAILWAY_API_SERVICE: ${{ needs.resolve.outputs.api_service }}
+      RAILWAY_AGENT_SERVICE: ${{ needs.resolve.outputs.agent_service }}
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT: ${{ secrets.RAILWAY_ENVIRONMENT }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      WEB_URL: ${{ vars.WEB_URL }}
+      API_URL: ${{ vars.API_URL }}
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.32.1
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @pyneath/contracts build
-      - run: pnpm --filter @pyneath/web build
-
-      - name: Deploy Web to Vercel (when secrets configured)
+      - name: Confirm branch still points to the verified commit
+        uses: actions/github-script@v7
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
-            npx vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
-          else
-            echo "Vercel secrets not configured; skipping Vercel deploy."
-          fi
-
-      - name: Write CD Summary
-        run: |
-          {
-            echo "### Pyneath CD Summary"
-            echo "- API image published to \`ghcr.io/${{ github.repository }}-api\`"
-            echo "- Web bundle built successfully (\`apps/web/dist\`)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          TARGET_BRANCH: ${{ needs.resolve.outputs.branch }}
+        with:
+          script: |
+            const { ensureCurrentHead } = require('./.github/scripts/resolve-deployment.cjs');
+            await ensureCurrentHead({ github, context, branch: process.env.TARGET_BRANCH, sha: process.env.DEPLOY_SHA });
+      - name: Validate environment configuration
+        run: node .github/scripts/validate-deployment.cjs
+      - name: Install deployment CLIs
+        run: npm install --global @railway/cli@5.91.2 vercel@69.7.0
+      - name: Deploy Agent and wait for deployment success
+        id: agent
+        run: node .github/scripts/deploy-railway.cjs agent
+      - name: Deploy API and wait for deployment success
+        id: api
+        run: node .github/scripts/deploy-railway.cjs api
+      - name: Verify API readiness before deploying Web
+        id: ready
+        run: node .github/scripts/deployment-smoke.cjs ready
+      - name: Pull Vercel project settings
+        run: node .github/scripts/deploy-vercel.cjs pull
+      - name: Deploy Web to the selected Vercel project
+        id: web
+        run: node .github/scripts/deploy-vercel.cjs deploy
+      - name: Verify staging candidate before updating its stable URL
+        id: candidate
+        if: needs.resolve.outputs.environment == 'staging'
+        env:
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node .github/scripts/deployment-smoke.cjs candidate
+      - name: Point stable staging URL to the verified Preview
+        id: alias
+        if: needs.resolve.outputs.environment == 'staging'
+        env:
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+        run: node .github/scripts/deploy-vercel.cjs alias
+      - name: Verify Web, showcase and unauthenticated guards
+        id: smoke
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.environment == 'staging' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
+        run: node .github/scripts/deployment-smoke.cjs
+      - name: Record deployment results and recovery references
+        if: always()
+        env:
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          AGENT_DEPLOYMENT_ID: ${{ steps.agent.outputs.deployment_id }}
+          API_OUTCOME: ${{ steps.api.outcome }}
+          API_DEPLOYMENT_ID: ${{ steps.api.outputs.deployment_id }}
+          READY_OUTCOME: ${{ steps.ready.outcome }}
+          WEB_OUTCOME: ${{ steps.web.outcome }}
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          ALIAS_OUTCOME: ${{ steps.alias.outcome }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: node .github/scripts/deployment-summary.cjs

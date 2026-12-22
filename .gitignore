@@ -6,9 +6,11 @@ output/
 **/target/
 release/
 .wrangler/
+.vercel/
 .env
 .env.*
 !.env.example
+!.env.docker.example
 *.log
 .openai/
 ml/data/private/
@@ -19,6 +21,10 @@ __pycache__/
 *.pyc
 *.egg-info/
 services/inference-service/.venv/
+services/agent-service/.venv/
+**/.pytest_cache/
 .idea/
 .vscode/
 
+.vercel
+.env*

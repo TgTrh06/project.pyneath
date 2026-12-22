@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 const integer = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+const emptyToUndefined = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(value => (typeof value === 'string' && value.trim() === '' ? undefined : value), schema);
+
 const schema = z.object({
   API_HOST: z.union([z.ipv4(), z.ipv6()]).default('127.0.0.1'),
   API_PORT: integer(1, 65535).default(8081),
@@ -11,30 +14,39 @@ const schema = z.object({
     } catch { return false; }
   }).default('http://127.0.0.1:5173'),
   API_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
-  API_DATABASE_URL: z.preprocess(value => value === '' ? undefined : value,
+  API_DATABASE_URL: emptyToUndefined(
     z.string().url().refine(value => {
       try { return ['postgres:', 'postgresql:'].includes(new URL(value).protocol); }
       catch { return false; }
     }).optional()),
   API_DB_POOL_MAX: integer(1, 20).default(5),
   API_DB_TIMEOUT_MS: integer(100, 30000).default(3000),
-  API_ASSISTANCE_PROVIDER: z.enum(['disabled', 'openai', 'local', 'gemini', 'openrouter', 'beeknoee']).default('disabled'),
-  API_ASSISTANCE_DIAGNOSTICS: z.enum(['true', 'false']).default('false'),
-  API_ASSISTANCE_QUALITY_V2: z.enum(['true', 'false']).default('false'),
-  BEEKNOEE_API_KEY: z.string().trim().min(1).optional(),
+  API_COOKIE_SAME_SITE: z.enum(['lax', 'none']).default('lax'),
+  API_COOKIE_DOMAIN: emptyToUndefined(z.string().trim().min(1).optional()),
+  API_TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  API_AGENT_SERVICE_URL: z.string().url().default('http://127.0.0.1:8090'),
+  API_AGENT_SERVICE_SECRET: emptyToUndefined(z.string().min(16).optional()),
+  API_AGENT_TIMEOUT_MS: integer(500, 60000).default(30000),
+  S3_ENDPOINT: emptyToUndefined(z.string().url().refine(value => {
+    try { return ['http:', 'https:'].includes(new URL(value).protocol); }
+    catch { return false; }
+  }).optional()),
+  S3_REGION: emptyToUndefined(z.string().trim().min(1).optional()).default('auto'),
+  S3_BUCKET: emptyToUndefined(z.string().trim().min(1).optional()),
+  S3_ACCESS_KEY_ID: emptyToUndefined(z.string().trim().min(1).optional()),
+  S3_SECRET_ACCESS_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true'),
+  LOCAL_STORAGE_DIR: emptyToUndefined(z.string().trim().min(1).optional()).default('/tmp/pyneath-storage'),
+  BEEKNOEE_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
+  BEEKNOEE_BASE_URL: emptyToUndefined(z.string().url().refine(value => {
+    try { return ['http:', 'https:'].includes(new URL(value).protocol); }
+    catch { return false; }
+  }).transform(value => value.replace(/\/+$/, ''))).default('https://platform.beeknoee.com/v1'),
   BEEKNOEE_MODEL: z.enum(['bee-tok/claude-haiku-5-5', 'bee/gpt-6-luna']).default('bee/gpt-6-luna'),
   BEEKNOEE_RESPONSE_FORMAT: z.enum(['json_schema', 'json_object', 'prompt']).default('json_schema'),
-  OPENROUTER_API_KEY: z.string().trim().min(1).optional(),
+  OPENROUTER_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
   OPENROUTER_MODEL: z.literal('deepseek/deepseek-v4-flash-0731').default('deepseek/deepseek-v4-flash-0731'),
-  GEMINI_API_KEY: z.string().trim().min(1).optional(),
-  GEMINI_MODEL: z.string().regex(/^gemini-[a-z0-9.-]+$/).optional(),
-  API_LOCAL_AI_URL: z.string().url().refine(value => {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/';
-  }).optional(),
-  API_LOCAL_AI_TOKEN: z.string().min(24).optional(),
-  API_LOCAL_AI_MODEL: z.string().min(1).optional(),
-  OPENAI_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: emptyToUndefined(z.string().optional()),
   OPENAI_MODEL: z.string().min(1).default('gpt-6-luna'),
 });
 
@@ -45,18 +57,8 @@ export class ConfigError extends Error {
 export function readApiConfig(env: NodeJS.ProcessEnv = process.env) {
   const result = schema.safeParse(env);
   if (!result.success) throw new ConfigError(result.error.issues.map(issue => issue.path.join('.')));
-  if (result.data.API_ASSISTANCE_PROVIDER === 'local') {
-    const missing = (['API_LOCAL_AI_URL', 'API_LOCAL_AI_TOKEN', 'API_LOCAL_AI_MODEL'] as const).filter(key => !result.data[key]);
-    if (missing.length) throw new ConfigError(missing);
-  }
-  if (result.data.API_ASSISTANCE_PROVIDER === 'gemini') {
-    const missing = (['GEMINI_API_KEY', 'GEMINI_MODEL'] as const).filter(key => !result.data[key]);
-    if (missing.length) throw new ConfigError(missing);
-  }
-  if (result.data.API_ASSISTANCE_PROVIDER === 'openrouter' && !result.data.OPENROUTER_API_KEY) throw new ConfigError(['OPENROUTER_API_KEY']);
-  if (result.data.API_ASSISTANCE_PROVIDER === 'beeknoee' && !result.data.BEEKNOEE_API_KEY) throw new ConfigError(['BEEKNOEE_API_KEY']);
-  if (result.data.API_ASSISTANCE_QUALITY_V2 === 'true' && result.data.API_ASSISTANCE_PROVIDER !== 'beeknoee')
-    throw new ConfigError(['API_ASSISTANCE_QUALITY_V2']);
+  if (result.data.API_COOKIE_SAME_SITE === 'none' && !result.data.API_WEB_ORIGIN.startsWith('https:'))
+    throw new ConfigError(['API_COOKIE_SAME_SITE']);
   return Object.freeze(result.data);
 }
 

@@ -5,64 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1789498472318,
-      "tag": "0000_core_baseline",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1792655072207,
-      "tag": "0001_white_spacker_dave",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1792777135458,
-      "tag": "0002_camp-rename",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1792805243092,
-      "tag": "0003_account-preferences-and-pact-reminders",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1793647672535,
-      "tag": "0004_personal-forest-milestones",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1793653450544,
-      "tag": "0005_personal-forest-arrangement",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1794564000000,
-      "tag": "0006_study_steps",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1795770000000,
-      "tag": "0007_planner_and_habits",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1795771000000,
-      "tag": "0008_rag_pgvector",
+      "when": 1797670015930,
+      "tag": "0001_pyneath_reconciliation",
       "breakpoints": true
     }
   ]
