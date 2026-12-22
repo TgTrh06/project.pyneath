@@ -17,7 +17,27 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  release-policy:
+    name: Release policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const { verifyReleasePolicy } = require('./.github/scripts/verify-release.cjs');
+            await verifyReleasePolicy({ github, context, core });
+
   lint-build-security:
     name: Gate 1 — Lint, Build & Security Audit
     runs-on: ubuntu-latest
@@ -276,3 +296,22 @@ jobs:
             /tmp/pyneath-ci-logs
           retention-days: 7
           if-no-files-found: ignore
+
+  dispatch-cd:
+    name: Request CD after all gates
+    needs: [release-policy, lint-build-security, agent-ocr-tests, web-unit-tests, api-postgres-tests, e2e-live-stack]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const dispatch = require('./.github/scripts/dispatch-cd.cjs');
+            await dispatch({ github, context, core });
