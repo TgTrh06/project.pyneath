@@ -31,6 +31,8 @@ import {
   idSchema,
   makerProposeSchema,
   ocrFieldEditSchema,
+  reviewCommandSchema,
+  exceptionEvidenceSchema,
   type ReconciliationSseEvent,
   upsertTolerancePolicySchema,
 } from '@pyneath/contracts';
@@ -359,6 +361,18 @@ export class ReconciliationController {
     return { bundle };
   }
 
+  @Post('bundles/:id/ocr-review')
+  @HttpCode(200)
+  async reviewOcr(@Req() req: Request, @Param('id') id: string) {
+    return { bundle: await this.reconciliation.reviewOcrFields(principal(req), parseUuidParam(id), body(reviewCommandSchema, req)) };
+  }
+
+  @Post('bundles/:id/exception-evidence')
+  @HttpCode(200)
+  async verifyException(@Req() req: Request, @Param('id') id: string) {
+    return { bundle: await this.reconciliation.verifyException(principal(req), parseUuidParam(id), body(exceptionEvidenceSchema, req)) };
+  }
+
   @Post('bundles/:id/clarifications')
   async createClarificationThread(@Req() req: Request, @Param('id') id: string) {
     const thread = await this.reconciliation.createClarificationThread(
@@ -385,7 +399,7 @@ export class ReconciliationController {
     const bundle = await this.reconciliation.proposeApproval(
       principal(req),
       parseUuidParam(id),
-      input.note,
+      input,
     );
     return { bundle };
   }

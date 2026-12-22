@@ -9,7 +9,7 @@ const FILTERS: Array<{ value: 'all' | BundleStatus; label: string }> = [
   { value: 'discrepancy', label: 'Lệch 3 chiều' },
   { value: 'needs_review', label: 'Cần rà soát OCR' },
   { value: 'fraud_flagged', label: 'Cảnh báo gian lận' },
-  { value: 'proposed_approval', label: 'Chờ Checker duyệt' },
+  { value: 'proposed_approval', label: 'Chờ phê duyệt' },
 ];
 
 export function AccountantClarificationsPage({
@@ -26,7 +26,8 @@ export function AccountantClarificationsPage({
         b.status === 'needs_review' ||
         b.status === 'fraud_flagged' ||
         b.status === 'proposed_approval'
-      : b.status === filter,
+      : filter === 'proposed_approval' ? b.workflowState ? b.workflowState === 'awaiting_approval' : b.status === filter && !!b.proposedBy
+        : filter === 'needs_review' && b.reviewRequiredCount !== undefined ? b.reviewRequiredCount > 0 : b.status === filter,
   );
 
   return (
@@ -74,7 +75,7 @@ export function AccountantClarificationsPage({
                       <strong className="font-mono text-sm text-foreground tabular-nums">
                         {bundle.bundleCode} · v{bundle.version}
                       </strong>
-                      <Badge variant={meta.variant} dot>{meta.label}</Badge>
+                      <Badge variant={meta.variant} dot>{bundle.workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : meta.label}</Badge>
                     </div>
                     <p className="m-0 mt-1 text-xs text-muted-foreground">
                       {bundle.vendorName ?? bundle.vendorTaxCode ?? 'NCC'} · HĐ: {bundle.invoiceNumber ?? 'Chưa trích xuất'} · Cập nhật {formatDateTimeVi(bundle.updatedAt)}

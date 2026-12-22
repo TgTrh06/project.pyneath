@@ -7,6 +7,7 @@ import { cn } from '../../shared/lib/cn';
 
 export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) => void }) {
   const prefsRes = useResource(getPreferences);
+  const floor = prefsRes.data?.reviewPolicy?.ocrRequiredThreshold ?? 85;
   const [threshold, setThreshold] = useState(85);
   const [locale, setLocale] = useState<LocalePreference>('vi');
   const [saving, setSaving] = useState(false);
@@ -43,7 +44,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
       <div className="grid gap-2 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={sliderId} className="text-xs font-semibold text-foreground">
-            Ngưỡng tin cậy OCR cần tô vàng rà soát
+            Ngưỡng nhắc rà soát cá nhân
           </Label>
           <span className="font-mono text-xs font-bold text-primary" data-testid="ocr-threshold-value">
             {threshold}%
@@ -52,7 +53,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
         <input
           id={sliderId}
           type="range"
-          min={50}
+          min={floor}
           max={99}
           step={1}
           value={threshold}
@@ -60,10 +61,11 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
           className="w-full cursor-pointer accent-[var(--primary)]"
         />
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>50% (ít cảnh báo)</span>
+          <span>Sàn doanh nghiệp: {floor}%</span>
           <span>Mặc định: 85%</span>
           <span>99% (nghiêm ngặt)</span>
         </div>
+        <p className="text-xs text-muted-foreground">Ngưỡng cá nhân chỉ bổ sung gợi ý. Các trường bắt buộc theo chính sách doanh nghiệp vẫn cần được xác nhận.</p>
         <div className="pt-1">
           <Button
             type="button"

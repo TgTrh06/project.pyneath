@@ -1,3 +1,8 @@
+import { SmartReviewService } from '../src/modules/reconciliation/application/smart-review.service';
+import { DrizzleReconciliationRepository } from '../src/modules/reconciliation/infrastructure/reconciliation.repository';
+import { transactionsFor } from './helpers/module-fixtures';
+import type { AgentClientPort } from '../src/modules/reconciliation/application/reconciliation.ports';
+import { randomUUID } from 'node:crypto';
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -78,6 +83,30 @@ test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detect
       files: [{ originalname: 'INV-PG-001.xml', mimetype: 'application/xml', buffer: Buffer.from(xml) }],
     });
     assert.equal(created.status, 'proposed_approval');
+
+    // Real PG row locks: two reviews evaluate the same revision; exactly one commits.
+    const repository = new DrizzleReconciliationRepository(transactionsFor(database));
+    const current = (await repository.getBundleDetail(created.id))!;
+    const policy = await repository.ensureDefaultTolerancePolicy(evalOrg.organizationId);
+    const lineIds = current.lineItems.map(line => line.id);
+    const originalDocument = structuredClone(current.documents[0]);
+    let evaluations = 0, release!: () => void;
+    const barrier = new Promise<void>(resolve => { release = resolve; });
+    const evaluator = { evaluateBundle: async () => { evaluations++; if (evaluations === 2) release(); await barrier; return { ...current.matchResult!, recommendedStatus: 'proposed_approval', riskLevel: 'low' }; } } as unknown as AgentClientPort;
+    const review = new SmartReviewService(repository, evaluator, transactionsFor(database), { now: () => new Date() });
+    const commands = ['INV-PG-EDIT-A', 'INV-PG-EDIT-B'].map(value => ({ documentId: current.documents[0].id, expectedUpdatedAt: current.bundle.updatedAt.toISOString(), expectedPolicyRevision: policy.updatedAt.toISOString(), operationId: randomUUID(), group: false, items: [{ fieldKey: 'invoiceNumber', action: 'edit' as const, value }] }));
+    const reviews = await Promise.allSettled(commands.map(command => review.review(actorAcc, created.id, command)));
+    assert.equal(reviews.filter(result => result.status === 'fulfilled').length, 1);
+    const winner = reviews.findIndex(result => result.status === 'fulfilled');
+    await review.review(actorAcc, created.id, commands[winner]);
+    assert.equal(evaluations, 2);
+    const durable = (await repository.getBundleDetail(created.id))!;
+    assert.deepEqual(durable.lineItems.map(line => line.id), lineIds);
+    assert.deepEqual(durable.documents[0].ocrPayload, originalDocument.ocrPayload);
+    assert.deepEqual(durable.documents[0].xmlParsedFields, originalDocument.xmlParsedFields);
+    assert.deepEqual(durable.documents[0].boundingBoxes, originalDocument.boundingBoxes);
+    assert.equal(Object.keys(durable.bundle.reviewLedger!.operations!).length, 1);
+    assert.equal((await repository.listAuditEvents(evalOrg.organizationId, 'asc')).filter(e => e.action === 'OCR_REVIEW_RECORDED').length, 1);
 
     // Race two valid final decisions without relying on exception-verification fixtures.
     const decisions = await Promise.allSettled([

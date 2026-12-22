@@ -52,7 +52,7 @@ Sơ đồ thể hiện thứ tự bàn giao. P07 có thể chuẩn bị phần c
 
 1. Thử hai người cùng tổ chức có mức nhắc khác nhau, các điểm đúng ngưỡng, xác nhận đúng, sửa lặp, hoàn nguyên và một bộ nhiều tài liệu.
 2. Tách chính sách tổ chức khỏi tùy chọn cá nhân. Giữ kết quả gốc từng phiên bản, tính lại theo trường, bảo toàn sự kiện và kiểm tra quyền tại máy chủ.
-3. Trả về điều kiện còn thiếu, kết nối nút trình duyệt và cập nhật các bộ đếm. Đối chiếu dữ liệu cũ và cập nhật kỳ vọng S1, S6 cho cả hai mốc trước và sau khi kế toán trình. Kiểm tra API không cho duyệt trực tiếp từ “Sẵn sàng trình”.
+3. Trả về điều kiện còn thiếu, kết nối nút trình duyệt và cập nhật các bộ đếm. Đối chiếu dữ liệu cũ và cập nhật kỳ vọng S1, S6 cho cả hai mốc trước và sau khi kế toán trình. Kiểm tra kế toán không được quyết định; Admin được duyệt trực tiếp hoặc tự duyệt khi đủ điều kiện theo P02.1.
 
 **Kiểm tra** AC09–AC12 và AC25. **Quay lui** dừng thao tác ghi có vấn đề, giữ đọc và lịch sử. Không khôi phục logic cũ nếu có thể bỏ sót điều kiện bắt buộc. Rủi ro cao do thay đổi cách tính tỷ lệ và trạng thái cũ.
 
@@ -104,3 +104,8 @@ Mỗi phạm vi dự kiến thực hiện cần nêu thao tác, tệp bị ảnh
 ## P03 · Bản triển khai để đánh giá
 
 P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A. Xem [phạm vi, lựa chọn kỹ thuật và giới hạn](14-p03-hybrid-workspace.md) cùng [checkpoint và kết quả kiểm thử](13-p03-checkpoint.md). Dừng sau P03 để người dùng đánh giá trước P04.
+
+
+## P04 · Smart Review đã triển khai để đánh giá
+
+Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.

@@ -34,7 +34,7 @@
 | AC22 | P07 · M01–M03 | Mở demo trực tiếp và từ chân trang thích hợp, thử các kịch bản rồi vào tổ chức thật. | Demo cô lập, tổ chức thật không lẫn tài liệu hoặc tiến độ mẫu. Liên kết và hình ảnh hoạt động ở hai chủ đề. |
 | AC23 | P08 · M14 | Mở tìm nhanh bằng phím và nút, tìm hồ sơ, điều hướng, đổi tài khoản. Gõ tiếng Việt trong biểu mẫu, tắt phím đơn. | Chỉ kết quả theo quyền. Không lộ mục gần đây của phiên trước. Không điều hướng ngoài ý muốn hoặc duyệt bằng một phím. |
 | AC24 | P08 · M04/M14 | Đặt tên và lưu bộ lọc, đổi thứ tự cột và mật độ, quay lại, chuyển tổ chức, phục hồi mặc định. | Đúng cấu hình của người, bảng và tổ chức. Không mất lối mở hồ sơ. Có cách phục hồi khi cấu hình lỗi thời. |
-| AC25 | P04–P06 · dữ liệu | Dùng bản sao cô lập có hồ sơ cũ, khớp nhưng chưa có người trình, thiếu tọa độ, v1/v2 và quyết định cuối. Mô phỏng đọc tương thích, khôi phục và so kết quả. | Giữ liên kết, bản gốc, quyết định, sự kiện và tính toàn vẹn nhật ký. Hồ sơ chưa có lần trình hợp lệ không được duyệt. Không tự tạo người trình, người xác nhận hay sửa số liệu lịch sử. |
+| AC25 | P04–P06 · dữ liệu | Dùng bản sao cô lập có hồ sơ cũ, khớp nhưng chưa có người trình, thiếu tọa độ, v1/v2 và quyết định cuối. Mô phỏng đọc tương thích, khôi phục và so kết quả. | Giữ liên kết, bản gốc, quyết định, sự kiện và tính toàn vẹn nhật ký. Hồ sơ chưa có lần trình hợp lệ không được đếm là Chờ duyệt; Admin vẫn được duyệt trực tiếp khi đủ điều kiện. Không tự tạo người trình, người xác nhận hay sửa số liệu lịch sử. |
 | AC26 | P09 · toàn hành trình | Từ nộp tới rà soát, giải trình, trả nội bộ, trình lại, quyết định và tra cứu. Chạy ca thích hợp trên ma trận thiết bị. | Dữ liệu và người xử lý tiếp theo nhất quán ở mọi màn hình. Không cuộn ngang toàn trang do thành phần tràn. Xem đủ hành động ở chiều cao laptop. |
 
 ## Lịch sử kiểm chứng P02 trước điều chỉnh quyền
@@ -44,7 +44,7 @@ Kết quả dưới đây thuộc P02. P02.1 thay thế quy tắc tự duyệt, 
 | Tiêu chí | Bằng chứng | Giới hạn |
 |---|---|---|
 | AC04 | [Playwright điều hướng](../../tests/e2e/navigation.spec.ts) kiểm tra đăng nhập ba vai trò, đường dẫn cũ, quay lại và tiến tới, mở tạm thanh bên, lưu lựa chọn riêng từng tổ chức, đổi tài khoản sau khi hết phiên, menu cảm ứng và tiêu điểm. [Kiểm thử đường dẫn](../../apps/web/src/app/routePaths.test.ts) bao gồm liên kết rút gọn của cả ba vai trò. | Trình duyệt dùng dữ liệu mô phỏng. Hai cấu hình điện thoại mô phỏng không chạy bài chuyên biệt cho thanh bên desktop. |
-| AC05 | Cùng Admin đổi không gian và giữ quyền truy cập liên kết kế toán. Nhà cung cấp không tải trang thành viên. [Kiểm thử HTTP](../../apps/api/test/reconciliation.test.ts) xác nhận hai kiểu tự duyệt trả 403, giữ nguyên hồ sơ và nhật ký, cho Admin khác quyết định và từ chối quyết định lặp. | API kiểm thử dùng kho dữ liệu trong bộ nhớ. [Bài kiểm tra tranh chấp](../../apps/api/test/reconciliation-postgres.test.ts) chưa chạy vì thiếu `PYNEATH_TEST_DATABASE_URL`. Chưa chạy [luồng tích hợp với dịch vụ thật](../../tests/e2e/reconciliation-live.spec.ts). |
+| AC05 | Cùng Admin đổi không gian và giữ quyền truy cập liên kết kế toán. Nhà cung cấp không tải trang thành viên. [Kiểm thử HTTP](../../apps/api/test/reconciliation.test.ts) xác nhận Admin được tự duyệt/duyệt trực tiếp khi đủ điều kiện, kế toán quyết định trả 403 và từ chối quyết định lặp. | Đã chạy cả kiểm thử bộ nhớ, [tranh chấp PostgreSQL](../../apps/api/test/reconciliation-postgres.test.ts) và [stack thật](../../tests/e2e/reconciliation-live.spec.ts) trong P04; xem checkpoint 17. |
 
 **Ảnh đánh giá cục bộ** lưu tại `.openai/p02/`. Có 42 cặp `before` và `after` cho ba vai trò × hai giao diện × bảy chiều rộng 360, 390, 768, 1024, 1280, 1366 và 1920 px. Năm ảnh riêng minh họa Quản trị, menu và chặn tự duyệt. Ảnh sử dụng dữ liệu mẫu. Axe trên Chromium không phát hiện vi phạm trong nhóm quy tắc đã chạy ở trang đầu của ba vai trò, cả sáng và tối. Chưa đánh giá toàn bộ ứng dụng với trình đọc màn hình.
 
@@ -152,3 +152,8 @@ Lưu ảnh so sánh có kiểm soát dữ liệu, nhật ký thử và chênh l�
 ## P03 · Bản triển khai để đánh giá
 
 P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A. Xem [phạm vi, lựa chọn kỹ thuật và giới hạn](14-p03-hybrid-workspace.md) cùng [checkpoint và kết quả kiểm thử](13-p03-checkpoint.md). Dừng sau P03 để người dùng đánh giá trước P04.
+
+
+## P04 · Smart Review đã triển khai để đánh giá
+
+Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.

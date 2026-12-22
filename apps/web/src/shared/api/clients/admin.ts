@@ -43,7 +43,7 @@ export const deleteMstWatchlistEntry = (entryId: string) =>
   mutation<void>(`/reconciliation/mst-watchlist/${encodeURIComponent(entryId)}`, 'DELETE');
 
 export const listTolerancePolicies = () =>
-  request<{ policies: TolerancePolicy[] }>('/reconciliation/tolerance-policies');
+  request<{ policies: TolerancePolicy[]; defaultPolicy: TolerancePolicy }>('/reconciliation/tolerance-policies');
 
 export const upsertTolerancePolicy = (input: UpsertTolerancePolicyInput) =>
   mutation<{ policy: TolerancePolicy }>('/reconciliation/tolerance-policies', 'POST', input);

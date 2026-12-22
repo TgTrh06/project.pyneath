@@ -199,7 +199,7 @@ export function AccountantQueuePage({
                       {status.variant !== 'success' && status.variant !== 'pending' && (
                         <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
                       )}
-                      {bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : status.label}
+                      {bundle.workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : status.label}
                     </Badge>
                     <div className="mt-1 max-w-44 truncate text-xs text-muted-foreground" title={(bundle.workReasons??[]).map(reason=>workOptions('accountant').find(o=>o.key===reason)?.label??reason).join(' · ')}>{(bundle.workReasons??[]).slice(0,2).map(reason=>workOptions('accountant').find(o=>o.key===reason)?.label??reason).join(' · ')}</div>
                   </TableCell>

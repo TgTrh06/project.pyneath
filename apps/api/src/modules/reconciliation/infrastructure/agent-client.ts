@@ -1,3 +1,4 @@
+import { threeWaySummarySchema, fraudFlagSchema, semanticMatchSchema, riskLevelSchema } from '@pyneath/contracts';
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type {
   BundleStatus,
@@ -367,6 +368,19 @@ export class HttpReconciliationAgentClient implements AgentClientPort {
       });
       if (!response.ok) throw new Error(`Agent evaluate failed with ${response.status}`);
       const raw = (await response.json()) as Record<string, unknown>;
+      if (input.requireAuthoritativeEvaluation && (!['proposed_approval', 'needs_review', 'discrepancy', 'fraud_flagged'].includes(String(raw.recommendedStatus)) ||
+        !['matched', 'tolerance_pass', 'mismatch', 'fraud_blocked'].includes(String(raw.overallStatus)) || !raw.threeWaySummary ||
+        !Array.isArray(raw.discrepancies) || !Array.isArray(raw.fraudFindings) || !Array.isArray(raw.semanticMatches))) throw new Error('Incomplete Agent evaluation');
+      if (input.requireAuthoritativeEvaluation) {
+        const summary = raw.threeWaySummary as Record<string, unknown>;
+        const within = summary.withinTolerance === undefined ? (raw.discrepancies as Record<string, unknown>[]).every(item => item.withinTolerance === true) : summary.withinTolerance;
+        threeWaySummarySchema.parse({ ...summary, withinTolerance: within, totalDeltaVnd: summary.totalDeltaVnd ?? summary.deltaTotalVnd, totalLinesCount: summary.totalLinesCount ?? summary.totalInvoiceLines });
+        riskLevelSchema.parse(raw.riskLevel);
+        fraudFlagSchema.array().parse(raw.fraudFindings);
+        semanticMatchSchema.array().parse(raw.semanticMatches);
+        if (!(raw.discrepancies as Record<string, unknown>[]).every(item => typeof item.withinTolerance === 'boolean' && typeof item.code === 'string' && typeof item.field === 'string') ||
+          within === true && (typeof summary.invoiceTotalVnd !== 'number' || !Number.isFinite(summary.invoiceTotalVnd))) throw new Error('Incomplete Agent evidence');
+      }
       const discrepancies = Array.isArray(raw.discrepancies)
         ? raw.discrepancies.map(item => normalizeDiscrepancy((item ?? {}) as Record<string, unknown>))
         : [];
@@ -386,7 +400,7 @@ export class HttpReconciliationAgentClient implements AgentClientPort {
         pipelineTrace: normalizePipelineTrace(raw.pipelineTrace),
       };
     } catch (error) {
-      if (!this.canFallback()) {
+      if (input.requireAuthoritativeEvaluation || !this.canFallback()) {
         this.logger.error({ event: 'agent_evaluate_failed' });
         throw new ServiceUnavailableException();
       }
@@ -742,12 +756,11 @@ export class HttpReconciliationAgentClient implements AgentClientPort {
       }
     }
 
-    const hasLowConf = input.documents.some(
-      doc =>
-        doc.docType !== 'invoice_xml' &&
-        doc.boundingBoxes.some(b => b.needsReview || b.confidence < 0.85) &&
-        !doc.editedFields._reviewed,
-    );
+    const hasLowConf = input.documents.some(doc => {
+      const confirmed = new Set(doc.confirmedReviewKeys ?? []);
+      if (doc.requiredReviewKeys) return doc.requiredReviewKeys.some(key => !confirmed.has(key));
+      return doc.docType !== 'invoice_xml' && doc.boundingBoxes.some(b => b.confidence < (input.tolerancePolicy.ocrRequiredThreshold ?? 85) / 100 && !confirmed.has(b.fieldKey));
+    });
     const hasBlockingDisc = discrepancies.some(d => !d.withinTolerance);
     const hasTolDisc = discrepancies.some(d => d.withinTolerance);
 

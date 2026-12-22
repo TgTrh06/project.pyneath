@@ -82,7 +82,7 @@ Hợp đồng hiện quy định `fieldCorrectionRate` là số từ 0 đến 1.
 - Giữ `POST /bundles/:id/propose-approval` và `POST /bundles/:id/decision` làm điểm kiểm tra sau cùng. API dùng cùng hàm đánh giá điều kiện với dữ liệu cung cấp cho màn hình. Kiểm tra lại cả thao tác từ client cũ. Giữ yêu cầu lý do tối thiểu 5 ký tự hiện có cho `reject` và `override`.
 - Đề xuất thêm tác vụ trả nội bộ và yêu cầu xác minh có trạng thái riêng thay vì ghi đè quyết định cuối. Khi trình lại, tạo lần trình mới và giữ lịch sử cũ. Cập nhật bộ đếm, bộ lọc và cách chiếu trạng thái theo từng vai trò nếu mở rộng enum.
 - Kiểm tra điều kiện khi ghi bằng phiên và trạng thái kỳ vọng hoặc khóa phù hợp trong giao dịch. Cùng một thao tác gửi lại trả kết quả cũ, thao tác cạnh tranh báo xung đột. Nếu mới mở màn hình mà dữ liệu thay đổi, yêu cầu xem lại trước quyết định. Ghi nhật ký cùng lần cập nhật thành công.
-- **Q31.** Cho phép cùng Admin ghi kết luận xác minh và ra quyết định, nhưng luôn kiểm tra người duyệt khác người trình. Đổi không gian Admin không đổi danh tính. Không bắt buộc hai tài khoản Admin.
+- **Q31.** Cho phép cùng Admin ghi kết luận xác minh và ra quyết định, cho phép tự duyệt hoặc duyệt trực tiếp theo quyền Admin đã duyệt ở P02.1, luôn kiểm tra eligibility hiện hành. Đổi không gian Admin không đổi danh tính. Không bắt buộc hai tài khoản Admin.
 - Khi lưu xác minh, ghi người, thời điểm, căn cứ, lý do, kết luận và phiên bản vào lịch sử. Khi nhận lệnh duyệt riêng, kiểm tra lại hiệu lực kết luận với dữ liệu hiện hành và các điều kiện còn chặn. Nếu hồ sơ đổi tài khoản thụ hưởng sau xác minh, không dùng kết luận cũ để duyệt tài khoản mới. Ghi sự kiện quyết định riêng khi thành công.
 
 ## 5. Smart Upload và thiết lập thủ công
@@ -158,3 +158,8 @@ Endpoint danh sách bổ sung workGroup và workReasons theo vai trò. Repositor
 ## P03 · Bản triển khai để đánh giá
 
 P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A. Xem [phạm vi, lựa chọn kỹ thuật và giới hạn](14-p03-hybrid-workspace.md) cùng [checkpoint và kết quả kiểm thử](13-p03-checkpoint.md). Dừng sau P03 để người dùng đánh giá trước P04.
+
+
+## P04 · Smart Review đã triển khai để đánh giá
+
+Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.

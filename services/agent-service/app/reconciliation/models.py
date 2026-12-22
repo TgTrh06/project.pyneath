@@ -111,6 +111,8 @@ class ExtractDocumentResponse(BaseModel):
 
 
 class ReconcileDocumentInput(BaseModel):
+    requiredReviewKeys: list[str] | None = None
+    confirmedReviewKeys: list[str] = Field(default_factory=list)
     documentId: str
     filename: str
     docType: DocType
@@ -162,6 +164,7 @@ class GrnInput(BaseModel):
 
 
 class TolerancePolicyInput(BaseModel):
+    ocrRequiredThreshold: float = Field(default=85.0, ge=50.0, le=99.0)
     name: str = "Mặc định chuẩn B2B"
     priceTolerancePct: float = Field(default=2.0, ge=0.0)
     qtyTolerancePct: float = Field(default=0.0, ge=0.0)

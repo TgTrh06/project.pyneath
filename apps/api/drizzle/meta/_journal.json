@@ -8,6 +8,13 @@
       "when": 1797670015930,
       "tag": "0001_pyneath_reconciliation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797939000000,
+      "tag": "0002_smart_review",
+      "breakpoints": true
     }
   ]
 }
