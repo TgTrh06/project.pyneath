@@ -714,15 +714,28 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
     });
   }
 
-  findBundleRawById(bundleId: string): Promise<BundleRecord | undefined> {
+  async listWorkEvidence(organizationId: string, bundleIds: string[]) {
+    if (!bundleIds.length) return { documents: [], matches: [], threads: [] };
+    const db = this.transactions.reader();
+    const [docs, matches, threads] = await Promise.all([
+      db.select({ bundleId: reconciliationDocuments.bundleId, docType: reconciliationDocuments.docType, extractionStatus: reconciliationDocuments.extractionStatus, boundingBoxes: reconciliationDocuments.boundingBoxes }).from(reconciliationDocuments).where(and(eq(reconciliationDocuments.organizationId, organizationId), inArray(reconciliationDocuments.bundleId, bundleIds))),
+      db.select({ bundleId: matchResults.bundleId, overallStatus: matchResults.overallStatus, threeWaySummary: matchResults.threeWaySummary, discrepancies: matchResults.discrepancies, fraudFindings: matchResults.fraudFindings }).from(matchResults).where(and(eq(matchResults.organizationId, organizationId), inArray(matchResults.bundleId, bundleIds))),
+      db.select({ bundleId: clarificationThreads.bundleId, status: clarificationThreads.status }).from(clarificationThreads).where(and(eq(clarificationThreads.organizationId, organizationId), inArray(clarificationThreads.bundleId, bundleIds))),
+    ]);
+    return {
+      documents: docs.map(row => ({ ...row, docType: row.docType as DocType, extractionStatus: row.extractionStatus as ExtractionStatus })),
+      matches: matches.map(row => ({ ...row, overallStatus: row.overallStatus as OverallMatchStatus })),
+      threads: threads.map(row => ({ ...row, status: row.status as ClarificationThreadRecord['status'], messages: [] })),
+    };
+  }
+
+  findBundleRawById(bundleId: string, lockForUpdate?: TransactionContext): Promise<BundleRecord | undefined> {
     return this.run(async () => {
-      const row = (
-        await this.transactions
-          .reader()
-          .select()
-          .from(reconciliationBundles)
-          .where(eq(reconciliationBundles.id, bundleId))
-      )[0];
+      const query = this.transactions.reader(lockForUpdate)
+        .select()
+        .from(reconciliationBundles)
+        .where(eq(reconciliationBundles.id, bundleId));
+      const [row] = await (lockForUpdate ? query.for('update') : query);
       return row ? mapBundleRow(row) : undefined;
     });
   }

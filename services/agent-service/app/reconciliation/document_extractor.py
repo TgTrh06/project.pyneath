@@ -270,12 +270,19 @@ def _assign_field_keys_to_boxes(
                 targets.append((key, f"{val:,}".replace(",", ".")))
                 targets.append((key, f"{val:,}"))
 
+    candidates: dict[str, list[OcrBoundingBox]] = {}
     for box in boxes:
         token_clean = box.text.strip().rstrip(":;,")
-        for key, target_str in targets:
-            if token_clean == target_str or (len(target_str) >= 5 and target_str in token_clean):
-                box.fieldKey = key
-                break
+        keys = {key for key, target in targets if token_clean == target}
+        if len(keys) == 1:
+            key = next(iter(keys))
+            box.fieldKey = key
+            candidates.setdefault(key, []).append(box)
+        elif keys:
+            box.mapping = "ambiguous"
+    for matches in candidates.values():
+        for box in matches:
+            box.mapping = "unique" if len(matches) == 1 else "ambiguous"
     return boxes
 
 
@@ -326,6 +333,7 @@ def _ocr_image_with_pytesseract(
         boxes.append(
             OcrBoundingBox(
                 id=f"p{page}_b{len(boxes) + 1}",
+                source="measured", coordinateSpace="normalized-top-left", rotation=0,
                 fieldKey="token",
                 page=page,
                 text=word,
@@ -424,6 +432,7 @@ def _synthesize_fallback_boxes(fields: dict[str, Any]) -> list[OcrBoundingBox]:
             boxes.append(
                 OcrBoundingBox(
                     id=f"p1_b{idx}",
+                    source="synthetic",
                     fieldKey=k,
                     page=1,
                     text=str(fields[k]),
@@ -506,6 +515,7 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
                     vector_boxes.append(
                         OcrBoundingBox(
                             id=f"p{page_idx}_b{len(vector_boxes) + 1}",
+                            source="measured", coordinateSpace="normalized-top-left", rotation=int(page.rotation or 0),
                             fieldKey="token",
                             page=page_idx,
                             text=wtxt,

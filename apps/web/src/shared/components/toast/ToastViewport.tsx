@@ -29,8 +29,8 @@ function ToneIcon({ tone }: { tone: ToastTone }) {
 }
 
 const toneAccentVar: Record<ToastTone, string> = {
-  success: 'var(--primary)',
-  info: 'var(--chestnut)',
+  success: 'var(--emerald)',
+  info: 'var(--primary)',
   error: 'var(--destructive)',
 };
 
@@ -62,7 +62,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   return (
     <div
       className={cn(
-        'toast-card relative pointer-events-auto rounded-lg bg-popover px-3 py-2.5 text-popover-foreground shadow-lg',
+        'toast-card relative pointer-events-auto rounded-lg bg-popover px-4 py-3 text-popover-foreground shadow-lg',
       )}
       data-tone={item.tone}
       role={item.tone === 'error' ? 'alert' : 'status'}
@@ -115,7 +115,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         <p className="m-0 min-w-0 flex-1 text-[13px] font-medium leading-snug [overflow-wrap:anywhere]">{item.text}</p>
         <button
           type="button"
-          className="-my-0.5 -mr-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer"
+          className="-my-0.5 -mr-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           aria-label="Đóng thông báo"
           onClick={() => onDismiss(item.id)}
         >

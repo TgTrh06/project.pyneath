@@ -1,3 +1,5 @@
+import { classifyWork } from './work-classification';
+import { getApprovalBlockers, getApprovalMethod } from '@pyneath/contracts';
 import { randomUUID } from 'node:crypto';
 import type {
   BundleStatus,
@@ -965,7 +967,19 @@ export class ReconciliationService {
       vendorId: scopedVendorId,
       status: filters?.status,
     });
-    return rows.map(projectBundleSummary);
+    const evidence = await this.repository.listWorkEvidence(actor.organizationId, rows.map(row => row.id));
+    const group = <T extends { bundleId: string }>(items: T[]) => {
+      const result = new Map<string, T[]>();
+      for (const item of items) {
+        const existing = result.get(item.bundleId);
+        if (existing) existing.push(item);
+        else result.set(item.bundleId, [item]);
+      }
+      return result;
+    };
+    const documents = group(evidence.documents), matches = group(evidence.matches), threads = group(evidence.threads);
+    return rows.map(row => ({ ...projectBundleSummary(row), invoiceTotalVnd: matches.get(row.id)?.[0]?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row,
+      documents.get(row.id) ?? [], matches.get(row.id)?.[0], threads.get(row.id) ?? []) }));
   }
 
   async getBundleDetail(actor: AccountIdentity, bundleId: string): Promise<ReconciliationBundleDetail> {
@@ -1156,6 +1170,12 @@ export class ReconciliationService {
     const now = this.clock.now();
 
     await this.transactions.run(async context => {
+      // OCR can finish after another request has already decided this bundle.
+      const current = await this.repository.findBundleRawById(detail.bundle.id, context);
+      if (!current || current.status !== detail.bundle.status || current.proposedBy !== detail.bundle.proposedBy
+        || current.updatedAt.getTime() !== detail.bundle.updatedAt.getTime()) {
+        throw new BusinessError('STATE_CONFLICT');
+      }
       await this.repository.updateBundleAfterOcrEdit(
         {
           bundleId: detail.bundle.id,
@@ -1301,7 +1321,7 @@ export class ReconciliationService {
         ? 'vendor_replied'
         : input.resolve
           ? 'resolved'
-          : found.thread.status;
+          : 'open';
     const now = this.clock.now();
 
     return this.transactions.run(async context => {
@@ -1356,16 +1376,20 @@ export class ReconciliationService {
     note?: string,
   ): Promise<ReconciliationBundleDetail> {
     this.assertAdminOrAccountant(actor);
-    const bundle = await this.repository.findBundleRawById(bundleId);
-    if (!bundle) throw new BusinessError('NOT_FOUND');
-    this.assertOrgAccess(actor, bundle.organizationId);
-
-    if (['approved', 'rejected', 'overridden', 'fraud_flagged'].includes(bundle.status)) {
-      throw new BusinessError('STATE_CONFLICT');
-    }
-
-    const now = this.clock.now();
     await this.transactions.run(async context => {
+      const bundle = await this.repository.findBundleRawById(bundleId, context);
+      if (!bundle) throw new BusinessError('NOT_FOUND');
+      this.assertOrgAccess(actor, bundle.organizationId);
+      const evidence = await this.repository.getBundleDetail(bundleId, context);
+      if (!evidence) throw new BusinessError('NOT_FOUND');
+
+      if (['approved', 'rejected', 'overridden', 'fraud_flagged'].includes(bundle.status)) {
+        throw new BusinessError('STATE_CONFLICT');
+      }
+
+      if (bundle.proposedBy || bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime() ||
+        getApprovalBlockers(projectBundleDetail(evidence)).length) throw new BusinessError('STATE_CONFLICT');
+      const now = this.clock.now();
       await this.repository.proposeBundleApproval(bundleId, actor.id, now, context);
       await this.repository.appendAuditEvent(
         {
@@ -1394,30 +1418,33 @@ export class ReconciliationService {
     input: CheckerDecisionInput,
   ): Promise<ReconciliationBundleDetail> {
     this.assertAdmin(actor);
-    const bundle = await this.repository.findBundleRawById(bundleId);
-    if (!bundle) throw new BusinessError('NOT_FOUND');
-    this.assertOrgAccess(actor, bundle.organizationId);
-
-    if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
-      throw new BusinessError('STATE_CONFLICT');
-    }
-    if (input.decision === 'approve' && bundle.status === 'fraud_flagged') {
-      throw new BusinessError('STATE_CONFLICT');
-    }
-
-    const selfApprovedByAdmin =
-      (bundle.proposedBy !== null && bundle.proposedBy === actor.id) ||
-      (bundle.submittedBy !== null && bundle.submittedBy === actor.id);
-
-    const nextStatus: 'approved' | 'rejected' | 'overridden' =
-      input.decision === 'approve'
-        ? 'approved'
-        : input.decision === 'reject'
-          ? 'rejected'
-          : 'overridden';
-    const now = this.clock.now();
-
     await this.transactions.run(async context => {
+      const bundle = await this.repository.findBundleRawById(bundleId, context);
+      if (!bundle) throw new BusinessError('NOT_FOUND');
+      this.assertOrgAccess(actor, bundle.organizationId);
+      const evidence = await this.repository.getBundleDetail(bundleId, context);
+      if (!evidence) throw new BusinessError('NOT_FOUND');
+
+      if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
+        throw new BusinessError('STATE_CONFLICT');
+      }
+      if (input.decision === 'approve' && bundle.status === 'fraud_flagged') {
+        throw new BusinessError('STATE_CONFLICT');
+      }
+
+      if (input.expectedUpdatedAt && bundle.updatedAt.toISOString() !== input.expectedUpdatedAt) throw new BusinessError('STATE_CONFLICT');
+      if (bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime()) throw new BusinessError('STATE_CONFLICT');
+      if (input.decision !== 'reject' && getApprovalBlockers(projectBundleDetail(evidence)).length) {
+        throw new BusinessError('STATE_CONFLICT');
+      }
+
+      const nextStatus: 'approved' | 'rejected' | 'overridden' =
+        input.decision === 'approve'
+          ? 'approved'
+          : input.decision === 'reject'
+            ? 'rejected'
+            : 'overridden';
+      const now = this.clock.now();
       await this.repository.decideBundle(
         {
           bundleId,
@@ -1442,7 +1469,9 @@ export class ReconciliationService {
             nextStatus,
             reason: input.reason || '',
             proposedBy: bundle.proposedBy,
-            selfApprovedByAdmin,
+            approvalMethod: input.decision === 'reject' ? null : getApprovalMethod(bundle, actor.id),
+            selfApprovedByAdmin: input.decision !== 'reject' && bundle.proposedBy === actor.id,
+            decidedByUploader: bundle.submittedBy === actor.id,
           },
           createdAt: now,
         },

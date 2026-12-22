@@ -1,3 +1,4 @@
+import { QueueNavigator } from '../../shared/components/reconciliation/QueueNavigator';
 import { useEffect, useState } from 'react';
 import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
 import { getPreferences } from '../../shared/api/clients/preferences';
@@ -15,6 +16,7 @@ export function AccountantWorkbenchView({
   section = 'queue',
   bundleId,
   initialBundleId,
+  onBundleLoaded,
   onNavigate,
   onNotice,
 }: {
@@ -22,6 +24,7 @@ export function AccountantWorkbenchView({
   section?: string;
   bundleId?: string;
   initialBundleId?: string;
+  onBundleLoaded?: (detail: ReconciliationBundleDetail) => void;
   onNavigate?: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
@@ -29,54 +32,45 @@ export function AccountantWorkbenchView({
   const bundlesRes = useResource(() => listBundles('all'));
   const prefsRes = useResource(() => getPreferences());
 
-  const [detail, setDetail] = useState<ReconciliationBundleDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
+  const resource = useResource(
+    async () => effectiveBundleId ? (await getBundle(effectiveBundleId)).bundle : null,
+    [effectiveBundleId],
+  );
+  const detail = resource.data?.id === effectiveBundleId ? resource.data : null;
+  useEffect(() => {
+    if (detail) onBundleLoaded?.(detail);
+  }, [detail, onBundleLoaded]);
   const [resubmitParent, setResubmitParent] = useState<ReconciliationBundleSummary | null>(null);
 
   const confidenceThreshold = (prefsRes.data?.preferences.ocrConfidenceThreshold ?? 85) / 100;
   const bundles = bundlesRes.data?.bundles ?? [];
 
-  const loadBundle = async (id: string) => {
-    setDetailLoading(true);
-    setDetailError('');
-    try {
-      const res = await getBundle(id);
-      setDetail(res.bundle);
-    } catch (err) {
-      setDetailError(err instanceof Error ? err.message : 'Không thể tải chi tiết bộ chứng từ.');
-    } finally {
-      setDetailLoading(false);
-    }
+  const contextKey = `p03:${session.organizationId}:${session.subject}:accountant`;
+  const navigate = (hash: string) => {
+    onNavigate?.(hash);
   };
-
-  useEffect(() => {
-    if (!effectiveBundleId) {
-      setDetail(null);
-      return;
-    }
-    void loadBundle(effectiveBundleId);
-  }, [effectiveBundleId]);
-
-  const navigate = (hash: string) => onNavigate?.(hash);
 
   if (effectiveBundleId) {
     return (
+      <>
+      <QueueNavigator contextKey={contextKey} id={effectiveBundleId} onNavigate={id=>navigate(`accountant/bundles/${id}`)}/>
       <AccountantBundleDetailPage
+        key={effectiveBundleId}
         detail={detail}
-        loading={detailLoading}
-        error={detailError}
+        loading={resource.loading || (!detail && !resource.error)}
+        error={resource.error}
         confidenceThreshold={confidenceThreshold}
-        onBack={() => navigate('accountant/queue')}
+        onBack={() => {void bundlesRes.reload(); navigate('accountant/queue');}}
         onResubmit={bundle => {
           setResubmitParent(bundle);
           navigate('accountant/upload');
         }}
-        onReloadDetail={() => void loadBundle(effectiveBundleId)}
-        onUpdated={setDetail}
+        onReloadDetail={() => void resource.reload()}
+        onUpdated={resource.setData}
         onReloadList={bundlesRes.reload}
         onNotice={onNotice}
       />
+      </>
     );
   }
 
@@ -111,6 +105,7 @@ export function AccountantWorkbenchView({
 
   return (
     <AccountantQueuePage
+      contextKey={contextKey}
       organizationName={session.organizationName}
       confidenceThreshold={confidenceThreshold}
       bundles={bundles}

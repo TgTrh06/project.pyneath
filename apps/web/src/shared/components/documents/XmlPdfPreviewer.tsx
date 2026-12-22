@@ -36,8 +36,7 @@ export function XmlPdfPreviewer({
 
   const activeDocId = selectedDocId ?? internalDocId ?? documents[0]?.id ?? null;
   const activeDoc = documents.find(doc => doc.id === activeDocId) ?? documents[0] ?? null;
-  const xmlDoc = documents.find(doc => doc.xmlParsedFields) ?? activeDoc;
-  const xmlFields = activeDoc?.xmlParsedFields ?? xmlDoc?.xmlParsedFields ?? null;
+  const xmlFields = activeDoc?.xmlParsedFields ?? null;
 
   const selectDoc = (docId: string) => {
     setInternalDocId(docId);
@@ -86,7 +85,7 @@ export function XmlPdfPreviewer({
         {/* Mode switch */}
         <div className="inline-flex rounded-md border border-border bg-muted/50 p-0.5">
           {[
-            { id: 'ocr' as const, label: 'OCR & BBox' },
+            { id: 'ocr' as const, label: 'Chứng từ gốc' },
             { id: 'xml' as const, label: 'XML NĐ123' },
             { id: 'raw' as const, label: 'Tệp gốc' },
           ].map(tab => (
@@ -108,7 +107,7 @@ export function XmlPdfPreviewer({
       </div>
 
       {/* Mode 1: OCR Bounding-Box Viewer */}
-      {viewMode === 'ocr' && activeDoc && (
+      {viewMode === 'ocr' && activeDoc && !activeDoc.xmlParsedFields && (
         <OcrBoundingBoxViewer
           key={activeDoc.id}
           document={activeDoc}
@@ -120,7 +119,7 @@ export function XmlPdfPreviewer({
       )}
 
       {/* Mode 2: NĐ123/TT78 XML Metadata & Signature View */}
-      {viewMode === 'xml' && (
+      {(viewMode === 'xml' || (viewMode === 'ocr' && !!activeDoc?.xmlParsedFields)) && (
         <div className="grid gap-3 rounded-lg border border-border bg-card p-4" data-testid="xml-metadata-panel">
           {!xmlFields ? (
             <p className="m-0 text-xs text-muted-foreground">

@@ -2,13 +2,17 @@ import * as React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '../../lib/cn';
 
-export const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
+export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
+  density?: 'comfortable' | 'standard' | 'compact';
+}
+
+export const Table = React.forwardRef<HTMLTableElement, TableProps>(
+  ({ className, density = 'standard', ...props }, ref) => (
     <div
       tabIndex={0}
-      className="w-full overflow-x-auto rounded-lg border border-border bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      className="w-full overflow-x-auto rounded-xl border border-border bg-card shadow-panel"
     >
-      <table ref={ref} className={cn('w-full caption-bottom text-[13px] border-collapse', className)} {...props} />
+      <table ref={ref} data-density={density} className={cn('w-full caption-bottom text-[13px] border-collapse', className)} {...props} />
     </div>
   ),
 );
@@ -16,7 +20,7 @@ Table.displayName = 'Table';
 
 export const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn('bg-muted/35 [&_tr]:border-b [&_tr]:border-border', className)} {...props} />
+    <thead ref={ref} className={cn('bg-muted/70 [&_tr]:border-b [&_tr]:border-border', className)} {...props} />
   ),
 );
 TableHeader.displayName = 'TableHeader';
@@ -32,7 +36,7 @@ export const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttribut
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn('border-b border-border/70 transition-colors hover:bg-muted/40', className)}
+      className={cn('border-b border-border/70 transition-colors hover:bg-accent/50 focus-within:bg-accent/50', className)}
       {...props}
     />
   ),
@@ -44,7 +48,7 @@ export const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttr
     <th
       ref={ref}
       className={cn(
-        'h-[34px] px-3 text-left align-middle text-xs font-medium text-muted-foreground whitespace-nowrap',
+        'h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground whitespace-nowrap',
         className,
       )}
       {...props}
@@ -55,7 +59,7 @@ TableHead.displayName = 'TableHead';
 
 export const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn('px-3 py-2 align-middle text-[13px] text-foreground', className)} {...props} />
+    <td ref={ref} className={cn('px-3 py-1 align-middle text-[13px] text-foreground', className)} {...props} />
   ),
 );
 TableCell.displayName = 'TableCell';
@@ -87,7 +91,7 @@ export function SortableTableHead({
         type="button"
         onClick={onSort}
         className={cn(
-          'inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 cursor-pointer',
+          'inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground cursor-pointer',
           active ? 'text-foreground' : 'text-muted-foreground',
           align === 'right' && 'ml-auto flex-row-reverse',
         )}

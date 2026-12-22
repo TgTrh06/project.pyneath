@@ -41,8 +41,17 @@ function storedKey(accountId: string, key: string) {
   return `${accountPrefix(accountId)}${encodeURIComponent(key)}`;
 }
 
+
+function clearQueueContexts() {
+  try {
+    const keys = Array.from({length: sessionStorage.length}, (_, i) => sessionStorage.key(i));
+    keys.filter((key): key is string => !!key && key.startsWith('p03:')).forEach(key=>sessionStorage.removeItem(key));
+  } catch { /* storage disabled */ }
+}
+
 export function setDraftOwner(accountId: string) {
   if (owner !== accountId) {
+    if(owner) clearQueueContexts();
     drafts.clear();
     if (owner) clearStoredDrafts(owner);
     clearStoredDraftsForOtherAccounts(accountId);
@@ -50,6 +59,7 @@ export function setDraftOwner(accountId: string) {
   owner = accountId;
 }
 export function discardPrivateDrafts() {
+  clearQueueContexts();
   drafts.clear();
   if (owner) clearStoredDrafts(owner);
   owner = null;

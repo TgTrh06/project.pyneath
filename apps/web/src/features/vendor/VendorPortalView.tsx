@@ -12,6 +12,7 @@ export function VendorPortalView({
   section = 'bundles',
   bundleId,
   initialBundleId,
+  onBundleLoaded,
   onNavigate,
   onNotice,
 }: {
@@ -19,36 +20,21 @@ export function VendorPortalView({
   section?: string;
   bundleId?: string;
   initialBundleId?: string;
+  onBundleLoaded?: (detail: ReconciliationBundleDetail) => void;
   onNavigate?: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
   const effectiveBundleId = bundleId ?? initialBundleId;
   const bundlesRes = useResource(() => listBundles());
-  const [detail, setDetail] = useState<ReconciliationBundleDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
-  const [resubmitParent, setResubmitParent] = useState<ReconciliationBundleSummary | null>(null);
-
-  const loadDetail = async (id: string) => {
-    setDetailLoading(true);
-    setDetailError('');
-    try {
-      const res = await getBundle(id);
-      setDetail(res.bundle);
-    } catch (err) {
-      setDetailError(err instanceof Error ? err.message : 'Không thể tải chi tiết bộ chứng từ.');
-    } finally {
-      setDetailLoading(false);
-    }
-  };
-
+  const resource = useResource(
+    async () => effectiveBundleId ? (await getBundle(effectiveBundleId)).bundle : null,
+    [effectiveBundleId],
+  );
+  const detail = resource.data?.id === effectiveBundleId ? resource.data : null;
   useEffect(() => {
-    if (!effectiveBundleId) {
-      setDetail(null);
-      return;
-    }
-    void loadDetail(effectiveBundleId);
-  }, [effectiveBundleId]);
+    if (detail) onBundleLoaded?.(detail);
+  }, [detail, onBundleLoaded]);
+  const [resubmitParent, setResubmitParent] = useState<ReconciliationBundleSummary | null>(null);
 
   const navigate = (hash: string) => onNavigate?.(hash);
   const bundles = bundlesRes.data?.bundles ?? [];
@@ -56,9 +42,10 @@ export function VendorPortalView({
   if (effectiveBundleId) {
     return (
       <VendorBundleDetailPage
+        key={effectiveBundleId}
         detail={detail}
-        loading={detailLoading}
-        error={detailError}
+        loading={resource.loading || (!detail && !resource.error)}
+        error={resource.error}
         onBack={() => navigate('vendor/bundles')}
         onResubmit={bundle => {
           setResubmitParent(bundle);
@@ -66,7 +53,7 @@ export function VendorPortalView({
         }}
         onRefresh={() => {
           bundlesRes.reload();
-          void loadDetail(effectiveBundleId);
+          void resource.reload();
         }}
         onNotice={onNotice}
       />
@@ -99,6 +86,7 @@ export function VendorPortalView({
 
   return (
     <VendorBundlesPage
+      onClarifications={() => navigate('vendor/clarifications')}
       bundles={bundles}
       loading={bundlesRes.loading}
       error={bundlesRes.error}

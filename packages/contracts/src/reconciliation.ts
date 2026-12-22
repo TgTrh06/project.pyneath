@@ -62,6 +62,10 @@ export const ocrBoundingBoxSchema = z.object({
   fieldKey: z.string(),
   page: z.number().int().min(1),
   text: z.string(),
+  source: z.enum(['measured', 'synthetic', 'unknown']).optional(),
+  coordinateSpace: z.literal('normalized-top-left').nullable().optional(),
+  rotation: z.number().nullable().optional(),
+  mapping: z.enum(['unique', 'ambiguous', 'unmapped']).optional(),
   bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   confidence: z.number().min(0).max(1),
   needsReview: z.boolean(),
@@ -457,11 +461,20 @@ export const createClarificationMessageSchema = z
   .strict();
 export type CreateClarificationMessageInput = z.infer<typeof createClarificationMessageSchema>;
 
+export const workGroupSchema = z.enum(['needs_action', 'awaiting_approval', 'waiting', 'completed']);
+export const workReasonSchema = z.enum(['ocr_review', 'extraction_failed', 'missing_documents', 'discrepancy', 'risk_verification', 'response_received', 'ready_to_submit', 'reply_required', 'system_processing', 'awaiting_response']);
+export type WorkGroup = z.infer<typeof workGroupSchema>;
+export type WorkReason = z.infer<typeof workReasonSchema>;
+
 export const reconciliationBundleSummarySchema = z.object({
   id: idSchema,
   organizationId: idSchema,
   vendorId: idSchema,
   vendorName: z.string().optional(),
+  invoiceTotalVnd: vndAmountSchema.nullable().optional(),
+  currency: z.string().nullable().optional(),
+  workGroup: workGroupSchema.optional(),
+  workReasons: z.array(workReasonSchema).optional(),
   purchaseOrderId: idSchema.nullable(),
   grnId: idSchema.nullable(),
   bundleCode: z.string(),
@@ -549,6 +562,7 @@ export type MakerProposeInput = z.infer<typeof makerProposeSchema>;
 export const checkerDecisionSchema = z
   .object({
     decision: z.enum(['approve', 'reject', 'override']),
+    expectedUpdatedAt: dateTimeSchema.optional(),
     reason: z.string().trim().max(2000).optional().default(''),
   })
   .strict()
@@ -683,3 +697,33 @@ export const reconciliationSseEventSchema = z.discriminatedUnion('type', [
   }),
 ]);
 export type ReconciliationSseEvent = z.infer<typeof reconciliationSseEventSchema>;
+
+/** P02.1 evaluates persisted evidence. Advanced exception verification belongs to P05. */
+export function getApprovalBlockers(bundle: ReconciliationBundleDetail): string[] {
+  const reasons: string[] = [];
+  if (['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(bundle.status))
+    reasons.push('Hồ sơ đã kết thúc hoặc chưa xử lý xong.');
+  const match = bundle.matchResult;
+  if (!match) reasons.push('Chưa có kết quả đối chiếu hợp lệ.');
+  if (!bundle.documents.some(d => ['invoice_xml', 'invoice_pdf', 'invoice_image'].includes(d.docType)))
+    reasons.push('Thiếu chứng từ hóa đơn.');
+  if (!bundle.purchaseOrder && !bundle.documents.some(d => d.docType === 'po_pdf'))
+    reasons.push('Thiếu đơn đặt hàng.');
+  if (!bundle.grn && !bundle.documents.some(d => d.docType === 'grn_pdf'))
+    reasons.push('Thiếu phiếu nhập.');
+  if (bundle.status === 'needs_review' || bundle.documents.some(d =>
+    d.extractionStatus !== 'extracted' || d.boundingBoxes.some(b => b.needsReview)))
+    reasons.push('Cần hoàn tất rà soát OCR bắt buộc.');
+  if (bundle.status === 'fraud_flagged' || match?.fraudFindings.length)
+    reasons.push('Cần xác minh cảnh báo rủi ro trước khi duyệt.');
+  if (match && (!['matched', 'tolerance_pass'].includes(match.overallStatus) ||
+    !match.threeWaySummary.withinTolerance || match.discrepancies.some(d => !d.withinTolerance)))
+    reasons.push('Sai lệch cần xử lý hoặc căn cứ ngoại lệ chưa được xác minh.');
+  if (bundle.clarifications.some(t => t.status !== 'resolved'))
+    reasons.push('Còn yêu cầu giải trình chưa hoàn tất.');
+  return reasons;
+}
+
+export function getApprovalMethod(bundle: Pick<ReconciliationBundleSummary, 'proposedBy'>, actorId: string) {
+  return !bundle.proposedBy ? 'direct' : bundle.proposedBy === actorId ? 'self' : 'standard';
+}

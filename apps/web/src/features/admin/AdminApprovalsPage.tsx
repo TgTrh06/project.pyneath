@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, FilePlus2, RefreshCw, Search } from 'lucide-react';
-import type { BundleStatus, ReconciliationBundleSummary } from '@pyneath/contracts';
+import { useQueueContext } from '../../shared/lib/queueContext';
+import { AdaptiveFilterToolbar } from '../../shared/components/AdaptiveFilterToolbar';
+import { matchesSearch, matchesWork, workGroup, workOptions } from '../../shared/lib/workFilters';
+import { TruncatedText } from '../../shared/components/TruncatedText';
+import { useMemo } from 'react';
+import { ArrowRight, FilePlus2, RefreshCw } from 'lucide-react';
+import type { ReconciliationBundleSummary } from '@pyneath/contracts';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
   ErrorMessage,
-  Input,
   Table,
   TableBody,
   TableCell,
@@ -19,22 +20,14 @@ import { cn } from '../../shared/lib/cn';
 import {
   BUNDLE_STATUS_META,
   formatDateTimeVi,
-  formatPct,
+  formatVnd,
   RISK_LEVEL_META,
 } from '../../shared/lib/format';
 
-const STATUS_FILTERS: Array<{ value: 'all' | BundleStatus; label: string }> = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'proposed_approval', label: 'Chờ Checker duyệt' },
-  { value: 'fraud_flagged', label: 'Cảnh báo gian lận' },
-  { value: 'discrepancy', label: 'Lệch 3 chiều' },
-  { value: 'approved', label: 'Đã duyệt' },
-  { value: 'overridden', label: 'Đã duyệt ngoại lệ' },
-  { value: 'rejected', label: 'Đã từ chối' },
-];
 
 export function AdminApprovalsPage({
   organizationName,
+  contextKey = "p03:queue",
   bundles,
   loading,
   error,
@@ -43,6 +36,7 @@ export function AdminApprovalsPage({
   onGoUpload,
 }: {
   organizationName: string;
+  contextKey?: string;
   bundles: ReconciliationBundleSummary[];
   loading: boolean;
   error: string;
@@ -50,47 +44,25 @@ export function AdminApprovalsPage({
   onSelectBundle: (id: string) => void;
   onGoUpload: () => void;
 }) {
-  const [statusFilter, setStatusFilter] = useState<'all' | BundleStatus>('all');
-  const [query, setQuery] = useState('');
+  const context = useQueueContext(contextKey, bundles, 'admin', loading);
+  const { query, setQuery } = context;
+  const {work,setWork}=context;
 
-  const kpis = useMemo(() => {
-    const pending = bundles.filter(b => b.status === 'proposed_approval').length;
-    const fraud = bundles.filter(b => b.status === 'fraud_flagged').length;
-    const approved = bundles.filter(b => b.status === 'approved' || b.status === 'overridden').length;
-    return {
-      pending,
-      fraud,
-      approved,
-      total: bundles.length,
-    };
-  }, [bundles]);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return bundles.filter(b => {
-      if (statusFilter !== 'all' && b.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        b.bundleCode.toLowerCase().includes(q) ||
-        (b.invoiceNumber ?? '').toLowerCase().includes(q) ||
-        (b.vendorName ?? '').toLowerCase().includes(q) ||
-        (b.vendorTaxCode ?? '').toLowerCase().includes(q)
-      );
-    });
-  }, [bundles, statusFilter, query]);
+  const kpis = { pending: bundles.filter(b => workGroup(b, 'admin') === 'awaiting_approval').length, fraud: bundles.filter(b => matchesWork(b, 'risk', 'admin')).length };
+  const filtered = useMemo(() => bundles.filter(b => matchesWork(b, work, 'admin') && matchesSearch(b, query)), [bundles, work, query]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+    <div className="@container mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">
-              Hồ sơ &amp; Phê duyệt (Admin)
+            <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+              Hồ sơ giao dịch
             </h1>
             <Badge variant="secondary">{organizationName}</Badge>
           </div>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
-            Toàn quyền doanh nghiệp: tạo giao dịch, rà soát OCR, trao đổi NCC và phê duyệt / ghi đè lưu vết SHA-256.
+            Theo dõi, xử lý và phê duyệt chứng từ của doanh nghiệp.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -117,69 +89,22 @@ export function AdminApprovalsPage({
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="rounded-xl">
-          <CardContent className="p-4">
-            <p className="m-0 text-xs font-medium text-muted-foreground">Chờ Checker duyệt</p>
-            <p className="mt-1 mb-0 font-mono text-2xl font-bold text-primary tabular-nums">{kpis.pending}</p>
-          </CardContent>
-        </Card>
-        <Card className="rounded-xl">
-          <CardContent className="p-4">
-            <p className="m-0 text-xs font-medium text-muted-foreground">Cảnh báo gian lận</p>
-            <p className="mt-1 mb-0 font-mono text-2xl font-bold text-rose-700 dark:text-rose-300 tabular-nums">
-              {kpis.fraud}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="rounded-xl">
-          <CardContent className="p-4">
-            <p className="m-0 text-xs font-medium text-muted-foreground">Đã phê duyệt / Ngoại lệ</p>
-            <p className="mt-1 mb-0 font-mono text-2xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-              {kpis.approved}
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="rounded-xl">
-          <CardContent className="p-4">
-            <p className="m-0 text-xs font-medium text-muted-foreground">Tổng hồ sơ</p>
-            <p className="mt-1 mb-0 font-mono text-2xl font-bold text-foreground tabular-nums">{kpis.total}</p>
-          </CardContent>
-        </Card>
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ['all', 'Tổng hồ sơ', bundles.length],
+          ['needs_action', 'Cần xử lý', bundles.filter(b => workGroup(b, 'admin') === 'needs_action').length],
+          ['awaiting_approval', 'Chờ duyệt', kpis.pending],
+          ['risk', 'Rủi ro cao', kpis.fraud],
+        ].map(([key, label, count], i) => (
+          <button key={key} type="button" aria-pressed={work === key} onClick={() => { setWork(String(key)); }}
+            className={cn('rounded-xl border p-4 text-left cursor-pointer', i === 0 ? 'border-sidebar-border bg-sidebar text-sidebar-foreground' : 'border-border bg-card text-foreground')}>
+            <span className="block text-xs">{label}</span>
+            <span className="mt-2 block font-mono text-2xl font-semibold">{loading ? '—' : count}</span>
+          </button>
+        ))}
       </div>
-
-      {/* Filter Bar */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc trạng thái kiểm duyệt">
-          {STATUS_FILTERS.map(item => (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => setStatusFilter(item.value)}
-              className={cn(
-                'h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors',
-                statusFilter === item.value
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Tìm mã hồ sơ, số HĐ, MST…"
-            aria-label="Tìm kiếm hồ sơ kiểm duyệt"
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-      </div>
+      {context.message && <p role="status" className="mb-2 text-xs text-muted-foreground">{context.message}</p>}
+      <AdaptiveFilterToolbar bundles={bundles} role="admin" value={work} onChange={setWork} query={query} onQueryChange={setQuery} loading={loading} searchLabel="Tìm kiếm hồ sơ kiểm duyệt" />
 
       <ErrorMessage message={error} retry={onReload} />
 
@@ -192,7 +117,7 @@ export function AdminApprovalsPage({
           Không có bộ chứng từ nào khớp với bộ lọc hiện tại.
         </div>
       ) : (
-        <Table>
+        <Table className="queue-table" aria-label="Hồ sơ giao dịch">
           <TableHeader>
             <TableRow>
               <TableHead>Mã hồ sơ</TableHead>
@@ -213,28 +138,28 @@ export function AdminApprovalsPage({
                 <TableRow
                   key={bundle.id}
                   data-testid={`admin-bundle-${bundle.id}`}
-                  onClick={() => onSelectBundle(bundle.id)}
+                  onClick={() => (context.remember(bundle.id), onSelectBundle(bundle.id))}
                   className="cursor-pointer hover:bg-muted/50"
                 >
-                  <TableCell className="font-mono text-xs font-semibold text-primary whitespace-nowrap tabular-nums">
+                  <TableCell className="font-mono text-xs font-semibold text-primary tabular-nums">
                     {bundle.bundleCode} · v{bundle.version}
                   </TableCell>
-                  <TableCell className="max-w-52 truncate text-xs font-medium text-foreground">
-                    {bundle.vendorName ?? bundle.vendorTaxCode ?? 'NCC'}
+                  <TableCell className="max-w-52 text-xs font-medium text-foreground">
+                    <TruncatedText lines={2} text={bundle.vendorName ?? bundle.vendorTaxCode ?? 'NCC'} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-foreground whitespace-nowrap">
-                    {bundle.invoiceNumber ?? '—'}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusMeta.variant} dot>{statusMeta.label}</Badge>
+                  <TableCell data-label="Số hóa đơn" className="font-mono text-xs">
+                    <TruncatedText text={bundle.invoiceNumber ?? '—'} />
                   </TableCell>
                   <TableCell>
+                    <Badge variant={statusMeta.variant} dot>{bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
+                  </TableCell>
+                  <TableCell data-label="Rủi ro">
                     <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {formatPct(bundle.fieldCorrectionRate)}
+                  <TableCell data-label="Sửa OCR" className="text-right font-mono text-xs tabular-nums">
+                    {formatVnd(bundle.invoiceTotalVnd)}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                  <TableCell data-label="Cập nhật" className="text-xs text-muted-foreground tabular-nums">
                     {formatDateTimeVi(bundle.updatedAt)}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
@@ -242,13 +167,13 @@ export function AdminApprovalsPage({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-7 gap-1 px-2.5 text-[11px]"
+                      className="gap-1 px-2 text-xs"
                       onClick={e => {
                         e.stopPropagation();
-                        onSelectBundle(bundle.id);
+                        (context.remember(bundle.id), onSelectBundle(bundle.id));
                       }}
                     >
-                      <span>Kiểm duyệt</span>
+                      <span>Mở</span>
                       <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </Button>
                   </TableCell>

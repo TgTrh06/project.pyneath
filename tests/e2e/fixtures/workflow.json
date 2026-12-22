@@ -1,0 +1,187 @@
+[
+  {
+    "id": "demo-0",
+    "vendorName": "Minh Phát",
+    "status": "needs_review",
+    "riskLevel": "medium",
+    "workGroup": "needs_action",
+    "workReasons": [
+      "ocr_review",
+      "discrepancy"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1028",
+    "invoiceNumber": "0000128",
+    "version": 1,
+    "fieldCorrectionRate": 0.025,
+    "updatedAt": "2026-12-18T03:42:00.000Z"
+  },
+  {
+    "id": "demo-1",
+    "vendorName": "Công ty CP Vận tải Đông Dương",
+    "status": "discrepancy",
+    "riskLevel": "high",
+    "workGroup": "needs_action",
+    "workReasons": [
+      "missing_documents",
+      "discrepancy"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1027",
+    "invoiceNumber": "0000127",
+    "version": 2,
+    "fieldCorrectionRate": 0.05,
+    "updatedAt": "2026-12-18T03:24:00.000Z"
+  },
+  {
+    "id": "demo-2",
+    "vendorName": "An Khang",
+    "status": "proposed_approval",
+    "riskLevel": "low",
+    "workGroup": "awaiting_approval",
+    "workReasons": [],
+    "proposedBy": "12345678-1234-4234-8234-123456789abc",
+    "bundleCode": "HS-1026",
+    "invoiceNumber": "0000126",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T03:06:00.000Z"
+  },
+  {
+    "id": "demo-3",
+    "vendorName": "Thiết bị Đại Việt",
+    "status": "approved",
+    "riskLevel": "low",
+    "workGroup": "completed",
+    "workReasons": [],
+    "proposedBy": null,
+    "bundleCode": "HS-1025",
+    "invoiceNumber": "0000125",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T02:48:00.000Z"
+  },
+  {
+    "id": "demo-4",
+    "vendorName": "Công ty TNHH Thương mại và Dịch vụ Kỹ thuật Quốc tế Trường Sơn",
+    "status": "fraud_flagged",
+    "riskLevel": "critical",
+    "workGroup": "needs_action",
+    "workReasons": [
+      "risk_verification"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1024",
+    "invoiceNumber": "0000124",
+    "version": 1,
+    "fieldCorrectionRate": 0.025,
+    "updatedAt": "2026-12-18T02:30:00.000Z"
+  },
+  {
+    "id": "demo-5",
+    "vendorName": "Vật tư Hoàng Gia",
+    "status": "needs_review",
+    "riskLevel": "medium",
+    "workGroup": "needs_action",
+    "workReasons": [
+      "ocr_review",
+      "response_received"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1023",
+    "invoiceNumber": "0000123",
+    "version": 1,
+    "fieldCorrectionRate": 0.05,
+    "updatedAt": "2026-12-18T02:12:00.000Z"
+  },
+  {
+    "id": "demo-6",
+    "vendorName": "Thép Phú An",
+    "status": "approved",
+    "riskLevel": "low",
+    "workGroup": "completed",
+    "workReasons": [],
+    "proposedBy": null,
+    "bundleCode": "HS-1022",
+    "invoiceNumber": "0000122",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T01:54:00.000Z"
+  },
+  {
+    "id": "demo-7",
+    "vendorName": "Nội thất Lam Sơn",
+    "status": "proposed_approval",
+    "riskLevel": "low",
+    "workGroup": "needs_action",
+    "workReasons": [
+      "ready_to_submit"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1021",
+    "invoiceNumber": "0000121",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T01:36:00.000Z"
+  },
+  {
+    "id": "demo-8",
+    "vendorName": "Công nghệ Bách Việt",
+    "status": "approved",
+    "riskLevel": "low",
+    "workGroup": "completed",
+    "workReasons": [],
+    "proposedBy": null,
+    "bundleCode": "HS-1020",
+    "invoiceNumber": "0000120",
+    "version": 1,
+    "fieldCorrectionRate": 0.025,
+    "updatedAt": "2026-12-18T01:18:00.000Z"
+  },
+  {
+    "id": "demo-9",
+    "vendorName": "Gốm Thanh Hà",
+    "status": "proposed_approval",
+    "riskLevel": "medium",
+    "workGroup": "waiting",
+    "workReasons": [
+      "awaiting_response"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1019",
+    "invoiceNumber": "0000119",
+    "version": 1,
+    "fieldCorrectionRate": 0.05,
+    "updatedAt": "2026-12-18T01:00:00.000Z"
+  },
+  {
+    "id": "demo-10",
+    "vendorName": "Văn phòng phẩm Trúc Lâm",
+    "status": "approved",
+    "riskLevel": "low",
+    "workGroup": "completed",
+    "workReasons": [],
+    "proposedBy": null,
+    "bundleCode": "HS-1018",
+    "invoiceNumber": "0000118",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T00:42:00.000Z"
+  },
+  {
+    "id": "demo-11",
+    "vendorName": "Bắc Nam Logistics",
+    "status": "processing",
+    "riskLevel": "low",
+    "workGroup": "waiting",
+    "workReasons": [
+      "system_processing"
+    ],
+    "proposedBy": null,
+    "bundleCode": "HS-1017",
+    "invoiceNumber": "0000117",
+    "version": 1,
+    "fieldCorrectionRate": 0,
+    "updatedAt": "2026-12-18T00:24:00.000Z"
+  }
+]

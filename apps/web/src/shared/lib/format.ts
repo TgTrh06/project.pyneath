@@ -30,14 +30,14 @@ export function formatDateTimeVi(iso: string | null | undefined): string {
 
 export const BUNDLE_STATUS_META: Record<
   BundleStatus,
-  { label: string; variant: 'default' | 'secondary' | 'outline' | 'chestnut' | 'success' | 'destructive' }
+  { label: string; variant: 'pending' | 'default' | 'secondary' | 'outline' | 'chestnut' | 'success' | 'destructive' }
 > = {
   uploaded: { label: 'Đã tải lên', variant: 'secondary' },
   processing: { label: 'Đang trích xuất', variant: 'outline' },
   needs_review: { label: 'Cần rà soát OCR', variant: 'chestnut' },
   discrepancy: { label: 'Lệch đối chiếu 3 chiều', variant: 'chestnut' },
   fraud_flagged: { label: 'Cảnh báo gian lận', variant: 'destructive' },
-  proposed_approval: { label: 'Chờ Checker duyệt', variant: 'default' },
+  proposed_approval: { label: 'Chờ phê duyệt', variant: 'pending' },
   approved: { label: 'Đã phê duyệt', variant: 'success' },
   rejected: { label: 'Đã từ chối', variant: 'destructive' },
   overridden: { label: 'Đã duyệt ngoại lệ', variant: 'chestnut' },

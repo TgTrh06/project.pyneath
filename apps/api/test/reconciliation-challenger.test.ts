@@ -379,6 +379,10 @@ class MemoryReconciliationRepository implements ReconciliationRepository {
         (!filters?.status || b.status === filters.status),
     );
   }
+  async listWorkEvidence(organizationId: string, bundleIds: string[]) {
+    const scoped = (item: { organizationId: string; bundleId: string }) => item.organizationId === organizationId && bundleIds.includes(item.bundleId);
+    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped) };
+  }
   async findBundleRawById(bundleId: string) {
     return this.bundles.find(b => b.id === bundleId);
   }
@@ -906,11 +910,11 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
     .send({ decision: 'approve' })
     .expect(403);
 
-  // Admin full-authority invariants: admin1 can propose then decide directly, logging selfApprovedByAdmin
+  // A proposer may still reject with a valid reason.
   await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2BundleId}/propose-approval`)
     .set('Authorization', `Bearer ${admin1.bearer}`)
-    .expect(200);
+    .expect(409);
   for (const badDecision of [
     { decision: 'reject' },
     { decision: 'reject', reason: '    ' },

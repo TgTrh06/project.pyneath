@@ -51,6 +51,29 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('Lưu thay đổi');
   });
 
+  it('exposes the busy state and blocks duplicate native button submissions', () => {
+    const html = renderToStaticMarkup(<Button loading type="submit">Đang lưu</Button>);
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('Đang lưu');
+  });
+
+  it.each(['comfortable', 'standard', 'compact'] as const)('keeps numeric values intact at %s density', density => {
+    const html = renderToStaticMarkup(
+      <Table density={density}>
+        <TableBody>
+          <TableRow>
+            <TableCell>0000128</TableCell>
+            <TableCell className="text-right tabular-nums">−1.234.567.890 ₫</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(html).toContain(`data-density="${density}"`);
+    expect(html).toContain('0000128');
+    expect(html).toContain('−1.234.567.890 ₫');
+  });
+
   it('renders AppSelect with empty string sentinel mapping and visible selected label', () => {
     const html = renderToStaticMarkup(
       <AppSelect
@@ -94,7 +117,7 @@ describe('shadcn/ui shared primitives', () => {
         </Sheet>
       </div>,
     );
-    expect(html).toContain('<table');
+    expect(html).toContain('data-density="standard"');
     expect(html).toContain('aria-sort="descending"');
     expect(html).toContain('Đạo hàm hàm hợp');
     expect(html).toContain('Lỗi kết nối');

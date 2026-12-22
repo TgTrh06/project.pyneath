@@ -82,9 +82,15 @@ export function OcrInlineEditorCard({
   onReloadList: () => void;
   onNotice: (text: string) => void;
 }) {
+  const editorDocument = detail.documents.find(d=>d.xmlParsedFields) ?? detail.documents.find(d=>d.docType.startsWith('invoice_'));
   const [ocrDraft, setOcrDraft] = useState<OcrFormDraft>(() => buildOcrDraft(detail));
   const [savingOcr, setSavingOcr] = useState(false);
   const [ocrError, setOcrError] = useState('');
+  useEffect(()=>{
+    const guard=(event:BeforeUnloadEvent)=>{if(document.querySelector('form[data-dirty="true"]'))event.preventDefault();};
+    window.addEventListener('beforeunload',guard);
+    return()=>window.removeEventListener('beforeunload',guard);
+  },[]);
   const fieldRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
@@ -118,8 +124,9 @@ export function OcrInlineEditorCard({
 
   const handleSaveOcr: FormEventHandler<HTMLFormElement> = async event => {
     event.preventDefault();
-    if (savingOcr) return;
+    if (savingOcr || !editorDocument) return;
 
+    const form = event.currentTarget;
     setSavingOcr(true);
     setOcrError('');
     try {
@@ -129,7 +136,7 @@ export function OcrInlineEditorCard({
       };
 
       const payload: OcrFieldEditInput = {
-        documentId: detail.documents[0]?.id,
+        documentId: (detail.documents.find(d=>d.xmlParsedFields) ?? detail.documents.find(d=>d.docType.startsWith('invoice_')))?.id,
         invoiceNumber: ocrDraft.invoiceNumber.trim() || undefined,
         invoiceSeries: ocrDraft.invoiceSeries.trim() || undefined,
         issueDate: ocrDraft.issueDate.trim() || undefined,
@@ -149,6 +156,7 @@ export function OcrInlineEditorCard({
       };
 
       const res = await editOcrFields(detail.id, payload);
+      form.dataset.dirty = "false";
       onUpdated(res.bundle);
       onReloadList();
       onNotice(
@@ -178,12 +186,12 @@ export function OcrInlineEditorCard({
             </CardDescription>
           </div>
           <Badge variant={lowConfidenceKeys.size > 0 ? 'chestnut' : 'success'}>
-            {lowConfidenceKeys.size > 0 ? `${lowConfidenceKeys.size} trường cần chú ý` : 'Độ tin cậy đạt ngưỡng'}
+            {lowConfidenceKeys.size > 0 ? `${lowConfidenceKeys.size} trường cần chú ý` : detail.documents.some(d=>d.boundingBoxes.length>0)?'Không có cảnh báo theo ngưỡng hiện tại':'Chưa đủ dữ liệu độ tin cậy'}
           </Badge>
         </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSaveOcr} className="grid gap-3">
+        <form aria-label={`Hiệu chỉnh tài liệu ${editorDocument?.filename ?? "Chưa có hóa đơn"}`} onChangeCapture={event=>{event.currentTarget.dataset.dirty="true";}} onSubmit={handleSaveOcr} className="grid gap-3">
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div className="grid gap-1">
               <Label htmlFor="ocr-invoiceNumber">Số hóa đơn</Label>

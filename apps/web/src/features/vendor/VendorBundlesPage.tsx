@@ -1,6 +1,9 @@
+import { AdaptiveFilterToolbar } from '../../shared/components/AdaptiveFilterToolbar';
+import { matchesSearch, matchesWork } from '../../shared/lib/workFilters';
+import { TruncatedText } from '../../shared/components/TruncatedText';
 import { useState } from 'react';
-import { FileUp, RefreshCw } from 'lucide-react';
-import type { BundleStatus, ReconciliationBundleSummary } from '@pyneath/contracts';
+import { FileUp, MessagesSquare, RefreshCw } from 'lucide-react';
+import type { ReconciliationBundleSummary } from '@pyneath/contracts';
 import {
   Badge,
   Button,
@@ -14,17 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from '../../shared/components/ui';
-import { cn } from '../../shared/lib/cn';
 import { BUNDLE_STATUS_META, formatDateTimeVi, RISK_LEVEL_META } from '../../shared/lib/format';
 
-const STATUS_FILTERS: Array<{ value: 'all' | BundleStatus; label: string }> = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'needs_review', label: 'Cần rà soát OCR' },
-  { value: 'discrepancy', label: 'Lệch 3 chiều' },
-  { value: 'fraud_flagged', label: 'Cảnh báo gian lận' },
-  { value: 'proposed_approval', label: 'Chờ Checker duyệt' },
-  { value: 'approved', label: 'Đã duyệt' },
-];
 
 export function VendorBundlesPage({
   bundles,
@@ -33,6 +27,7 @@ export function VendorBundlesPage({
   onReload,
   onSelectBundle,
   onGoUpload,
+  onClarifications,
 }: {
   bundles: ReconciliationBundleSummary[];
   loading: boolean;
@@ -40,54 +35,43 @@ export function VendorBundlesPage({
   onReload: () => void;
   onSelectBundle: (id: string) => void;
   onGoUpload: () => void;
+  onClarifications: () => void;
 }) {
-  const [filter, setFilter] = useState<'all' | BundleStatus>('all');
-  const filtered = filter === 'all' ? bundles : bundles.filter(b => b.status === filter);
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const filtered = bundles.filter(b => matchesWork(b, filter, 'vendor') && matchesSearch(b, query));
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+    <div className="@container mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Hồ sơ đã nộp</h1>
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">Hồ sơ đã nộp</h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
-            Theo dõi trạng thái trích xuất, đối chiếu 3 chiều và lịch sử phiên bản chứng từ của bạn.
+            Theo dõi tiến độ đối chiếu và phản hồi yêu cầu từ doanh nghiệp.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="icon"
             aria-label="Làm mới danh sách hồ sơ"
             title="Làm mới danh sách hồ sơ"
             onClick={onReload}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <Button type="button" size="sm" onClick={onGoUpload}>
+          <Button variant="secondary" onClick={onClarifications}>
+            <MessagesSquare size={16} aria-hidden="true" /> Giải trình
+          </Button>
+          <Button type="button" onClick={onGoUpload}>
             <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Nộp chứng từ mới</span>
           </Button>
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {STATUS_FILTERS.map(item => (
-          <button
-            key={item.value}
-            type="button"
-            onClick={() => setFilter(item.value)}
-            className={cn(
-              'h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors',
-              filter === item.value
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <AdaptiveFilterToolbar bundles={bundles} role="vendor" value={filter} onChange={setFilter} query={query} onQueryChange={setQuery} loading={loading} />
 
       <ErrorMessage message={error} retry={onReload} />
 
@@ -101,7 +85,7 @@ export function VendorBundlesPage({
               <Button type="button" size="sm" onClick={onGoUpload}>Nộp chứng từ đầu tiên</Button>
             </div>
           ) : (
-            <Table>
+            <Table className="vendor-table" aria-label="Hồ sơ đã nộp">
               <TableHeader>
                 <TableRow>
                   <TableHead>Mã hồ sơ</TableHead>
@@ -124,19 +108,22 @@ export function VendorBundlesPage({
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell className="font-mono font-semibold text-primary whitespace-nowrap tabular-nums">
-                        {bundle.bundleCode}
+                        <button type="button" className="cursor-pointer hover:underline" onClick={event => {
+                          event.stopPropagation();
+                          onSelectBundle(bundle.id);
+                        }}>{bundle.bundleCode}</button>
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-foreground whitespace-nowrap">
-                        {bundle.invoiceNumber ?? 'Đang trích xuất'}
+                      <TableCell data-label="Số hóa đơn" className="font-mono text-xs text-foreground">
+                        <TruncatedText text={bundle.invoiceNumber ?? 'Đang trích xuất'} />
                       </TableCell>
-                      <TableCell className="font-mono text-xs tabular-nums">v{bundle.version}</TableCell>
+                      <TableCell data-label="Phiên bản" className="font-mono text-xs tabular-nums">v{bundle.version}</TableCell>
                       <TableCell>
-                        <Badge variant={statusMeta.variant} dot>{statusMeta.label}</Badge>
+                        <Badge variant={statusMeta.variant} dot>{bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Rủi ro">
                         <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      <TableCell data-label="Cập nhật" className="text-xs text-muted-foreground tabular-nums">
                         {formatDateTimeVi(bundle.updatedAt)}
                       </TableCell>
                     </TableRow>

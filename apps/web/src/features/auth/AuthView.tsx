@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type SubmitEventHandler } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react';
-import { getDefaultViewForRole, login, register } from '../../shared/auth/auth';
+import { login, register } from '../../shared/auth/auth';
 import { PyneathLogo } from '../../shared/components/brand/BrandMark';
 import { Button, Input, Label } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
@@ -15,7 +15,7 @@ export function AuthView({
   mode: 'login' | 'register';
   connectionError: string;
   onRetry: () => void;
-  onSuccess: (preferredDestination?: string) => void;
+  onSuccess: () => void;
 }) {
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(mode);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -73,19 +73,21 @@ export function AuthView({
     setBusy(true);
     setMessage('');
     try {
-      const session = creating
-        ? await register({
-            organizationName: String(data.get('organizationName') ?? '').trim(),
-            taxCode: String(data.get('taxCode') ?? '').trim(),
-            fullName: String(data.get('fullName') ?? '').trim(),
-            email,
-            password,
-          })
-        : await login({ email, password });
+      if (creating) {
+        await register({
+          organizationName: String(data.get('organizationName') ?? '').trim(),
+          taxCode: String(data.get('taxCode') ?? '').trim(),
+          fullName: String(data.get('fullName') ?? '').trim(),
+          email,
+          password,
+        });
+      } else {
+        await login({ email, password });
+      }
 
       if (generation === submissionGeneration.current) {
         form.reset();
-        onSuccess(getDefaultViewForRole(session.role));
+        onSuccess();
       }
     } catch (error) {
       if (generation === submissionGeneration.current) {

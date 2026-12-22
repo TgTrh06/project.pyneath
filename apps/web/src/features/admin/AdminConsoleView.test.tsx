@@ -22,7 +22,7 @@ describe('AdminConsoleView', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Hồ sơ &amp; Phê duyệt (Admin)');
+    expect(html).toContain('Hồ sơ giao dịch');
     expect(html).toContain('data-testid="admin-go-upload-btn"');
     expect(html).toContain('aria-label="Làm mới hàng đợi kiểm duyệt"');
   });

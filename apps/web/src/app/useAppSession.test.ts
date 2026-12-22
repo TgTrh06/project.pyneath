@@ -13,10 +13,10 @@ const h = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock('react', async () => {
+vi.mock('react', async importOriginal => {
   const { createHookHarness } = await import('../tests/hookHarness');
   h.hooks = createHookHarness();
-  return h.hooks.react;
+  return { ...await importOriginal<typeof import('react')>(), ...h.hooks.react };
 });
 vi.mock('../shared/auth/auth', () => ({
   initializeAuth: h.initialize,
@@ -27,7 +27,7 @@ vi.mock('../shared/auth/auth', () => ({
     return h.unsubscribe;
   },
 }));
-vi.mock('./router', () => ({ useHashRouter: () => ({ route: h.route, navigate: h.navigate }) }));
+vi.mock('./router', async importOriginal => ({ ...await importOriginal<typeof import('./router')>(), useHashRouter: () => ({ route: h.route, navigate: h.navigate }) }));
 
 import { useAppSession } from './useAppSession';
 
@@ -45,21 +45,23 @@ beforeEach(() => {
 });
 afterEach(() => h.hooks!.cleanup());
 
-it('returns to a protected route after login and ignores public routes like landing/demo', async () => {
-  h.route = { view: 'admin' };
+it('keeps a permitted deep link in the URL and redirects a different account before rendering', async () => {
+  h.route = { view: 'admin', section: 'users' };
   render();
   await flush();
-  h.route = { view: 'login' };
+  const admin = {
+    subject: 'one', email: 'one@example.com', fullName: 'An', role: 'admin',
+    organizationId: 'org', organizationName: 'Org', vendorId: null,
+  } as const;
+  h.listener?.(admin);
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('admin');
-
-  h.route = { view: 'demo' };
+  expect(render().route).toEqual(h.route);
+  expect(h.navigate).not.toHaveBeenCalled();
+  h.listener?.(null);
   render();
-  h.route = { view: 'landing' };
-  render();
-  h.route = { view: 'login' };
-  render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('vendor');
+  h.listener?.({ ...admin, subject: 'two' });
+  expect(render().checking).toBe(true);
+  expect(h.navigate).toHaveBeenLastCalledWith('admin/metrics', true);
 });
 
 it('renders initialization errors, retries, and follows authentication expiry cleanly', async () => {
@@ -86,9 +88,10 @@ it('renders initialization errors, retries, and follows authentication expiry cl
   h.route = { view: 'accountant', id: 'bundle-1234' };
   h.listener?.(null);
   render();
-  h.route = { view: 'login' };
+  h.listener?.(account);
   render().authenticated();
-  expect(h.navigate).toHaveBeenLastCalledWith('accountant/bundle-1234');
+  expect(render()).toMatchObject({ checking: false, session: account, route: h.route });
+  expect(h.navigate).not.toHaveBeenCalled();
 });
 
 it('navigates only after successful logout and unsubscribes on unmount', async () => {

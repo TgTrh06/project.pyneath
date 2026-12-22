@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  getDefaultViewForRole,
   initializeAuth,
   logout,
   subscribeToAuth,
   type AuthSession,
 } from '../shared/auth/auth';
-import { pushToast } from '../shared/components/toast/toastStore';
-import { useHashRouter } from './router';
+import { clearToasts, pushToast } from '../shared/components/toast/toastStore';
+import { canOpenRoute, getDefaultHashForRole, useHashRouter } from './router';
 
 const PUBLIC_VIEWS = new Set(['landing', 'login', 'register', 'demo']);
 
 /** Owns session initialization, intended destination and account-navigation transitions. */
 export function useAppSession() {
-  const pendingRoute = useRef<string | null>(null);
+  // Keep the full destination in the hash during sign-in. Only its owner lives in memory.
+  const previousOwner = useRef<string | null>(null);
   const { route, navigate } = useHashRouter();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [checking, setChecking] = useState(true);
@@ -41,17 +41,38 @@ export function useAppSession() {
     };
   }, [retry]);
 
+  const owner = session && JSON.stringify([session.organizationId, session.subject, session.role]);
+  const switched = !!owner && previousOwner.current !== null && previousOwner.current !== owner;
+  const denied = !!session && !PUBLIC_VIEWS.has(route.view) && !canOpenRoute(session.role, route);
+  const redirect = !!session && (switched || denied || route.view === 'login' || route.view === 'register');
+
   useEffect(() => {
-    if (!session && !PUBLIC_VIEWS.has(route.view)) {
-      pendingRoute.current = route.id ? `${route.view}/${route.id}` : route.view;
+    if (checking) return;
+    if (!session || switched) clearToasts();
+    if (!session) return;
+    previousOwner.current = owner;
+    if (redirect) {
+      let destination = getDefaultHashForRole(session.role);
+      if (session.role === 'admin') {
+        try {
+          if (localStorage.getItem('pyneath.workspace:' + owner) === 'approval') destination = 'admin/approvals';
+        } catch { /* Use the default workspace if storage is unavailable. */ }
+      }
+      navigate(destination, true);
+      if (denied || switched) pushToast('Đã chuyển về trang làm việc phù hợp với tài khoản hiện tại.', 'info');
     }
-    if (route.view === 'landing') pendingRoute.current = null;
-  }, [route, session]);
+  }, [session, checking, owner, redirect, denied, switched, navigate]);
+
+  useEffect(() => {
+    if (!session || session.role !== 'admin' || route.view !== 'admin' || redirect) return;
+    const space = ['metrics', 'audit', 'master-data', 'users'].includes(route.section ?? '') ? 'management' : 'approval';
+    try { localStorage.setItem('pyneath.workspace:' + owner, space); } catch { /* Session navigation still works. */ }
+  }, [session, route.view, route.section, owner, redirect]);
 
   const signOut = () =>
     void logout()
       .then(() => {
-        pendingRoute.current = null;
+        previousOwner.current = null;
         navigate('landing');
       })
       .catch(() => {
@@ -62,17 +83,11 @@ export function useAppSession() {
 
   const retryConnection = () => setRetry(value => value + 1);
 
-  const authenticated = (preferredDestination?: string) => {
-    setNotice('');
-    const fallback = getDefaultViewForRole(session?.role);
-    const destination = preferredDestination ?? pendingRoute.current ?? fallback;
-    pendingRoute.current = null;
-    navigate(destination);
-  };
+  const authenticated = () => setNotice('');
 
   const notify = (text: string) => {
     if (text) pushToast(text);
   };
 
-  return { route, navigate, session, checking, notice, setNotice, notify, signOut, retryConnection, authenticated };
+  return { route, navigate, session, checking: checking || redirect, notice, setNotice, notify, signOut, retryConnection, authenticated };
 }

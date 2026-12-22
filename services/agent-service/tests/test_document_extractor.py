@@ -148,3 +148,18 @@ def test_llm_client_deterministic_and_failover(monkeypatch):
     text, prov = client.chat_completion(system_prompt="s", user_prompt="u")
     assert text is None
     assert prov == "deterministic"
+
+
+def test_coordinate_provenance_and_ambiguous_values():
+    from app.reconciliation.document_extractor import _assign_field_keys_to_boxes, _synthesize_fallback_boxes
+    from app.reconciliation.models import OcrBoundingBox
+    synthetic = _synthesize_fallback_boxes({"totalVnd": 100})
+    assert synthetic and all(b.source == "synthetic" for b in synthetic)
+    def box(id):
+        return OcrBoundingBox(id=id, fieldKey="token", page=1, text="100", bbox=(0.1,0.2,0.3,0.1), confidence=0.99, source="measured", coordinateSpace="normalized-top-left", rotation=0)
+    unique = _assign_field_keys_to_boxes([box("a")], {"totalVnd":100})
+    assert unique[0].mapping == "unique"
+    repeated = _assign_field_keys_to_boxes([box("a"),box("b")], {"totalVnd":100})
+    assert all(b.mapping == "ambiguous" for b in repeated)
+    same_value = _assign_field_keys_to_boxes([box("a")], {"totalVnd":100,"subtotalVnd":100})
+    assert same_value[0].mapping == "ambiguous"

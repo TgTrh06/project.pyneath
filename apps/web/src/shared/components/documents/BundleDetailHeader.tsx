@@ -16,6 +16,7 @@ export function BundleDetailHeader({
   backLabel = 'Quay lại danh sách',
   onBack,
   actions,
+  bottomActions = false,
 }: {
   bundleCode: string;
   version: number;
@@ -28,12 +29,13 @@ export function BundleDetailHeader({
   backLabel?: string;
   onBack: () => void;
   actions?: ReactNode;
+  bottomActions?: boolean;
 }) {
   const statusMeta = BUNDLE_STATUS_META[status];
   const riskMeta = RISK_LEVEL_META[riskLevel];
 
   return (
-    <div className="sticky top-[52px] z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur-md sm:px-6 no-print">
+    <div className="sm:sticky sm:top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3  sm:px-6 no-print">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <Button
           type="button"
@@ -71,7 +73,7 @@ export function BundleDetailHeader({
       </div>
 
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={bottomActions ? "workspace-actions" : "flex flex-wrap items-center gap-2 max-sm:w-full"}>
           {actions}
         </div>
       )}

@@ -31,6 +31,12 @@ import type {
   VendorRecord,
 } from '../domain/reconciliation';
 
+export interface WorkEvidence {
+  documents: Pick<DocumentRecord, 'bundleId' | 'docType' | 'extractionStatus' | 'boundingBoxes'>[];
+  matches: Pick<MatchResultRecord, 'bundleId' | 'overallStatus' | 'threeWaySummary' | 'discrepancies' | 'fraudFindings'>[];
+  threads: Pick<ClarificationThreadRecord, 'bundleId' | 'status'>[];
+}
+
 export interface StoredObject {
   storageKey: string;
   storageBackend: 's3' | 'local';
@@ -329,7 +335,8 @@ export interface ReconciliationRepository {
     organizationId: string,
     filters?: { vendorId?: string; status?: BundleStatus },
   ): Promise<BundleRecord[]>;
-  findBundleRawById(bundleId: string): Promise<BundleRecord | undefined>;
+  listWorkEvidence(organizationId: string, bundleIds: string[]): Promise<WorkEvidence>;
+  findBundleRawById(bundleId: string, lockForUpdate?: TransactionContext): Promise<BundleRecord | undefined>;
   getBundleDetail(bundleId: string, context?: TransactionContext): Promise<BundleDetailRecord | undefined>;
   findDocumentById(documentId: string): Promise<{ document: DocumentRecord; bundle: BundleRecord } | undefined>;
   findExistingDuplicateInputs(

@@ -1,3 +1,6 @@
+import { getApprovalBlockers } from '@pyneath/contracts';
+import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
+import { HybridWorkspace } from '../../shared/components/reconciliation/HybridWorkspace';
 import { useMemo, useState } from 'react';
 import { FileCheck2, FileUp, ShieldAlert } from 'lucide-react';
 import type {
@@ -61,6 +64,7 @@ export function AccountantBundleDetailPage({
   onNotice: (text: string) => void;
 }) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('match');
+  const [selectedDocId,setSelectedDocId] = useState<string | null>(null);
   const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
   const [makerNote, setMakerNote] = useState('');
   const [proposing, setProposing] = useState(false);
@@ -79,6 +83,11 @@ export function AccountantBundleDetailPage({
 
   const handleSelectOcrBox = (fieldKey: string, _box: OcrBoundingBox) => {
     setSelectedFieldKey(fieldKey);
+    if (selectedDocId && selectedDocId !== (detail?.documents.find(d=>d.xmlParsedFields) ?? detail?.documents.find(d=>d.docType.startsWith('invoice_')))?.id) {
+      setActiveTab('match');
+      onNotice(`Đã chọn ${fieldKey} trên chứng từ gốc. Hiệu chỉnh OCR hiện áp dụng tài liệu chính.`);
+      return;
+    }
     setActiveTab('ocr');
   };
 
@@ -117,14 +126,17 @@ export function AccountantBundleDetailPage({
     );
   }
 
+  const approvalBlockers = getApprovalBlockers(detail);
+
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <BundleDetailHeader
+        bottomActions
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
         riskLevel={detail.riskLevel}
-        subtitle={`NCC: ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · Số HĐ: ${detail.invoiceNumber ?? 'Chưa trích xuất'}`}
+        subtitle={`NCC ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)} · HĐ ${detail.invoiceNumber ?? 'Chưa trích xuất'}`}
         fieldCorrectionRate={detail.fieldCorrectionRate}
         ocrEditedFieldsCount={detail.ocrEditedFieldsCount}
         ocrTotalFieldsCount={detail.ocrTotalFieldsCount}
@@ -132,6 +144,7 @@ export function AccountantBundleDetailPage({
         onBack={onBack}
         actions={
           <>
+            <span className="mr-auto text-xs text-muted-foreground">{approvalBlockers.length ? `${approvalBlockers.length} điều kiện cần kiểm tra` : "Kiểm tra bằng chứng trước khi quyết định"}</span>
             <Button
               type="button"
               size="sm"
@@ -154,7 +167,7 @@ export function AccountantBundleDetailPage({
             <Button
               type="button"
               size="sm"
-              disabled={proposing || detail.status === 'approved' || detail.status === 'proposed_approval'}
+              disabled={proposing || !!detail.proposedBy || approvalBlockers.length > 0}
               onClick={() => void handleProposeApproval()}
               data-testid="maker-propose-btn"
               className="h-8 gap-1.5 text-xs"
@@ -167,7 +180,7 @@ export function AccountantBundleDetailPage({
       />
 
       {/* Split-Pane 50/50 */}
-      <div className="mx-auto grid w-full max-w-[1600px] items-start gap-5 px-4 py-5 sm:px-6 xl:grid-cols-2">
+      <HybridWorkspace selection={`${selectedDocId??""}:${selectedFieldKey??""}`}>
         {/* Left Sticky Document Viewer */}
         <div className="min-w-0 xl:sticky xl:top-[128px]">
           <Card className="rounded-xl">
@@ -176,6 +189,8 @@ export function AccountantBundleDetailPage({
             </CardHeader>
             <CardContent>
               <XmlPdfPreviewer
+                selectedDocId={selectedDocId}
+                onSelectDoc={setSelectedDocId}
                 documents={detail.documents}
                 confidenceThreshold={confidenceThreshold}
                 selectedFieldKey={selectedFieldKey}
@@ -254,134 +269,14 @@ export function AccountantBundleDetailPage({
             </button>
           </div>
 
-          {activeTab === 'match' && (
-            <div className="grid gap-4">
-              {detail.matchResult && detail.matchResult.fraudFindings.length > 0 && (
-                <Card className="rounded-xl border-rose-500/40" data-testid="fraud-shield-card">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300">
-                      <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                      <CardTitle className="text-sm text-rose-700 dark:text-rose-300">
-                        Cảnh báo Lá chắn Gian lận ({detail.matchResult.fraudFindings.length})
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="grid gap-2 text-xs">
-                    {detail.matchResult.fraudFindings.map((flag, i) => (
-                      <div
-                        key={`${flag.code}-${i}`}
-                        className="grid gap-1 rounded-lg border border-rose-500/35 bg-rose-500/8 p-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <strong className="text-rose-700 dark:text-rose-300">{flag.titleVi}</strong>
-                          <Badge variant="destructive">{FRAUD_CODE_LABELS[flag.code] ?? flag.code}</Badge>
-                        </div>
-                        <p className="m-0 text-foreground">{flag.detailVi}</p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              )}
+          {activeTab === 'match' && <ReconciliationResults detail={detail} onSource={(type,field)=>{
+            const candidates=detail.documents.filter(d=>type==='invoice'?d.docType.startsWith('invoice_'):d.docType===type);
+            if(candidates.length===1){setSelectedDocId(candidates[0].id);setSelectedFieldKey(field);}
+            else if(candidates.length>1){onNotice('Có nhiều tài liệu nguồn. Chọn tệp cần kiểm tra trong vùng chứng từ.');}
+            else onNotice('Chưa có tài liệu nguồn tương ứng trong hồ sơ.');
+          }}/>}
 
-              <Card className="rounded-xl" data-testid="three-way-match-card">
-                <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-sm">Đối chiếu 3 chiều: PO ↔ GRN ↔ Hóa đơn</CardTitle>
-                    {detail.matchResult && (
-                      <Badge variant={MATCH_STATUS_META[detail.matchResult.overallStatus].variant} dot>
-                        {MATCH_STATUS_META[detail.matchResult.overallStatus].label}
-                      </Badge>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent className="grid gap-3 text-xs">
-                  {!detail.matchResult ? (
-                    <p className="m-0 text-muted-foreground">Chưa có kết quả đối chiếu.</p>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        <div className="rounded-lg border border-border bg-muted/30 p-3">
-                          <div className="text-[11px] text-muted-foreground">Tổng PO</div>
-                          <div className="mt-1 font-mono font-semibold text-foreground tabular-nums">
-                            {formatVnd(detail.matchResult.threeWaySummary.poTotalVnd)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border bg-muted/30 p-3">
-                          <div className="text-[11px] text-muted-foreground">Tổng Hóa đơn</div>
-                          <div className="mt-1 font-mono font-semibold text-foreground tabular-nums">
-                            {formatVnd(detail.matchResult.threeWaySummary.invoiceTotalVnd)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border bg-muted/30 p-3">
-                          <div className="text-[11px] text-muted-foreground">Chênh lệch</div>
-                          <div className="mt-1 font-mono font-semibold text-foreground tabular-nums">
-                            {formatVnd(detail.matchResult.threeWaySummary.totalDeltaVnd)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border bg-muted/30 p-3">
-                          <div className="text-[11px] text-muted-foreground">Dòng khớp</div>
-                          <div className="mt-1 font-mono font-semibold text-primary tabular-nums">
-                            {detail.matchResult.threeWaySummary.matchedLinesCount}/{detail.matchResult.threeWaySummary.totalLinesCount}
-                          </div>
-                        </div>
-                      </div>
-
-                      {detail.matchResult.discrepancies.length > 0 && (
-                        <div className="grid gap-1.5">
-                          <strong className="text-foreground">Chi tiết sai lệch:</strong>
-                          {detail.matchResult.discrepancies.map((d, idx) => (
-                            <div
-                              key={`${d.code}-${idx}`}
-                              className="rounded-lg border border-amber-500/35 bg-amber-500/8 px-3 py-2"
-                            >
-                              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                                <span className="font-semibold text-amber-900 dark:text-amber-300">{d.field}</span>
-                                <span className="text-muted-foreground">{d.withinTolerance ? 'Trong dung sai' : 'Vượt dung sai'}</span>
-                              </div>
-                              <p className="mt-0.5 mb-0 text-foreground">{d.messageVi}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {detail.matchResult.semanticMatches.length > 0 && (
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>Dòng HĐ</TableHead>
-                              <TableHead>Điểm ngữ nghĩa</TableHead>
-                              <TableHead>Trạng thái</TableHead>
-                              <TableHead>Giải thích AI</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {detail.matchResult.semanticMatches.map(m => (
-                              <TableRow key={m.invoiceLineNo}>
-                                <TableCell className="font-mono text-xs whitespace-nowrap tabular-nums">
-                                  #{m.invoiceLineNo} → PO #{m.poLineNo ?? '—'}
-                                </TableCell>
-                                <TableCell className="font-mono text-xs font-semibold tabular-nums">
-                                  {formatPct(m.similarityScore)}
-                                </TableCell>
-                                <TableCell>
-                                  <Badge variant={m.status === 'matched' ? 'success' : m.status === 'partial' ? 'chestnut' : 'destructive'}>
-                                    {SEMANTIC_STATUS_LABELS[m.status] ?? m.status}
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="text-xs text-muted-foreground">{m.explanationVi}</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      )}
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
-          {activeTab === 'ocr' && (
+          <div hidden={activeTab !== 'ocr'}>
             <OcrInlineEditorCard
               detail={detail}
               confidenceThreshold={confidenceThreshold}
@@ -390,7 +285,7 @@ export function AccountantBundleDetailPage({
               onReloadList={onReloadList}
               onNotice={onNotice}
             />
-          )}
+          </div>
 
           {activeTab === 'clarify' && (
             <BundleClarificationPanel
@@ -401,7 +296,7 @@ export function AccountantBundleDetailPage({
             />
           )}
         </div>
-      </div>
+      </HybridWorkspace>
     </div>
   );
 }

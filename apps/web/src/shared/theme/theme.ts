@@ -30,7 +30,7 @@ function apply() {
     document.documentElement.style.colorScheme = resolved;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#F8FAFC');
+      ?.setAttribute('content', resolved === 'dark' ? '#121816' : '#F8F7F2');
   }
   listeners.forEach(listener => listener());
 }
@@ -67,12 +67,14 @@ export function setTheme(value: Theme) {
   apply();
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 export function useTheme(): [Theme, (value: Theme) => void] {
   const current = useSyncExternalStore(
-    listener => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => preference,
     () => 'system' as Theme,
   );
@@ -80,6 +82,10 @@ export function useTheme(): [Theme, (value: Theme) => void] {
 }
 
 export function useResolvedTheme(): 'light' | 'dark' {
-  const [current] = useTheme();
-  return resolveTheme(current, safeMatchMediaDark());
+  // System changes can alter the resolved color scheme without changing the preference.
+  return useSyncExternalStore(
+    subscribe,
+    () => resolveTheme(preference, safeMatchMediaDark()),
+    () => 'light',
+  );
 }

@@ -381,6 +381,10 @@ class MemoryReconciliationRepository implements ReconciliationRepository {
         (!filters?.status || b.status === filters.status),
     );
   }
+  async listWorkEvidence(organizationId: string, bundleIds: string[]) {
+    const scoped = (item: { organizationId: string; bundleId: string }) => item.organizationId === organizationId && bundleIds.includes(item.bundleId);
+    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped) };
+  }
   async findBundleRawById(bundleId: string) {
     return this.bundles.find(b => b.id === bundleId);
   }
@@ -917,6 +921,16 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .expect(201);
   const threadId = threadRes.body.thread.id as string;
 
+  async function listedWork(auth: typeof vendorAuth) {
+    const response = await request(server).get('/api/v1/reconciliation/bundles')
+      .set('Authorization', `Bearer ${auth.bearer}`).expect(200);
+    return response.body.bundles as Array<{ id: string; workGroup: string; workReasons: string[] }>;
+  }
+  const supplierWork = (await listedWork(vendorAuth)).find(b => b.id === scanBundle.id)!;
+  assert.equal(supplierWork.workGroup, 'needs_action');
+  assert.deepEqual(supplierWork.workReasons, ['reply_required']);
+  assert.equal((await listedWork(vendor2Auth)).some(b => b.id === scanBundle.id), false);
+
   await request(server)
     .post(`/api/v1/reconciliation/clarifications/${threadId}/messages`)
     .set('Authorization', `Bearer ${vendor2Auth.bearer}`)
@@ -929,6 +943,17 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .send({ body: 'Xác nhận đúng số tiền.' })
     .expect(201);
   assert.equal(vendorReply.body.thread.status, 'vendor_replied');
+  assert.equal((await listedWork(vendorAuth)).find(b => b.id === scanBundle.id)?.workGroup, 'waiting');
+  assert.ok((await listedWork(accAuth)).find(b => b.id === scanBundle.id)?.workReasons.includes('response_received'));
+  assert.equal((await listedWork({ ...vendorAuth, bearer: orgBBearer })).some(b => b.id === scanBundle.id), false);
+
+  // A new company message hands the task back to the supplier.
+  await request(server).post(`/api/v1/reconciliation/clarifications/${threadId}/messages`)
+    .set('Authorization', `Bearer ${accAuth.bearer}`).send({ body: 'Vui lòng bổ sung xác nhận.' }).expect(201);
+  assert.deepEqual((await listedWork(vendorAuth)).find(b => b.id === scanBundle.id)?.workReasons, ['reply_required']);
+  await request(server).post(`/api/v1/reconciliation/clarifications/${threadId}/messages`)
+    .set('Authorization', `Bearer ${accAuth.bearer}`).send({ body: 'Đã kiểm tra đầy đủ.', resolve: true }).expect(201);
+  assert.equal((await listedWork(vendorAuth)).find(b => b.id === scanBundle.id)?.workGroup, 'waiting');
 
   // 6. v1 -> v2 resubmission
   const v2Res = await request(server)
@@ -941,7 +966,20 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
   assert.equal(v2Res.body.bundle.parentBundleId, scanBundle.id);
   assert.equal(v2Res.body.bundle.bundleCode, scanBundle.bundleCode);
 
-  // 7. Admin full-authority workflow & self-approval audit flag
+  // 7. Admin may propose and self-approve, while evidence remains mandatory.
+  const eligible = await reconRepo.getBundleDetail(v2Res.body.bundle.id);
+  assert.ok(eligible?.matchResult);
+  eligible.bundle.status = 'proposed_approval';
+  eligible.bundle.purchaseOrderId = reconRepo.purchaseOrders.find(p => p.organizationId === eligible.bundle.organizationId)!.id;
+  eligible.bundle.grnId = reconRepo.grns.find(g => g.organizationId === eligible.bundle.organizationId)!.id;
+  eligible.matchResult.overallStatus = 'matched';
+  eligible.matchResult.threeWaySummary.withinTolerance = true;
+  eligible.matchResult.discrepancies = [];
+  eligible.matchResult.fraudFindings = [];
+  eligible.documents.forEach(doc => {
+    doc.extractionStatus = 'extracted';
+    doc.boundingBoxes.forEach(box => { box.needsReview = false; });
+  });
   await request(server)
     .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/propose-approval`)
     .set('Authorization', `Bearer ${vendorAuth.bearer}`)
@@ -967,18 +1005,47 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .send({ decision: 'reject', reason: 'no' })
     .expect(400);
 
-  // Admin can directly approve even own proposal, logging selfApprovedByAdmin = true
-  const approvedRes = await request(server)
-    .post(`/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`)
+  const decisionPath = `/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`;
+  eligible.bundle.status = 'needs_review';
+  const before = await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc');
+  for (const decision of ['approve', 'override']) {
+    await request(server).post(decisionPath)
+      .set('Authorization', `Bearer ${adminAuth.bearer}`)
+      .send({ decision, reason: 'Chưa hoàn tất rà soát' }).expect(409);
+  }
+  assert.equal((await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc')).length, before.length);
+  eligible.bundle.status = 'proposed_approval';
+  await request(server).post(decisionPath)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`)
+    .send({ decision: 'approve', expectedUpdatedAt: '2020-01-01T00:00:00.000Z' }).expect(409);
+  const approvedRes = await request(server).post(decisionPath)
     .set('Authorization', `Bearer ${adminAuth.bearer}`)
     .send({ decision: 'approve' })
     .expect(200);
   assert.equal(approvedRes.body.bundle.status, 'approved');
+  await request(server).post(decisionPath)
+    .set('Authorization', `Bearer ${admin2Auth.bearer}`)
+    .send({ decision: 'override', reason: 'Không ghi đè quyết định' })
+    .expect(409);
 
   const decisionEvents = await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc');
   const lastDecision = [...decisionEvents].reverse().find(e => e.action === 'CHECKER_DECISION');
   assert.ok(lastDecision);
   assert.equal(lastDecision.payload.selfApprovedByAdmin, true);
+  assert.equal(lastDecision.payload.approvalMethod, 'self');
+
+  // Direct approval records the absence of a human proposal without fabricating one.
+  const directId = randomUUID();
+  const direct = { ...eligible.bundle, id: directId, status: 'proposed_approval' as const,
+    proposedBy: null, proposedAt: null, decidedBy: null, decidedAt: null };
+  reconRepo.bundles.push(direct);
+  reconRepo.documents.push(...eligible.documents.map(doc => ({ ...doc, id: randomUUID(), bundleId: directId })));
+  reconRepo.matchResults.push({ ...eligible.matchResult, id: randomUUID(), bundleId: directId });
+  await request(server).post(`/api/v1/reconciliation/bundles/${directId}/decision`)
+    .set('Authorization', `Bearer ${adminAuth.bearer}`).send({ decision: 'approve', reason: 'Hồ sơ đã kiểm tra' }).expect(200);
+  const directEvent = (await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc')).find(e => e.bundleId === directId && e.action === 'CHECKER_DECISION');
+  assert.equal(directEvent?.payload.approvalMethod, 'direct');
+  assert.equal(directEvent?.payload.proposedBy, null);
 
   // 7b. Admin role switching (Accountant <-> Admin) with guards
   const usersListRes = await request(server)

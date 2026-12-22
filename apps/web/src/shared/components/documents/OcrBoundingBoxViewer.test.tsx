@@ -41,7 +41,7 @@ const fixtureDoc: ReconciliationDocument = {
 };
 
 describe('OcrBoundingBoxViewer', () => {
-  it('renders bounding boxes and highlights low-confidence (<85%) fields in yellow', () => {
+  it('keeps the original accessible and hides legacy coordinates until evidence is verified', () => {
     const html = renderToStaticMarkup(
       <OcrBoundingBoxViewer
         document={fixtureDoc}
@@ -53,13 +53,9 @@ describe('OcrBoundingBoxViewer', () => {
     );
 
     expect(html).toContain('data-testid="ocr-bbox-viewer"');
-    expect(html).toContain('data-testid="low-confidence-count"');
-    expect(html).toContain('1 vùng &lt; 85% cần rà soát');
-    expect(html).toContain('data-testid="ocr-bbox-invoiceNumber"');
-    expect(html).toContain('data-needs-review="false"');
-    expect(html).toContain('data-testid="ocr-bbox-totalVnd"');
-    expect(html).toContain('data-needs-review="true"');
-    expect(html).toContain('border-amber-500');
-    expect(html).toContain('tesseract-vie+eng');
+    expect(html).toContain('Mở tệp gốc');
+    expect(html).toContain('Chưa xác định được vị trí đáng tin cậy');
+    expect(html).not.toContain('data-testid="ocr-bbox-invoiceNumber"');
+    expect(html).not.toContain('data-testid="ocr-bbox-totalVnd"');
   });
 });

@@ -79,13 +79,20 @@ test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detect
     });
     assert.equal(created.status, 'proposed_approval');
 
-    await recon.proposeApproval(actorAcc, created.id, 'Ready');
-    const approved = await recon.decideBundle(actorAdmin, created.id, { decision: 'approve', reason: '' });
-    assert.equal(approved.status, 'approved');
+    // Race two valid final decisions without relying on exception-verification fixtures.
+    const decisions = await Promise.allSettled([
+      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Return source document' }),
+      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Concurrent decision' }),
+    ]);
+    assert.equal(decisions.filter(result => result.status === 'fulfilled').length, 1);
+    const failed = decisions.find(result => result.status === 'rejected');
+    assert.equal(failed?.reason.code, 'STATE_CONFLICT');
+    const events = await recon.listAuditEvents(actorAdmin);
+    assert.equal(events.filter(event => event.action === 'CHECKER_DECISION').length, 1);
 
     const chainOk = await recon.verifyAuditChain(actorAdmin);
     assert.equal(chainOk.valid, true);
-    assert.ok(chainOk.checkedCount >= 4);
+    assert.ok(chainOk.checkedCount >= 2);
 
     // Tamper one audit row in DB and verify chain catches it
     await db.update(auditEvents).set({ action: 'FORGED' }).where(eq(auditEvents.seq, 2));

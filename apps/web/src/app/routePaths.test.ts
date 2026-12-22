@@ -11,6 +11,13 @@ describe('routePaths multi-page reconciliation routing', () => {
     expect(resolveHashView('#settings')).toBe('settings');
   });
 
+  it('keeps legacy detail hashes and rejects malformed nested paths', () => {
+    for (const role of ['vendor', 'accountant', 'admin']) {
+      expect(resolveHashRoute('#' + role + '/demo-123')).toEqual(resolveHashRoute('#' + role + '/bundles/demo-123'));
+      expect(resolveHashRoute('#' + role + '/bundles/demo-123/extra')).toEqual({ view: 'login' });
+    }
+  });
+
   it('resolves nested role sections and bundle detail routes', () => {
     expect(resolveHashRoute('#vendor')).toEqual({ view: 'vendor', section: 'bundles' });
     expect(resolveHashRoute('#vendor/upload')).toEqual({ view: 'vendor', section: 'upload' });

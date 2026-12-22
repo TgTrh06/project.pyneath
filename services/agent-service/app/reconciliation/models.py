@@ -49,6 +49,10 @@ class OcrBoundingBox(BaseModel):
     bbox: tuple[float, float, float, float]
     confidence: float = Field(ge=0.0, le=1.0)
     needsReview: bool = False
+    source: Literal["measured", "synthetic", "unknown"] = "unknown"
+    coordinateSpace: Literal["normalized-top-left"] | None = None
+    rotation: int | None = None
+    mapping: Literal["unique", "ambiguous", "unmapped"] = "unmapped"
 
 
 class LineItem(BaseModel):

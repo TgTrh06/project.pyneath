@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthLoading, AuthView } from '../features/auth/public-api';
 import { AccountantWorkbenchView } from '../features/accountant/public-api';
 import { AdminConsoleView } from '../features/admin/public-api';
@@ -6,38 +6,19 @@ import { LandingPage } from '../features/landing/public-api';
 import { CoreSettingsView } from '../features/settings/public-api';
 import { ShowcaseView } from '../features/showcase/public-api';
 import { VendorPortalView } from '../features/vendor/public-api';
-import { getDefaultViewForRole } from '../shared/auth/auth';
-import type { View } from '../shared/types/domain';
 import { AppLayout } from './AppLayout';
 import { getDefaultHashForRole } from './router';
 import { useAppSession } from './useAppSession';
 
-function resolveAllowedView(role: 'admin' | 'accountant' | 'vendor', requested: View): View {
-  if (requested === 'settings') return 'settings';
-  if (role === 'vendor') return 'vendor';
-  if (role === 'accountant') return 'accountant';
-  if (requested === 'accountant') return 'accountant';
-  return 'admin';
-}
-
 export function App() {
   const { route, navigate, session, checking, notice, notify, signOut, retryConnection, authenticated } = useAppSession();
 
-  const defaultSignedInView = getDefaultViewForRole(session?.role);
+  const [heading, setHeading] = useState<{ id: string; label: string } | null>(null);
+  const onBundleLoaded = useCallback((bundle: { id: string; bundleCode: string; version: number }) =>
+    setHeading({ id: bundle.id, label: `${bundle.bundleCode} · v${bundle.version}` }), []);
   const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
 
-  useEffect(() => {
-    if (!session) return;
-    if (route.view === 'login' || route.view === 'register') {
-      navigate(getDefaultHashForRole(session.role));
-      return;
-    }
-    if (route.view === 'landing' || route.view === 'demo') return;
-    const allowed = resolveAllowedView(session.role, route.view);
-    if (allowed !== route.view) {
-      navigate(getDefaultHashForRole(session.role));
-    }
-  }, [session, route.view, defaultSignedInView, navigate]);
+  useEffect(() => setHeading(null), [route.id, route.view, session?.subject, session?.organizationId]);
 
   if (route.view === 'landing') {
     return (
@@ -66,18 +47,18 @@ export function App() {
         mode={route.view === 'register' ? 'register' : 'login'}
         connectionError={notice}
         onRetry={retryConnection}
-        onSuccess={dest => authenticated(dest)}
+        onSuccess={authenticated}
       />
     );
   }
 
-  const activeView = resolveAllowedView(session.role, route.view);
-  const activeRoute = { ...route, view: activeView };
+  const activeView = route.view;
 
   return (
     <AppLayout
-      key={session.subject}
-      route={activeRoute}
+      key={JSON.stringify([session.organizationId, session.subject, session.role])}
+      route={route}
+      detailLabel={heading && heading.id === route.id ? heading.label : undefined}
       onNavigate={navigate}
       session={session}
       onLogout={signOut}
@@ -89,6 +70,7 @@ export function App() {
           session={session}
           section={route.section}
           bundleId={route.id}
+          onBundleLoaded={onBundleLoaded}
           onNavigate={navigate}
           onNotice={notify}
         />
@@ -97,6 +79,7 @@ export function App() {
           session={session}
           section={route.section}
           bundleId={route.id}
+          onBundleLoaded={onBundleLoaded}
           onNavigate={navigate}
           onNotice={notify}
         />
@@ -105,6 +88,7 @@ export function App() {
           session={session}
           section={route.section}
           bundleId={route.id}
+          onBundleLoaded={onBundleLoaded}
           onNavigate={navigate}
           onNotice={notify}
         />
