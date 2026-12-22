@@ -69,3 +69,5 @@ Ví dụ minh họa dùng đơn giá đặt hàng 120.000 ₫, hóa đơn 132.00
 P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A. Xem [phạm vi, lựa chọn kỹ thuật và giới hạn](14-p03-hybrid-workspace.md) cùng [checkpoint và kết quả kiểm thử](13-p03-checkpoint.md). Dừng sau P03 để người dùng đánh giá trước P04.
 
 Đợt đồng bộ mã lên develop và kiểm chứng CI có [checkpoint riêng](15-develop-publish-checkpoint.md), bổ sung kiểm thử stack thật và các sửa lỗi phát hiện khi rà soát. Không mở rộng sang P04 hoặc chạy CD thủ công trong đợt này.
+
+CI/CD liên tục được triển khai trong đợt riêng đã duyệt, xem [checkpoint 16](16-continuous-cicd-checkpoint.md) và [tài liệu vận hành](../03-cicd-and-operations.md). Kiểm chứng staging tự động, sau đó bàn giao draft PR phát hành main; người dùng tự merge để kích hoạt production.

@@ -1,14 +1,19 @@
 name: CD
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: CI run proving the exact branch commit (optional for manual recovery)
+        required: false
+        type: string
+      expected_sha:
+        description: Expected branch HEAD supplied by CI
+        required: false
+        type: string
 
 concurrency:
-  group: cd-${{ github.event.workflow_run.head_branch || github.ref_name }}
+  group: cd-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -21,12 +26,14 @@ jobs:
     permissions:
       contents: read
       actions: read
+      deployments: read
     outputs:
       environment: ${{ steps.target.outputs.environment }}
       branch: ${{ steps.target.outputs.branch }}
       sha: ${{ steps.target.outputs.sha }}
       api_service: ${{ steps.target.outputs.api_service }}
       agent_service: ${{ steps.target.outputs.agent_service }}
+      ci_run_url: ${{ steps.target.outputs.ci_run_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +59,7 @@ jobs:
       CI: 'true'
       DEPLOY_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
       DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
+      CI_RUN_URL: ${{ needs.resolve.outputs.ci_run_url }}
       RAILWAY_API_SERVICE: ${{ needs.resolve.outputs.api_service }}
       RAILWAY_AGENT_SERVICE: ${{ needs.resolve.outputs.agent_service }}
       RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
@@ -87,16 +95,48 @@ jobs:
       - name: Install deployment CLIs
         run: npm install --global @railway/cli@5.91.2 vercel@69.7.0
       - name: Deploy Agent and wait for deployment success
-        run: railway up ./services/agent-service --path-as-root --service "$RAILWAY_AGENT_SERVICE" --environment "$RAILWAY_ENVIRONMENT" --project "$RAILWAY_PROJECT_ID"
+        id: agent
+        run: node .github/scripts/deploy-railway.cjs agent
       - name: Deploy API and wait for deployment success
-        run: railway up --service "$RAILWAY_API_SERVICE" --environment "$RAILWAY_ENVIRONMENT" --project "$RAILWAY_PROJECT_ID"
+        id: api
+        run: node .github/scripts/deploy-railway.cjs api
       - name: Verify API readiness before deploying Web
+        id: ready
         run: node .github/scripts/deployment-smoke.cjs ready
       - name: Pull Vercel project settings
         run: node .github/scripts/deploy-vercel.cjs pull
       - name: Deploy Web to the selected Vercel project
+        id: web
         run: node .github/scripts/deploy-vercel.cjs deploy
+      - name: Verify staging candidate before updating its stable URL
+        id: candidate
+        if: needs.resolve.outputs.environment == 'staging'
+        env:
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node .github/scripts/deployment-smoke.cjs candidate
+      - name: Point stable staging URL to the verified Preview
+        id: alias
+        if: needs.resolve.outputs.environment == 'staging'
+        env:
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+        run: node .github/scripts/deploy-vercel.cjs alias
       - name: Verify Web, showcase and unauthenticated guards
+        id: smoke
         env:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.environment == 'staging' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
         run: node .github/scripts/deployment-smoke.cjs
+      - name: Record deployment results and recovery references
+        if: always()
+        env:
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          AGENT_DEPLOYMENT_ID: ${{ steps.agent.outputs.deployment_id }}
+          API_OUTCOME: ${{ steps.api.outcome }}
+          API_DEPLOYMENT_ID: ${{ steps.api.outputs.deployment_id }}
+          READY_OUTCOME: ${{ steps.ready.outcome }}
+          WEB_OUTCOME: ${{ steps.web.outcome }}
+          VERCEL_DEPLOYMENT_URL: ${{ steps.web.outputs.deployment_url }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate.outcome }}
+          ALIAS_OUTCOME: ${{ steps.alias.outcome }}
+          SMOKE_OUTCOME: ${{ steps.smoke.outcome }}
+        run: node .github/scripts/deployment-summary.cjs
