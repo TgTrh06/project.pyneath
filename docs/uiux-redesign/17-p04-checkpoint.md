@@ -38,3 +38,8 @@ Snapshot Drizzle 0002 được sinh từ schema và kiểm tra không drift; del
 ## Điểm tiếp tục khi gián đoạn
 
 Mã và tài liệu đã hoàn tất các mốc C0–C6 và kiểm thử C7 cục bộ. Không tạo nhánh mới hoặc OCR lại dữ liệu lịch sử. Dùng git status/log trên feat/smart-review, tra draft PR theo head này và kiểm tra CI của đúng HEAD. Nếu CI đỏ, chỉ sửa lỗi trên feature rồi chạy lại kiểm tra liên quan. Dừng trước merge/deploy. Sau bàn giao, chỉ dọn hai container pyneath-smart-review-agent/pyneath-smart-review-pg của tác vụ; giữ ảnh và logs.
+
+
+## Rà soát nhãn tương thích trước bàn giao
+
+Sau khi mở draft #22, kiểm tra bổ sung thấy bộ lọc giải trình nội bộ và header NCC còn suy Chờ duyệt từ status máy. Đã đồng bộ chúng với workflowState/proposedBy/reviewRequiredCount, bổ sung hai ca browser cho Kế toán/Admin. Vẫn cùng phạm vi P04 và cùng nhánh; theo dõi CI của HEAD mới trước bàn giao. Không merge/deploy.

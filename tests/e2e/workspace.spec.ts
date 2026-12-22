@@ -88,3 +88,14 @@ test('Smart Review excludes critical fields from grouped confirmation and remain
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const axe=await new AxeBuilder({page}).include('[data-testid="smart-review"]').analyze(); expect(axe.violations).toEqual([]);
 });
+
+
+for (const role of ['accountant', 'admin']) test(role+' clarification filters use remaining review and an actual human proposal', async ({page}) => {
+ const record=await setup(page,role); record.status='proposed_approval'; record.proposedBy=null; record.workflowState='needs_action'; record.reviewRequiredCount=2;
+ await page.goto('/#'+role+'/clarifications');
+ await expect(page.getByText('Chưa trình',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Chờ phê duyệt',exact:true}).click();
+ await expect(page.getByText('Hiện không có hồ sơ nào trong bộ lọc này.')).toBeVisible();
+ await page.getByRole('button',{name:'Cần rà soát OCR',exact:true}).click();
+ await expect(page.getByText('Chưa trình',{exact:true})).toBeVisible();
+});

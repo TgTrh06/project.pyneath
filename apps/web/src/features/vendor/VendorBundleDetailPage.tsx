@@ -74,6 +74,7 @@ export function VendorBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        proposedBy={detail.proposedBy}
         riskLevel={detail.riskLevel}
         subtitle={`Số HĐ: ${detail.invoiceNumber ?? 'Chưa trích xuất'} · MST: ${detail.vendorTaxCode ?? '—'}`}
         backLabel="Hồ sơ đã nộp"

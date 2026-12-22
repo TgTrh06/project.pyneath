@@ -170,6 +170,7 @@ export function AdminBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        proposedBy={detail.proposedBy}
         workflowState={detail.workflowState}
         riskLevel={detail.riskLevel}
         subtitle={`NCC: ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · Tổng HĐ: ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)}`}

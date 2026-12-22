@@ -14,7 +14,7 @@ Admin đặt sàn OCR mặc định 85%, trong khoảng 50–99%. Mức cá nhâ
 
 Tỷ lệ hiệu chỉnh = số giá trị hiện khác baseline / số trường có baseline so sánh được, cùng bộ/phiên/tài liệu/dòng. Lưu lặp không tăng số trường. Hoàn nguyên giảm tỷ lệ. Không có baseline thì `correctionRate: null`, hiện “Chưa đủ dữ liệu” và loại khỏi trung bình; trường compatibility `fieldCorrectionRate` vẫn còn cho client cũ. Nguồn gốc là XML/ocrPayload bất biến; không suy baseline từ giá trị từng bị sửa hoặc dòng hàng hiện tại.
 
-Điều kiện trình duyệt dùng chung projection ở detail, queue và metrics. Máy khuyến nghị khớp không có nghĩa con người đã trình. `workflowState` tách ready_to_submit/awaiting_approval/needs_action/processing/completed, giữ enum status cũ để đọc tương thích. Chờ duyệt chỉ đếm hồ sơ có người trình hợp lệ và còn đủ điều kiện.
+Điều kiện trình duyệt dùng chung projection ở detail, queue và metrics. Máy khuyến nghị khớp không có nghĩa con người đã trình. `workflowState` tách ready_to_submit/awaiting_approval/needs_action/processing/completed, giữ enum status cũ để đọc tương thích. Chờ duyệt chỉ đếm hồ sơ có người trình hợp lệ và còn đủ điều kiện. Header nhà cung cấp và bộ lọc giải trình nội bộ cũng theo quy tắc này; lọc OCR dùng số trường còn phải rà.
 
 Trình thường khi khớp hoặc mọi sai lệch trong dung sai. Giữ mặc định giá 2%, lượng 0%, tiền 50.000 ₫; fixture biên 3% không đổi mặc định. Ngoại lệ chỉ mở khi mọi mã vượt ngưỡng thuộc chính sách, có lý do và tài liệu/trao đổi đã giải quyết thuộc chính hồ sơ, được Admin xác minh qua thao tác riêng. Mặc định danh sách mã ngoại lệ rỗng; Admin chủ động chọn chính sách. Lượng vượt thực nhận cần giải trình đã xử lý. Cả hai đường đều chặn thiếu PO/GRN cấu trúc, nguồn lỗi, OCR chưa xong, giải trình đang mở, rủi ro và kết quả dùng chính sách cũ.
 
@@ -39,7 +39,7 @@ Kế toán được trình, không được quyết định. Admin được trì
 | API/PostgreSQL | 66 ca, không skip; migration thật trên PG17 riêng |
 | Web | 78 unit + 2 boundary |
 | Agent/Tesseract | 30 ca, vie/eng, deterministic |
-| Chromium và Axe | 35/35 ca kết hợp với stack thật, gồm luồng ngoại lệ; CI theo dõi trên draft PR |
+| Chromium và Axe | 35/35 ca kết hợp với stack thật và 2 ca nhãn/bộ lọc bổ sung; CI chạy kết hợp 37 ca trên draft PR |
 | Security gate | Qua; unknown rỗng, giữ nguyên ngoại lệ dependency đã có |
 
 Bao phủ 20 trường với 0%→5%→5%→10%→5%; trường trùng tên ở hai tệp; nhóm chứa critical bị từ chối; gửi lại operationId; hai review tranh chấp trên PG chỉ một commit; chính sách cũ và Agent lỗi; dữ liệu gốc/confidence/line IDs bất biến; quyền kế toán/Admin; ngưỡng 84,999%/85%; giá 102.999/103.000/103.001 ở fixture 3% và tiền 50.000/50.001. Luồng thật S1–S6 có OCR xác nhận từng trường, trình và quyết định, tự duyệt/direct approval, giải trình, metrics. Ca ngoại lệ thật tách Admin xác minh → kế toán trình → Admin duyệt ngoại lệ, mỗi sự kiện đúng một lần.

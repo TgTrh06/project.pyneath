@@ -133,6 +133,7 @@ export function AccountantBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        proposedBy={detail.proposedBy}
         workflowState={detail.workflowState}
         riskLevel={detail.riskLevel}
         subtitle={`NCC ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)} · HĐ ${detail.invoiceNumber ?? 'Chưa trích xuất'}`}
