@@ -70,7 +70,7 @@ export function AdminMetricsPage() {
             <Card className="rounded-xl">
               <CardContent className="p-4">
                 <div className="text-xs font-medium text-muted-foreground">TB Sửa lỗi OCR</div>
-                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular-nums">{formatPct(metrics.avgFieldCorrectionRate)}</div>
+                <div className="mt-1 font-mono text-2xl font-bold text-foreground tabular-nums">{metrics.avgFieldCorrectionRate === null ? 'Chưa đủ dữ liệu' : formatPct(metrics.avgFieldCorrectionRate)}</div>
               </CardContent>
             </Card>
             <Card className="rounded-xl">
@@ -94,6 +94,7 @@ export function AdminMetricsPage() {
               <CardTitle className="text-sm">Phân bổ hàng đợi theo trạng thái</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
+              {metrics.workflowCounts && <><Badge variant="outline">Sẵn sàng trình: {metrics.workflowCounts.readyToSubmit}</Badge><Badge variant="outline">Cần xử lý: {metrics.workflowCounts.needsAction}</Badge></>}
               {Object.entries(metrics.queueCounts).map(([status, count]) => {
                 const meta = BUNDLE_STATUS_META[status as keyof typeof BUNDLE_STATUS_META];
                 return (

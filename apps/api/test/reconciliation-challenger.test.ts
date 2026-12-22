@@ -220,6 +220,12 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
 }
 
 class MemoryReconciliationRepository implements ReconciliationRepository {
+  async saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
+    const bundle = this.bundles.find(b => b.id === bundleId)!;
+    bundle.reviewLedger = structuredClone(ledger); bundle.updatedAt = now;
+    if (resetProposal) { bundle.proposedBy = null; bundle.proposedAt = null; }
+  }
+
   vendors: VendorRecord[] = [];
   bankAccounts: VendorBankAccountRecord[] = [];
   watchlist: MstWatchlistRecord[] = [];
@@ -381,7 +387,7 @@ class MemoryReconciliationRepository implements ReconciliationRepository {
   }
   async listWorkEvidence(organizationId: string, bundleIds: string[]) {
     const scoped = (item: { organizationId: string; bundleId: string }) => item.organizationId === organizationId && bundleIds.includes(item.bundleId);
-    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped) };
+    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped), purchaseOrders: this.purchaseOrders, grns: this.grns };
   }
   async findBundleRawById(bundleId: string) {
     return this.bundles.find(b => b.id === bundleId);

@@ -2,3 +2,4 @@ export * from './shared';
 export * from './identity';
 export * from './preferences';
 export * from './reconciliation';
+export * from './smart-review';

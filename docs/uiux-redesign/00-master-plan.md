@@ -17,7 +17,7 @@ Pyneath giúp doanh nghiệp vừa và lớn tại Việt Nam nhận ra sai lệ
 - **Đối chiếu.** Hybrid Workspace đặt bằng chứng cạnh sai lệch. Smart Review phân biệt xác nhận đúng với sửa giá trị. Chỉ khoanh vùng khi xác định được vị trí thực.
 - **Rà soát OCR.** Ngưỡng doanh nghiệp quyết định trường bắt buộc kiểm tra. Người dùng có thể tăng mức nhắc nhở riêng. Tỷ lệ hiệu chỉnh chỉ tính trường hiện còn khác giá trị máy đọc ban đầu trong cùng phiên bản.
 - **Trình duyệt.** Kế toán trình thường khi hồ sơ khớp hoặc nằm trong dung sai. Vượt dung sai cần căn cứ và chính sách cho phép trình ngoại lệ. Thiếu chứng từ bắt buộc, chưa hoàn tất rà soát OCR hoặc còn rủi ro chưa xác minh thì chặn cả hai đường trình.
-- **Quyết định.** Chỉ sau khi kế toán trình thành công, hồ sơ mới vào “Chờ duyệt” của Admin. Cùng một Admin có thể xác minh và phê duyệt qua hai thao tác riêng khi đã đủ điều kiện và người duyệt khác người trình.
+- **Quyết định.** Chỉ sau khi kế toán hoặc Admin trình thành công, hồ sơ đủ điều kiện mới vào “Chờ duyệt”. Admin được tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện; xác minh căn cứ và quyết định là hai thao tác riêng.
 
 ## Một hồ sơ đi qua Pyneath
 
@@ -71,3 +71,8 @@ P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A
 Đợt đồng bộ mã lên develop và kiểm chứng CI có [checkpoint riêng](15-develop-publish-checkpoint.md), bổ sung kiểm thử stack thật và các sửa lỗi phát hiện khi rà soát. Không mở rộng sang P04 hoặc chạy CD thủ công trong đợt này.
 
 CI/CD liên tục được triển khai trong đợt riêng đã duyệt, xem [checkpoint 16](16-continuous-cicd-checkpoint.md) và [tài liệu vận hành](../03-cicd-and-operations.md). Kiểm chứng staging tự động, sau đó bàn giao draft PR phát hành main; người dùng tự merge để kích hoạt production.
+
+
+## P04 · Smart Review đã triển khai để đánh giá
+
+Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.

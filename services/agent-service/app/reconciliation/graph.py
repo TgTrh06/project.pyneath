@@ -278,7 +278,7 @@ def _node_three_way_and_fraud_evaluator(state: ReconciliationGraphState) -> Reco
     fraud_findings = evaluate_fraud_shield(req, primary_fields, primary_lines)
     discrepancies, summary = evaluate_three_way_match(req, primary_fields, primary_lines, semantic_matches)
     recommended_status, overall_status, risk_level = classify_bundle_outcome(
-        req.documents, discrepancies, fraud_findings
+        req.documents, discrepancies, fraud_findings, req.tolerancePolicy.ocrRequiredThreshold / 100.0
     )
 
     dur_ms = max(1, int((time.perf_counter() - t0) * 1000))

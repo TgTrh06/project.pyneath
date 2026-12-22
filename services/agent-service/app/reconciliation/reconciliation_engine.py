@@ -105,41 +105,23 @@ def _resolve_doc_effective_fields(doc: ReconcileDocumentInput) -> dict[str, Any]
 
 
 def _resolve_doc_line_items(doc: ReconcileDocumentInput) -> list[LineItem]:
+    # Scoped review supplies effective lines without promoting OCR confidence.
+    if doc.requiredReviewKeys is not None:
+        return doc.lineItems
     edited_lines = doc.editedFields.get("lineItems") if doc.editedFields else None
     if isinstance(edited_lines, list) and edited_lines:
-        parsed: list[LineItem] = []
-        for idx, item in enumerate(edited_lines, start=1):
-            if isinstance(item, LineItem):
-                parsed.append(item)
-            elif isinstance(item, dict):
-                try:
-                    qty = float(item.get("quantity", 1.0))
-                    price = int(item.get("unitPriceVnd", 0))
-                    vr = float(item.get("vatRate", 10.0))
-                    total = int(item.get("lineTotalVnd", round(qty * price)))
-                    parsed.append(
-                        LineItem(
-                            lineNo=int(item.get("lineNo", idx)),
-                            sku=str(item.get("sku", "")),
-                            description=str(item.get("description", f"Mục {idx}")),
-                            unit=str(item.get("unit", "cái")),
-                            quantity=qty,
-                            unitPriceVnd=price,
-                            vatRate=vr,
-                            vatAmountVnd=int(item.get("vatAmountVnd", round(total * vr / 100.0))),
-                            lineTotalVnd=total,
-                            confidence=1.0,
-                        )
-                    )
-                except Exception:
-                    continue
-        if parsed:
-            return parsed
-    if doc.lineItems:
-        return doc.lineItems
-    if doc.xmlParsedFields and doc.xmlParsedFields.lineItems:
-        return doc.xmlParsedFields.lineItems
-    return []
+        result = []
+        originals = {line.lineNo: line for line in doc.lineItems}
+        for item in edited_lines:
+            if not isinstance(item, dict):
+                continue
+            original = originals.get(item.get("lineNo"))
+            value = {**(original.model_dump() if original else {}), **item}
+            value["confidence"] = original.confidence if original else 0.0
+            result.append(LineItem.model_validate(value))
+        if result:
+            return result
+    return doc.lineItems or (doc.xmlParsedFields.lineItems if doc.xmlParsedFields else [])
 
 
 def select_primary_invoice_fields(
@@ -673,26 +655,23 @@ def evaluate_three_way_match(
     return discrepancies, summary
 
 
-def _has_unreviewed_low_confidence(documents: list[ReconcileDocumentInput]) -> bool:
-    review_keys = {"_reviewed", "totalVnd", "invoiceNumber", "sellerTaxCode", "sellerBankAccount", "subtotalVnd"}
-    bundle_reviewed = any(
-        doc.docType != "invoice_xml"
-        and bool(
-            {k for k, v in (doc.editedFields or {}).items() if v is not None and v != ""}.intersection(review_keys)
-        )
-        for doc in documents
-    )
-    if bundle_reviewed:
-        return False
+def _canonical_review_key(key: str) -> str:
+    key = re.sub(r"^line_(\d+)_(.+)$", r"lineItems.\1.\2", key)
+    key = re.sub(r"^lineItems\[(\d+)\]\.", r"lineItems.\1.", key)
+    return "sellerTaxCode" if key == "vendorTaxCode" else key
+
+
+def _has_unreviewed_low_confidence(documents: list[ReconcileDocumentInput], threshold: float = .85) -> bool:
     for doc in documents:
+        confirmed = {_canonical_review_key(key) for key in doc.confirmedReviewKeys}
+        if doc.requiredReviewKeys is not None:
+            if any(_canonical_review_key(key) not in confirmed for key in doc.requiredReviewKeys):
+                return True
+            continue
         if doc.docType == "invoice_xml":
             continue
-        low_boxes = [b for b in doc.boundingBoxes if b.needsReview or b.confidence < 0.85]
-        if not low_boxes:
-            continue
-        edited_keys = {k for k, v in (doc.editedFields or {}).items() if v is not None and v != ""}
-        for box in low_boxes:
-            if box.fieldKey == "token" or box.fieldKey not in edited_keys:
+        for box in doc.boundingBoxes:
+            if box.confidence < threshold and _canonical_review_key(box.fieldKey) not in confirmed:
                 return True
     return False
 
@@ -701,12 +680,13 @@ def classify_bundle_outcome(
     documents: list[ReconcileDocumentInput],
     discrepancies: list[Discrepancy],
     fraud_findings: list[FraudFlag],
+    required_threshold: float = .85,
 ) -> tuple[BundleRecommendedStatus, MatchOverallStatus, SeverityLevel]:
     has_critical_fraud = any(f.severity == "critical" for f in fraud_findings)
     has_any_fraud = len(fraud_findings) > 0
     has_blocking_disc = any(not d.withinTolerance for d in discrepancies)
     has_tol_disc = any(d.withinTolerance for d in discrepancies)
-    has_low_conf = _has_unreviewed_low_confidence(documents)
+    has_low_conf = _has_unreviewed_low_confidence(documents, required_threshold)
 
     if has_any_fraud:
         blocking_codes = {

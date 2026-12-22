@@ -1,3 +1,4 @@
+import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
 import { HybridWorkspace } from '../../shared/components/reconciliation/HybridWorkspace';
 import { useMemo, useState } from 'react';
@@ -78,6 +79,8 @@ export function AdminBundleDetailPage({
   const [decisionError, setDecisionError] = useState('');
 
   const lowConfidenceKeys = useMemo(() => {
+    if (detail && ['approved', 'rejected', 'overridden'].includes(detail.status)) return new Set<string>();
+    if (detail?.smartReview) return new Set(detail.smartReview.fields.filter(f => f.required && !f.confirmed).map(f => f.id));
     const keys = new Set<string>();
     for (const doc of detail?.documents ?? []) {
       for (const box of doc.boundingBoxes) {
@@ -87,15 +90,10 @@ export function AdminBundleDetailPage({
       }
     }
     return keys;
-  }, [detail?.documents, confidenceThreshold]);
+  }, [detail?.documents, detail?.smartReview, detail?.status, confidenceThreshold]);
 
   const handleSelectOcrBox = (fieldKey: string, _box: OcrBoundingBox) => {
     setSelectedFieldKey(fieldKey);
-    if (selectedDocId && selectedDocId !== (detail?.documents.find(d=>d.xmlParsedFields) ?? detail?.documents.find(d=>d.docType.startsWith('invoice_')))?.id) {
-      setActiveTab('match');
-      onNotice(`Đã chọn ${fieldKey} trên chứng từ gốc. Hiệu chỉnh OCR hiện áp dụng tài liệu chính.`);
-      return;
-    }
     setActiveTab('ocr');
   };
 
@@ -108,7 +106,7 @@ export function AdminBundleDetailPage({
     setDeciding(true);
     setDecisionError('');
     try {
-      const res = await submitCheckerDecision(detail.id, { decision, reason: reason.trim(), expectedUpdatedAt: detail.updatedAt });
+      const res = await submitCheckerDecision(detail.id, { decision, reason: reason.trim(), expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview?.policy.revision });
       onUpdated(res.bundle);
       setDecisionModal(null);
       setDecisionReason('');
@@ -132,7 +130,7 @@ export function AdminBundleDetailPage({
     setDeciding(true);
     setDecisionError('');
     try {
-      const result = await proposeApproval(detail.id, { note: decisionReason.trim() || undefined });
+      const result = await proposeApproval(detail.id, { note: decisionReason.trim() || undefined, kind: detail.eligibility?.exceptionAllowed ? 'exception' : 'normal', expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview?.policy.revision });
       onUpdated(result.bundle);
       onReloadList();
       onNotice('Đã trình hồ sơ vào hàng đợi chung của quản trị viên.');
@@ -161,7 +159,7 @@ export function AdminBundleDetailPage({
 
   const isFinal = ['approved', 'rejected', 'overridden'].includes(detail.status);
   const blockers = getApprovalBlockers(detail);
-  const canNormalApprove = !isFinal && blockers.length === 0;
+  const canNormalApprove = !isFinal && (detail.eligibility?.normalAllowed ?? blockers.length === 0);
   const method = getApprovalMethod(detail, currentUserId);
   const methodLabel = method === 'self' ? 'Tự phê duyệt' : method === 'direct' ? 'Phê duyệt trực tiếp' : 'Phê duyệt thông thường';
 
@@ -172,11 +170,12 @@ export function AdminBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        workflowState={detail.workflowState}
         riskLevel={detail.riskLevel}
         subtitle={`NCC: ${detail.vendorName ?? detail.vendorTaxCode ?? '—'} · Tổng HĐ: ${formatVnd(detail.matchResult?.threeWaySummary.invoiceTotalVnd)}`}
-        fieldCorrectionRate={detail.fieldCorrectionRate}
-        ocrEditedFieldsCount={detail.ocrEditedFieldsCount}
-        ocrTotalFieldsCount={detail.ocrTotalFieldsCount}
+        fieldCorrectionRate={detail.correctionRate ?? null}
+        ocrEditedFieldsCount={detail.smartReview?.changedCount}
+        ocrTotalFieldsCount={detail.smartReview?.comparableCount}
         backLabel="Hồ sơ giao dịch"
         onBack={onBack}
         actions={
@@ -218,7 +217,7 @@ export function AdminBundleDetailPage({
             >
               Duyệt ngoại lệ
             </Button>
-            {!isFinal && !detail.proposedBy && <Button variant="outline" disabled={deciding || !canNormalApprove}
+            {!isFinal && !detail.proposedBy && <Button variant="outline" disabled={deciding || blockers.length > 0}
               data-testid="admin-propose-btn" onClick={() => void handlePropose()}>Trình duyệt</Button>}
             <Button
               type="button"
@@ -239,15 +238,7 @@ export function AdminBundleDetailPage({
         }
       />
 
-      {!isFinal && blockers.length > 0 && <div role="status" className="mx-4 mt-4 rounded-lg border border-border bg-card p-4 text-sm sm:mx-6">
-        <p className="font-semibold">Cần hoàn tất trước khi trình hoặc duyệt</p>
-        <ul className="mt-2 list-inside list-disc">{blockers.map(reason => <li key={reason}>{reason}</li>)}</ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setActiveTab('ocr')}>Rà soát OCR</Button>
-          <Button variant="outline" onClick={() => setActiveTab('match')}>Xem đối chiếu</Button>
-          <Button variant="outline" onClick={() => setActiveTab('clarify')}>Yêu cầu giải trình</Button>
-        </div>
-      </div>}
+
 
       {decisionError && (
         <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6">
@@ -275,6 +266,7 @@ export function AdminBundleDetailPage({
 
         {/* Right Unified 4-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
+          {activeTab !== 'ocr' && <SubmissionEligibility detail={detail} admin onUpdated={onUpdated} onReloadList={onReloadList} onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); setActiveTab('ocr'); }} />}
           <div
             role="tablist"
             aria-label="Khu vực xử lý và kiểm duyệt hồ sơ"
@@ -313,7 +305,7 @@ export function AdminBundleDetailPage({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <span className="truncate">Hiệu chỉnh OCR</span>
+              <span className="truncate">Rà soát OCR</span>
               {lowConfidenceKeys.size > 0 && (
                 <Badge variant="chestnut" className="h-4 px-1.5 text-[10px]">
                   {lowConfidenceKeys.size}
@@ -369,6 +361,9 @@ export function AdminBundleDetailPage({
               detail={detail}
               confidenceThreshold={confidenceThreshold}
               selectedFieldKey={selectedFieldKey}
+              selectedDocId={selectedDocId}
+              onSelectDoc={setSelectedDocId}
+              onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); }}
               onUpdated={onUpdated}
               onReloadList={onReloadList}
               onNotice={onNotice}
@@ -394,7 +389,7 @@ export function AdminBundleDetailPage({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-muted-foreground">Trạng thái hiện tại</span>
                     <Badge variant={BUNDLE_STATUS_META[detail.status].variant} dot>
-                      {BUNDLE_STATUS_META[detail.status].label}
+                      {detail.workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : detail.workflowState === 'awaiting_approval' ? 'Chờ phê duyệt' : detail.workflowState === 'needs_action' && detail.status === 'proposed_approval' ? 'Cần xử lý' : BUNDLE_STATUS_META[detail.status].label}
                     </Badge>
                   </div>
                   <div className="flex justify-between gap-2">

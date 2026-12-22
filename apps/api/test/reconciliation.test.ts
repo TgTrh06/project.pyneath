@@ -1,3 +1,4 @@
+import { HttpReconciliationAgentClient } from '../src/modules/reconciliation/infrastructure/agent-client';
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -40,6 +41,7 @@ import type {
 import { hashPassword } from '../src/modules/identity/infrastructure/password';
 import {
   RECONCILIATION_REPOSITORY,
+  AGENT_CLIENT,
   type AppendAuditEventInput,
   type BundleDetailRecord,
   type ReconciliationRepository,
@@ -222,6 +224,12 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
 }
 
 class MemoryReconciliationRepository implements ReconciliationRepository {
+  async saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
+    const bundle = this.bundles.find(b => b.id === bundleId)!;
+    bundle.reviewLedger = structuredClone(ledger); bundle.updatedAt = now;
+    if (resetProposal) { bundle.proposedBy = null; bundle.proposedAt = null; }
+  }
+
   vendors: VendorRecord[] = [];
   bankAccounts: VendorBankAccountRecord[] = [];
   watchlist: MstWatchlistRecord[] = [];
@@ -383,7 +391,7 @@ class MemoryReconciliationRepository implements ReconciliationRepository {
   }
   async listWorkEvidence(organizationId: string, bundleIds: string[]) {
     const scoped = (item: { organizationId: string; bundleId: string }) => item.organizationId === organizationId && bundleIds.includes(item.bundleId);
-    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped) };
+    return { documents: this.documents.filter(scoped), matches: this.matchResults.filter(scoped), threads: this.threads.filter(scoped), purchaseOrders: this.purchaseOrders, grns: this.grns };
   }
   async findBundleRawById(bundleId: string) {
     return this.bundles.find(b => b.id === bundleId);
@@ -727,6 +735,12 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .useValue(identityRepo)
     .overrideProvider(RECONCILIATION_REPOSITORY)
     .useValue(reconRepo)
+    .overrideProvider(AGENT_CLIENT)
+    .useValue(new class extends HttpReconciliationAgentClient {
+      evaluateBundle(input: Parameters<HttpReconciliationAgentClient['evaluateBundle']>[0]) {
+        return super.evaluateBundle({ ...input, requireAuthoritativeEvaluation: false });
+      }
+    }(config))
     .overrideProvider(UNIT_OF_WORK)
     .useClass(MemoryUnitOfWork)
     .overrideProvider(PostgresUnitOfWork)
@@ -899,19 +913,19 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
   const edit1 = await request(server)
     .patch(`/api/v1/reconciliation/bundles/${scanBundle.id}/ocr-fields`)
     .set('Authorization', `Bearer ${accAuth.bearer}`)
-    .send({ invoiceNumber: 'INV-SCAN-1', totalVnd: 4950000 })
+    .send({ documentId: scanDocId, expectedUpdatedAt: scanBundle.updatedAt, invoiceNumber: 'INV-SCAN-1-REV' })
     .expect(200);
-  assert.equal(edit1.body.bundle.ocrEditedFieldsCount, 2);
+  assert.equal(edit1.body.bundle.ocrEditedFieldsCount, 1);
   assert.ok(edit1.body.bundle.fieldCorrectionRate > 0);
-  assert.equal(edit1.body.bundle.status, 'proposed_approval');
+  assert.equal(edit1.body.bundle.status, 'needs_review');
 
   // Re-editing the same field does not double-count
   const edit2 = await request(server)
     .patch(`/api/v1/reconciliation/bundles/${scanBundle.id}/ocr-fields`)
     .set('Authorization', `Bearer ${accAuth.bearer}`)
-    .send({ totalVnd: 4950000 })
+    .send({ documentId: scanDocId, expectedUpdatedAt: edit1.body.bundle.updatedAt, invoiceNumber: 'INV-SCAN-1-REV' })
     .expect(200);
-  assert.equal(edit2.body.bundle.ocrEditedFieldsCount, 2);
+  assert.equal(edit2.body.bundle.ocrEditedFieldsCount, 1);
 
   // 5. Clarifications (Accountant creates, Vendor replies)
   const threadRes = await request(server)
@@ -1007,6 +1021,7 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
 
   const decisionPath = `/api/v1/reconciliation/bundles/${v2Res.body.bundle.id}/decision`;
   eligible.bundle.status = 'needs_review';
+  eligible.documents[0].boundingBoxes.push({ id: 'pending-review', fieldKey: 'invoiceNumber', page: 1, confidence: .6, text: 'INV', bbox: [0,0,.2,.1], needsReview: true });
   const before = await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc');
   for (const decision of ['approve', 'override']) {
     await request(server).post(decisionPath)
@@ -1015,6 +1030,7 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
   }
   assert.equal((await reconRepo.listAuditEvents(evalOrg.body.organizationId, 'asc')).length, before.length);
   eligible.bundle.status = 'proposed_approval';
+  eligible.documents[0].boundingBoxes = eligible.documents[0].boundingBoxes.filter(b => b.id !== 'pending-review');
   await request(server).post(decisionPath)
     .set('Authorization', `Bearer ${adminAuth.bearer}`)
     .send({ decision: 'approve', expectedUpdatedAt: '2020-01-01T00:00:00.000Z' }).expect(409);

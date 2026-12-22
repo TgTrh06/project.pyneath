@@ -208,5 +208,47 @@ def test_three_way_match_clean_tolerance_and_mismatch():
     assert rec3 == "needs_review"
 
     scan_doc.editedFields = {"totalVnd": 11000000}
+    assert classify_bundle_outcome([scan_doc], [], [])[0] == "needs_review"
+    scan_doc.confirmedReviewKeys = ["totalVnd"]
     rec3_after, _, _ = classify_bundle_outcome([scan_doc], [], [])
     assert rec3_after == "proposed_approval"
+
+
+def test_review_confirmation_is_scoped_and_threshold_is_not_rounded():
+    doc = ReconcileDocumentInput(documentId="d1", filename="scan.png", docType="invoice_image",
+        requiredReviewKeys=["totalVnd", "lineItems.1.quantity"], confirmedReviewKeys=["totalVnd"])
+    assert classify_bundle_outcome([doc], [], [])[0] == "needs_review"
+    doc.confirmedReviewKeys.append("lineItems.1.quantity")
+    assert classify_bundle_outcome([doc], [], [])[0] == "proposed_approval"
+    other = doc.model_copy(deep=True)
+    other.documentId = "d2"
+    other.confirmedReviewKeys = []
+    assert classify_bundle_outcome([doc, other], [], [])[0] == "needs_review"
+    legacy = ReconcileDocumentInput(documentId="d3", filename="x.png", docType="invoice_image", editedFields={"_reviewed": True},
+        boundingBoxes=[OcrBoundingBox(id="x", fieldKey="totalVnd", page=1, text="1", bbox=(0,0,.1,.1), confidence=.84999, needsReview=False)])
+    assert classify_bundle_outcome([legacy], [], [])[0] == "needs_review"
+    legacy.boundingBoxes[0].confidence = .85
+    assert classify_bundle_outcome([legacy], [], [])[0] == "proposed_approval"
+    assert classify_bundle_outcome([legacy], [], [], .95)[0] == "needs_review"
+
+
+def test_price_tolerance_boundary_and_independent_total_limit():
+    po = PurchaseOrderInput(poNumber="PO", subtotalVnd=1000000, vatVnd=100000, totalVnd=1100000,
+        lineItems=[PurchaseOrderLineInput(id="po1", lineNo=1, description="Giấy", quantity=10, unitPriceVnd=100000, lineTotalVnd=1000000)])
+    grn = GrnInput(grnNumber="GRN", lineItems=[GrnLineInput(id="grn1", poLineItemId="po1", lineNo=1, description="Giấy", receivedQty=10)])
+    sem = [SemanticMatch(invoiceLineNo=1, poLineId="po1", poLineNo=1, grnLineId="grn1", similarityScore=1, status="matched", explanationVi="OK")]
+    for price, allowed in [(102999, True), (103000, True), (103001, False)]:
+        xml = _sample_xml(total=1100000)
+        xml.lineItems[0].unitPriceVnd = price
+        req = ReconcileBundleRequest(bundleId="b", organizationId="o", documents=[ReconcileDocumentInput(documentId="d", filename="i.xml", docType="invoice_xml", xmlParsedFields=xml)], purchaseOrder=po, grn=grn, tolerancePolicy=TolerancePolicyInput(priceTolerancePct=3))
+        fields, lines = select_primary_invoice_fields(req.documents)
+        discrepancies, _ = evaluate_three_way_match(req, fields, lines, sem)
+        assert next(d for d in discrepancies if d.code == "UNIT_PRICE_MISMATCH").withinTolerance is allowed
+    req.documents[0].xmlParsedFields.totalVnd = 1150000
+    fields, lines = select_primary_invoice_fields(req.documents)
+    discrepancies, _ = evaluate_three_way_match(req, fields, lines, sem)
+    assert next(d for d in discrepancies if d.code == "TOTAL_AMOUNT_MISMATCH").withinTolerance is True
+    req.documents[0].xmlParsedFields.totalVnd += 1
+    fields, lines = select_primary_invoice_fields(req.documents)
+    discrepancies, _ = evaluate_three_way_match(req, fields, lines, sem)
+    assert next(d for d in discrepancies if d.code == "TOTAL_AMOUNT_MISMATCH").withinTolerance is False

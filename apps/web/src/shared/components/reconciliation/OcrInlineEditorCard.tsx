@@ -1,351 +1,116 @@
-import { useEffect, useMemo, useRef, useState, type FormEventHandler } from 'react';
-import { Check } from 'lucide-react';
-import type { OcrFieldEditInput, ReconciliationBundleDetail } from '@pyneath/contracts';
-import { editOcrFields } from '../../api/clients/reconciliation';
-import { cn } from '../../lib/cn';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { canonicalFieldKey, type ReconciliationBundleDetail, type ReviewCommand } from '@pyneath/contracts';
+import { getBundle, reviewOcrFields } from '../../api/clients/reconciliation';
 import { formatPct } from '../../lib/format';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  ErrorMessage,
-  Input,
-  Label,
-} from '../ui';
+import { cn } from '../../lib/cn';
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, ErrorMessage, Input, Label } from '../ui';
 
-interface EditableLineDraft {
-  lineNo: number;
-  description: string;
-  quantity: string;
-  unitPriceVnd: string;
-  vatRate: string;
-  lineTotalVnd: string;
-}
-
-interface OcrFormDraft {
-  invoiceNumber: string;
-  invoiceSeries: string;
-  issueDate: string;
-  vendorTaxCode: string;
-  sellerBankAccount: string;
-  subtotalVnd: string;
-  vatAmountVnd: string;
-  totalVnd: string;
-  lineItems: EditableLineDraft[];
-}
-
-function buildOcrDraft(bundle: ReconciliationBundleDetail): OcrFormDraft {
-  const xml = bundle.documents.find(d => d.xmlParsedFields)?.xmlParsedFields;
-  const firstOcr = bundle.documents.find(d => d.ocrPayload)?.ocrPayload as Record<string, unknown> | undefined;
-  const str = (val: unknown) => (typeof val === 'string' ? val : '');
-  const numStr = (val: unknown) => (typeof val === 'number' && !Number.isNaN(val) ? String(val) : '');
-
-  const subtotalFromLines = bundle.lineItems.reduce((acc, item) => acc + item.lineTotalVnd, 0);
-  const vatFromLines = bundle.lineItems.reduce((acc, item) => acc + item.vatAmountVnd, 0);
-
-  return {
-    invoiceNumber: bundle.invoiceNumber ?? xml?.invoiceNumber ?? str(firstOcr?.invoiceNumber),
-    invoiceSeries: bundle.invoiceSeries ?? xml?.invoiceSeries ?? str(firstOcr?.invoiceSeries),
-    issueDate: xml?.issueDate ?? str(firstOcr?.issueDate),
-    vendorTaxCode: bundle.vendorTaxCode ?? xml?.sellerTaxCode ?? str(firstOcr?.sellerTaxCode),
-    sellerBankAccount: xml?.sellerBankAccount ?? str(firstOcr?.sellerBankAccount),
-    subtotalVnd: numStr(xml?.subtotalVnd ?? bundle.matchResult?.threeWaySummary.invoiceSubtotalVnd ?? subtotalFromLines),
-    vatAmountVnd: numStr(xml?.vatAmountVnd ?? bundle.matchResult?.threeWaySummary.invoiceVatVnd ?? vatFromLines),
-    totalVnd: numStr(xml?.totalVnd ?? bundle.matchResult?.threeWaySummary.invoiceTotalVnd ?? (subtotalFromLines + vatFromLines)),
-    lineItems: bundle.lineItems.map(line => ({
-      lineNo: line.lineNo,
-      description: line.description,
-      quantity: String(line.quantity),
-      unitPriceVnd: String(line.unitPriceVnd),
-      vatRate: String(line.vatRate),
-      lineTotalVnd: String(line.lineTotalVnd),
-    })),
-  };
-}
-
-export function OcrInlineEditorCard({
-  detail,
-  confidenceThreshold,
-  selectedFieldKey,
-  onUpdated,
-  onReloadList,
-  onNotice,
-}: {
-  detail: ReconciliationBundleDetail;
-  confidenceThreshold: number;
-  selectedFieldKey: string | null;
-  onUpdated: (bundle: ReconciliationBundleDetail) => void;
-  onReloadList: () => void;
-  onNotice: (text: string) => void;
+export function OcrInlineEditorCard({ detail, confidenceThreshold, selectedFieldKey, selectedDocId, onSelectDoc, onSelectField, onUpdated, onReloadList, onNotice }: {
+  detail: ReconciliationBundleDetail; confidenceThreshold: number; selectedFieldKey: string | null; selectedDocId?: string | null;
+  onSelectDoc?: (id: string) => void; onSelectField?: (documentId: string, fieldKey: string) => void;
+  onUpdated: (bundle: ReconciliationBundleDetail) => void; onReloadList: () => void; onNotice: (text: string) => void;
 }) {
-  const editorDocument = detail.documents.find(d=>d.xmlParsedFields) ?? detail.documents.find(d=>d.docType.startsWith('invoice_'));
-  const [ocrDraft, setOcrDraft] = useState<OcrFormDraft>(() => buildOcrDraft(detail));
-  const [savingOcr, setSavingOcr] = useState(false);
-  const [ocrError, setOcrError] = useState('');
-  useEffect(()=>{
-    const guard=(event:BeforeUnloadEvent)=>{if(document.querySelector('form[data-dirty="true"]'))event.preventDefault();};
-    window.addEventListener('beforeunload',guard);
-    return()=>window.removeEventListener('beforeunload',guard);
-  },[]);
-  const fieldRefs = useRef<Record<string, HTMLInputElement | null>>({});
-
+  const review = detail.smartReview;
+  const documents = detail.documents.filter(d => d.docType.startsWith('invoice_') || ['po_pdf', 'grn_pdf'].includes(d.docType));
+  const [localDoc, setLocalDoc] = useState(documents[0]?.id ?? '');
+  const docId = documents.some(d => d.id === selectedDocId) ? selectedDocId! : localDoc;
+  const [filter, setFilter] = useState<'required' | 'suggested' | 'all' | 'confirmed'>('required');
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const retry = useRef<{ signature: string; command: ReviewCommand } | null>(null);
+  const inputs = useRef<Record<string, HTMLInputElement | null>>({});
+  const final = ['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(detail.status);
+  const fields = review?.fields.filter(f => f.documentId === docId) ?? [];
+  const threshold = Math.max(confidenceThreshold, (review?.policy.ocrRequiredThreshold ?? 85) / 100);
+  const visible = fields.filter(f => filter === 'all' || filter === 'confirmed' ? filter === 'all' || f.confirmed :
+    !f.confirmed && (filter === 'required' ? f.required : !f.required && f.confidence !== null && f.confidence < threshold));
+  const dirty = Object.keys(draft).length > 0;
+  useEffect(() => { setDraft({}); setSelected([]); setError(''); retry.current = null; }, [detail.id, detail.version]);
   useEffect(() => {
-    setOcrDraft(buildOcrDraft(detail));
-    setOcrError('');
-  }, [detail]);
-
-  const lowConfidenceKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const doc of detail.documents) {
-      for (const box of doc.boundingBoxes) {
-        if (box.needsReview || box.confidence < confidenceThreshold) {
-          keys.add(box.fieldKey);
-        }
-      }
-    }
-    return keys;
-  }, [detail.documents, confidenceThreshold]);
-
+    const guard = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault(); };
+    window.addEventListener('beforeunload', guard); return () => window.removeEventListener('beforeunload', guard);
+  }, [dirty]);
   useEffect(() => {
     if (!selectedFieldKey) return;
-    const timer = window.setTimeout(() => {
-      const inputEl = fieldRefs.current[selectedFieldKey];
-      if (inputEl) {
-        inputEl.focus();
-        inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 40);
+    setFilter('all');
+    const timer = window.setTimeout(() => inputs.current[canonicalFieldKey(selectedFieldKey)]?.focus(), 30);
     return () => window.clearTimeout(timer);
-  }, [selectedFieldKey]);
+  }, [selectedFieldKey, docId]);
+  const counts = useMemo(() => ({ required: fields.filter(f => f.required && !f.confirmed).length,
+    suggested: fields.filter(f => !f.required && !f.confirmed && f.confidence !== null && f.confidence < threshold).length,
+    all: fields.length, confirmed: fields.filter(f => f.confirmed).length }), [fields, threshold]);
 
-  const handleSaveOcr: FormEventHandler<HTMLFormElement> = async event => {
-    event.preventDefault();
-    if (savingOcr || !editorDocument) return;
-
-    const form = event.currentTarget;
-    setSavingOcr(true);
-    setOcrError('');
+  async function save(items: ReviewCommand['items'], group = false, recheck = false) {
+    if (!review || saving || final || !docId) return;
+    setSaving(true); setError('');
+    const signature = JSON.stringify({ items, group, recheck, docId, updatedAt: detail.updatedAt, revision: review.policy.revision });
+    const command: ReviewCommand = retry.current?.signature === signature ? retry.current.command : {
+      documentId: docId, expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: review.policy.revision,
+      operationId: crypto.randomUUID(), group, items, ...(recheck ? { recheck: true } : {}),
+    };
+    retry.current = { signature, command };
     try {
-      const toInt = (value: string) => {
-        const parsed = Number.parseInt(value.replace(/[^\d-]/g, ''), 10);
-        return Number.isNaN(parsed) ? undefined : Math.max(0, parsed);
-      };
-
-      const payload: OcrFieldEditInput = {
-        documentId: (detail.documents.find(d=>d.xmlParsedFields) ?? detail.documents.find(d=>d.docType.startsWith('invoice_')))?.id,
-        invoiceNumber: ocrDraft.invoiceNumber.trim() || undefined,
-        invoiceSeries: ocrDraft.invoiceSeries.trim() || undefined,
-        issueDate: ocrDraft.issueDate.trim() || undefined,
-        vendorTaxCode: ocrDraft.vendorTaxCode.trim() || undefined,
-        sellerBankAccount: ocrDraft.sellerBankAccount.trim() || undefined,
-        subtotalVnd: toInt(ocrDraft.subtotalVnd),
-        vatAmountVnd: toInt(ocrDraft.vatAmountVnd),
-        totalVnd: toInt(ocrDraft.totalVnd),
-        lineItems: ocrDraft.lineItems.map(line => ({
-          lineNo: line.lineNo,
-          description: line.description.trim() || undefined,
-          quantity: Number.isNaN(Number(line.quantity)) ? undefined : Math.max(0, Number(line.quantity)),
-          unitPriceVnd: toInt(line.unitPriceVnd),
-          vatRate: Number.isNaN(Number(line.vatRate)) ? undefined : Math.min(100, Math.max(0, Number(line.vatRate))),
-          lineTotalVnd: toInt(line.lineTotalVnd),
-        })),
-      };
-
-      const res = await editOcrFields(detail.id, payload);
-      form.dataset.dirty = "false";
-      onUpdated(res.bundle);
-      onReloadList();
-      onNotice(
-        `Đã lưu hiệu chỉnh OCR & chạy lại đối chiếu 3 chiều (Tỷ lệ sửa: ${formatPct(res.bundle.fieldCorrectionRate)}).`,
-      );
-    } catch (err) {
-      setOcrError(err instanceof Error ? err.message : 'Không thể lưu chỉnh sửa OCR.');
-    } finally {
-      setSavingOcr(false);
-    }
-  };
-
-  const fieldInputClass = (key: string) =>
-    cn(
-      lowConfidenceKeys.has(key) && 'border-amber-500 bg-amber-400/15',
-      selectedFieldKey === key && 'ring-2 ring-primary',
-    );
-
-  return (
-    <Card className="rounded-xl">
-      <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-sm">Rà soát &amp; Hiệu chỉnh OCR nội tuyến</CardTitle>
-            <CardDescription>
-              Chỉnh sửa các trường tô vàng và lưu để tính lại 3-Way Match ngay lập tức.
-            </CardDescription>
-          </div>
-          <Badge variant={lowConfidenceKeys.size > 0 ? 'chestnut' : 'success'}>
-            {lowConfidenceKeys.size > 0 ? `${lowConfidenceKeys.size} trường cần chú ý` : detail.documents.some(d=>d.boundingBoxes.length>0)?'Không có cảnh báo theo ngưỡng hiện tại':'Chưa đủ dữ liệu độ tin cậy'}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form aria-label={`Hiệu chỉnh tài liệu ${editorDocument?.filename ?? "Chưa có hóa đơn"}`} onChangeCapture={event=>{event.currentTarget.dataset.dirty="true";}} onSubmit={handleSaveOcr} className="grid gap-3">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-invoiceNumber">Số hóa đơn</Label>
-              <Input
-                id="ocr-invoiceNumber"
-                ref={el => { fieldRefs.current.invoiceNumber = el; }}
-                value={ocrDraft.invoiceNumber}
-                onChange={e => setOcrDraft(prev => ({ ...prev, invoiceNumber: e.target.value }))}
-                className={fieldInputClass('invoiceNumber')}
-              />
+      const result = await reviewOcrFields(detail.id, command);
+      setDraft(current => { const next = { ...current }; for (const item of items) delete next[`${docId}:${item.fieldKey}`]; return next; });
+      setSelected([]); retry.current = null; onUpdated(result.bundle); onReloadList();
+      onNotice(recheck ? 'Đã cập nhật đối chiếu theo chính sách hiện tại.' : 'Đã ghi nhận rà soát và cập nhật điều kiện trình duyệt.');
+    } catch (cause) { setError(`${cause instanceof Error ? cause.message : 'Không thể lưu rà soát.'} Bản sửa đang nhập được giữ lại. Nếu hồ sơ đã thay đổi, tải lại để đối chiếu trước khi thử lại.`); }
+    finally { setSaving(false); }
+  }
+  return <Card className="rounded-xl" data-testid="smart-review">
+    <CardHeader className="pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2"><CardTitle className="text-sm">Smart Review</CardTitle><Badge variant="outline">{final ? 'Chỉ xem' : `${review?.requiredRemaining ?? '—'} cần rà soát`}</Badge></div>
+      <p className="text-xs leading-relaxed text-muted-foreground">Kiểm tra từng giá trị với chứng từ gốc. Xác nhận giữ nguyên dữ liệu và độ tin cậy OCR.</p>
+      <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-xs">
+        <div><span className="text-muted-foreground">Sàn doanh nghiệp</span><strong className="block font-mono">{review?.policy.ocrRequiredThreshold ?? 85}%</strong></div>
+        <div><span className="text-muted-foreground">Tỷ lệ hiệu chỉnh</span><strong className="block font-mono" data-testid="smart-correction-rate">{review?.correctionRate == null ? 'Chưa đủ dữ liệu' : `${formatPct(review.correctionRate)} (${review.changedCount}/${review.comparableCount})`}</strong></div>
+      </div>
+    </CardHeader>
+    <CardContent className="grid gap-3">
+      {!review && <p className="text-sm text-muted-foreground">Tải lại hồ sơ để lấy danh sách rà soát từ máy chủ.</p>}
+      <Label htmlFor="review-document">Tài liệu đang rà soát</Label>
+      <select id="review-document" className="h-9 min-w-0 w-full rounded-md border border-border bg-background px-2 text-sm" value={docId} disabled={saving} onChange={e => { setLocalDoc(e.target.value); onSelectDoc?.(e.target.value); setSelected([]); }}>
+        {documents.map(doc => <option key={doc.id} value={doc.id}>{doc.filename} · {review?.fields.filter(f => f.documentId === doc.id && f.required && !f.confirmed).length ?? '—'} cần rà</option>)}
+      </select>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc trường rà soát">
+        {(['required', 'suggested', 'all', 'confirmed'] as const).map(key => <Button key={key} size="sm" variant={filter === key ? 'default' : 'outline'} aria-pressed={filter === key} onClick={() => setFilter(key)}>{({ required: 'Bắt buộc', suggested: 'Gợi ý thêm', all: 'Tất cả', confirmed: 'Đã xác nhận' })[key]} · {counts[key]}</Button>)}
+      </div>
+      <p className="text-xs text-muted-foreground">Trường trọng yếu và trường có cảnh báo cần xác nhận riêng. Gợi ý cá nhân không chặn trình duyệt.</p>
+      <form data-dirty={dirty ? 'true' : 'false'} onSubmit={e => e.preventDefault()} className="grid gap-2">
+        {visible.map(field => {
+          const draftKey = `${docId}:${field.fieldKey}`, value = draft[draftKey] ?? String(field.value ?? '');
+          const edited = draft[draftKey] !== undefined && value !== String(field.value ?? '');
+          return <div key={field.id} className={cn('grid gap-2 rounded-lg border p-3', field.required && !field.confirmed ? 'border-warning/40 bg-warning/5' : 'border-border', selectedFieldKey && canonicalFieldKey(selectedFieldKey) === field.fieldKey && 'ring-2 ring-primary')} data-testid="review-field" data-field={field.fieldKey}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor={`ocr-${field.fieldKey}`} className="text-xs">{field.label}</Label>
+              <div className="flex flex-wrap gap-1"><Badge variant="outline">{field.confidence === null ? 'Chưa rõ độ tin cậy' : `${(field.confidence * 100).toFixed(2)}%`}</Badge>{field.critical && <Badge variant="outline">Trọng yếu</Badge>}{field.warning && <Badge variant="chestnut">Cảnh báo</Badge>}{field.confirmed && <Badge variant="outline">Đã xác nhận</Badge>}</div>
             </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-invoiceSeries">Ký hiệu hóa đơn</Label>
-              <Input
-                id="ocr-invoiceSeries"
-                ref={el => { fieldRefs.current.invoiceSeries = el; }}
-                value={ocrDraft.invoiceSeries}
-                onChange={e => setOcrDraft(prev => ({ ...prev, invoiceSeries: e.target.value }))}
-                className={fieldInputClass('invoiceSeries')}
-              />
+            {field.fieldKey !== '$document' && <Input id={`ocr-${field.fieldKey}`} ref={el => { inputs.current[field.fieldKey] = el; }} value={value} disabled={saving || final} inputMode={typeof field.value === 'number' ? 'decimal' : undefined} onChange={e => { const nextValue = e.target.value; setDraft(current => { const next = { ...current }; if (nextValue === String(field.value ?? '')) delete next[draftKey]; else next[draftKey] = nextValue; return next; }); }} />}
+            <p className="break-words text-[11px] text-muted-foreground">Gốc: {field.hasBaseline ? String(field.original) : 'Chưa đủ dữ liệu gốc để so sánh'}{field.reviewedAt ? ` · Xác nhận ${new Date(field.reviewedAt).toLocaleString('vi-VN')}` : ''}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => onSelectField?.(docId, field.fieldKey)}>Xem nguồn</Button>
+              {!final && <>
+                {field.groupable && !edited && !field.confirmed && <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={selected.includes(field.fieldKey)} disabled={saving} onChange={e => setSelected(current => e.target.checked ? [...current, field.fieldKey] : current.filter(k => k !== field.fieldKey))} aria-label={`Chọn ${field.label}`} />Chọn nhóm</label>}
+                <Button type="button" size="sm" disabled={saving || field.confirmed && !edited} onClick={() => void save([{ fieldKey: field.fieldKey, action: edited ? 'edit' : 'confirm', ...(edited ? { value: value } : {}) }])}>{edited ? 'Lưu và xác nhận' : 'Xác nhận đúng'}</Button>
+                {draft[draftKey] !== undefined && <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(current => { const next = { ...current }; delete next[draftKey]; return next; })}>Bỏ bản sửa</Button>}
+                {field.changed && <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => void save([{ fieldKey: field.fieldKey, action: 'revert' }])}>Hoàn nguyên</Button>}
+              </>}
             </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-vendorTaxCode">MST Người bán</Label>
-              <Input
-                id="ocr-vendorTaxCode"
-                ref={el => { fieldRefs.current.vendorTaxCode = el; }}
-                value={ocrDraft.vendorTaxCode}
-                onChange={e => setOcrDraft(prev => ({ ...prev, vendorTaxCode: e.target.value }))}
-                className={fieldInputClass('vendorTaxCode')}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-sellerBankAccount">Số tài khoản NCC</Label>
-              <Input
-                id="ocr-sellerBankAccount"
-                ref={el => { fieldRefs.current.sellerBankAccount = el; }}
-                value={ocrDraft.sellerBankAccount}
-                onChange={e => setOcrDraft(prev => ({ ...prev, sellerBankAccount: e.target.value }))}
-                className={fieldInputClass('sellerBankAccount')}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-issueDate">Ngày lập</Label>
-              <Input
-                id="ocr-issueDate"
-                ref={el => { fieldRefs.current.issueDate = el; }}
-                value={ocrDraft.issueDate}
-                onChange={e => setOcrDraft(prev => ({ ...prev, issueDate: e.target.value }))}
-                className={fieldInputClass('issueDate')}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-subtotalVnd">Tiền hàng (VND)</Label>
-              <Input
-                id="ocr-subtotalVnd"
-                ref={el => { fieldRefs.current.subtotalVnd = el; }}
-                value={ocrDraft.subtotalVnd}
-                onChange={e => setOcrDraft(prev => ({ ...prev, subtotalVnd: e.target.value }))}
-                className={cn('font-mono tabular-nums', fieldInputClass('subtotalVnd'))}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-vatAmountVnd">Thuế GTGT (VND)</Label>
-              <Input
-                id="ocr-vatAmountVnd"
-                ref={el => { fieldRefs.current.vatAmountVnd = el; }}
-                value={ocrDraft.vatAmountVnd}
-                onChange={e => setOcrDraft(prev => ({ ...prev, vatAmountVnd: e.target.value }))}
-                className={cn('font-mono tabular-nums', fieldInputClass('vatAmountVnd'))}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="ocr-totalVnd">Tổng thanh toán (VND)</Label>
-              <Input
-                id="ocr-totalVnd"
-                ref={el => { fieldRefs.current.totalVnd = el; }}
-                value={ocrDraft.totalVnd}
-                onChange={e => setOcrDraft(prev => ({ ...prev, totalVnd: e.target.value }))}
-                className={cn('font-mono tabular-nums', fieldInputClass('totalVnd'))}
-              />
-            </div>
-          </div>
-
-          {ocrDraft.lineItems.length > 0 && (
-            <div className="grid gap-2">
-              <Label>Chi tiết dòng hàng hóa đơn</Label>
-              <div className="grid gap-2">
-                {ocrDraft.lineItems.map((line, idx) => (
-                  <div
-                    key={line.lineNo}
-                    className="grid gap-2 rounded-lg border border-border bg-muted/25 p-2.5 sm:grid-cols-[minmax(0,2fr)_72px_100px_110px]"
-                  >
-                    <Input
-                      aria-label={`Mô tả dòng ${line.lineNo}`}
-                      value={line.description}
-                      onChange={e =>
-                        setOcrDraft(prev => {
-                          const next = [...prev.lineItems];
-                          next[idx] = { ...next[idx], description: e.target.value };
-                          return { ...prev, lineItems: next };
-                        })
-                      }
-                      className={cn('h-8 text-xs', fieldInputClass(`line_${line.lineNo}_description`))}
-                    />
-                    <Input
-                      aria-label={`Số lượng dòng ${line.lineNo}`}
-                      value={line.quantity}
-                      onChange={e =>
-                        setOcrDraft(prev => {
-                          const next = [...prev.lineItems];
-                          next[idx] = { ...next[idx], quantity: e.target.value };
-                          return { ...prev, lineItems: next };
-                        })
-                      }
-                      className={cn('h-8 font-mono text-xs tabular-nums', fieldInputClass(`line_${line.lineNo}_quantity`))}
-                    />
-                    <Input
-                      aria-label={`Đơn giá dòng ${line.lineNo}`}
-                      value={line.unitPriceVnd}
-                      onChange={e =>
-                        setOcrDraft(prev => {
-                          const next = [...prev.lineItems];
-                          next[idx] = { ...next[idx], unitPriceVnd: e.target.value };
-                          return { ...prev, lineItems: next };
-                        })
-                      }
-                      className={cn('h-8 font-mono text-xs tabular-nums', fieldInputClass(`line_${line.lineNo}_unitPriceVnd`))}
-                    />
-                    <Input
-                      aria-label={`Thành tiền dòng ${line.lineNo}`}
-                      value={line.lineTotalVnd}
-                      onChange={e =>
-                        setOcrDraft(prev => {
-                          const next = [...prev.lineItems];
-                          next[idx] = { ...next[idx], lineTotalVnd: e.target.value };
-                          return { ...prev, lineItems: next };
-                        })
-                      }
-                      className={cn('h-8 font-mono text-xs tabular-nums', fieldInputClass(`line_${line.lineNo}_lineTotalVnd`))}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <ErrorMessage message={ocrError} />
-
-          <Button type="submit" size="sm" disabled={savingOcr} data-testid="save-ocr-edits-btn" className="gap-1.5">
-            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{savingOcr ? 'Đang lưu & đối chiếu lại…' : 'Lưu hiệu chỉnh OCR & Tính lại 3-Way Match'}</span>
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
-  );
+          </div>;
+        })}
+        {review && visible.length === 0 && <p className="rounded-lg bg-muted/30 p-4 text-sm">Không còn trường trong bộ lọc này. Bạn có thể xem toàn bộ dữ liệu hoặc chuyển tài liệu.</p>}
+      </form>
+      {selected.length > 0 && <Button disabled={saving || final || selected.some(key => draft[`${docId}:${key}`] !== undefined)} onClick={() => void save(selected.map(fieldKey => ({ fieldKey, action: 'confirm' })), true)}>Xác nhận {selected.length} trường đã chọn</Button>}
+      <ErrorMessage message={error} />
+      {error && <Button size="sm" variant="outline" disabled={saving} onClick={async () => {
+        setSaving(true);
+        try { const result = await getBundle(detail.id); onUpdated(result.bundle); setError(''); onNotice('Đã tải phiên mới. Bản sửa đang nhập được giữ lại để bạn đối chiếu.'); }
+        catch (cause) { setError(cause instanceof Error ? cause.message : 'Chưa thể tải lại hồ sơ.'); }
+        finally { setSaving(false); }
+      }}>Tải phiên mới và giữ bản sửa</Button>}
+      {!final && review && <Button variant="outline" size="sm" disabled={saving || dirty} onClick={() => void save([], false, true)}>{saving ? 'Đang đối chiếu…' : 'Chạy lại đối chiếu theo chính sách hiện tại'}</Button>}
+    </CardContent>
+  </Card>;
 }
