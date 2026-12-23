@@ -138,6 +138,7 @@ export function VendorBundleDetailPage({
                   <CardTitle className="text-sm">Kết quả đối chiếu &amp; Cảnh báo</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-3 text-xs">
+                  {detail.status === 'fraud_flagged' && <p role="status" className="rounded-lg border border-border bg-muted/35 p-3">Doanh nghiệp đang xác minh thông tin. Bạn sẽ nhận yêu cầu khi cần bổ sung chứng từ.</p>}
                   {match?.aiTriageSummary && (
                     <p className="m-0 rounded-lg border border-border bg-muted/35 p-3 leading-relaxed text-foreground">
                       {match.aiTriageSummary}
@@ -169,7 +170,7 @@ export function VendorBundleDetailPage({
                     </div>
                   )}
 
-                  {match && match.fraudFindings.length === 0 && match.discrepancies.length === 0 && (
+                  {match && detail.status !== 'fraud_flagged' && ['matched', 'tolerance_pass'].includes(match.overallStatus) && match.fraudFindings.length === 0 && match.discrepancies.length === 0 && (
                     <p className="m-0 rounded-lg border border-emerald-500/30 bg-emerald-500/8 p-3 font-medium text-emerald-800 dark:text-emerald-300">
                       Không phát hiện sai lệch hoặc dấu hiệu bất thường nào.
                     </p>

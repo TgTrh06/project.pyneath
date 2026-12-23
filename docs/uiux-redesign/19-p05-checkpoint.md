@@ -13,7 +13,7 @@ Nhánh `feat/contextual-decision`, baseline develop `4caf56c`, P04 production `c
 | C4 | Vùng xử lý nội bộ, hộp xác minh, thu hồi và timeline |
 | C5 | Bộ lọc Trả về kế toán, nội dung chia sẻ riêng, API vendor không lộ contextual/fraud findings |
 | C6 | Tìm thành viên, tìm audit, từ ngữ quản trị, chỉ số rủi ro và số tiền hiện hành |
-| C7 | API/PG17 73/73, Web 78 + 2, Agent 30, tooling 38, build/lint/security qua, dump/restore local qua |
+| C7 | API/PG17 73/73, Web 79 + 2, Agent 30, tooling 38, build/lint/security qua, dump/restore local qua |
 | C8 | 8 cặp before/after + 4 hộp xác minh, đã xem trực tiếp desktop và mobile dark. Chromium/Axe live stack 37/37 đã qua trên mã cuối, gồm thu hồi qua UI và xác minh S5 hết rủi ro sau recheck |
 | C9 | Commit triển khai `0af8069`, đã push nhánh, [draft PR #24 vào develop](https://github.com/TgTrh06/project.pyneath/pull/24). Kết quả CI hiện hành tại [checks của PR](https://github.com/TgTrh06/project.pyneath/pull/24/checks) |
 
@@ -34,7 +34,8 @@ Tái sử dụng review_ledger JSONB có khóa giao dịch và audit append-only
 - Thu hồi lấy thêm kết nối ngoài giao dịch có thể làm nghẽn pool nhỏ. Bỏ truy vấn thừa, dùng khóa hàng và unique successor trong giao dịch. PG race test đã qua.
 - Null và object editedFields rỗng có cùng nghĩa, chuẩn hóa trong fingerprint. Sắp xếp tài liệu theo ID trước so sánh để thứ tự SELECT sau UPDATE không làm mất hiệu lực căn cứ không đổi. Hai ca regression riêng đã qua.
 - Journal entry mới dùng idx 3 khớp tên 0003 và snapshot 0003, tránh lần sinh kế tiếp ghi đè snapshot hiện có. Giữ nguyên idx/timestamp của hai migration đã phát hành.
-- Nhãn vendor dùng trạng thái công khai, không suy Chưa trình từ proposedBy đã ẩn. Web lint/build/78 unit + 2 boundary qua sau điều chỉnh. E2E vendor S3/S5 được cập nhật và kiểm chứng bởi CI của HEAD tương ứng.
+- Nhãn vendor dùng trạng thái công khai, không suy Chưa trình từ proposedBy đã ẩn. Web lint và 79 unit + 2 boundary qua sau điều chỉnh. E2E vendor S3/S5 được cập nhật và kiểm chứng bởi CI của HEAD tương ứng.
+- Sau khi API ẩn fraud findings, giao diện vendor không được diễn giải mảng rỗng thành kết quả sạch. Chỉ hiện thông báo thành công với overallStatus khớp hợp lệ và không ở trạng thái xác minh, có test regression riêng.
 - Vite worktree baseline phải được phép đọc PDF worker từ node_modules gốc. Chỉ cấu hình worktree tạm, không sửa cấu hình ứng dụng. Ảnh desktop đợi PDF render thật.
 - Bộ trình duyệt có các kỳ vọng tiêu đề và hình thức ngoại lệ cũ, đã chỉnh theo hành vi mới. Không bỏ kiểm thử quyền.
 
