@@ -33,6 +33,7 @@ Tái sử dụng review_ledger JSONB có khóa giao dịch và audit append-only
 - Duyệt ngoại lệ trên hồ sơ đủ điều kiện thường được chặn, sửa kỳ vọng test cũ tương ứng.
 - Thu hồi lấy thêm kết nối ngoài giao dịch có thể làm nghẽn pool nhỏ. Bỏ truy vấn thừa, dùng khóa hàng và unique successor trong giao dịch. PG race test đã qua.
 - Null và object editedFields rỗng có cùng nghĩa, chuẩn hóa trong fingerprint. Sắp xếp tài liệu theo ID trước so sánh để thứ tự SELECT sau UPDATE không làm mất hiệu lực căn cứ không đổi. Hai ca regression riêng đã qua.
+- Journal entry mới dùng idx 3 khớp tên 0003 và snapshot 0003, tránh lần sinh kế tiếp ghi đè snapshot hiện có. Giữ nguyên idx/timestamp của hai migration đã phát hành.
 - Vite worktree baseline phải được phép đọc PDF worker từ node_modules gốc. Chỉ cấu hình worktree tạm, không sửa cấu hình ứng dụng. Ảnh desktop đợi PDF render thật.
 - Bộ trình duyệt có các kỳ vọng tiêu đề và hình thức ngoại lệ cũ, đã chỉnh theo hành vi mới. Không bỏ kiểm thử quyền.
 
