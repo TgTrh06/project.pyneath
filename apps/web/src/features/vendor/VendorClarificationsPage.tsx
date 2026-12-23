@@ -11,7 +11,7 @@ export function VendorClarificationsPage({
   onSelectBundle: (id: string) => void;
 }) {
   const needsAction = bundles.filter(
-    b => b.status === 'discrepancy' || b.status === 'needs_review' || b.status === 'fraud_flagged',
+    b => !b.replacementId && b.workReasons?.includes('reply_required'),
   );
 
   return (
@@ -19,7 +19,7 @@ export function VendorClarificationsPage({
       <div className="mb-6">
         <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Yêu cầu giải trình</h1>
         <p className="mt-1 mb-0 text-sm text-muted-foreground">
-          Các bộ chứng từ đang cần phản hồi làm rõ hoặc nộp bổ sung phiên bản mới (v2).
+          Các yêu cầu doanh nghiệp đang chờ bạn phản hồi. Hồ sơ chờ doanh nghiệp xử lý nằm trong Hồ sơ đã nộp.
         </p>
       </div>
 

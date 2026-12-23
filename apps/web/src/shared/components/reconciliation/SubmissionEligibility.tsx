@@ -11,7 +11,7 @@ export function SubmissionEligibility({ detail, admin = false, onUpdated, onRelo
   const [documents, setDocuments] = useState<string[]>([]), [messages, setMessages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const eligibility = detail.eligibility;
-  if (!eligibility || ['approved', 'rejected', 'overridden'].includes(detail.status)) return null;
+  if (!eligibility || detail.replacementId || ['approved', 'rejected', 'overridden'].includes(detail.status)) return null;
   const blockers = expanded ? eligibility.blockers : eligibility.blockers.slice(0, 4);
   const proof = detail.smartReview?.exceptionEvidence;
   async function verify() {

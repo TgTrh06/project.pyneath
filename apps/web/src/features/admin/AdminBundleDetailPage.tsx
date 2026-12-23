@@ -1,3 +1,4 @@
+import {VersionComparison} from '../../shared/components/reconciliation/VersionComparison';
 import { ContextualDecisionPanel } from '../../shared/components/reconciliation/ContextualDecisionPanel';
 import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
@@ -159,7 +160,7 @@ export function AdminBundleDetailPage({
     );
   }
 
-  const isFinal = ['approved', 'rejected', 'overridden'].includes(detail.status);
+  const isFinal = !!detail.replacementId || ['approved', 'rejected', 'overridden'].includes(detail.status);
   const blockers = getApprovalBlockers(detail);
   const canNormalApprove = !isFinal && (detail.eligibility?.normalAllowed ?? blockers.length === 0);
   const method = getApprovalMethod(detail, currentUserId);
@@ -269,6 +270,7 @@ export function AdminBundleDetailPage({
 
         {/* Right Unified 4-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
+          <VersionComparison bundleId={detail.id} parentId={detail.parentBundleId} />
           <ContextualDecisionPanel detail={detail} admin onUpdated={onUpdated} onReloadList={onReloadList} />
           {activeTab !== 'ocr' && <SubmissionEligibility detail={detail} admin onUpdated={onUpdated} onReloadList={onReloadList} onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); setActiveTab('ocr'); }} />}
           <div

@@ -47,12 +47,15 @@ export interface StoredObject {
 }
 
 export interface DocumentStoragePort {
+  planObject?(input: {organizationId:string;bundleId:string;filename:string;content:Buffer}):StoredObject;
+  deleteObject?(storageKey:string,storageBackend:'s3'|'local'):Promise<void>;
   putObject(input: {
     organizationId: string;
     bundleId: string;
     filename: string;
     mimeType: string;
     content: Buffer;
+    storageKey?: string;
   }): Promise<StoredObject>;
   getObject(storageKey: string, storageBackend: 's3' | 'local'): Promise<Buffer>;
 }
@@ -235,7 +238,7 @@ export interface ReconciliationRepository {
   saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal?: boolean): Promise<void>;
   // Master data
   listVendors(organizationId: string): Promise<VendorRecord[]>;
-  findVendorById(vendorId: string): Promise<VendorRecord | undefined>;
+  findVendorById(vendorId: string, context?: TransactionContext): Promise<VendorRecord | undefined>;
   findVendorByTaxCode(organizationId: string, taxCode: string): Promise<VendorRecord | undefined>;
   createVendor(
     input: { organizationId: string; code: string; name: string; taxCode: string; email: string },
@@ -291,7 +294,7 @@ export interface ReconciliationRepository {
   ): Promise<TolerancePolicyRecord>;
 
   listPurchaseOrders(organizationId: string): Promise<PurchaseOrderRecord[]>;
-  findPurchaseOrderById(poId: string): Promise<PurchaseOrderRecord | undefined>;
+  findPurchaseOrderById(poId: string, context?: TransactionContext): Promise<PurchaseOrderRecord | undefined>;
   findPurchaseOrderByNumber(organizationId: string, poNumber: string): Promise<PurchaseOrderRecord | undefined>;
   createPurchaseOrder(
     input: {
@@ -318,7 +321,7 @@ export interface ReconciliationRepository {
   ): Promise<PurchaseOrderRecord | undefined>;
 
   listGrns(organizationId: string): Promise<GrnRecord[]>;
-  findGrnById(grnId: string): Promise<GrnRecord | undefined>;
+  findGrnById(grnId: string, context?: TransactionContext): Promise<GrnRecord | undefined>;
   findGrnByPoId(organizationId: string, purchaseOrderId: string): Promise<GrnRecord | undefined>;
   createGrn(
     input: {

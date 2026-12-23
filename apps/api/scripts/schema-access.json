@@ -17,5 +17,15 @@
     ],
     "kind": "foreign_key",
     "reason": "Multi-tenant B2B invoice reconciliation entities reference organizations and users."
+  },
+  {
+    "source": "modules/reconciliation/infrastructure/smart-upload.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "organizations",
+      "users"
+    ],
+    "kind": "foreign_key",
+    "reason": "Server drafts, objects and durable submissions belong to organization and account."
   }
 ]

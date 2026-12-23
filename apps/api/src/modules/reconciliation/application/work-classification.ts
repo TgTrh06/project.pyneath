@@ -5,6 +5,7 @@ import type { WorkEvidence } from './reconciliation.ports';
 export function classifyWork(role: AccountRole, bundle: BundleRecord,
   documents: WorkEvidence['documents'], match: WorkEvidence['matches'][number] | undefined, threads: WorkEvidence['threads']
 ): { workGroup: WorkGroup; workReasons: WorkReason[] } {
+  if (bundle.reviewLedger?.supersededBy || bundle.reviewLedger?.revocation) return { workGroup: 'completed', workReasons: [] };
   if (['approved', 'rejected', 'overridden'].includes(bundle.status)) return { workGroup: 'completed', workReasons: [] };
   const open = threads.some(t => t.status === 'open');
   const replied = threads.some(t => t.status === 'vendor_replied');

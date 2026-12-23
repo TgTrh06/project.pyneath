@@ -1,8 +1,9 @@
+import { listUploadDrafts } from '../../shared/api/clients/smart-upload';
 import { vendorStatusLabel } from '../../shared/lib/format';
 import { AdaptiveFilterToolbar } from '../../shared/components/AdaptiveFilterToolbar';
 import { matchesSearch, matchesWork } from '../../shared/lib/workFilters';
 import { TruncatedText } from '../../shared/components/TruncatedText';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FileUp, MessagesSquare, RefreshCw } from 'lucide-react';
 import type { ReconciliationBundleSummary } from '@pyneath/contracts';
 import {
@@ -38,6 +39,9 @@ export function VendorBundlesPage({
   onGoUpload: () => void;
   onClarifications: () => void;
 }) {
+  const [draftCount, setDraftCount] = useState<number|null>(null);
+  useEffect(()=>{let active=true;void listUploadDrafts().then(r=>{if(active)setDraftCount(r.drafts.filter(d=>!d.expired).length)}).catch(()=>undefined);return()=>{active=false}},[bundles]);
+  const current=bundles.filter(b=>!b.replacementId);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const filtered = bundles.filter(b => matchesWork(b, filter, 'vendor') && matchesSearch(b, query));
@@ -72,6 +76,12 @@ export function VendorBundlesPage({
         </div>
       </div>
 
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Trung tâm việc cần làm">
+        {[{label:'Cần bạn phản hồi',count:current.filter(b=>b.workReasons?.includes('reply_required')).length,action:onClarifications,hint:'Mở yêu cầu từ doanh nghiệp'},
+          {label:'Chờ doanh nghiệp',count:current.filter(b=>b.workGroup==='waiting').length,action:()=>setFilter('waiting'),hint:'Đã gửi, đang xử lý'},
+          {label:'Đã hoàn tất',count:current.filter(b=>b.workGroup==='completed').length,action:()=>setFilter('completed'),hint:'Xem kết quả và lịch sử'},
+          {label:'Nháp đang lưu',count:draftCount,action:onGoUpload,hint:'Tiếp tục trước ngày hết hạn'}].map(item=><button type="button" onClick={item.action} key={item.label} className="min-w-0 rounded-xl border border-border bg-card p-4 text-left hover:border-primary/40"><span className="text-xs font-medium text-muted-foreground">{item.label}</span><strong className="my-1 block text-2xl tabular-nums">{item.count??'—'}</strong><span className="text-xs text-muted-foreground">{item.hint}</span></button>)}
+      </div>
       <AdaptiveFilterToolbar bundles={bundles} role="vendor" value={filter} onChange={setFilter} query={query} onQueryChange={setQuery} loading={loading} />
 
       <ErrorMessage message={error} retry={onReload} />
@@ -119,7 +129,7 @@ export function VendorBundlesPage({
                       </TableCell>
                       <TableCell data-label="Phiên bản" className="font-mono text-xs tabular-nums">v{bundle.version}</TableCell>
                       <TableCell>
-                        <Badge variant={statusMeta.variant} dot>{vendorStatusLabel(bundle.status)}</Badge>
+                        <Badge variant={bundle.replacementId?'secondary':statusMeta.variant} dot>{bundle.replacementId?'Đã có phiên mới':vendorStatusLabel(bundle.status)}</Badge>
                       </TableCell>
                       <TableCell data-label="Rủi ro">
                         <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>

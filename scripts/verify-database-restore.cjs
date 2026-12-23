@@ -19,6 +19,15 @@ async function snapshot(pool) {
       from information_schema.table_constraints
       where constraint_schema not in ('pg_catalog', 'information_schema')
         and not (constraint_type = 'CHECK' and constraint_name ~ '^[0-9_]+_not_null$')
+        and not exists (
+          select 1 from pg_catalog.pg_constraint native_constraint
+          join pg_catalog.pg_namespace native_schema on native_schema.oid = native_constraint.connamespace
+          join pg_catalog.pg_class native_relation on native_relation.oid = native_constraint.conrelid
+          where native_constraint.contype = 'n'
+            and native_schema.nspname = constraint_schema
+            and native_relation.relname = table_name
+            and native_constraint.conname = constraint_name
+        )
       order by constraint_schema, table_name, constraint_name`),
     pool.query(`select table_schema, table_name
       from information_schema.tables

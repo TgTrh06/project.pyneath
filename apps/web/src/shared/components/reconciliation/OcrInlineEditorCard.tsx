@@ -21,7 +21,7 @@ export function OcrInlineEditorCard({ detail, confidenceThreshold, selectedField
   const [error, setError] = useState('');
   const retry = useRef<{ signature: string; command: ReviewCommand } | null>(null);
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
-  const final = ['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(detail.status);
+  const final = !!detail.replacementId || ['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(detail.status);
   const fields = review?.fields.filter(f => f.documentId === docId) ?? [];
   const threshold = Math.max(confidenceThreshold, (review?.policy.ocrRequiredThreshold ?? 85) / 100);
   const visible = fields.filter(f => filter === 'all' || filter === 'confirmed' ? filter === 'all' || f.confirmed :

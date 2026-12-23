@@ -1,7 +1,7 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { basename, dirname, resolve, sep } from 'node:path';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
 import { BusinessError } from '../../../shared/kernel/business-error';
@@ -52,15 +52,20 @@ export class HybridDocumentStorage implements DocumentStoragePort {
     return target;
   }
 
+  planObject(input:{organizationId:string;bundleId:string;filename:string;content:Buffer}):StoredObject{
+    return {sha256:createHash('sha256').update(input.content).digest('hex'),storageKey:`${input.organizationId}/${input.bundleId}/${randomUUID()}-${sanitizeFilename(input.filename)}`,storageBackend:this.s3Client&&this.s3Bucket?'s3':'local',byteSize:input.content.byteLength};
+  }
+
   async putObject(input: {
     organizationId: string;
     bundleId: string;
     filename: string;
     mimeType: string;
     content: Buffer;
+    storageKey?: string;
   }): Promise<StoredObject> {
-    const sha256 = createHash('sha256').update(input.content).digest('hex');
-    const storageKey = `${input.organizationId}/${input.bundleId}/${randomUUID()}-${sanitizeFilename(input.filename)}`;
+    const planned=this.planObject(input),sha256=planned.sha256,storageKey=input.storageKey??planned.storageKey;
+    if(!storageKey.startsWith(`${input.organizationId}/${input.bundleId}/`))throw new BusinessError('FORBIDDEN');
 
     if (this.s3Client && this.s3Bucket) {
       await this.s3Client.send(
@@ -89,6 +94,13 @@ export class HybridDocumentStorage implements DocumentStoragePort {
       sha256,
       byteSize: input.content.byteLength,
     };
+  }
+
+  async deleteObject(storageKey:string,storageBackend:'s3'|'local'):Promise<void> {
+    if(storageBackend==='s3') {
+      if(!this.s3Client||!this.s3Bucket)throw new BusinessError('NOT_FOUND');
+      await this.s3Client.send(new DeleteObjectCommand({Bucket:this.s3Bucket,Key:storageKey}));
+    } else await rm(this.resolveLocalPath(storageKey),{force:true});
   }
 
   async getObject(storageKey: string, storageBackend: 's3' | 'local'): Promise<Buffer> {

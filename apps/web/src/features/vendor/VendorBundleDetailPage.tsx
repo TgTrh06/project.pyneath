@@ -1,8 +1,9 @@
+import { SharedTimeline } from './SharedTimeline';
+import { EvidenceReply } from '../../shared/components/reconciliation/EvidenceReply';
 import { vendorStatusLabel } from '../../shared/lib/format';
 import { useState } from 'react';
-import { FileUp, Send } from 'lucide-react';
+import { FileUp } from 'lucide-react';
 import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
-import { postClarificationMessage } from '../../shared/api/clients/reconciliation';
 import { BundleDetailHeader } from '../../shared/components/documents/BundleDetailHeader';
 import { XmlPdfPreviewer } from '../../shared/components/documents/XmlPdfPreviewer';
 import {
@@ -36,8 +37,6 @@ export function VendorBundleDetailPage({
   onNotice: (text: string) => void;
 }) {
   const [rightTab, setRightTab] = useState<'overview' | 'clarifications'>('overview');
-  const [replyBodies, setReplyBodies] = useState<Record<string, string>>({});
-  const [replyingThreadId, setReplyingThreadId] = useState<string | null>(null);
 
   if (loading && !detail) {
     return <p className="p-8 text-sm text-muted-foreground">Đang tải chi tiết bộ chứng từ…</p>;
@@ -50,22 +49,6 @@ export function VendorBundleDetailPage({
       </div>
     );
   }
-
-  const sendReply = async (threadId: string) => {
-    const body = (replyBodies[threadId] ?? '').trim();
-    if (!body) return;
-    setReplyingThreadId(threadId);
-    try {
-      await postClarificationMessage(threadId, { body });
-      setReplyBodies(prev => ({ ...prev, [threadId]: '' }));
-      onNotice('Đã gửi phản hồi giải trình tới Kế toán.');
-      onRefresh();
-    } catch (err) {
-      onNotice(err instanceof Error ? err.message : 'Chưa thể gửi phản hồi.');
-    } finally {
-      setReplyingThreadId(null);
-    }
-  };
 
   const match = detail.matchResult;
 
@@ -85,11 +68,12 @@ export function VendorBundleDetailPage({
           <Button
             type="button"
             size="sm"
+            disabled={!!detail.replacementId}
             onClick={() => onResubmit(detail)}
             data-testid="vendor-resubmit-btn"
           >
             <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Nộp lại phiên bản mới (v{detail.version + 1})</span>
+            <span>Thay thế chứng từ gốc · v{detail.version + 1}</span>
           </Button>
         }
       />
@@ -133,6 +117,7 @@ export function VendorBundleDetailPage({
 
           {rightTab === 'overview' ? (
             <div className="grid gap-4">
+              <SharedTimeline bundleId={detail.id} revision={detail.updatedAt} />
               <Card className="rounded-xl">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">Kết quả đối chiếu &amp; Cảnh báo</CardTitle>
@@ -211,24 +196,7 @@ export function VendorBundleDetailPage({
                           </div>
                         ))}
                       </div>
-                      <div className="grid gap-2">
-                        <Textarea
-                          rows={2}
-                          value={replyBodies[thread.id] ?? ''}
-                          onChange={e => setReplyBodies(prev => ({ ...prev, [thread.id]: e.target.value }))}
-                          placeholder="Nhập giải trình hoặc đính chính từ Nhà cung cấp…"
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={replyingThreadId === thread.id || !(replyBodies[thread.id] ?? '').trim()}
-                          onClick={() => void sendReply(thread.id)}
-                          className="w-fit"
-                        >
-                          <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{replyingThreadId === thread.id ? 'Đang gửi…' : 'Gửi phản hồi'}</span>
-                        </Button>
-                      </div>
+                      <EvidenceReply messages={thread.messages} threadId={thread.id} onUpdated={onRefresh} />
                     </CardContent>
                   </Card>
                 ))
