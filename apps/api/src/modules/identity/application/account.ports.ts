@@ -11,6 +11,7 @@ export interface AccountRemoval {
 }
 
 export interface AccountProvisioning {
+  findActiveAccount?(id:string):Promise<AccountIdentity|undefined>;
   createOrganization(
     input: { organizationName: string; taxCode: string; isEvaluation?: boolean },
     context: TransactionContext,

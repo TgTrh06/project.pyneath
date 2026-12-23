@@ -117,3 +117,21 @@ test('risk verification survives database document ordering changes but not chan
  const original=riskFingerprint(b,revision);b.documents.reverse();assert.equal(riskFingerprint(b,revision),original);
  b.documents[0].editedFields={invoiceNumber:'changed'};assert.notEqual(riskFingerprint(b,revision),original);
 });
+
+
+test('risk verification accepts resolved shared evidence messages and rejects unowned or open messages',async()=>{
+ const h=harness(),threadId=randomUUID(),messageId=randomUUID();
+ const flag={code:'BANK_ACCOUNT_CHANGED',severity:'critical',message:'Bank differs'} as never;
+ h.state.matchResult!.fraudFindings=[flag];h.state.bundle.status='fraud_flagged';
+ h.state.clarifications=[{id:threadId,bundleId:h.state.bundle.id,organizationId:org,subject:'Shared evidence',status:'open',createdBy:actor.id,invoiceLineItemId:null,createdAt:new Date(stamp),updatedAt:new Date(stamp),messages:[{id:messageId,threadId,organizationId:org,authorId:actor.id,authorRole:'vendor',body:'Bằng chứng đã gửi',isAiDraft:false,createdAt:new Date(stamp)}]}];
+ const command={...contextualCommand(h,'conclude_risk'),findingKey:findingKey(flag),conclusion:'cleared' as const,messageIds:[messageId]};
+ await assert.rejects(h.contextual.contextualCommand(admin,h.state.bundle.id,command));
+ h.state.clarifications[0].status='resolved';
+ await assert.rejects(h.contextual.contextualCommand(admin,h.state.bundle.id,{...command,messageIds:[randomUUID()]}));
+ await h.contextual.contextualCommand(admin,h.state.bundle.id,command);
+ const dto=await h.service.detail(actor,h.state.bundle.id);
+ assert.equal(dto.eligibility!.blockers.some(b=>b.code==='risk'),false);assert.ok(dto.eligibility!.blockers.some(b=>b.code==='reevaluation'));
+ assert.deepEqual(h.state.bundle.reviewLedger!.contextual!.verifications[0].messageIds,[messageId]);
+ h.state.clarifications[0].messages[0].body='Căn cứ đã thay đổi';
+ assert.equal((await h.service.detail(actor,h.state.bundle.id)).eligibility!.blockers.some(b=>b.code==='risk'),true);
+});

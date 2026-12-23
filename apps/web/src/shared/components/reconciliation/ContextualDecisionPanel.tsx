@@ -12,12 +12,13 @@ export function ContextualDecisionPanel({ detail, admin = false, onUpdated, onRe
   const [action, setAction] = useState<ContextualCommand['action'] | null>(null);
   const [selectedFinding, setSelectedFinding] = useState('');
   const [reason, setReason] = useState('');
+  const [messages,setMessages]=useState<string[]>([]);
   const [documents, setDocuments] = useState<string[]>([]);
   const [conclusion, setConclusion] = useState<'cleared'|'needs_evidence'|'confirmed'>('needs_evidence');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const revoked = !!detail.replacementId;
-  const final = ['approved','rejected','overridden'].includes(detail.status);
+  const final = revoked || ['approved','rejected','overridden'].includes(detail.status);
   const title = action === 'return' ? 'Trả về kế toán' : action === 'resolve_return' ? 'Hoàn tất bổ sung nội bộ' : action === 'conclude_risk' ? 'Lưu kết luận xác minh' : 'Yêu cầu xác minh';
   async function submit() {
     if (busy) return;
@@ -35,17 +36,17 @@ export function ContextualDecisionPanel({ detail, admin = false, onUpdated, onRe
     try {
       const result = await mutation<{ bundle: ReconciliationBundleDetail }>(`/reconciliation/bundles/${detail.id}/contextual-actions`, 'POST', {
         operationId: crypto.randomUUID(), expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview.policy.revision,
-        action, reason, documentIds: documents, ...(action === 'conclude_risk' ? { findingKey: selectedFinding, conclusion } : {}),
+        action, reason, documentIds: documents, ...(messages.length?{messageIds:messages}:{}), ...(action === 'conclude_risk' ? { findingKey: selectedFinding, conclusion } : {}),
       });
-      onUpdated(result.bundle); onReloadList(); setAction(null); setReason(''); setDocuments([]);
+      onUpdated(result.bundle); onReloadList(); setAction(null); setReason(''); setDocuments([]);setMessages([]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được. Vui lòng tải lại trạng thái trước khi thử tiếp.'); }
     finally { setBusy(false); }
   }
-  function open(next: ContextualCommand['action'], key = '') { setAction(next); setSelectedFinding(key); setReason(''); setError(''); setDocuments([]); }
+  function open(next: ContextualCommand['action'], key = '') { setAction(next); setSelectedFinding(key); setReason(''); setError(''); setDocuments([]);setMessages([]); }
   return <Card data-testid="contextual-panel">
     <CardHeader><CardTitle>Xác minh và xử lý nội bộ</CardTitle></CardHeader>
     <CardContent className="space-y-3">
-      {revoked && <p role="status">Quyết định đã thu hồi. Phiên bản này được giữ để tra cứu. <a className="underline" href={`#${admin ? 'admin' : 'accountant'}/bundles/${detail.replacementId}`}>Mở phiên bản điều chỉnh</a></p>}
+      {revoked && <p role="status">{['approved','rejected','overridden'].includes(detail.status)?'Quyết định đã thu hồi.':'Hồ sơ đã có phiên nguồn mới.'} Phiên bản này được giữ để tra cứu. <a className="underline" href={`#${admin ? 'admin' : 'accountant'}/bundles/${detail.replacementId}`}>Mở phiên bản điều chỉnh</a></p>}
       {admin && final && !revoked && <Button variant="outline" onClick={() => { setRevoking(true); setReason(''); setError(''); }}>Thu hồi và tạo phiên bản điều chỉnh</Button>}
       {!final && detail.eligibility?.blockers.some(b => b.code === 'reevaluation') && <Button disabled={busy} onClick={async () => {
         if (!detail.smartReview || !detail.documents[0]) return;
@@ -57,7 +58,7 @@ export function ContextualDecisionPanel({ detail, admin = false, onUpdated, onRe
       {detail.contextual?.returned && <div role="status" className="rounded-lg border border-border p-3"><Badge>Trả về kế toán</Badge><p className="mt-2 break-words">{detail.contextual.returned.reason}</p>
         {!final && <Button variant="outline" onClick={() => open('resolve_return')}>Hoàn tất bổ sung</Button>}</div>}
       {detail.matchResult?.fraudFindings.map(f => {
-        const key = findingKey(f), verification = detail.contextual?.verifications.find(v => v.findingKey === key && detail.smartReview && v.fingerprint === riskFingerprint(detail, detail.smartReview.policy.revision));
+        const key = findingKey(f), verification = detail.contextual?.verifications.find(v => v.findingKey === key && detail.smartReview && v.fingerprint === riskFingerprint(detail, detail.smartReview.policy.revision,v.messageIds));
         return <div className="rounded-lg border border-border p-3 space-y-2" key={key}>
           <p className="font-medium">{FRAUD_CODE_LABELS[f.code] ?? f.code}</p>
           <p className="text-sm">{verification ? `Kết luận gần nhất · ${verification.conclusion === 'cleared' ? 'Đã làm rõ' : verification.conclusion === 'confirmed' ? 'Xác nhận có vấn đề' : 'Cần bổ sung'}` : 'Chờ xác minh'}</p>
@@ -84,10 +85,11 @@ export function ContextualDecisionPanel({ detail, admin = false, onUpdated, onRe
             </select>
             <fieldset className="space-y-2"><legend>Căn cứ trong hồ sơ</legend>{detail.documents.filter(d => d.extractionStatus === 'extracted').map(d =>
               <label className="flex gap-2 break-all" key={d.id}><input type="checkbox" checked={documents.includes(d.id)} onChange={e => setDocuments(e.target.checked ? [...documents,d.id] : documents.filter(id => id !== d.id))} />{d.filename}</label>)}</fieldset>
+            <fieldset className="space-y-2"><legend>Trao đổi và bằng chứng đã giải quyết</legend>{detail.clarifications.filter(t=>t.status==='resolved').flatMap(t=>t.messages).map(m=><label className="flex gap-2 break-words" key={m.id}><input type="checkbox" checked={messages.includes(m.id)} onChange={e=>setMessages(e.target.checked?[...messages,m.id]:messages.filter(id=>id!==m.id))}/><span className="line-clamp-3">{m.body}</span></label>)}</fieldset>
             <p className="text-sm">Lưu kết luận sẽ kiểm tra lại điều kiện. Quyết định phê duyệt được thực hiện ở bước riêng.</p>
           </>}
           <ErrorMessage message={error} />
-          <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => { setAction(null); setRevoking(false); }}>Hủy</Button><Button disabled={busy || reason.trim().length < 5 || action === 'conclude_risk' && documents.length === 0} onClick={() => void submit()}>{busy ? 'Đang lưu…' : revoking ? 'Xác nhận thu hồi' : title}</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy} onClick={() => { setAction(null); setRevoking(false); }}>Hủy</Button><Button disabled={busy || reason.trim().length < 5 || action === 'conclude_risk' && documents.length+messages.length === 0} onClick={() => void submit()}>{busy ? 'Đang lưu…' : revoking ? 'Xác nhận thu hồi' : title}</Button></div>
         </div>
       </Dialog>}
     </CardContent>

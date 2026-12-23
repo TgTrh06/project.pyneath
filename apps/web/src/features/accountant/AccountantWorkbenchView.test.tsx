@@ -36,6 +36,8 @@ describe('AccountantWorkbenchView', () => {
     );
 
     expect(html).toContain('Tạo giao dịch mới');
-    expect(html).toContain('data-testid="internal-upload-submit"');
+    expect(html).toContain('data-testid="internal-upload-files"');
+    expect(html).toContain('Thiết lập thủ công');
+    expect(html).not.toContain('data-testid="internal-upload-submit"');
   });
 });

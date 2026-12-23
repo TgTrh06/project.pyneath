@@ -1,3 +1,4 @@
+import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import { revokeDecisionSchema, type RevokeDecision, contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@pyneath/contracts';
 import { projectBundleSummary, projectBundleDetail } from './reconciliation.projection';
 import { SmartReviewService, projectSmartDetail } from './smart-review.service';
@@ -65,6 +66,8 @@ export interface CreateBundlesCommand {
   parentBundleId?: string;
   autoBundle?: boolean;
   files: UploadedFileInput[];
+  preparedSources?: Array<{ filename:string;mimeType:string;content:Buffer;docType:import('@pyneath/contracts').DocType;stored:import('./reconciliation.ports').StoredObject;extracted:ExtractDocumentOutput;sourceDocumentId?:string }>;
+  submission?: {bundleId:string;expectedParentUpdatedAt?:string;reason?:string;retainedDocumentIds?:string[];draftId?:string;groupId?:string;operationId?:string;commit:(context:TransactionContext,bundleId:string)=>Promise<void>};
 }
 
 function csvCell(value: unknown): string {
@@ -502,7 +505,7 @@ export class ReconciliationService {
       if (matchingGroup) {
         matchingGroup.push(sup);
       } else {
-        result[0].push(sup);
+        throw new BusinessError('VALIDATION_FAILED');
       }
     }
     return result;
@@ -512,13 +515,14 @@ export class ReconciliationService {
     actor: AccountIdentity,
     command: CreateBundlesCommand,
   ): Promise<ReconciliationBundleDetail[]> {
-    const expandedFiles = this.expandUploadedFiles(command.files);
+    const expandedFiles: Array<{filename:string;mimeType:string;content:Buffer;docType:ReturnType<typeof inferDocType>;stored?:import('./reconciliation.ports').StoredObject;extracted?:ExtractDocumentOutput;sourceDocumentId?:string}> = command.preparedSources ?? this.expandUploadedFiles(command.files);
 
     let parentBundle: BundleRecord | undefined;
     if (command.parentBundleId) {
       parentBundle = await this.repository.findBundleRawById(command.parentBundleId);
       if (!parentBundle) throw new BusinessError('NOT_FOUND');
       this.assertBundleReadAccess(actor, parentBundle);
+      if(['approved','rejected','overridden'].includes(parentBundle.status))throw new BusinessError('STATE_CONFLICT');
     }
 
     // Server-enforced vendorId for vendor role (ignores client-supplied vendorId)
@@ -560,7 +564,7 @@ export class ReconciliationService {
     const createdDetails: ReconciliationBundleDetail[] = [];
 
     for (const group of fileGroups) {
-      const bundleId = randomUUID();
+      const bundleId = command.submission?.bundleId ?? randomUUID();
       const extractedDocs: Array<{
         file: (typeof expandedFiles)[number];
         documentId: string;
@@ -570,14 +574,14 @@ export class ReconciliationService {
 
       for (const file of group) {
         const documentId = randomUUID();
-        const stored = await this.storage.putObject({
+        const stored = file.stored ?? await this.storage.putObject({
           organizationId: actor.organizationId,
           bundleId,
           filename: file.filename,
           mimeType: file.mimeType,
           content: file.content,
         });
-        const extracted = await this.agentClient.extractDocument({
+        const extracted = file.extracted ?? await this.agentClient.extractDocument({
           filename: file.filename,
           mimeType: file.mimeType,
           docType: file.docType,
@@ -748,6 +752,14 @@ export class ReconciliationService {
         : `BN-${this.clock.now().getUTCFullYear()}-${bundleId.slice(0, 6).toUpperCase()}`;
 
       await this.transactions.run(async context => {
+        if(parentBundle){const locked=await this.repository.findBundleRawById(parentBundle.id,context);
+          if(!locked || locked.reviewLedger?.supersededBy || locked.reviewLedger?.revocation || ['approved','rejected','overridden'].includes(locked.status) || (command.submission?.expectedParentUpdatedAt && locked.updatedAt.toISOString()!==command.submission.expectedParentUpdatedAt))throw new BusinessError('STATE_CONFLICT');}
+        if(command.submission){
+          const currentVendor=await this.repository.findVendorById(vendor.id,context);
+          const currentPo=poForGroup?await this.repository.findPurchaseOrderById(poForGroup.id,context):undefined;
+          const currentGrn=grnForGroup?await this.repository.findGrnById(grnForGroup.id,context):undefined;
+          if(JSON.stringify(currentVendor)!==JSON.stringify(vendor)||JSON.stringify(currentPo)!==JSON.stringify(poForGroup)||JSON.stringify(currentGrn)!==JSON.stringify(grnForGroup))throw new BusinessError('STATE_CONFLICT');
+        }
         await this.repository.createBundleAggregate(
           {
             bundle: {
@@ -785,6 +797,7 @@ export class ReconciliationService {
               extractionStatus: 'extracted',
               extractionProvider: doc.extracted.extractionProvider,
               ocrPayload: {
+                sourceDocumentId: doc.file.sourceDocumentId ?? null,
                 rawText: doc.extracted.rawText,
                 ocrFields: doc.extracted.ocrFields,
                 lineItems: doc.extracted.lineItems,
@@ -844,6 +857,7 @@ export class ReconciliationService {
               bundleCode,
               version,
               parentBundleId: parentBundle?.id ?? null,
+              ...(command.submission?{reason:command.submission.reason,retainedDocumentIds:command.submission.retainedDocumentIds,draftId:command.submission.draftId,groupId:command.submission.groupId,operationId:command.submission.operationId}:{}),
               status: evalResult.recommendedStatus,
               overallStatus: evalResult.overallStatus,
               documentCount: extractedDocs.length,
@@ -852,6 +866,9 @@ export class ReconciliationService {
           },
           context,
         );
+        if(parentBundle){const locked=(await this.repository.findBundleRawById(parentBundle.id,context))!;
+          await this.repository.saveReviewLedger(parentBundle.id,{...locked.reviewLedger,supersededBy:bundleId},new Date(Math.max(this.clock.now().getTime(),locked.updatedAt.getTime()+1)),context,false);}
+        if(command.submission)await command.submission.commit(context,bundleId);
       });
 
       this.events.emit(bundleId, {
@@ -1146,7 +1163,7 @@ export class ReconciliationService {
           status: 'needs_review', fieldCorrectionRate: 0, ocrEditedFieldsCount: 0, ocrTotalFieldsCount: 0,
           editedFieldKeys: [], reviewLedger: { requiresReevaluation: true }, submittedBy: actor.id },
         documents: detail.documents.map(d => ({ ...d, id: randomUUID(), bundleId: replacementId, extractionStatus: 'extracted' as const,
-          editedFields: null })),
+          ocrPayload:{...d.ocrPayload,sourceDocumentId:d.id},editedFields: null })),
         lineItems: detail.lineItems.map(l => ({ ...l, bundleId: replacementId })),
         matchResult: { ...detail.matchResult, bundleId: replacementId },
       }, context);
@@ -1178,11 +1195,12 @@ export class ReconciliationService {
         if (previous.actorId !== actor.id || previous.command !== serialized) throw new BusinessError('STATE_CONFLICT');
         return;
       }
-      if (['approved','overridden','rejected','uploaded','processing'].includes(current.status)) throw new BusinessError('STATE_CONFLICT');
+      if (current.reviewLedger?.supersededBy || current.reviewLedger?.revocation || ['approved','overridden','rejected','uploaded','processing'].includes(current.status)) throw new BusinessError('STATE_CONFLICT');
       if (['return','conclude_risk'].includes(input.action)) this.assertAdmin(actor);
       const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId, context);
       if (current.updatedAt.toISOString() !== input.expectedUpdatedAt || policy.updatedAt.toISOString() !== input.expectedPolicyRevision) throw new BusinessError('STATE_CONFLICT');
       if (input.documentIds.some(id => !detail.documents.some(d => d.id === id && d.extractionStatus === 'extracted'))) throw new BusinessError('FORBIDDEN');
+      if(input.messageIds?.some(id=>!detail.clarifications.some(t=>t.status==='resolved'&&t.messages.some(m=>m.id===id))))throw new BusinessError('FORBIDDEN');
       const now = new Date(Math.max(this.clock.now().getTime(), current.updatedAt.getTime() + 1));
       const state = ledger.contextual ?? { returned: null, verifications: [], requests: [] };
       const entry = { reason: input.reason, actorId: actor.id, at: now.toISOString() };
@@ -1198,7 +1216,7 @@ export class ReconciliationService {
         if (!projected.matchResult?.fraudFindings.some(f => findingKey(f) === input.findingKey)) throw new BusinessError('STATE_CONFLICT');
         state.verifications = state.verifications.filter(v => v.findingKey !== input.findingKey);
         ledger.requiresReevaluation = true;
-        state.verifications.push({ ...entry, findingKey: input.findingKey!, fingerprint: riskFingerprint(projected, policy.updatedAt.toISOString()), conclusion: input.conclusion!, documentIds: input.documentIds });
+        state.verifications.push({ ...entry, findingKey: input.findingKey!, fingerprint: riskFingerprint(projected, policy.updatedAt.toISOString(), input.messageIds), conclusion: input.conclusion!, documentIds: input.documentIds, ...(input.messageIds?{messageIds:input.messageIds}:{}) });
       }
       ledger.contextual = state;
       ledger.operations = { ...ledger.operations, [input.operationId]: { actorId: actor.id, command: serialized } };
@@ -1226,7 +1244,7 @@ export class ReconciliationService {
       const evidence = await this.repository.getBundleDetail(bundleId, context);
       if (!evidence) throw new BusinessError('NOT_FOUND');
 
-      if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
+      if (bundle.reviewLedger?.supersededBy || bundle.reviewLedger?.revocation || ['approved', 'rejected', 'overridden'].includes(bundle.status)) {
         throw new BusinessError('STATE_CONFLICT');
       }
 
@@ -1274,7 +1292,7 @@ export class ReconciliationService {
       const evidence = await this.repository.getBundleDetail(bundleId, context);
       if (!evidence) throw new BusinessError('NOT_FOUND');
 
-      if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
+      if (bundle.reviewLedger?.supersededBy || bundle.reviewLedger?.revocation || ['approved', 'rejected', 'overridden'].includes(bundle.status)) {
         throw new BusinessError('STATE_CONFLICT');
       }
 

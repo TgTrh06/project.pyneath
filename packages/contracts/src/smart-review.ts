@@ -6,6 +6,7 @@ import type { ReconciliationBundleDetail, ReconciliationDocument } from './recon
 export type ReviewValue = string | number | null;
 export interface ReviewConfirmation { value: ReviewValue; actorId: string; at: string }
 export interface ReviewLedger {
+  supersededBy?: string;
   contextual?: ContextualState;
   requiresReevaluation?: boolean;
   publicDecisionReason?: string;
@@ -178,6 +179,7 @@ export function buildSmartReview(bundle: ReconciliationBundleDetail, policy: Rev
 export function evaluateApproval(bundle: ReconciliationBundleDetail, review: SmartReview, ledger: ReviewLedger = {}): ApprovalEligibility {
   const blockers: ApprovalEligibility['blockers'] = [];
   const add = (code: string, message: string) => blockers.push({ code, message });
+  if (ledger.supersededBy || ledger.revocation) add('superseded', 'Hồ sơ đã có phiên kế tiếp. Hãy xử lý phiên hiện hành.');
   if (['approved', 'rejected', 'overridden'].includes(bundle.status)) add('final', 'Hồ sơ đã có quyết định cuối.');
   if (['uploaded', 'processing'].includes(bundle.status) || !bundle.matchResult) add('processing', 'Chưa có kết quả đối chiếu hợp lệ.');
   if (bundle.matchResult && (ledger.evaluatedPolicyRevision ? ledger.evaluatedPolicyRevision !== review.policy.revision : Date.parse(bundle.matchResult.computedAt) < Date.parse(review.policy.revision))) add('stale_policy', 'Chính sách đã thay đổi. Cần chạy lại đối chiếu.');
@@ -188,7 +190,7 @@ export function evaluateApproval(bundle: ReconciliationBundleDetail, review: Sma
   if (ledger.requiresReevaluation) add('reevaluation', 'Cần đánh giá lại phiên bản điều chỉnh từ nguồn gốc.');
   if (ledger.contextual?.returned) add('internal_return', 'Cần hoàn tất yêu cầu trả về nội bộ.');
   const findings = bundle.matchResult?.fraudFindings ?? [];
-  const unresolved = findings.filter(f => !ledger.contextual?.verifications.some(v => v.findingKey === findingKey(f) && v.fingerprint === riskFingerprint(bundle, review.policy.revision) && v.conclusion === 'cleared'));
+  const unresolved = findings.filter(f => !ledger.contextual?.verifications.some(v => v.findingKey === findingKey(f) && v.fingerprint === riskFingerprint(bundle, review.policy.revision, v.messageIds) && v.conclusion === 'cleared'));
   if (unresolved.length || (!findings.length && (bundle.matchResult?.overallStatus === 'fraud_blocked' || bundle.status === 'fraud_flagged'))) add('risk', 'Cần xác minh cảnh báo rủi ro; xác nhận OCR không gỡ cảnh báo.');
   if (bundle.clarifications.some(t => t.status !== 'resolved')) add('clarification', 'Còn yêu cầu giải trình chưa hoàn tất.');
   const outside = bundle.matchResult?.discrepancies.filter(d => !d.withinTolerance) ?? [];

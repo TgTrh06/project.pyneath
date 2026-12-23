@@ -155,13 +155,11 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
     });
   }
 
-  findVendorById(vendorId: string): Promise<VendorRecord | undefined> {
+  findVendorById(vendorId: string, context?: TransactionContext): Promise<VendorRecord | undefined> {
     return this.run(async () => {
-      const row = (
-        await this.transactions.reader().select().from(vendors).where(eq(vendors.id, vendorId))
-      )[0];
-      if (!row) return undefined;
-      return { ...row, status: row.status === 'suspended' ? 'suspended' : 'active' };
+      const query=this.transactions.reader(context).select().from(vendors).where(eq(vendors.id,vendorId));
+      const [row]=context?await query.for('update'):await query;
+      return row?{...row,status:row.status==='suspended'?'suspended':'active'}:undefined;
     });
   }
 
@@ -417,12 +415,13 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
   ): Promise<PurchaseOrderRecord[]> {
     if (poRows.length === 0) return [];
     const poIds = poRows.map(row => row.id);
-    const lines = await this.transactions
+    const linesQuery = this.transactions
       .reader(context)
       .select()
       .from(poLineItems)
       .where(inArray(poLineItems.purchaseOrderId, poIds))
       .orderBy(asc(poLineItems.lineNo));
+    const lines=context?await linesQuery.for('share'):await linesQuery;
     const linesByPo = new Map<string, PurchaseOrderRecord['lineItems']>();
     for (const line of lines) {
       const list = linesByPo.get(line.purchaseOrderId) ?? [];
@@ -461,14 +460,11 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
     });
   }
 
-  findPurchaseOrderById(poId: string): Promise<PurchaseOrderRecord | undefined> {
+  findPurchaseOrderById(poId: string, context?: TransactionContext): Promise<PurchaseOrderRecord | undefined> {
     return this.run(async () => {
-      const rows = await this.transactions
-        .reader()
-        .select()
-        .from(purchaseOrders)
-        .where(eq(purchaseOrders.id, poId));
-      return (await this.hydratePurchaseOrders(rows))[0];
+      const query=this.transactions.reader(context).select().from(purchaseOrders).where(eq(purchaseOrders.id,poId));
+      const rows=context?await query.for('update'):await query;
+      return (await this.hydratePurchaseOrders(rows,context))[0];
     });
   }
 
@@ -570,12 +566,13 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
   ): Promise<GrnRecord[]> {
     if (grnRows.length === 0) return [];
     const grnIds = grnRows.map(row => row.id);
-    const lines = await this.transactions
+    const linesQuery = this.transactions
       .reader(context)
       .select()
       .from(grnLineItems)
       .where(inArray(grnLineItems.grnId, grnIds))
       .orderBy(asc(grnLineItems.lineNo));
+    const lines=context?await linesQuery.for('share'):await linesQuery;
     const linesByGrn = new Map<string, GrnRecord['lineItems']>();
     for (const line of lines) {
       const list = linesByGrn.get(line.grnId) ?? [];
@@ -608,14 +605,11 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
     });
   }
 
-  findGrnById(grnId: string): Promise<GrnRecord | undefined> {
+  findGrnById(grnId: string, context?: TransactionContext): Promise<GrnRecord | undefined> {
     return this.run(async () => {
-      const rows = await this.transactions
-        .reader()
-        .select()
-        .from(goodsReceiptNotes)
-        .where(eq(goodsReceiptNotes.id, grnId));
-      return (await this.hydrateGrns(rows))[0];
+      const query=this.transactions.reader(context).select().from(goodsReceiptNotes).where(eq(goodsReceiptNotes.id,grnId));
+      const rows=context?await query.for('update'):await query;
+      return (await this.hydrateGrns(rows,context))[0];
     });
   }
 
@@ -1408,7 +1402,7 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
           .orderBy(desc(matchResults.computedAt)),
       ]);
 
-      const bundles = allBundles.filter(b => !b.reviewLedger?.revocation);
+      const bundles = allBundles.filter(b => !b.reviewLedger?.revocation && !b.reviewLedger?.supersededBy);
       const activeIds = new Set(bundles.map(b => b.id));
       const matches = allMatches.filter(m => activeIds.has(m.match.bundleId));
       const queueCounts: PipelineMetrics['queueCounts'] = {
