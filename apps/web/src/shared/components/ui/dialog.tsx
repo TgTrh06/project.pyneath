@@ -100,12 +100,14 @@ export function Dialog({
   children,
   onClose,
   kind,
+  contentClassName,
 }: {
   title: string;
   description?: string;
   children: React.ReactNode;
   onClose: () => void;
   kind?: 'menu';
+  contentClassName?: string;
 }) {
   const focus = useOverlayFocus();
   return (
@@ -115,7 +117,7 @@ export function Dialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent {...focus} className={kind === 'menu' ? 'w-[min(340px,calc(100%-2rem))]' : undefined}>
+      <DialogContent {...focus} className={cn(kind === 'menu' ? 'w-[min(340px,calc(100%-2rem))]' : undefined, contentClassName)}>
         <div className="flex items-center justify-between gap-4">
           <DialogTitle>{title}</DialogTitle>
           <button

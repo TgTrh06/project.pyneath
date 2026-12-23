@@ -1,9 +1,9 @@
+import { EvidenceReply } from './EvidenceReply';
 import { useEffect, useState, type FormEventHandler } from 'react';
 import { Send, Sparkles } from 'lucide-react';
 import type { ReconciliationBundleDetail } from '@pyneath/contracts';
 import {
   createClarificationThread,
-  postClarificationMessage,
 } from '../../api/clients/reconciliation';
 import { CLARIFICATION_STATUS_LABELS, formatDateTimeVi, ROLE_LABELS } from '../../lib/format';
 import {
@@ -33,7 +33,6 @@ export function BundleClarificationPanel({
   const [clarBody, setClarBody] = useState('');
   const [clarLineId, setClarLineId] = useState('');
   const [sendingClar, setSendingClar] = useState(false);
-  const [replyBodies, setReplyBodies] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setClarSubject(
@@ -138,34 +137,7 @@ export function BundleClarificationPanel({
                 <p className="mt-0.5 mb-0 whitespace-pre-wrap text-foreground">{msg.body}</p>
               </div>
             ))}
-            <div className="flex gap-2">
-              <Input
-                value={replyBodies[thread.id] ?? ''}
-                onChange={e => setReplyBodies(p => ({ ...p, [thread.id]: e.target.value }))}
-                placeholder="Phản hồi thêm hoặc xác nhận xong…"
-                className="h-8 text-xs"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const body = (replyBodies[thread.id] ?? '').trim();
-                  if (!body) return;
-                  void postClarificationMessage(thread.id, { body, resolve: true })
-                    .then(() => {
-                      setReplyBodies(p => ({ ...p, [thread.id]: '' }));
-                      onNotice('Đã gửi phản hồi và đóng luồng làm rõ.');
-                      onReloadDetail();
-                    })
-                    .catch(err => {
-                      onNotice(err instanceof Error ? err.message : 'Chưa thể gửi phản hồi làm rõ.');
-                    });
-                }}
-              >
-                Đóng &amp; Gửi
-              </Button>
-            </div>
+            <EvidenceReply messages={thread.messages} threadId={thread.id} internal onUpdated={() => { onReloadDetail(); onReloadList(); }} />
           </div>
         ))}
       </CardContent>

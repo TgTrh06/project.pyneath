@@ -28,7 +28,7 @@ describe('VendorPortalView', () => {
     expect(html).toContain('aria-label="Làm mới danh sách hồ sơ"');
   });
 
-  it('renders Batch Upload and Auto-Bundle toggle on upload section', () => {
+  it('offers upload and camera capture, with confirmation only after checking groups', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <VendorPortalView session={vendorSession} section="upload" onNotice={vi.fn()} />
@@ -36,8 +36,10 @@ describe('VendorPortalView', () => {
     );
 
     expect(html).toContain('Nộp chứng từ mới');
-    expect(html).toContain('Auto-Bundle');
-    expect(html).toContain('data-testid="vendor-upload-submit"');
+    expect(html).toContain('data-testid="vendor-upload-files"');
+    expect(html).toContain('Chụp ảnh chứng từ');
+    expect(html).not.toContain('Thiết lập thủ công');
+    expect(html).not.toContain('data-testid="vendor-upload-submit"');
   });
 });
 

@@ -18,9 +18,9 @@ export function projectSmartDetail(detail: BundleDetailRecord, policy: Tolerance
   const bundle = projectBundleDetail(detail);
   const review = buildSmartReview(bundle, projectReviewPolicy(policy), detail.bundle.reviewLedger);
   const eligibility = evaluateApproval(bundle, review, detail.bundle.reviewLedger);
-  return { ...bundle, replacementId: detail.bundle.reviewLedger?.revocation?.replacementId, contextual: detail.bundle.reviewLedger?.contextual, smartReview: review, eligibility, correctionRate: review.correctionRate,
+  return { ...bundle, replacementId: bundle.replacementId, contextual: detail.bundle.reviewLedger?.contextual, smartReview: review, eligibility, correctionRate: review.correctionRate,
     reviewRequiredCount: ['approved', 'rejected', 'overridden'].includes(bundle.status) ? 0 : review.requiredRemaining,
-    workflowState: ['approved', 'rejected', 'overridden'].includes(bundle.status) ? 'completed' :
+    workflowState: bundle.replacementId ? 'completed' : ['approved', 'rejected', 'overridden'].includes(bundle.status) ? 'completed' :
       bundle.status === 'uploaded' || bundle.status === 'processing' ? bundle.documents.some(d => d.extractionStatus === 'failed') ? 'needs_action' : 'processing' :
         bundle.proposedBy && eligibility.ready ? 'awaiting_approval' : eligibility.ready ? 'ready_to_submit' : 'needs_action' };
 }
@@ -33,7 +33,7 @@ export class SmartReviewService {
     if (!['admin', 'accountant'].includes(actor.role) || detail.bundle.organizationId !== actor.organizationId) throw new BusinessError('FORBIDDEN');
   }
   private assertOpen(detail: BundleDetailRecord) {
-    if (['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(detail.bundle.status)) throw new BusinessError('STATE_CONFLICT');
+    if (detail.bundle.reviewLedger?.supersededBy || detail.bundle.reviewLedger?.revocation || ['approved', 'rejected', 'overridden', 'uploaded', 'processing'].includes(detail.bundle.status)) throw new BusinessError('STATE_CONFLICT');
   }
   async detail(actor: AccountIdentity, id: string): Promise<ReconciliationBundleDetail> {
     const detail = await this.repository.getBundleDetail(id);

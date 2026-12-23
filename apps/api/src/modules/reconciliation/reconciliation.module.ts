@@ -1,3 +1,8 @@
+import {SmartUploadController} from './presentation/smart-upload.controller';
+import {SmartUploadWorker} from './infrastructure/smart-upload.worker';
+import {DrizzleSmartUploadRepository} from './infrastructure/smart-upload.repository';
+import {SmartUploadService} from './application/smart-upload.service';
+import {EvidenceService} from './application/evidence.service';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { PostgresUnitOfWork } from '../../platform/database/postgres-unit-of-work';
@@ -27,8 +32,14 @@ import { ShowcaseController } from './presentation/showcase.controller';
 
 @Module({
   imports: [DatabaseModule, IdentityModule],
-  controllers: [ReconciliationController, ShowcaseController],
+  controllers: [ReconciliationController, ShowcaseController, SmartUploadController],
   providers: [
+    DrizzleSmartUploadRepository,
+    SmartUploadWorker,
+    {provide:SmartUploadService,inject:[DrizzleSmartUploadRepository,RECONCILIATION_REPOSITORY,DOCUMENT_STORAGE,AGENT_CLIENT,ZIP_EXTRACTOR,ReconciliationService,PostgresUnitOfWork,ACCOUNT_PROVISIONING],
+      useFactory:(drafts:DrizzleSmartUploadRepository,repository:ReconciliationRepository,storage:DocumentStoragePort,agent:AgentClientPort,zip:ZipExtractorPort,reconciliation:ReconciliationService,transactions:PostgresUnitOfWork,accounts:AccountProvisioning)=>new SmartUploadService(drafts,repository,storage,agent,zip,reconciliation,transactions,accounts,{now:()=>new Date()})},
+    {provide:EvidenceService,inject:[DrizzleSmartUploadRepository,RECONCILIATION_REPOSITORY,DOCUMENT_STORAGE,ReconciliationService,PostgresUnitOfWork],
+      useFactory:(drafts:DrizzleSmartUploadRepository,repository:ReconciliationRepository,storage:DocumentStoragePort,reconciliation:ReconciliationService,transactions:PostgresUnitOfWork)=>new EvidenceService(drafts,repository,storage,reconciliation,transactions,{now:()=>new Date()})},
     DrizzleReconciliationRepository,
     HybridDocumentStorage,
     SafeAdmZipExtractor,

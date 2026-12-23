@@ -22,6 +22,13 @@
       "when": 1797991755189,
       "tag": "0003_contextual_decision",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797999061563,
+      "tag": "0004_smart_upload",
+      "breakpoints": true
     }
   ]
 }

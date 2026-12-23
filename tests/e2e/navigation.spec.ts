@@ -33,6 +33,7 @@ async function mockPortal(page: Page, role = 'admin', authenticated = true) {
       ? { authenticated: true, account: state.account, csrfToken: 'a'.repeat(64) }
       : { authenticated: false, account: null, csrfToken: 'b'.repeat(64) });
     if (path.endsWith('/metrics')) return send({});
+    if (path.endsWith('/upload-drafts')) return send({drafts:[]});
     if (path.endsWith('/bundles/demo-123/decision')) return send({ bundle: { ...state.bundle, status: 'approved', decidedBy: state.account.id } });
     if (path.endsWith('/bundles/demo-123')) {
       if (state.expire) {

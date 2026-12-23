@@ -73,7 +73,14 @@ async function switchAdminSpace(page: Page, space: 'management' | 'approval') {
   await page.getByTestId('workspace-' + space).click();
 }
 
+const privateReads=new WeakMap<Page,Set<import('@playwright/test').Request>>();
+function trackPrivateReads(page:Page){
+  if(privateReads.has(page))return;const pending=new Set<import('@playwright/test').Request>();privateReads.set(page,pending);
+  page.on('request',request=>{if(request.method()==='GET'&&request.url().includes('/api/v1/reconciliation/'))pending.add(request);});
+  page.on('requestfinished',request=>pending.delete(request));page.on('requestfailed',request=>pending.delete(request));
+}
 async function uiLogin(page: Page, email: string, password: string, expectedHash: string) {
+  trackPrivateReads(page);
   await page.goto('/#login');
   await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập Pyneath' })).toBeVisible();
   await page.locator('input[name="email"]').fill(email);
@@ -83,6 +90,8 @@ async function uiLogin(page: Page, email: string, password: string, expectedHash
 }
 
 async function uiLogout(page: Page) {
+  // Finish refreshes triggered by the previous action before intentionally revoking this account.
+  await expect.poll(()=>privateReads.get(page)?.size??0,{timeout:15000}).toBe(0);
   const logoutPromise = page.waitForResponse(
     res => res.url().includes('/auth/logout') && res.request().method() === 'POST',
   );
@@ -282,20 +291,30 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
         await page.goto('/#vendor/upload');
         await expect(page.getByRole('heading', { level: 1, name: 'Nộp chứng từ mới' })).toBeVisible();
       }
-      const uploadResPromise = page.waitForResponse(
-        res => res.url().endsWith('/reconciliation/bundles') && res.request().method() === 'POST',
-      );
-      await page.locator('input[type="file"]').setInputFiles(files);
-      await page.getByTestId('vendor-upload-submit').click();
-      const uploadRes = await uploadResPromise;
-      expect(uploadRes.status(), `Upload failed: ${await uploadRes.text()}`).toBeLessThan(300);
-      const json = (await uploadRes.json()) as { bundles: Array<{ id: string }> };
-      if (checkSse) {
-        await expect(page.getByTestId('vendor-sse-progress')).toBeVisible();
+      const uploadResPromise = page.waitForResponse(res => /upload-drafts\/[^/]+\/files$/.test(res.url()) && res.request().method() === 'POST');
+      await page.getByTestId('vendor-upload-files').setInputFiles(files);
+      const uploadRes=await uploadResPromise;expect(uploadRes.status(),await uploadRes.text()).toBeLessThan(300);
+      const {draft}=await uploadRes.json();const first=draft.groups[0];
+      // This fixture contains one known invoice. Explicitly assign its supporting files; ambiguous files are never silently grouped.
+      for(const f of draft.files.filter((f:{id:string})=>!first.fileIds.includes(f.id))){
+        const owner=draft.groups.find((g:{fileIds:string[]})=>g.fileIds.includes(f.id));
+        await page.getByRole('combobox',{name:owner?`Chuyển tệp ${f.filename}`:`Phân loại ${f.filename}`,exact:true}).click();
+        const saved=page.waitForResponse(r=>r.url().endsWith(`/upload-drafts/${draft.id}`)&&r.request().method()==='PATCH');
+        await page.getByRole('option',{name:first.label,exact:true}).click();expect((await saved).status()).toBe(200);
       }
+      const reason=page.getByLabel('Lý do thay thế',{exact:true});if(await reason.count()){const saved=page.waitForResponse(r=>r.url().endsWith(`/upload-drafts/${draft.id}`)&&r.request().method()==='PATCH');await reason.fill('Bổ sung phiên nguồn đã kiểm tra lại');await reason.press('Tab');await saved;}
+      await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();
+      await expect(page.getByRole('checkbox',{name:`Chọn ${first.label}`,exact:true})).toBeEnabled();
+      await page.getByRole('checkbox',{name:`Chọn ${first.label}`,exact:true}).check();
+      await page.getByTestId('vendor-upload-submit').click();
+      await page.getByRole('dialog').getByRole('button',{name:'Xác nhận nộp',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true}).first()).toBeVisible({timeout:30000});
+      if(checkSse)await expect(page.getByText('Đã tiếp nhận',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true}).first().click();
+      await page.waitForURL(url=>url.hash.startsWith('#vendor/bundles/'));
+      const id=page.url().split('/').at(-1)!;
       await page.goto('/#vendor/bundles');
-      await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
-      return json.bundles[0].id;
+      await expect(page.getByRole('heading',{level:1,name:'Hồ sơ đã nộp'})).toBeVisible();return id;
     };
 
     // S1 Clean Match via Vendor UI + check SSE progress card
@@ -325,10 +344,13 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await expect(page.getByTestId(`vendor-bundle-${s4BundleId}`)).toContainText('Cần rà soát OCR');
 
     // S5 BEC & MST Watchlist via Vendor UI
-    const s5BundleId = await uploadViaVendorUi([
-      { name: 'INV-2026-0005-bec.xml', mimeType: 'application/xml', buffer: s5Xml },
-      { name: 'INV-2026-0005-bec.pdf', mimeType: 'application/pdf', buffer: s5Pdf },
-    ]);
+    // Smart Upload blocks a claimed vendor/tax mismatch before confirmation. Keep the legacy ingestion
+    // regression to verify existing risky records still enter the Admin verification workflow.
+    const s5Form=new FormData();for(const f of [{name:'INV-2026-0005.xml',mimeType:'application/xml',buffer:s5Xml},{name:'INV-2026-0005-bec.pdf',mimeType:'application/pdf',buffer:s5Pdf}])s5Form.append('files',new Blob([new Uint8Array(f.buffer)],{type:f.mimeType}),f.name);
+    const s5Legacy=await fetch(`${API_BASE}/reconciliation/bundles`,{method:'POST',headers:authHeaders(vendorApi.bearerToken),body:s5Form});
+    expect(s5Legacy.status,await s5Legacy.clone().text()).toBe(201);const s5BundleId=(await s5Legacy.json()).bundles[0].id;
+    await page.goto('/#vendor/bundles');
+    await page.getByRole('button',{name:'Làm mới danh sách hồ sơ',exact:true}).click();
     await expect(page.getByTestId(`vendor-bundle-${s5BundleId}`)).toContainText('Đang xác minh thông tin');
 
     // Vendor v1 -> v2 resubmission on S1
@@ -505,8 +527,8 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await page.getByTestId(`vendor-bundle-${s4BundleId}`).click();
     await page.waitForURL(url => url.hash.includes(`#vendor/bundles/${s4BundleId}`), { timeout: 10_000 });
     await page.getByTestId('vendor-detail-tab-clarifications').click();
-    await page.getByPlaceholder('Nhập giải trình hoặc đính chính từ Nhà cung cấp…').fill('Đã kiểm tra và xác nhận đúng số hóa đơn scan.');
-    await page.getByRole('button', { name: 'Gửi phản hồi' }).click();
+    await page.getByLabel('Phản hồi kèm bằng chứng',{exact:true}).fill('Đã kiểm tra và xác nhận đúng số hóa đơn scan.');
+    await page.getByRole('button', { name: 'Gửi phản hồi kèm bằng chứng',exact:true }).click();
     await expect(page.locator('text=Đã kiểm tra và xác nhận đúng số hóa đơn scan.')).toBeVisible();
 
     // ------------------------------------------------------------------
@@ -527,24 +549,23 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       s1Xml.toString('utf8').replaceAll('INV-2026-0001', 'INV-2026-ADM1').replaceAll('<SHDon>1</SHDon>', '<SHDon>9001</SHDon>').replaceAll('<SHDon>0001</SHDon>', '<SHDon>9001</SHDon>'),
       'utf8',
     );
-    const adminUploadPromise = page.waitForResponse(
-      res => res.url().endsWith('/reconciliation/bundles') && res.request().method() === 'POST',
-    );
-    await page.getByRole('combobox', { name: 'Chọn Đơn đặt hàng PO' }).click();
-    await page.getByRole('option', { name: 'PO-2026-001', exact: true }).click();
-    await page.getByRole('combobox', { name: 'Chọn Phiếu nhập kho GRN' }).click();
-    await page.getByRole('option', { name: /GRN-2026-001/ }).click();
-    await page.getByTestId('internal-file-input').setInputFiles([
-      { name: 'INV-2026-ADM1.xml', mimeType: 'application/xml', buffer: adminFreshXml },
-    ]);
+    await page.getByRole('radio',{name:'Thiết lập thủ công',exact:true}).check();
+    await page.getByRole('combobox',{name:'Nhà cung cấp',exact:true}).click();
+    await page.getByRole('option',{name:/Thông Xanh/}).click();
+    await page.getByRole('combobox',{name:'Đơn đặt hàng',exact:true}).click();
+    await page.getByRole('option',{name:'PO-2026-001',exact:true}).click();
+    await page.getByRole('combobox',{name:'Phiếu nhập kho',exact:true}).click();
+    await page.getByRole('option',{name:'GRN-2026-001',exact:true}).click();
+    await page.getByTestId('internal-upload-files').setInputFiles([{name:'INV-2026-ADM1.xml',mimeType:'application/xml',buffer:adminFreshXml}]);
+    await expect(page.getByRole('checkbox',{name:'Chọn Bộ chứng từ',exact:true})).toBeEnabled();
+    await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();
+    await page.getByRole('checkbox',{name:'Chọn Bộ chứng từ',exact:true}).check();
     await page.getByTestId('internal-upload-submit').click();
-    const adminUploadRes = await adminUploadPromise;
-    expect(adminUploadRes.status()).toBeLessThan(300);
-    const adminCreatedJson = (await adminUploadRes.json()) as { bundles: Array<{ id: string }> };
-    const adminCreatedId = adminCreatedJson.bundles[0].id;
-    await expect(page.getByTestId('internal-sse-progress')).toBeVisible();
-    await page.getByTestId('internal-open-created-btn').click();
-    await page.waitForURL(url => url.hash.includes(`#admin/bundles/${adminCreatedId}`), { timeout: 10_000 });
+    await page.getByRole('dialog').getByRole('button',{name:'Xác nhận nộp',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true})).toBeVisible({timeout:30000});
+    await page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true}).click();
+    await page.waitForURL(url=>url.hash.startsWith('#admin/bundles/'));
+    const adminCreatedId=page.url().split('/').at(-1)!;
     await expect(page.getByTestId('admin-inspector-tab-ocr')).toBeVisible();
     await expect(page.getByTestId('admin-inspector-tab-clarify')).toBeVisible();
     await page.getByTestId('admin-inspector-tab-ocr').click();
@@ -808,6 +829,56 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       const events = (await (await a.ctx.get(`${API_BASE}/reconciliation/audit-events`, { headers })).json()).events.filter((event: {bundleId:string}) => event.bundleId === id);
       for (const action of ['EXCEPTION_EVIDENCE_VERIFIED', 'APPROVAL_PROPOSED', 'CHECKER_DECISION']) expect(events.filter((event: {action:string}) => event.action === action)).toHaveLength(1);
     } finally { await accountantContext.close(); await anon.dispose(); await a.ctx.dispose(); await c.ctx.dispose(); }
+  });
+
+  test('Smart Upload keeps unselected drafts, recovers a lost confirmation response and separates shared evidence from source', async ({page,playwright},testInfo)=>{
+    test.skip(testInfo.project.name!=='chromium-desktop');test.setTimeout(120000);
+    const anon=await playwright.request.newContext();const session=await(await anon.get(`${API_BASE}/auth/session`)).json();
+    const created=await anon.post(`${API_BASE}/showcase/evaluation-org`,{headers:{origin:WEB_ORIGIN,'x-xsrf-token':session.csrfToken},data:{}});expect(created.status()).toBe(201);
+    const org=await created.json(),vendor=org.accounts.find((a:RoleAccount)=>a.role==='vendor'),admin=org.accounts.find((a:RoleAccount)=>a.role==='admin');
+    const va=await apiLogin(playwright.request,vendor.email,vendor.password),aa=await apiLogin(playwright.request,admin.email,admin.password);
+    const headers={authorization:`Bearer ${aa.bearerToken}`},vendorHeaders={authorization:`Bearer ${va.bearerToken}`};
+    try{
+      const xml=await(await anon.get(`${API_BASE}/showcase/scenarios/S1_CLEAN_MATCH/download/INV-2026-0001.xml`)).text();
+      const pdf=await(await anon.get(`${API_BASE}/showcase/scenarios/S1_CLEAN_MATCH/download/INV-2026-0001.pdf`)).body();
+      await uiLogin(page,vendor.email,vendor.password,'#vendor');await page.goto('/#vendor/upload');
+      const response=page.waitForResponse(r=>/upload-drafts\/[^/]+\/files$/.test(r.url())&&r.request().method()==='POST');
+      await page.getByTestId('vendor-upload-files').setInputFiles([
+        {name:'P06-A.xml',mimeType:'application/xml',buffer:Buffer.from(xml.replace(/<SHDon>[^<]*<\/SHDon>/,'<SHDon>P06-A</SHDon>'))},
+        {name:'P06-B.xml',mimeType:'application/xml',buffer:Buffer.from(xml.replace(/<SHDon>[^<]*<\/SHDon>/,'<SHDon>P06-B</SHDon>'))},
+        {name:'DN-unassigned.pdf',mimeType:'application/pdf',buffer:pdf},
+        {name:'invalid.exe',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')},
+      ]);
+      const draft=(await(await response).json()).draft;expect(draft.groups).toHaveLength(2);expect(draft.unassignedFileIds).toHaveLength(1);
+      await expect(page.getByRole('alert')).toContainText('invalid.exe');await expect(page.getByText('Cần phân loại · 1 tệp',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();await page.getByRole('checkbox',{name:'Chọn P06-A',exact:true}).check();
+      let intercepted=false;await page.route(`**/upload-drafts/${draft.id}/confirm`,async route=>{if(intercepted)return route.continue();intercepted=true;await route.fetch();await route.abort();});
+      await page.getByTestId('vendor-upload-submit').click();await page.getByRole('dialog').getByRole('button',{name:'Xác nhận nộp',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Đọc lại trạng thái nháp',exact:true})).toBeVisible();
+      await page.getByRole('dialog').getByRole('button',{name:'Quay lại kiểm tra',exact:true}).click();
+      await page.getByRole('button',{name:'Đọc lại trạng thái nháp',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true})).toBeVisible({timeout:30000});
+      const accepted=(await(await va.ctx.get(`${API_BASE}/reconciliation/upload-drafts/${draft.id}`,{headers:vendorHeaders})).json()).draft;
+      expect(accepted.jobs).toHaveLength(1);const id=accepted.jobs[0].bundleId;
+      await page.reload();await page.getByRole('button',{name:'Tiếp tục xử lý',exact:true}).click();
+      await expect(page.getByRole('checkbox',{name:'Chọn P06-B',exact:true})).toBeVisible();
+      await expect(page.getByText('Cần phân loại · 1 tệp',{exact:true})).toBeVisible();
+      for(const width of [1366,768,390,360]){await page.setViewportSize({width,height:900});await assertNoHorizontalOverflow(page,`P06 resumed draft ${width}`);await runAxeWcagAA(page,`P06 resumed draft ${width}`);}
+      const listed=(await(await va.ctx.get(`${API_BASE}/reconciliation/bundles`,{headers:vendorHeaders})).json()).bundles;
+      expect(listed.filter((b:{invoiceNumber:string})=>b.invoiceNumber==='P06-A')).toHaveLength(1);expect(listed.some((b:{invoiceNumber:string})=>b.invoiceNumber==='P06-B')).toBe(false);
+      const threadResponse=await aa.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/clarifications`,{headers,data:{subject:'Cần bằng chứng giao nhận',body:'Vui lòng bổ sung biên bản giao nhận',isAiDraft:false}});expect(threadResponse.status(),await threadResponse.text()).toBe(201);
+      const before=(await(await va.ctx.get(`${API_BASE}/reconciliation/bundles/${id}`,{headers:vendorHeaders})).json()).bundle;
+      await page.goto(`/#vendor/bundles/${id}`);await page.getByTestId('vendor-detail-tab-clarifications').click();
+      await page.getByLabel('Phản hồi kèm bằng chứng',{exact:true}).fill('Đã bổ sung bằng chứng, đề nghị doanh nghiệp kiểm tra.');
+      const attached=page.waitForResponse(r=>r.url().endsWith('/attachments')&&r.request().method()==='POST');
+      await page.getByLabel('Đính kèm bằng chứng',{exact:true}).setInputFiles({name:'bien-ban.pdf',mimeType:'application/pdf',buffer:pdf});expect((await attached).status()).toBe(201);
+      await page.getByRole('button',{name:'Gửi phản hồi kèm bằng chứng',exact:true}).click();
+      await expect(page.getByRole('link',{name:/bien-ban.pdf/})).toBeVisible();
+      const after=(await(await va.ctx.get(`${API_BASE}/reconciliation/bundles/${id}`,{headers:vendorHeaders})).json()).bundle;
+      expect(after.documents).toEqual(before.documents);expect(after.version).toBe(before.version);expect(after.matchResult).toEqual(before.matchResult);
+      const activity=await va.ctx.get(`${API_BASE}/reconciliation/bundles/${id}/activity`,{headers:vendorHeaders});expect((await activity.json()).waitingOn).toBe('company');
+      await runAxeWcagAA(page,'P06 vendor shared evidence');
+    }finally{await va.ctx.dispose();await aa.ctx.dispose();await anon.dispose();}
   });
 
 });

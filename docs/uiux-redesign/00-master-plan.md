@@ -81,3 +81,8 @@ Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm
 ## P05 · Bản triển khai để đánh giá
 
 P04 đã được duyệt trên staging và phát hành production qua PR #23, merge `c8e0c58`. P05 được duyệt toàn bộ A trên `feat/contextual-decision`. Xem [đặc tả và lựa chọn kỹ thuật](20-p05-contextual-decision.md), [checkpoint](19-p05-checkpoint.md), [ảnh so sánh](evidence/contextual-decision/compare.html). Admin giữ toàn quyền nội bộ, kể cả tự duyệt và duyệt trực tiếp khi đủ điều kiện. AC14 đã chỉnh tương ứng. Bàn giao draft PR vào develop, chưa merge hoặc deploy P05.
+
+
+## P06 · Smart Upload và giải trình để đánh giá
+
+P05 đã được duyệt trên staging và phát hành production qua PR #25 (`4284d0c`). Người dùng duyệt toàn bộ P06 trên `feat/smart-upload`, tiếp nối develop `709c38f`. [Đặc tả triển khai và kiểm chứng](22-p06-smart-upload.md), [checkpoint](21-p06-checkpoint.md) và [44 ảnh so sánh](evidence/smart-upload/compare.html) là bản hiện hành. Gồm nháp máy chủ 7 ngày, xem trước 30 phút, nộp một phần có receipt bền vững, Action Center/lịch sử chia sẻ, bằng chứng riêng nguồn, kế thừa có chọn lọc và so sánh phiên. Admin giữ toàn quyền đã duyệt, kể cả tự duyệt/direct approval khi đủ điều kiện. Bàn giao draft PR vào develop; chưa merge hay deploy P06.

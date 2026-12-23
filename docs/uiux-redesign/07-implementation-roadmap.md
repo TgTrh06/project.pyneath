@@ -64,6 +64,8 @@ Sơ đồ thể hiện thứ tự bàn giao. P07 có thể chuẩn bị phần c
 
 ### P06 · Nộp chứng từ, nhà cung cấp và tệp giải trình
 
+**Bản triển khai để đánh giá:** [đặc tả P06](22-p06-smart-upload.md), [checkpoint](21-p06-checkpoint.md), [ảnh so sánh](evidence/smart-upload/compare.html). Nhánh `feat/smart-upload`, draft PR vào develop; chưa merge hay deploy.
+
 **Phụ thuộc P02 và P04–P05.** Theo Q34–Q36, cho nộp từng phần ở cả hai cách tạo giao dịch, tự động lưu nháp trong 7 ngày từ lần chỉnh sửa cuối, cảnh báo trước 48 giờ và kiểm tra lại khi bản xem trước hết hiệu lực sau 30 phút. Làm theo ba phần để kiểm chứng riêng.
 
 1. **Xem trước, lưu nháp và xác nhận.** Đặt hợp đồng nhóm, mã lần gửi, quyền mở lại nháp, kiểm tra quan hệ và dọn tệp hết hạn trong `api/reconciliation`, `contracts/reconciliation.ts` và lưu trữ. Thử hai nhóm và một tệp không khớp trước khi nối giao diện. Kiểm tra trường hợp một nhóm đã nhận, một nhóm còn trong nháp và mất phản hồi.
