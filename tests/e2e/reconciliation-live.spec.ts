@@ -308,7 +308,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       ],
       true,
     );
-    await expect(page.getByTestId(`vendor-bundle-${s1BundleId}`)).toContainText('Chưa trình');
+    await expect(page.getByTestId(`vendor-bundle-${s1BundleId}`)).toContainText('Đang chờ doanh nghiệp');
 
     // S3 XML-vs-PDF Tamper via Vendor UI
     const s3BundleId = await uploadViaVendorUi([
