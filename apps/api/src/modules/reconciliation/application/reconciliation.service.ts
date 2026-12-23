@@ -1,3 +1,4 @@
+import { revokeDecisionSchema, type RevokeDecision, contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@pyneath/contracts';
 import { projectBundleSummary, projectBundleDetail } from './reconciliation.projection';
 import { SmartReviewService, projectSmartDetail } from './smart-review.service';
 import { classifyWork } from './work-classification';
@@ -897,13 +898,15 @@ export class ReconciliationService {
     const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId);
     return rows.map(row => {
       const docs = documents.get(row.id) ?? [], match = matches.get(row.id)?.[0], clarifications = threads.get(row.id) ?? [];
-      if (actor.role === 'vendor') return { ...projectBundleSummary(row), invoiceTotalVnd: match?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row, docs, match, clarifications) };
+      if (actor.role === 'vendor') return { ...projectBundleSummary(row), decisionReason: row.reviewLedger?.publicDecisionReason ?? null, proposedBy: null, decidedBy: null, invoiceTotalVnd: match?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row, docs, match, clarifications) };
       const detail: BundleDetailRecord = { bundle: row, vendor: null, documents: docs, lineItems: [], matchResult: match ?? null, clarifications,
         purchaseOrder: evidence.purchaseOrders?.find(p => p.id === row.purchaseOrderId) ?? null, grn: evidence.grns?.find(g => g.id === row.grnId) ?? null };
       const projected = projectSmartDetail(detail, policy), reasons = new Set<import('@pyneath/contracts').WorkReason>();
       for (const blocker of projected.eligibility!.blockers) {
         if (blocker.code === 'ocr' || blocker.code === 'stale_policy' || blocker.code === 'processing') reasons.add('ocr_review');
         if (blocker.code === 'references' || blocker.code === 'invoice') reasons.add('missing_documents');
+        if (blocker.code === 'internal_return') reasons.add('internal_return');
+        if (blocker.code === 'reevaluation') reasons.add('ocr_review');
         if (blocker.code === 'risk') reasons.add('risk_verification');
         if (blocker.code === 'extraction') reasons.add('extraction_failed');
         if (blocker.code === 'discrepancy' || blocker.code === 'quantity_clarification') reasons.add('discrepancy');
@@ -922,7 +925,11 @@ export class ReconciliationService {
     const detail = await this.repository.getBundleDetail(bundleId);
     if (!detail) throw new BusinessError('NOT_FOUND');
     this.assertBundleReadAccess(actor, detail.bundle);
-    if (actor.role === 'vendor') return projectBundleDetail(detail);
+    if (actor.role === 'vendor') {
+      const projected = projectBundleDetail(detail);
+      return { ...projected, decisionReason: detail.bundle.reviewLedger?.publicDecisionReason ?? null, proposedBy: null, decidedBy: null,
+        matchResult: projected.matchResult ? { ...projected.matchResult, fraudFindings: [], aiTriageSummary: '', aiDraftClarification: '', pipelineTrace: [] } : null };
+    }
     return projectSmartDetail(detail, await this.repository.ensureDefaultTolerancePolicy(actor.organizationId));
   }
 
@@ -1116,6 +1123,95 @@ export class ReconciliationService {
 
   // --- Maker-Checker ---
 
+  async revokeDecision(actor: AccountIdentity, bundleId: string, command: RevokeDecision): Promise<ReconciliationBundleDetail> {
+    this.assertAdmin(actor);
+    command = revokeDecisionSchema.parse(command);
+    let replacementId = '';
+    await this.transactions.run(async context => {
+      const current = await this.repository.findBundleRawById(bundleId, context);
+      if (!current) throw new BusinessError('NOT_FOUND');
+      this.assertOrgAccess(actor, current.organizationId);
+      if (current.reviewLedger?.revocation) {
+        const previous = current.reviewLedger.revocation;
+        if (previous.operationId !== command.operationId || previous.actorId !== actor.id || previous.reason !== command.reason) throw new BusinessError('STATE_CONFLICT');
+        replacementId = previous.replacementId; return;
+      }
+      if (!['approved','overridden','rejected'].includes(current.status) || current.updatedAt.toISOString() !== command.expectedUpdatedAt) throw new BusinessError('STATE_CONFLICT');
+      const detail = await this.repository.getBundleDetail(bundleId, context);
+      if (!detail?.matchResult || !current.submittedBy || detail.documents.some(d => d.extractionStatus !== 'extracted')) throw new BusinessError('STATE_CONFLICT');
+      replacementId = randomUUID();
+      const now = new Date(Math.max(this.clock.now().getTime(), current.updatedAt.getTime() + 1));
+      await this.repository.createBundleAggregate({
+        bundle: { ...current, id: replacementId, version: current.version + 1, parentBundleId: bundleId,
+          status: 'needs_review', fieldCorrectionRate: 0, ocrEditedFieldsCount: 0, ocrTotalFieldsCount: 0,
+          editedFieldKeys: [], reviewLedger: { requiresReevaluation: true }, submittedBy: actor.id },
+        documents: detail.documents.map(d => ({ ...d, id: randomUUID(), bundleId: replacementId, extractionStatus: 'extracted' as const,
+          editedFields: null })),
+        lineItems: detail.lineItems.map(l => ({ ...l, bundleId: replacementId })),
+        matchResult: { ...detail.matchResult, bundleId: replacementId },
+      }, context);
+      await this.repository.appendAuditEvent({ organizationId: actor.organizationId, bundleId: replacementId, actorId: actor.id, actorRole: actor.role,
+        action: 'BUNDLE_ADJUSTMENT_CREATED', targetType: 'reconciliation_bundle', targetId: replacementId,
+        payload: { sourceBundleId: bundleId, version: current.version + 1, reason: command.reason }, createdAt: now }, context);
+      await this.repository.saveReviewLedger(bundleId, { ...current.reviewLedger,
+        revocation: { replacementId, actorId: actor.id, reason: command.reason, at: now.toISOString(), operationId: command.operationId } }, now, context, false);
+      await this.repository.appendAuditEvent({ organizationId: actor.organizationId, bundleId, actorId: actor.id, actorRole: actor.role,
+        action: 'DECISION_REVOKED', targetType: 'reconciliation_bundle', targetId: bundleId,
+        payload: { ...command, replacementId, previousDecision: current.status, version: current.version }, createdAt: now }, context);
+    });
+    return this.getBundleDetail(actor, replacementId);
+  }
+
+  async contextualCommand(actor: AccountIdentity, bundleId: string, input: ContextualCommand): Promise<ReconciliationBundleDetail> {
+    this.assertAdminOrAccountant(actor);
+    input = contextualCommandSchema.parse(input);
+    await this.transactions.run(async context => {
+      const current = await this.repository.findBundleRawById(bundleId, context);
+      if (!current) throw new BusinessError('NOT_FOUND');
+      this.assertOrgAccess(actor, current.organizationId);
+      const detail = await this.repository.getBundleDetail(bundleId, context);
+      if (!detail) throw new BusinessError('NOT_FOUND');
+      const ledger = structuredClone(current.reviewLedger ?? {});
+      const serialized = JSON.stringify(input);
+      const previous = ledger.operations?.[input.operationId];
+      if (previous) {
+        if (previous.actorId !== actor.id || previous.command !== serialized) throw new BusinessError('STATE_CONFLICT');
+        return;
+      }
+      if (['approved','overridden','rejected','uploaded','processing'].includes(current.status)) throw new BusinessError('STATE_CONFLICT');
+      if (['return','conclude_risk'].includes(input.action)) this.assertAdmin(actor);
+      const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId, context);
+      if (current.updatedAt.toISOString() !== input.expectedUpdatedAt || policy.updatedAt.toISOString() !== input.expectedPolicyRevision) throw new BusinessError('STATE_CONFLICT');
+      if (input.documentIds.some(id => !detail.documents.some(d => d.id === id && d.extractionStatus === 'extracted'))) throw new BusinessError('FORBIDDEN');
+      const now = new Date(Math.max(this.clock.now().getTime(), current.updatedAt.getTime() + 1));
+      const state = ledger.contextual ?? { returned: null, verifications: [], requests: [] };
+      const entry = { reason: input.reason, actorId: actor.id, at: now.toISOString() };
+      if (input.action === 'return') {
+        if (state.returned) throw new BusinessError('STATE_CONFLICT');
+        state.returned = entry;
+      } else if (input.action === 'resolve_return') {
+        if (!state.returned) throw new BusinessError('STATE_CONFLICT');
+        state.returned = null;
+      } else if (input.action === 'request_risk') state.requests.push(entry);
+      else {
+        const projected = projectSmartDetail(detail, policy);
+        if (!projected.matchResult?.fraudFindings.some(f => findingKey(f) === input.findingKey)) throw new BusinessError('STATE_CONFLICT');
+        state.verifications = state.verifications.filter(v => v.findingKey !== input.findingKey);
+        ledger.requiresReevaluation = true;
+        state.verifications.push({ ...entry, findingKey: input.findingKey!, fingerprint: riskFingerprint(projected, policy.updatedAt.toISOString()), conclusion: input.conclusion!, documentIds: input.documentIds });
+      }
+      ledger.contextual = state;
+      ledger.operations = { ...ledger.operations, [input.operationId]: { actorId: actor.id, command: serialized } };
+      delete ledger.proposalKind;
+      delete ledger.exception;
+      await this.repository.saveReviewLedger(bundleId, ledger, now, context, true);
+      await this.repository.appendAuditEvent({ organizationId: actor.organizationId, bundleId, actorId: actor.id, actorRole: actor.role,
+        action: `CONTEXTUAL_${input.action.toUpperCase()}`, targetType: 'reconciliation_bundle', targetId: bundleId,
+        payload: { ...input, version: current.version }, createdAt: now }, context);
+    });
+    return this.getBundleDetail(actor, bundleId);
+  }
+
   async proposeApproval(
     actor: AccountIdentity,
     bundleId: string,
@@ -1130,7 +1226,7 @@ export class ReconciliationService {
       const evidence = await this.repository.getBundleDetail(bundleId, context);
       if (!evidence) throw new BusinessError('NOT_FOUND');
 
-      if (['approved', 'rejected', 'overridden', 'fraud_flagged'].includes(bundle.status)) {
+      if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
         throw new BusinessError('STATE_CONFLICT');
       }
 
@@ -1181,16 +1277,14 @@ export class ReconciliationService {
       if (['approved', 'rejected', 'overridden'].includes(bundle.status)) {
         throw new BusinessError('STATE_CONFLICT');
       }
-      if (input.decision === 'approve' && bundle.status === 'fraud_flagged') {
-        throw new BusinessError('STATE_CONFLICT');
-      }
+
 
       if (input.expectedUpdatedAt && bundle.updatedAt.toISOString() !== input.expectedUpdatedAt) throw new BusinessError('STATE_CONFLICT');
       if (bundle.updatedAt.getTime() !== evidence.bundle.updatedAt.getTime()) throw new BusinessError('STATE_CONFLICT');
       const policy = await this.repository.ensureDefaultTolerancePolicy(actor.organizationId, context);
       const eligibility = projectSmartDetail(evidence, policy).eligibility!;
       if (input.expectedPolicyRevision && policy.updatedAt.toISOString() !== input.expectedPolicyRevision) throw new BusinessError('STATE_CONFLICT');
-      if (input.decision === 'approve' && !eligibility.normalAllowed || input.decision === 'override' && !eligibility.ready) {
+      if (input.decision === 'approve' && !eligibility.normalAllowed || input.decision === 'override' && !eligibility.exceptionAllowed) {
         throw new BusinessError('STATE_CONFLICT');
       }
 
@@ -1211,6 +1305,7 @@ export class ReconciliationService {
         },
         context,
       );
+      await this.repository.saveReviewLedger(bundleId, { ...bundle.reviewLedger, publicDecisionReason: input.publicReason || undefined }, now, context, false);
       await this.repository.appendAuditEvent(
         {
           organizationId: actor.organizationId,
@@ -1222,6 +1317,7 @@ export class ReconciliationService {
           targetId: bundleId,
           payload: {
             decision: input.decision,
+            publicReason: input.publicReason ?? null,
             nextStatus,
             reason: input.reason || '',
             proposedBy: bundle.proposedBy,
@@ -1320,8 +1416,9 @@ export class ReconciliationService {
 
   async getMetrics(actor: AccountIdentity): Promise<PipelineMetrics> {
     this.assertAdminOrAccountant(actor);
-    const [metrics, rows] = await Promise.all([this.repository.getPipelineMetrics(actor.organizationId), this.listBundles(actor)]);
+    const [metrics, allRows] = await Promise.all([this.repository.getPipelineMetrics(actor.organizationId), this.listBundles(actor)]);
+    const rows = allRows.filter(r => !r.replacementId);
     const rates = rows.flatMap(row => row.correctionRate == null ? [] : [row.correctionRate]);
-    return { ...metrics, workflowCounts: { readyToSubmit: rows.filter(r => r.workflowState === 'ready_to_submit').length, awaitingApproval: rows.filter(r => r.workflowState === 'awaiting_approval').length, needsAction: rows.filter(r => r.workflowState === 'needs_action').length }, queueCounts: { ...metrics.queueCounts, proposed_approval: rows.filter(r => r.workflowState === 'awaiting_approval').length }, avgFieldCorrectionRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null };
+    return { ...metrics, fraudAlertsCount: rows.filter(r => r.workReasons?.includes('risk_verification') && r.workGroup !== 'completed').length, approvedTotalVnd: rows.filter(r => ['approved','overridden'].includes(r.status)).reduce((sum,r) => sum + (r.invoiceTotalVnd ?? 0), 0), workflowCounts: { readyToSubmit: rows.filter(r => r.workflowState === 'ready_to_submit').length, awaitingApproval: rows.filter(r => r.workflowState === 'awaiting_approval').length, needsAction: rows.filter(r => r.workflowState === 'needs_action').length }, queueCounts: { ...metrics.queueCounts, proposed_approval: rows.filter(r => r.workflowState === 'awaiting_approval').length }, avgFieldCorrectionRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null };
   }
 }

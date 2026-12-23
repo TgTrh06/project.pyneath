@@ -1,3 +1,4 @@
+import { vendorStatusLabel } from '../../shared/lib/format';
 import { AdaptiveFilterToolbar } from '../../shared/components/AdaptiveFilterToolbar';
 import { matchesSearch, matchesWork } from '../../shared/lib/workFilters';
 import { TruncatedText } from '../../shared/components/TruncatedText';
@@ -118,7 +119,7 @@ export function VendorBundlesPage({
                       </TableCell>
                       <TableCell data-label="Phiên bản" className="font-mono text-xs tabular-nums">v{bundle.version}</TableCell>
                       <TableCell>
-                        <Badge variant={statusMeta.variant} dot>{bundle.status === 'proposed_approval' && !bundle.proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
+                        <Badge variant={statusMeta.variant} dot>{vendorStatusLabel(bundle.status)}</Badge>
                       </TableCell>
                       <TableCell data-label="Rủi ro">
                         <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>

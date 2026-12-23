@@ -8,6 +8,7 @@ export function BundleDetailHeader({
   bundleCode,
   version,
   status,
+  statusLabel,
   riskLevel,
   subtitle,
   workflowState,
@@ -23,6 +24,7 @@ export function BundleDetailHeader({
   bundleCode: string;
   version: number;
   status: BundleStatus;
+  statusLabel?: string;
   riskLevel: RiskLevel;
   subtitle?: string;
   workflowState?: string;
@@ -59,7 +61,7 @@ export function BundleDetailHeader({
             <h1 className="m-0 font-mono text-sm font-bold text-foreground sm:text-base tabular-nums">
               {bundleCode} · v{version}
             </h1>
-            <Badge variant={statusMeta.variant} dot>{workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : workflowState === 'awaiting_approval' ? 'Chờ phê duyệt' : workflowState === 'needs_action' && status === 'proposed_approval' ? 'Cần xử lý' : status === 'proposed_approval' && !proposedBy ? 'Chưa trình' : statusMeta.label}</Badge>
+            <Badge variant={statusMeta.variant} dot>{statusLabel ?? (workflowState === 'ready_to_submit' ? 'Sẵn sàng trình' : workflowState === 'awaiting_approval' ? 'Chờ phê duyệt' : workflowState === 'needs_action' && status === 'proposed_approval' ? 'Cần xử lý' : status === 'proposed_approval' && !proposedBy ? 'Chưa trình' : statusMeta.label)}</Badge>
             <Badge variant={riskMeta.variant}>{riskMeta.label}</Badge>
             {fieldCorrectionRate !== undefined && (
               <Badge variant="outline" data-testid="field-correction-rate-badge">

@@ -233,7 +233,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
       setGrnNumber('');
       setGrnDesc('');
       grnsRes.reload();
-    }, 'Đã ghi nhận Phiếu nhập kho (GRN).');
+    }, 'Đã ghi nhận Phiếu nhập kho.');
   };
 
   return (
@@ -297,7 +297,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
 
           <Card className="rounded-xl">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Tài khoản Ngân hàng Xác thực (Chống BEC)</CardTitle>
+              <CardTitle className="text-sm">Tài khoản thụ hưởng đã xác minh</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">
               <div className="grid gap-1.5">
@@ -349,7 +349,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card className="rounded-xl">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Đơn đặt hàng (Purchase Orders)</CardTitle>
+              <CardTitle className="text-sm">Đơn đặt hàng</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">
               <form onSubmit={handleCreatePo} className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3">
@@ -399,7 +399,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
 
           <Card className="rounded-xl">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Phiếu nhập kho (GRN)</CardTitle>
+              <CardTitle className="text-sm">Phiếu nhập kho</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">
               <form onSubmit={handleCreateGrn} className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3">
@@ -453,7 +453,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Card className="rounded-xl">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Danh sách MST Rủi ro (Watchlist)</CardTitle>
+              <CardTitle className="text-sm">Danh sách mã số thuế cần theo dõi</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">
               <form onSubmit={handleAddWatchlist} className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3">
@@ -508,7 +508,7 @@ export function AdminMasterDataPage({ onNotice }: { onNotice: (text: string) => 
 
           <Card className="rounded-xl">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Chính sách Dung sai 3 chiều</CardTitle>
+              <CardTitle className="text-sm">Chính sách đối chiếu và phê duyệt</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">
               <form onSubmit={handleSavePolicy} className="grid gap-2.5">

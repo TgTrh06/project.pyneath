@@ -308,14 +308,14 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       ],
       true,
     );
-    await expect(page.getByTestId(`vendor-bundle-${s1BundleId}`)).toContainText('Chưa trình');
+    await expect(page.getByTestId(`vendor-bundle-${s1BundleId}`)).toContainText('Đang chờ doanh nghiệp');
 
     // S3 XML-vs-PDF Tamper via Vendor UI
     const s3BundleId = await uploadViaVendorUi([
       { name: 'INV-2026-0003.xml', mimeType: 'application/xml', buffer: s3Xml },
       { name: 'INV-2026-0003-tampered.pdf', mimeType: 'application/pdf', buffer: s3Pdf },
     ]);
-    await expect(page.getByTestId(`vendor-bundle-${s3BundleId}`)).toContainText('Cảnh báo gian lận');
+    await expect(page.getByTestId(`vendor-bundle-${s3BundleId}`)).toContainText('Đang xác minh thông tin');
 
     // S4 Scanned Low-Confidence via Vendor UI
     const s4BundleId = await uploadViaVendorUi([
@@ -329,7 +329,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       { name: 'INV-2026-0005-bec.xml', mimeType: 'application/xml', buffer: s5Xml },
       { name: 'INV-2026-0005-bec.pdf', mimeType: 'application/pdf', buffer: s5Pdf },
     ]);
-    await expect(page.getByTestId(`vendor-bundle-${s5BundleId}`)).toContainText('Cảnh báo gian lận');
+    await expect(page.getByTestId(`vendor-bundle-${s5BundleId}`)).toContainText('Đang xác minh thông tin');
 
     // Vendor v1 -> v2 resubmission on S1
     await page.getByTestId(`vendor-bundle-${s1BundleId}`).click();
@@ -516,7 +516,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     // ------------------------------------------------------------------
     await uiLogout(page);
     await uiLogin(page, adminAcct.email, adminAcct.password, '#admin');
-    await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan & Chỉ số Pipeline' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan vận hành' })).toBeVisible();
     await switchAdminSpace(page, 'approval');
     await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ giao dịch' })).toBeVisible();
 
@@ -562,7 +562,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     // Admin promotes Accountant -> Admin and switches back via #admin/users
     await switchAdminSpace(page, 'management');
     await page.getByTestId('nav-tab-admin-users').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Nhân sự & Phân quyền (RBAC)' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Thành viên và quyền truy cập' })).toBeVisible();
     const promoteBtn = page.getByRole('button', { name: 'Nâng lên Admin' }).first();
     await expect(promoteBtn).toBeVisible();
     await promoteBtn.click();
@@ -620,15 +620,30 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await page.getByTestId('detail-back-btn').click();
     await page.reload();
     await page.getByTestId(`admin-bundle-${selfBundleId}`).click();
+    await page.getByRole('button', { name: 'Trả về kế toán', exact: true }).click();
+    await page.locator('#contextual-reason').fill('Bổ sung căn cứ nội bộ trước khi quyết định');
+    await page.getByRole('dialog').getByRole('button', { name: 'Trả về kế toán', exact: true }).click();
+    await expect(page.getByTestId('contextual-panel')).toContainText('Bổ sung căn cứ nội bộ');
+    await expect(page.getByTestId('checker-approve-btn')).toBeDisabled();
+    await page.getByRole('button', { name: 'Hoàn tất bổ sung', exact: true }).click();
+    await page.locator('#contextual-reason').fill('Đã kiểm tra lại chứng từ gốc đầy đủ');
+    await page.getByRole('dialog').getByRole('button', { name: 'Hoàn tất bổ sung nội bộ', exact: true }).click();
     await expect(page.getByTestId('admin-propose-btn')).toBeEnabled();
     await page.getByTestId('admin-propose-btn').click();
     await expect(page.getByTestId('admin-propose-btn')).toHaveCount(0);
-    await page.getByTestId('checker-override-btn').click();
-    await page.locator('#checker-reason-input').fill('abc');
-    await expect(page.getByTestId('confirm-decision-btn')).toBeDisabled();
-    await page.locator('#checker-reason-input').fill('Chấp nhận chênh lệch giá theo phụ lục hợp đồng đã ký');
+    await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
+    await page.getByTestId('checker-approve-btn').click();
     await page.getByTestId('confirm-decision-btn').click();
-    await expect(page.locator('main')).toContainText('Đã duyệt ngoại lệ');
+    await expect(page.locator('main')).toContainText('Đã phê duyệt');
+
+    // Revocation preserves v1 and opens a distinct revision requiring re-evaluation.
+    await page.getByRole('button', { name: 'Thu hồi và tạo phiên bản điều chỉnh', exact:true }).click();
+    await page.locator('#contextual-reason').fill('Điều chỉnh quyết định trên phiên bản mới có kiểm soát');
+    await page.getByRole('button', {name:'Xác nhận thu hồi',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Đánh giá lại hồ sơ',exact:true})).toBeVisible();
+    const preserved = (await (await adminApi.ctx.get(`${API_BASE}/reconciliation/bundles/${selfBundleId}`,{headers:authHeaders(adminApi.bearerToken)})).json()).bundle;
+    expect(preserved.status).toBe('approved'); expect(preserved.replacementId).toBeTruthy();
+    await expect(page).toHaveURL(new RegExp(preserved.replacementId));
 
     // Checker Reject with mandatory reason on S3
     await page.getByTestId('detail-back-btn').click();
@@ -639,10 +654,29 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     await page.getByTestId('confirm-decision-btn').click();
     await expect(page.locator('main')).toContainText('Đã từ chối');
 
+    // P05 verifies each S5 signal, then requires a separate re-evaluation.
+    let riskDetail = (await (await adminApi.ctx.get(`${API_BASE}/reconciliation/bundles/${s5BundleId}`, {headers:authHeaders(adminApi.bearerToken)})).json()).bundle;
+    const originalFindings = JSON.stringify(riskDetail.matchResult.fraudFindings);
+    for (const finding of riskDetail.matchResult.fraudFindings) {
+      const verified = await adminApi.ctx.post(`${API_BASE}/reconciliation/bundles/${s5BundleId}/contextual-actions`, {headers:authHeaders(adminApi.bearerToken),data:{
+        operationId: crypto.randomUUID(), action:'conclude_risk', expectedUpdatedAt:riskDetail.updatedAt, expectedPolicyRevision:riskDetail.smartReview.policy.revision,
+        reason:'Đã đối chiếu chứng từ và xác minh thông tin trên fixture cô lập', findingKey:JSON.stringify(finding), conclusion:'cleared', documentIds:[riskDetail.documents[0].id],
+      }});
+      expect(verified.status()).toBe(200); riskDetail=(await verified.json()).bundle;
+    }
+    expect(riskDetail.eligibility.blockers.some((b: {code:string})=>b.code==='reevaluation')).toBe(true);
+    const reassessed = await adminApi.ctx.post(`${API_BASE}/reconciliation/bundles/${s5BundleId}/ocr-review`, {headers:authHeaders(adminApi.bearerToken),data:{
+      operationId:crypto.randomUUID(),documentId:riskDetail.documents[0].id,expectedUpdatedAt:riskDetail.updatedAt,expectedPolicyRevision:riskDetail.smartReview.policy.revision,recheck:true,group:false,items:[],
+    }});
+    expect(reassessed.status()).toBe(200); riskDetail=(await reassessed.json()).bundle;
+    expect(JSON.stringify(riskDetail.matchResult.fraudFindings)).toBe(originalFindings);
+    expect(riskDetail.decidedBy).toBeNull();
+    expect(riskDetail.eligibility.blockers.some((b: {code:string})=>b.code==='risk')).toBe(false);
+
     // Sidebar -> Audit Trail page -> Verify Chain Integrity & CSV/JSON export
     await switchAdminSpace(page, 'management');
     await page.getByTestId('nav-tab-admin-audit').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Nhật ký Kiểm toán Chuỗi băm SHA-256' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nhật ký kiểm toán' })).toBeVisible();
     await page.getByTestId('verify-chain-btn').click();
     await expect(page.getByTestId('chain-verify-result')).toBeVisible();
     await expect(page.getByTestId('chain-verify-result')).toContainText('CHUỖI TOÀN VẸN HỢP LỆ');
@@ -662,7 +696,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
 
     // Sidebar -> Metrics & Pipeline Logs page
     await page.getByTestId('nav-tab-admin-metrics').click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan & Chỉ số Pipeline' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan vận hành' })).toBeVisible();
     await expect(page.locator('text=Structured Pipeline Logs')).toBeVisible();
 
     // Authenticated WCAG AA + Overflow + Visual QA across 1440x900, 1280x800, 390x844

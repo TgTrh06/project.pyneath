@@ -1,3 +1,4 @@
+import { ContextualDecisionPanel } from '../../shared/components/reconciliation/ContextualDecisionPanel';
 import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
 import { getApprovalBlockers } from '@pyneath/contracts';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
@@ -202,6 +203,7 @@ export function AccountantBundleDetailPage({
 
         {/* Right 3-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
+          <ContextualDecisionPanel detail={detail} onUpdated={onUpdated} onReloadList={onReloadList} />
           {activeTab !== 'ocr' && <SubmissionEligibility detail={detail}  onUpdated={onUpdated} onReloadList={onReloadList} onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); setActiveTab('ocr'); }} />}
           <div
             role="tablist"

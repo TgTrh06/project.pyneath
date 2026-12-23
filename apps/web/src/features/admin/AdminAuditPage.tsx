@@ -14,6 +14,7 @@ import {
   CardContent,
   Dialog,
   ErrorMessage,
+  Input,
   Table,
   TableBody,
   TableCell,
@@ -25,6 +26,9 @@ import { formatDateTimeVi } from '../../shared/lib/format';
 
 export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void }) {
   const eventsRes = useResource(listAuditEvents);
+  const [query, setQuery] = useState('');
+  const events = eventsRes.data?.events ?? [];
+  const filtered = events.filter(e => `${e.action} ${e.actorId} ${e.actorRole} ${e.bundleId} ${JSON.stringify(e.payload)}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')));
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<ChainVerifyResult | null>(null);
   const [verifyError, setVerifyError] = useState('');
@@ -74,10 +78,10 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">
-            Nhật ký Kiểm toán Chuỗi băm SHA-256
+            Nhật ký kiểm toán
           </h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
-            Mỗi hành động đều băm liên kết prev_hash → event_hash để phát hiện mọi can thiệp lịch sử dữ liệu.
+            Tra cứu các lần trình, xác minh và quyết định theo người thực hiện và phiên bản hồ sơ.
           </p>
         </div>
 
@@ -132,6 +136,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         </div>
       </div>
 
+      <div className="mb-4 flex items-center gap-3"><Badge variant="secondary">{filtered.length} sự kiện</Badge><Input className="ml-auto max-w-sm" aria-label="Tìm sự kiện kiểm toán" placeholder="Tìm người, hồ sơ hoặc hành động…" value={query} onChange={e => setQuery(e.target.value)} /></div>
       <div className="grid gap-4">
         <ErrorMessage message={verifyError} />
         {verifyResult && (
@@ -169,7 +174,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(eventsRes.data?.events ?? []).map(evt => (
+            {filtered.map(evt => (
               <TableRow key={evt.id}>
                 <TableCell className="font-mono text-xs font-semibold tabular-nums">#{evt.seq}</TableCell>
                 <TableCell className="font-mono text-xs text-primary">{evt.action}</TableCell>
@@ -212,7 +217,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
               <div><strong className="text-foreground">event_hash:</strong> {selectedEvent.eventHash}</div>
             </div>
             <div className="grid gap-1">
-              <strong className="text-foreground">Payload JSON</strong>
+              <strong className="text-foreground">Căn cứ và nội dung sự kiện</strong>
               <pre
                 tabIndex={0}
                 className="m-0 max-h-72 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"

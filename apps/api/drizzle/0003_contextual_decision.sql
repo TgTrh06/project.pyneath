@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "reconciliation_bundle_one_successor" ON "reconciliation_bundles" USING btree ("parent_bundle_id") WHERE "reconciliation_bundles"."parent_bundle_id" IS NOT NULL;--> statement-breakpoint
+ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "review_ledger_object" CHECK (jsonb_typeof("reconciliation_bundles"."review_ledger") = 'object');

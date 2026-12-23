@@ -1391,7 +1391,7 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
   getPipelineMetrics(organizationId: string): Promise<PipelineMetrics> {
     return this.run(async () => {
       const db = this.transactions.reader();
-      const [bundles, matches] = await Promise.all([
+      const [allBundles, allMatches] = await Promise.all([
         db
           .select()
           .from(reconciliationBundles)
@@ -1408,6 +1408,9 @@ export class DrizzleReconciliationRepository implements ReconciliationRepository
           .orderBy(desc(matchResults.computedAt)),
       ]);
 
+      const bundles = allBundles.filter(b => !b.reviewLedger?.revocation);
+      const activeIds = new Set(bundles.map(b => b.id));
+      const matches = allMatches.filter(m => activeIds.has(m.match.bundleId));
       const queueCounts: PipelineMetrics['queueCounts'] = {
         uploaded: 0,
         processing: 0,
