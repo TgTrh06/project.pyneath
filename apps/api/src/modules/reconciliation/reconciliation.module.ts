@@ -1,3 +1,7 @@
+import { OnboardingController } from './presentation/onboarding.controller';
+import { OnboardingService } from './application/onboarding.service';
+import { DrizzleOnboardingRepository } from './infrastructure/onboarding.repository';
+import { ORGANIZATION_SETUP_ACCESS, type OrganizationSetupAccess } from '../identity/public-api';
 import {SmartUploadController} from './presentation/smart-upload.controller';
 import {SmartUploadWorker} from './infrastructure/smart-upload.worker';
 import {DrizzleSmartUploadRepository} from './infrastructure/smart-upload.repository';
@@ -32,8 +36,10 @@ import { ShowcaseController } from './presentation/showcase.controller';
 
 @Module({
   imports: [DatabaseModule, IdentityModule],
-  controllers: [ReconciliationController, ShowcaseController, SmartUploadController],
+  controllers: [ReconciliationController, ShowcaseController, SmartUploadController, OnboardingController],
   providers: [
+    DrizzleOnboardingRepository,
+    { provide: OnboardingService, inject: [DrizzleOnboardingRepository, ORGANIZATION_SETUP_ACCESS, RECONCILIATION_REPOSITORY], useFactory: (state: DrizzleOnboardingRepository, facts: OrganizationSetupAccess, repository: ReconciliationRepository) => new OnboardingService(state, facts, repository) },
     DrizzleSmartUploadRepository,
     SmartUploadWorker,
     {provide:SmartUploadService,inject:[DrizzleSmartUploadRepository,RECONCILIATION_REPOSITORY,DOCUMENT_STORAGE,AGENT_CLIENT,ZIP_EXTRACTOR,ReconciliationService,PostgresUnitOfWork,ACCOUNT_PROVISIONING],

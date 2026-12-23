@@ -46,7 +46,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
   }, [route.view, route.section, route.id, setMobileOpen]);
 
   useEffect(() => {
-    document.title = `${title} · ${section} — Pyneath`;
+    document.title = `${title} · ${section} — Verune`;
   }, [title, section]);
 
   return (
@@ -55,7 +55,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
         onClick={event => { event.preventDefault(); main.current?.focus(); }}>
         Đến nội dung chính
       </a>
-      <aside data-testid="portal-sidebar" data-collapsed={compact} aria-label="Điều hướng Pyneath"
+      <aside data-testid="portal-sidebar" data-collapsed={compact} aria-label="Điều hướng Verune"
         className={cn('no-print sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex', compact ? 'w-16' : 'w-[240px]')}>
         <AppSidebar {...navigation} compact={compact} toggle={toggle} />
       </aside>
@@ -102,6 +102,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
         <main id="main-content" ref={main} tabIndex={-1} className="relative flex min-w-0 flex-1 flex-col focus:outline-none">
           <m.div key={route.view} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
             transition={VIEW_TRANSITION} className="flex min-w-0 flex-1 flex-col">
+            {session.isEvaluation && <aside className="mx-4 mt-4 rounded-lg border border-input bg-card px-4 py-3 text-xs" aria-label="Môi trường đánh giá"><strong>Không gian đánh giá</strong> · Dữ liệu mẫu được giữ riêng, không dùng cho tiến độ doanh nghiệp thật.</aside>}
             {children}
           </m.div>
         </main>

@@ -1,5 +1,5 @@
 import { ArrowUp, ShieldCheck } from 'lucide-react';
-import { PyneathLogo } from '../brand/BrandMark';
+import { VeruneWordmark } from '../brand/BrandMark';
 
 export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
   const scrollToTop = () => {
@@ -17,13 +17,12 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
           <a
             className="inline-flex w-fit items-center gap-2 rounded-md text-base font-bold tracking-tight text-foreground"
             href="#home"
-            aria-label="Pyneath, về đầu trang"
+            aria-label="Verune, về đầu trang"
           >
-            <PyneathLogo className="h-5 w-5 text-primary" />
-            <span>Pyneath</span>
+            <VeruneWordmark className="h-auto w-28" />
           </a>
           <p className="m-0 text-sm text-muted-foreground">
-            Nền tảng đối chiếu hóa đơn &amp; kiểm soát gian lận thanh toán B2B.
+            Invoice &amp; Document Reconciliation · by Pyneath
           </p>
         </div>
 
@@ -37,10 +36,10 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
             </span>
             <div className="grid min-w-0 gap-0.5">
               <p className="m-0 text-xs font-semibold text-foreground">
-                Chuẩn hóa NĐ123/TT78 &amp; Kiểm soát Maker-Checker
+                Đối chiếu có căn cứ, quyết định có ngữ cảnh
               </p>
               <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                Trích xuất lai XML/OCR vie+eng, đối chiếu 3 chiều PO ↔ GRN ↔ Hóa đơn và nhật ký kiểm toán chuỗi băm SHA-256.
+                Giữ nguồn chứng từ, bằng chứng trao đổi và lịch sử quyết định để tra cứu theo quyền.
               </p>
             </div>
           </div>
@@ -60,7 +59,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
 
       <div className="border-t border-border/80">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-muted-foreground sm:px-6">
-          <p className="m-0">© {new Date().getFullYear()} Pyneath. Nền tảng đối chiếu hóa đơn &amp; chứng từ B2B.</p>
+          <p className="m-0">© {new Date().getFullYear()} Verune · by Pyneath. Nền tảng đối chiếu hóa đơn &amp; chứng từ B2B.</p>
           <div className="flex flex-wrap items-center gap-4">
             <a href="#features" className="hover:text-foreground transition-colors">Năng lực lõi</a>
             <a href="#workflow" className="hover:text-foreground transition-colors">Quy trình</a>

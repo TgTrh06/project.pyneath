@@ -1,6 +1,6 @@
-# Danh mục Tài liệu Kỹ thuật Pyneath
+# Danh mục Tài liệu Kỹ thuật Verune
 
-Bộ tài liệu chính thức của nền tảng **Pyneath — Đối chiếu Hóa đơn & Chứng từ B2B Thông minh**, viết bằng tiếng Việt phục vụ đội ngũ phát triển, kiểm toán bảo mật, vận hành DevOps và đánh giá sản phẩm.
+Bộ tài liệu chính thức của nền tảng **Verune — Đối chiếu Hóa đơn & Chứng từ B2B Thông minh**, viết bằng tiếng Việt phục vụ đội ngũ phát triển, kiểm toán bảo mật, vận hành DevOps và đánh giá sản phẩm.
 
 | Tài liệu | Nội dung chính | Đối tượng |
 |---|---|---|

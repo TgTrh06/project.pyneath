@@ -5,3 +5,4 @@ export * from './reconciliation';
 export * from './smart-review';
 export * from './contextual-decision';
 export * from './smart-upload';
+export * from './onboarding';

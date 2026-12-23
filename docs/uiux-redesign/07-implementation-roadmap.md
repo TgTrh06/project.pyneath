@@ -116,3 +116,7 @@ Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm
 ## P05 · Bản triển khai để đánh giá
 
 P04 đã được duyệt trên staging và phát hành production qua PR #23, merge `c8e0c58`. P05 được duyệt toàn bộ A trên `feat/contextual-decision`. Xem [đặc tả và lựa chọn kỹ thuật](20-p05-contextual-decision.md), [checkpoint](19-p05-checkpoint.md), [ảnh so sánh](evidence/contextual-decision/compare.html). Admin giữ toàn quyền nội bộ, kể cả tự duyệt và duyệt trực tiếp khi đủ điều kiện. AC14 đã chỉnh tương ứng. Bàn giao draft PR vào develop, chưa merge hoặc deploy P05.
+
+## P07 · Cập nhật triển khai Verune
+
+P06 đã phát hành qua PR28. Người dùng duyệt logo chữ B và toàn bộ C2–C6 trên `feat/verune-onboarding`: nhận diện Verune/by Pyneath, Landing, đăng ký hai bước, onboarding theo dữ liệu tổ chức và demo cô lập. Migration0005 thêm một bảng, không đổi receipt/nguồn P06. Xem [đặc tả24](24-p07-verune-onboarding.md), [checkpoint23](23-p07-checkpoint.md), [ảnh](evidence/verune-onboarding/compare.html). Bàn giao draft PR develop; chưa merge/deploy.

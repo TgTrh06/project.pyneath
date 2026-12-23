@@ -19,6 +19,7 @@ export type AuthSession = Readonly<{
   organizationId: string;
   organizationName: string;
   vendorId: string | null;
+  isEvaluation?: boolean;
 }>;
 
 type SessionPayload = AccountSessionPayload;
@@ -45,6 +46,7 @@ function readSession(payload: SessionPayload): AuthSession | null {
       organizationId: payload.account.organizationId,
       organizationName: payload.account.organizationName,
       vendorId: payload.account.vendorId,
+      ...(payload.account.isEvaluation !== undefined ? { isEvaluation: payload.account.isEvaluation } : {}),
     };
   }
   return null;
@@ -154,6 +156,15 @@ export async function register(input: RegisterOrgAdminInput): Promise<AuthSessio
     publishSession(session);
     return session;
   } catch (error) {
+    // The server may have committed while the registration response was lost. Never repeat the create here.
+    try {
+      const recovered = await loadSession();
+      if (recovered && recovered.email === input.email.trim().toLowerCase() && recovered.organizationName === input.organizationName.trim()) {
+        initialization = Promise.resolve(recovered);
+        publishSession(recovered);
+        return recovered;
+      }
+    } catch { /* Keep the original failure and let the user sign in safely. */ }
     logFrontendError({ event: 'registration_failed', area: 'auth' });
     throw error instanceof TypeError
       ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')

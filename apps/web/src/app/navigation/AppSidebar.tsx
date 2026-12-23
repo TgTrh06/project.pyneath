@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Building2, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
-import { PyneathLogo } from '../../shared/components/brand/BrandMark';
+import { VeruneWordmark, VeruneInitial } from '../../shared/components/brand/BrandMark';
 import { Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import type { AppRoute } from '../../shared/types/domain';
@@ -82,9 +82,8 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, m
     <>
       <div className={cn('flex shrink-0 items-center justify-between border-b border-sidebar-border px-4', compact ? 'flex-col gap-2 px-2 py-3' : 'h-14')}>
         <button type="button" className="flex cursor-pointer items-center gap-2.5 rounded-lg text-lg font-semibold tracking-tight text-sidebar-foreground"
-          aria-label="Pyneath, về trang làm việc chính" onClick={() => navigate(getDefaultHashForRole(session.role))}>
-          <PyneathLogo className="size-7 text-primary" />
-          {!compact && 'Pyneath'}
+          aria-label="Verune, về trang làm việc chính" onClick={() => navigate(getDefaultHashForRole(session.role))}>
+          {compact ? <VeruneInitial className="size-7" /> : <VeruneWordmark className="h-auto w-28" />}
         </button>
         <button type="button" aria-label={toggleLabel} title={toggleLabel} onClick={toggle}
           aria-expanded={mobile ? undefined : !compact}

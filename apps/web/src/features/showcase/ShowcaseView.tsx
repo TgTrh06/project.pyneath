@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, Check, Copy, Download, FileArchive, ShieldCheck } from 'lucide-react';
 import type { ShowcaseEvaluationOrgResponse } from '@pyneath/contracts';
 import {
@@ -32,6 +32,7 @@ export function ShowcaseView({
   defaultSignedInHash?: string;
   onNotice?: (text: string) => void;
 }) {
+  useEffect(() => { document.title = 'Bộ chứng từ mẫu — Verune'; }, []);
   const scenariosRes = useResource(listShowcaseScenarios);
   const [evalOrg, setEvalOrg] = useState<ShowcaseEvaluationOrgResponse | null>(null);
   const [creatingOrg, setCreatingOrg] = useState(false);
@@ -68,18 +69,19 @@ export function ShowcaseView({
       <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} showTheme={true} />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+        {signedIn && <aside className="mb-5 rounded-lg border border-input bg-card p-4 text-sm">Bạn đang có phiên đăng nhập. Tạo tổ chức đánh giá không thay đổi phiên này; đăng xuất chủ động nếu muốn dùng tài khoản đánh giá.</aside>}
         <section className="mb-8 rounded-xl border border-border bg-card p-6 shadow-xs sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="grid gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="success" dot>Tài nguyên đánh giá độc lập</Badge>
+                <Badge variant="pending" dot>Không gian đánh giá độc lập</Badge>
                 <span className="font-mono text-[11px] text-muted-foreground">6 kịch bản XML / PDF / Scan / ZIP</span>
               </div>
               <h1 className="m-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 Bộ Chứng từ Mẫu &amp; Tổ chức Đánh giá
               </h1>
               <p className="m-0 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                Tải trực tiếp các tệp hóa đơn điện tử NĐ123/TT78 (.xml), bản PDF vector, bản scan tiếng Việt có độ nhiễu OCR thực tế, chứng từ giả mạo BEC/MST và gói nén .zip để kiểm thử quy trình đối chiếu trên Pyneath.
+                Tải trực tiếp các tệp hóa đơn điện tử NĐ123/TT78 (.xml), bản PDF vector, bản scan tiếng Việt có độ nhiễu OCR thực tế, chứng từ giả mạo BEC/MST và gói nén .zip để kiểm thử quy trình đối chiếu trên Verune.
               </p>
             </div>
 
@@ -104,6 +106,7 @@ export function ShowcaseView({
             </div>
           </div>
 
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Dữ liệu mẫu và tiến độ đánh giá được giữ riêng. Đăng ký doanh nghiệp thật sẽ tạo không gian mới; không sao chép tài liệu hoặc thành viên mẫu.</p>
           {orgError && (
             <div className="mt-4">
               <ErrorMessage message={orgError} />
@@ -129,9 +132,9 @@ export function ShowcaseView({
                 {evalOrg.accounts.map(acct => {
                   const roleTitle =
                     acct.role === 'admin'
-                      ? 'Admin (Checker)'
+                      ? 'Admin (Toàn quyền)'
                       : acct.role === 'accountant'
-                        ? 'Kế toán (Maker)'
+                        ? 'Kế toán'
                         : 'Nhà cung cấp (Vendor)';
                   const emailKey = `${acct.role}-email`;
                   const passKey = `${acct.role}-pass`;

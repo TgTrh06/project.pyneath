@@ -2,7 +2,7 @@
   "name": "@pyneath/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Pyneath: Multi-tenant B2B Smart Invoice & Document Reconciliation Core API.",
+  "description": "Verune: Multi-tenant B2B Smart Invoice & Document Reconciliation Core API.",
   "scripts": {
     "db:migrate": "node scripts/migrate.cjs",
     "predev": "pnpm --filter @pyneath/contracts build",

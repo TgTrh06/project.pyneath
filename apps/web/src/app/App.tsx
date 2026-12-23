@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthLoading, AuthView } from '../features/auth/public-api';
 import { AccountantWorkbenchView } from '../features/accountant/public-api';
 import { AdminConsoleView } from '../features/admin/public-api';
+import { OnboardingChecklist } from '../features/admin/public-api';
 import { LandingPage } from '../features/landing/public-api';
 import { CoreSettingsView } from '../features/settings/public-api';
 import { ShowcaseView } from '../features/showcase/public-api';
@@ -63,6 +64,7 @@ export function App() {
       session={session}
       onLogout={signOut}
     >
+      {session.role === 'admin' && activeView === 'admin' && !route.id && ['metrics', 'users', 'master-data', 'audit'].includes(route.section ?? '') && <OnboardingChecklist key={route.section} onNavigate={navigate} />}
       {activeView === 'settings' ? (
         <CoreSettingsView session={session} onNotice={notify} />
       ) : activeView === 'vendor' ? (

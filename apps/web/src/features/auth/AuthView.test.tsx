@@ -4,7 +4,7 @@ import { TooltipProvider } from '../../shared/components/ui';
 import { AuthView } from './AuthView';
 
 describe('AuthView B2B organization registration and pure login', () => {
-  it('renders Register tab with organizationName, taxCode, fullName, email, password', () => {
+  it('renders the enterprise step without requesting administrator credentials yet', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <AuthView mode="register" connectionError="" onRetry={vi.fn()} onSuccess={vi.fn()} />
@@ -14,9 +14,9 @@ describe('AuthView B2B organization registration and pure login', () => {
     expect(html).toContain('Đăng ký doanh nghiệp');
     expect(html).toContain('name="organizationName"');
     expect(html).toContain('name="taxCode"');
-    expect(html).toContain('name="fullName"');
-    expect(html).toContain('name="email"');
-    expect(html).toContain('name="password"');
+    expect(html).not.toContain('name="fullName"');
+    expect(html).not.toContain('name="email"');
+    expect(html).not.toContain('name="password"');
   });
 
   it('renders Login tab with pure Email/Password and zero demo or guest shortcuts', () => {
@@ -26,7 +26,7 @@ describe('AuthView B2B organization registration and pure login', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Đăng nhập Pyneath');
+    expect(html).toContain('Đăng nhập Verune');
     expect(html).toContain('name="email"');
     expect(html).toContain('name="password"');
     expect(html).not.toContain('quick-demo-details');
