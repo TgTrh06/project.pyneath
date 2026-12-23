@@ -15,14 +15,14 @@ Nhánh `feat/contextual-decision`, baseline develop `4caf56c`, P04 production `c
 | C6 | Tìm thành viên, tìm audit, từ ngữ quản trị, chỉ số rủi ro và số tiền hiện hành |
 | C7 | API/PG17 73/73, Web 78 + 2, Agent 30, tooling 38, build/lint/security qua, dump/restore local qua |
 | C8 | 8 cặp before/after + 4 hộp xác minh, đã xem trực tiếp desktop và mobile dark. Chromium/Axe live stack 37/37 đã qua trên mã cuối, gồm thu hồi qua UI và xác minh S5 hết rủi ro sau recheck |
-| C9 | Chờ commit, push nhánh và mở draft PR vào develop, theo dõi CI |
+| C9 | Commit triển khai `0af8069`, đã push nhánh, [draft PR #24 vào develop](https://github.com/TgTrh06/project.pyneath/pull/24). Kết quả CI hiện hành tại [checks của PR](https://github.com/TgTrh06/project.pyneath/pull/24/checks) |
 
 ## Tiếp tục
 
-1. Đọc `.openai/p05/full-browser.log` và session đang chạy. Phải đạt đủ bộ Chromium/live-stack, không tính skip như đạt.
-2. Nếu sửa mã sau validation, chạy lại phần bị ảnh hưởng. Giữ bảo vệ auth, giới hạn đăng nhập thật. Các ca native dùng IP chung, ca thứ hai đã có thời gian chờ cửa sổ auth.
-3. Cập nhật kết quả tại đây, kiểm tra diff và secrets, commit/push `feat/contextual-decision`, tạo draft PR develop. Push nhánh tính năng chỉ CI, không dispatch CD.
-4. Lưu URL/commit/checks trong `.openai/p05/handoff.json`, dọn các runtime/container/worktree chỉ thuộc task khi kết thúc.
+1. Local validation hoàn tất. `.openai/p05/full-browser.log` đạt 37/37, API/PG17 73/73 không skip. Đã có ảnh và đặc tả.
+2. Theo dõi checks của PR #24 đến khi hoàn tất. Lưu kết quả cuối, SHA và run URL trong `.openai/p05/handoff.json` và mô tả PR để không tạo commit tài liệu lặp lại sau mỗi CI.
+3. Dọn runtime/container/worktree chỉ thuộc task. Bàn giao draft để người dùng đánh giá, chưa merge hoặc deploy.
+4. Nếu có lỗi CI, sửa đúng nguyên nhân và chạy lại phần bị ảnh hưởng. Giữ bảo vệ auth và dependency gate.
 
 ## Quyết định kỹ thuật
 
