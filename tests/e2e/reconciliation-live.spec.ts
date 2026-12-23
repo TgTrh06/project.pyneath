@@ -315,7 +315,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       { name: 'INV-2026-0003.xml', mimeType: 'application/xml', buffer: s3Xml },
       { name: 'INV-2026-0003-tampered.pdf', mimeType: 'application/pdf', buffer: s3Pdf },
     ]);
-    await expect(page.getByTestId(`vendor-bundle-${s3BundleId}`)).toContainText('Cảnh báo gian lận');
+    await expect(page.getByTestId(`vendor-bundle-${s3BundleId}`)).toContainText('Đang xác minh thông tin');
 
     // S4 Scanned Low-Confidence via Vendor UI
     const s4BundleId = await uploadViaVendorUi([
@@ -329,7 +329,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       { name: 'INV-2026-0005-bec.xml', mimeType: 'application/xml', buffer: s5Xml },
       { name: 'INV-2026-0005-bec.pdf', mimeType: 'application/pdf', buffer: s5Pdf },
     ]);
-    await expect(page.getByTestId(`vendor-bundle-${s5BundleId}`)).toContainText('Cảnh báo gian lận');
+    await expect(page.getByTestId(`vendor-bundle-${s5BundleId}`)).toContainText('Đang xác minh thông tin');
 
     // Vendor v1 -> v2 resubmission on S1
     await page.getByTestId(`vendor-bundle-${s1BundleId}`).click();

@@ -1,3 +1,4 @@
+import { vendorStatusLabel } from '../../shared/lib/format';
 import { useState } from 'react';
 import { FileUp, Send } from 'lucide-react';
 import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
@@ -74,6 +75,7 @@ export function VendorBundleDetailPage({
         bundleCode={detail.bundleCode}
         version={detail.version}
         status={detail.status}
+        statusLabel={vendorStatusLabel(detail.status)}
         proposedBy={detail.proposedBy}
         riskLevel={detail.riskLevel}
         subtitle={`Số HĐ: ${detail.invoiceNumber ?? 'Chưa trích xuất'} · MST: ${detail.vendorTaxCode ?? '—'}`}
