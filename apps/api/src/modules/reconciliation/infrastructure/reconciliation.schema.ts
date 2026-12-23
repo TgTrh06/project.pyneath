@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type {
@@ -212,6 +213,8 @@ export const reconciliationBundles = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [
+    check('review_ledger_object', sql`jsonb_typeof(${table.reviewLedger}) = 'object'`),
+    uniqueIndex('reconciliation_bundle_one_successor').on(table.parentBundleId).where(sql`${table.parentBundleId} IS NOT NULL`),
     index('reconciliation_bundles_org_status_idx').on(table.organizationId, table.status),
     index('reconciliation_bundles_vendor_idx').on(table.organizationId, table.vendorId),
   ],

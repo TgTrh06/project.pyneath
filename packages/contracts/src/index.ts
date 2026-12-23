@@ -3,3 +3,4 @@ export * from './identity';
 export * from './preferences';
 export * from './reconciliation';
 export * from './smart-review';
+export * from './contextual-decision';

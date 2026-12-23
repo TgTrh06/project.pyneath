@@ -1,3 +1,5 @@
+import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import { VendorBundleDetailPage } from './VendorBundleDetailPage';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '../../shared/auth/auth';
@@ -37,4 +39,12 @@ describe('VendorPortalView', () => {
     expect(html).toContain('Auto-Bundle');
     expect(html).toContain('data-testid="vendor-upload-submit"');
   });
+});
+
+it('vendor redaction of internal findings must not produce a clean-success message', () => {
+  const detail = {id:'fixture',bundleCode:'HS-001',version:1,status:'fraud_flagged',riskLevel:'high',documents:[],lineItems:[],clarifications:[],
+    matchResult:{overallStatus:'fraud_blocked',fraudFindings:[],discrepancies:[],threeWaySummary:{}}} as unknown as ReconciliationBundleDetail;
+  const html=renderToStaticMarkup(<TooltipProvider><VendorBundleDetailPage detail={detail} loading={false} error="" onBack={vi.fn()} onResubmit={vi.fn()} onRefresh={vi.fn()} onNotice={vi.fn()}/></TooltipProvider>);
+  expect(html).toContain('Đang xác minh thông tin');
+  expect(html).not.toContain('Không phát hiện sai lệch hoặc dấu hiệu bất thường nào.');
 });

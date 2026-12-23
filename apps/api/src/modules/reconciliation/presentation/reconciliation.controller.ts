@@ -1,3 +1,4 @@
+import { revokeDecisionSchema, contextualCommandSchema } from '@pyneath/contracts';
 import {
   BadRequestException,
   Controller,
@@ -402,6 +403,26 @@ export class ReconciliationController {
       input,
     );
     return { bundle };
+  }
+
+  @Get('bundles/:id/timeline')
+  async bundleTimeline(@Req() req: Request, @Param('id') id: string) {
+    const actor = principal(req), bundleId = parseUuidParam(id);
+    const events = await this.reconciliation.listAuditEvents(actor);
+    await this.reconciliation.getBundleDetail(actor, bundleId);
+    return { events: events.filter(e => e.bundleId === bundleId).map(e => ({...e, createdAt:e.createdAt.toISOString()})) };
+  }
+
+  @Post('bundles/:id/revoke-decision')
+  @HttpCode(200)
+  async revokeDecision(@Req() req: Request, @Param('id') id: string) {
+    return { bundle: await this.reconciliation.revokeDecision(principal(req), parseUuidParam(id), body(revokeDecisionSchema, req)) };
+  }
+
+  @Post('bundles/:id/contextual-actions')
+  @HttpCode(200)
+  async contextualAction(@Req() req: Request, @Param('id') id: string) {
+    return { bundle: await this.reconciliation.contextualCommand(principal(req), parseUuidParam(id), body(contextualCommandSchema, req)) };
   }
 
   @Post('bundles/:id/decision')

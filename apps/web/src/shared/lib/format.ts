@@ -95,3 +95,8 @@ export const USER_STATUS_LABELS: Record<'active' | 'disabled', string> = {
   active: 'Hoạt động',
   disabled: 'Đã khóa',
 };
+
+/** Public workflow wording keeps internal risk conclusions in the company workspace. */
+export function vendorStatusLabel(status: keyof typeof BUNDLE_STATUS_META): string {
+  return status === 'fraud_flagged' ? 'Đang xác minh thông tin' : status === 'proposed_approval' ? 'Đang chờ doanh nghiệp' : BUNDLE_STATUS_META[status].label;
+}

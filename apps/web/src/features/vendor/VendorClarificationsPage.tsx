@@ -1,3 +1,4 @@
+import { vendorStatusLabel } from '../../shared/lib/format';
 import type { ReconciliationBundleSummary } from '@pyneath/contracts';
 import { Badge, Button, Card, CardContent } from '../../shared/components/ui';
 import { BUNDLE_STATUS_META, formatDateTimeVi } from '../../shared/lib/format';
@@ -40,7 +41,7 @@ export function VendorClarificationsPage({
                       <strong className="font-mono text-sm text-foreground">
                         {bundle.bundleCode} · v{bundle.version}
                       </strong>
-                      <Badge variant={meta.variant} dot>{meta.label}</Badge>
+                      <Badge variant={meta.variant} dot>{vendorStatusLabel(bundle.status)}</Badge>
                     </div>
                     <p className="m-0 mt-1 text-xs text-muted-foreground">
                       HĐ: {bundle.invoiceNumber ?? 'Chưa trích xuất'} · Cập nhật {formatDateTimeVi(bundle.updatedAt)}

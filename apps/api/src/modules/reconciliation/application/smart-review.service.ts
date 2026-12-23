@@ -18,7 +18,7 @@ export function projectSmartDetail(detail: BundleDetailRecord, policy: Tolerance
   const bundle = projectBundleDetail(detail);
   const review = buildSmartReview(bundle, projectReviewPolicy(policy), detail.bundle.reviewLedger);
   const eligibility = evaluateApproval(bundle, review, detail.bundle.reviewLedger);
-  return { ...bundle, smartReview: review, eligibility, correctionRate: review.correctionRate,
+  return { ...bundle, replacementId: detail.bundle.reviewLedger?.revocation?.replacementId, contextual: detail.bundle.reviewLedger?.contextual, smartReview: review, eligibility, correctionRate: review.correctionRate,
     reviewRequiredCount: ['approved', 'rejected', 'overridden'].includes(bundle.status) ? 0 : review.requiredRemaining,
     workflowState: ['approved', 'rejected', 'overridden'].includes(bundle.status) ? 'completed' :
       bundle.status === 'uploaded' || bundle.status === 'processing' ? bundle.documents.some(d => d.extractionStatus === 'failed') ? 'needs_action' : 'processing' :
@@ -159,6 +159,7 @@ export class SmartReviewService {
         }),
         matchResult: evalResult, updatedAt: now,
       }, context);
+      delete ledger.requiresReevaluation;
       await this.repository.saveReviewLedger(bundleId, ledger, now, context, changed);
       await this.repository.appendAuditEvent({ organizationId: actor.organizationId, bundleId, actorId: actor.id, actorRole: actor.role,
         action: 'OCR_REVIEW_RECORDED', targetType: 'reconciliation_document', targetId: doc.id,

@@ -108,16 +108,48 @@ test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detect
     assert.equal(Object.keys(durable.bundle.reviewLedger!.operations!).length, 1);
     assert.equal((await repository.listAuditEvents(evalOrg.organizationId, 'asc')).filter(e => e.action === 'OCR_REVIEW_RECORDED').length, 1);
 
+    // Contextual commands are atomic and idempotent under the same row lock.
+    const returnCommand = { action: 'return' as const, reason: 'Kiểm tra lại căn cứ trước khi trình', operationId: randomUUID(), documentIds: [],
+      expectedUpdatedAt: durable.bundle.updatedAt.toISOString(), expectedPolicyRevision: policy.updatedAt.toISOString() };
+    const returned = await Promise.allSettled([recon.contextualCommand(actorAdmin,created.id,returnCommand), recon.contextualCommand(actorAdmin,created.id,returnCommand)]);
+    assert.equal(returned.filter(r => r.status === 'fulfilled').length,2);
+    assert.equal((await repository.listAuditEvents(evalOrg.organizationId,'asc')).filter(e => e.action === 'CONTEXTUAL_RETURN').length,1);
+    let returnedDetail = await recon.getBundleDetail(actorAcc,created.id);
+    assert.ok(returnedDetail.eligibility!.blockers.some(b => b.code === 'internal_return'));
+    const vendorDetail = await recon.getBundleDetail(actorVendor,created.id);
+    assert.equal(vendorDetail.contextual,undefined);
+    assert.equal(vendorDetail.decisionReason,null);
+    assert.equal(vendorDetail.matchResult!.fraudFindings.length,0);
+    await recon.contextualCommand(actorAcc,created.id,{...returnCommand,action:'resolve_return',operationId:randomUUID(),expectedUpdatedAt:returnedDetail.updatedAt});
+
     // Race two valid final decisions without relying on exception-verification fixtures.
     const decisions = await Promise.allSettled([
-      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Return source document' }),
-      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Concurrent decision' }),
+      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Return source document', publicReason: 'Nội dung được chia sẻ với nhà cung cấp' }),
+      recon.decideBundle(actorAdmin, created.id, { decision: 'reject', reason: 'Concurrent decision', publicReason: 'Nội dung được chia sẻ với nhà cung cấp' }),
     ]);
     assert.equal(decisions.filter(result => result.status === 'fulfilled').length, 1);
     const failed = decisions.find(result => result.status === 'rejected');
     assert.equal(failed?.reason.code, 'STATE_CONFLICT');
     const events = await recon.listAuditEvents(actorAdmin);
     assert.equal(events.filter(event => event.action === 'CHECKER_DECISION').length, 1);
+
+    const published = await recon.getBundleDetail(actorVendor,created.id);
+    assert.equal(published.decisionReason, 'Nội dung được chia sẻ với nhà cung cấp');
+    assert.equal(published.contextual,undefined);
+    const decided = await recon.getBundleDetail(actorAdmin,created.id);
+    const revoke = { reason: 'Điều chỉnh lại quyết định nội bộ', expectedUpdatedAt: decided.updatedAt, operationId: randomUUID() };
+    const revocations = await Promise.allSettled([recon.revokeDecision(actorAdmin,created.id,revoke), recon.revokeDecision(actorAdmin,created.id,{...revoke,operationId:randomUUID()})]);
+    assert.equal(revocations.filter(r => r.status === 'fulfilled').length,1);
+    const replacement = revocations.find(r => r.status === 'fulfilled')! as PromiseFulfilledResult<Awaited<ReturnType<typeof recon.revokeDecision>>>;
+    assert.equal(replacement.value.parentBundleId,created.id);
+    assert.equal(replacement.value.version,2);
+    assert.equal(replacement.value.decidedBy,null);
+    assert.equal(replacement.value.proposedBy,null);
+    assert.ok(replacement.value.eligibility!.blockers.some(b => b.code === 'reevaluation'));
+    assert.notEqual(replacement.value.documents[0].id,originalDocument.id);
+    assert.deepEqual(replacement.value.documents[0].xmlParsedFields,originalDocument.xmlParsedFields);
+    assert.equal((await recon.getBundleDetail(actorAdmin,created.id)).status,'rejected');
+    assert.equal((await repository.listAuditEvents(evalOrg.organizationId,'asc')).filter(e => e.action==='DECISION_REVOKED').length,1);
 
     const chainOk = await recon.verifyAuditChain(actorAdmin);
     assert.equal(chainOk.valid, true);

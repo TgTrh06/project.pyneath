@@ -5,6 +5,7 @@ import type { BundleDetailRecord } from './reconciliation.ports';
 export function projectBundleSummary(bundle: BundleRecord): ReconciliationBundleSummary {
   return {
     id: bundle.id,
+    replacementId: bundle.reviewLedger?.revocation?.replacementId,
     organizationId: bundle.organizationId,
     vendorId: bundle.vendorId,
     ...(bundle.vendorName ? { vendorName: bundle.vendorName } : {}),
