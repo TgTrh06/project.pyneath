@@ -1,5 +1,6 @@
 import { storeUploadObject } from './upload-object';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { UploadGroup, UploadDraftView, UploadJobView, UploadFileView, VersionDiff } from '@pyneath/contracts';
 import type { AccountIdentity, AccountProvisioning } from '../../identity/public-api';
 import type { UnitOfWork, TransactionContext } from '../../../shared/kernel/unit-of-work';
@@ -303,7 +304,7 @@ export class SmartUploadService {
       if (new Set(input.groups.map(g => g.id)).size !== input.groups.length || new Set(allIds).size !== allIds.length || allIds.some(id => !objects.some(o => o.id === id && o.state === 'live')))
         throw new BusinessError('VALIDATION_FAILED');
       for (const j of jobs.filter(j => j.state !== 'failed')) {
-        if (json(d.groups.find(g => g.id === j.groupId)) !== json(input.groups.find(g => g.id === j.groupId)))
+        if (!isDeepStrictEqual(d.groups.find(g => g.id === j.groupId), input.groups.find(g => g.id === j.groupId)))
           throw new BusinessError('STATE_CONFLICT');
       }
       for (const g of input.groups) {
@@ -312,7 +313,7 @@ export class SmartUploadService {
             throw new BusinessError('FORBIDDEN');
         }
       }
-      if (json(d.groups) !== json(input.groups)) {
+      if (!isDeepStrictEqual(d.groups, input.groups)) {
         d.groups = input.groups;
         this.changed(d);
         await this.drafts.saveDraft(d, ctx);
