@@ -23,7 +23,7 @@ export function UserMenuPopover({
   const initial = displayName.trim().charAt(0).toUpperCase() || 'P';
 
   const role = session ? { admin: 'Quản trị viên', accountant: 'Kế toán', vendor: 'Nhà cung cấp' }[session.role] : '';
-  const roleSubtitle = session ? `${role} · ${session.email}` : 'Tài khoản Pyneath';
+  const roleSubtitle = session ? `${role} · ${session.email}` : 'Tài khoản Verune';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -66,7 +66,7 @@ export function UserMenuPopover({
 
         <div className="grid gap-0.5 border-t border-border pt-2">
           <a href="#home" className="flex h-11 items-center gap-2 rounded-lg px-2 text-[13px] font-medium hover:bg-muted">
-            Trang chủ Pyneath
+            Trang chủ Verune
           </a>
           <button
             type="button"

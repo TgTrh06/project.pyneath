@@ -1,312 +1,142 @@
-import { useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  ChevronDown,
-  FileCheck2,
-  GitCompareArrows,
-  Lock,
-  ScanLine,
-  ShieldCheck,
-} from 'lucide-react';
-import { SiteFooter } from '../../shared/components/site/SiteFooter';
+import { useEffect, useState } from 'react';
+import { ArrowRight, CheckCircle2, ChevronDown, FileText, ScanLine, ShieldCheck, UploadCloud, MessagesSquare } from 'lucide-react';
 import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import { Badge, buttonVariants } from '../../shared/components/ui';
+import { SiteFooter } from '../../shared/components/site/SiteFooter';
+import { buttonVariants } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
-
-const CAPABILITIES = [
-  {
-    icon: ScanLine,
-    title: 'Trích xuất lai XML NĐ123 & OCR',
-    body: 'Phân tích cấu trúc XML hóa đơn điện tử theo Nghị định 123/Thông tư 78, đọc PDF vector và chạy OCR tiếng Việt–Anh kèm tọa độ Bounding-Box và điểm tin cậy từng trường.',
-  },
-  {
-    icon: GitCompareArrows,
-    title: 'Đối chiếu 3 chiều PO ↔ GRN ↔ Hóa đơn',
-    body: 'Tự động ghép nối dòng hàng Việt–Anh bằng AI ngữ nghĩa, kiểm tra dung sai đơn giá, số lượng, thuế GTGT và phát hiện ngay sai lệch vượt ngưỡng chính sách.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Lá chắn BEC, MST & Chống giả mạo',
-    body: 'Phát hiện chỉnh sửa PDF khác XML ký số gốc, xác thực chữ số kiểm tra MST Việt Nam, đối chiếu Watchlist rủi ro và cảnh báo tức thời khi tài khoản ngân hàng NCC thay đổi.',
-  },
-] as const;
-
-const WORKFLOW_STEPS = [
-  {
-    step: '01',
-    title: 'Nhà cung cấp nộp lô chứng từ',
-    body: 'Tải lên XML, PDF, ảnh chụp hoặc tệp .zip. Hệ thống tự phân loại, giải nén an toàn, gom nhóm theo PO và phát tiến trình xử lý qua SSE theo thời gian thực.',
-  },
-  {
-    step: '02',
-    title: 'Kế toán Maker rà soát & hiệu chỉnh OCR',
-    body: 'Màn hình Split-Pane 50/50 khoanh vàng trường tin cậy dưới 85%. Kế toán nhấp để phóng to đúng vùng trên chứng từ, sửa trực tiếp và tính lại 3-Way Match ngay lập tức.',
-  },
-  {
-    step: '03',
-    title: 'Quản trị Checker duyệt & lưu vết SHA-256',
-    body: 'Tách biệt quyền phê duyệt 4 mắt: Phê duyệt, Từ chối hoặc Ghi đè ngoại lệ có lý do bắt buộc. Mọi thao tác được khóa vào chuỗi băm SHA-256 bất biến.',
-  },
-] as const;
-
-const FAQS = [
-  {
-    q: 'Pyneath khác gì so với phần mềm kế toán truyền thống?',
-    a: 'Pyneath tập trung chuyên sâu vào khâu kiểm soát trước thanh toán: trích xuất đa định dạng (XML/PDF/Ảnh/ZIP), đối chiếu chéo XML ký số với bản PDF hiển thị, kiểm tra BEC/MST và quy trình Maker-Checker có bằng chứng kiểm toán bất biến.',
-  },
-  {
-    q: 'Hệ thống bảo vệ dữ liệu giữa các doanh nghiệp và nhà cung cấp như thế nào?',
-    a: 'Mỗi doanh nghiệp là một tenant độc lập. Tài khoản Vendor chỉ truy cập được hồ sơ gắn đúng vendorId của mình và nhận HTTP 403 nếu truy vấn chéo NCC hoặc gọi API nội bộ Kế toán/Quản trị.',
-  },
-  {
-    q: 'Chuỗi kiểm toán SHA-256 có phát hiện sửa đổi trực tiếp trong cơ sở dữ liệu không?',
-    a: 'Có. Mỗi sự kiện lưu prevHash của bản ghi liền trước và tính entryHash bằng SHA-256. Nút Verify Chain Integrity quét toàn bộ chuỗi để xác nhận tính toàn vẹn hoặc chỉ rõ vị trí seq bị can thiệp.',
-  },
-  {
-    q: 'Tôi có thể trải nghiệm thử với bộ chứng từ mẫu trước khi đăng ký doanh nghiệp?',
-    a: 'Có. Bạn có thể mở trang Tài liệu & Bộ chứng từ mẫu ở chân trang để tải 6 kịch bản hóa đơn thật (.xml, .pdf, .png, .zip) và khởi tạo một tổ chức đánh giá cô lập.',
-  },
-] as const;
-
-export function LandingPage({
-  signedIn = false,
-  defaultSignedInHash = '#accountant/queue',
-}: {
-  signedIn?: boolean;
-  defaultSignedInHash?: string;
+const steps = [
+    { title: 'Tiếp nhận', icon: UploadCloud, body: 'Tải XML, PDF, ảnh hoặc ZIP. Kiểm tra từng nhóm, nộp phần đã sẵn sàng và giữ phần còn lại trong nháp.', detail: 'Một lần tải. Chủ động chọn phần muốn nộp.', state: 'Sẵn sàng tiếp nhận' },
+    { title: 'Rà soát', icon: ScanLine, body: 'Xem chứng từ bên cạnh dữ liệu, mở đúng vấn đề và xác nhận các trường theo chính sách doanh nghiệp.', detail: 'Tìm sai lệch, xem nguồn, xử lý theo ngữ cảnh.', state: 'Cần rà soát' },
+    { title: 'Trao đổi', icon: MessagesSquare, body: 'Yêu cầu giải trình và gửi bằng chứng trong cùng hồ sơ. Nội dung trao đổi được tách khỏi chứng từ nguồn.', detail: 'Biết rõ đang chờ ai và cần bổ sung điều gì.', state: 'Chờ phản hồi' },
+    { title: 'Quyết định', icon: ShieldCheck, body: 'Admin xem đủ căn cứ để duyệt, từ chối hoặc xử lý ngoại lệ. Quyết định và phiên chứng từ giữ lịch sử riêng.', detail: 'Quyết định của con người, với căn cứ rõ ràng.', state: 'Sẵn sàng quyết định' },
+];
+const faqs = [
+    ['Verune khác gì so với phần mềm kế toán?', 'Verune tập trung vào đối chiếu hóa đơn và chứng từ trước thanh toán: từ tiếp nhận, rà soát đến trao đổi bằng chứng và quyết định. Trạng thái đã phê duyệt không xác nhận đã thanh toán.'],
+    ['Hệ thống bảo vệ dữ liệu giữa các doanh nghiệp và nhà cung cấp như thế nào?', 'Dữ liệu được giới hạn theo doanh nghiệp và vai trò. Nhà cung cấp chỉ truy cập hồ sơ được gắn với mình; nội dung trao đổi chia sẻ được tách khỏi ghi chú nội bộ.'],
+    ['Có tự động phê duyệt khi mọi chứng từ đã khớp không?', 'Không. Kết quả máy là khuyến nghị. Kế toán thực hiện rà soát và trình; Admin có toàn quyền phía công ty, gồm trình, tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện.'],
+    ['Có thể thử với chứng từ mẫu trước khi đăng ký không?', 'Bạn có thể mở Tài liệu & Bộ chứng từ mẫu ở chân trang, tải sáu kịch bản và tạo tổ chức đánh giá riêng. Dữ liệu và tiến độ demo không được chuyển vào doanh nghiệp thật.'],
+];
+export function LandingPage({ signedIn = false, defaultSignedInHash = '#admin' }: {
+    signedIn?: boolean;
+    defaultSignedInHash?: string;
 }) {
-  const [openFaq, setOpenFaq] = useState<number>(0);
-
-  return (
-    <div className="flex min-h-dvh w-full flex-col bg-background text-foreground">
-      <a
-        href="#landing-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground"
-      >
-        Đến nội dung chính
-      </a>
-
-      <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} />
-
-      <main id="landing-main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
-        {/* Hero Section */}
-        <section id="home" className="fintech-grid-bg relative border-b border-border">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
-            <div className="grid content-start gap-5">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-xs">
-                <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                <span>Chuẩn hóa Hóa đơn điện tử NĐ123 / TT78</span>
-              </div>
-
-              <h1
-                id="lp-title"
-                className="m-0 text-3xl font-bold tracking-tight text-foreground sm:text-5xl sm:leading-[1.12]"
-              >
-                Đối chiếu hóa đơn 3 chiều.{' '}
-                <span className="text-primary">Kiểm soát gian lận chuẩn xác.</span>
-              </h1>
-
-              <p className="m-0 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Tự động trích xuất XML NĐ123/TT78 và OCR song ngữ Việt–Anh, khớp PO ↔ GRN ↔ Hóa đơn bằng AI ngữ nghĩa,
-                chặn đứng rủi ro sửa PDF, đổi tài khoản BEC và sai lệch MST trên quy trình Maker-Checker minh bạch.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {!signedIn ? (
-                  <>
-                    <a
-                      href="#register"
-                      data-testid="hero-register-cta"
-                      className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-sm font-semibold')}
-                    >
-                      <Building2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Đăng ký doanh nghiệp</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                    <a
-                      href="#login"
-                      data-testid="hero-login-cta"
-                      className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-11 px-5 text-sm font-medium bg-card')}
-                    >
-                      Đăng nhập
-                    </a>
-                  </>
-                ) : (
-                  <a
-                    href={defaultSignedInHash}
-                    className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-sm font-semibold')}
-                  >
-                    <span>Vào không gian làm việc</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  RBAC 3 vai trò (4-Eyes)
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  Kiểm toán chuỗi băm SHA-256
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  Lưu trữ S3 mã hóa SHA-256
-                </span>
-              </div>
-            </div>
-
-            {/* Realistic Enterprise Product Preview Card */}
-            <div
-              aria-label="Mô phỏng bảng đối chiếu 3 chiều Pyneath"
-              className="rounded-xl border border-border bg-card p-5 shadow-lg shadow-slate-900/5 dark:shadow-black/40"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-border pb-3.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="m-0 font-mono text-xs font-semibold text-foreground">BN-2026-0041 · v1</p>
-                    <p className="m-0 text-[11px] text-muted-foreground">PO-2026-001 ↔ GRN-2026-001 ↔ INV-0001</p>
-                  </div>
-                </div>
-                <Badge variant="success" dot>Sẵn sàng duyệt</Badge>
-              </div>
-
-              <div className="mt-4 grid gap-2.5">
-                <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-xs">
-                  <span className="text-muted-foreground">Tổng tiền XML gốc (&lt;DSCKS&gt;)</span>
-                  <strong className="font-mono tabular-nums text-foreground">24.200.000 ₫</strong>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-xs">
-                  <span className="text-muted-foreground">Đối chiếu bản PDF hiển thị</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Khớp 100%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3.5 py-2.5 text-xs">
-                  <span className="text-muted-foreground">Xác thực MST &amp; STK ngân hàng</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
-                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    0100109106 · Hợp lệ
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/8 px-3.5 py-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-amber-900 dark:text-amber-300">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    Mô phỏng S4 · Vùng OCR &lt; 85%
-                  </span>
-                  <strong className="font-mono tabular-nums text-amber-800 dark:text-amber-300">78.4%</strong>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 font-mono text-[10.5px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Lock className="h-3 w-3 text-primary shrink-0" aria-hidden="true" />
-                  <span className="truncate">SHA-256: 287f71ec57…0d328763</span>
-                </span>
-                <span className="shrink-0 text-emerald-700 dark:text-emerald-400 font-semibold">CHAIN VALID</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Core Capabilities */}
-        <section id="features" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
-          <div className="max-w-2xl">
-            <p className="m-0 text-xs font-semibold uppercase tracking-wider text-primary">Năng lực lõi</p>
-            <h2 className="mt-2 mb-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Một nền tảng kiểm soát toàn diện trước khi giải ngân
-            </h2>
-          </div>
-
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {CAPABILITIES.map(item => {
-              const Icon = item.icon;
-              return (
-                <article
-                  key={item.title}
-                  className="grid content-start gap-3 rounded-xl border border-border bg-card p-6 transition-shadow hover:shadow-sm"
-                >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="m-0 text-base font-semibold text-foreground">{item.title}</h3>
-                  <p className="m-0 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 3-Step Workflow */}
-        <section id="workflow" className="border-y border-border bg-card/50">
-          <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
-            <div className="max-w-2xl">
-              <p className="m-0 text-xs font-semibold uppercase tracking-wider text-primary">Quy trình 3 chiều</p>
-              <h2 className="mt-2 mb-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Tách biệt rạch ròi vai trò Vendor · Maker · Checker
-              </h2>
-            </div>
-
-            <div className="mt-8 grid gap-5 md:grid-cols-3">
-              {WORKFLOW_STEPS.map(item => (
-                <div key={item.step} className="grid content-start gap-3 rounded-xl border border-border bg-card p-6">
-                  <span className="font-mono text-xs font-bold text-primary">BƯỚC {item.step}</span>
-                  <h3 className="m-0 text-base font-semibold text-foreground">{item.title}</h3>
-                  <p className="m-0 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Security FAQ */}
-        <section id="security-faq" className="mx-auto w-full max-w-4xl px-4 py-16 sm:px-6">
-          <div className="text-center">
-            <p className="m-0 text-xs font-semibold uppercase tracking-wider text-primary">Bảo mật &amp; Hỏi đáp</p>
-            <h2 className="mt-2 mb-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Câu hỏi thường gặp
-            </h2>
-          </div>
-
-          <div className="mt-8 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-            {FAQS.map((faq, idx) => {
-              const open = openFaq === idx;
-              return (
-                <div key={faq.q}>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => setOpenFaq(open ? -1 : idx)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left text-sm font-semibold text-foreground transition-colors hover:bg-muted/40"
-                  >
-                    <span>{faq.q}</span>
-                    <ChevronDown
-                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {open && (
-                    <div className="px-5 pb-4 text-sm leading-relaxed text-muted-foreground">
-                      {faq.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </main>
-
-      <SiteFooter signedIn={signedIn} />
+    const [step, setStep] = useState(0);
+    const [faq, setFaq] = useState(-1);
+    useEffect(() => { document.title = 'Verune — Invoice & Document Reconciliation'; }, []);
+    return <div className="min-h-dvh bg-background text-foreground">
+  <a className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3" href="#landing-main" onClick={e => { e.preventDefault(); document.getElementById('landing-main')?.focus(); }}>Đến nội dung chính</a>
+  <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash}/>
+  <main id="landing-main" tabIndex={-1} className="focus:outline-none">
+   <section id="home" className="overflow-hidden bg-[#102f28] text-[#f9faf5]">
+    <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.05fr_1fr]">
+     <div>
+    <p className="text-xs font-medium uppercase tracking-[.18em] text-[#bccfc5]">Invoice &amp; Document Reconciliation · by Pyneath</p>
+      <h1 id="lp-title" className="mt-6 font-verune-display text-4xl leading-[1.13] tracking-tight sm:text-6xl">Đối chiếu hóa đơn 3 chiều.<br />
+    <span className="text-[#d3b77a]">Cùng một tiếng nói.</span>
+    </h1>
+      <p className="mt-6 max-w-lg text-base leading-relaxed text-[#d7e2dc]">Từ những chứng từ rời rạc đến một hồ sơ có thể quyết định. Verune giúp doanh nghiệp tìm đúng sai lệch, trao đổi đủ căn cứ và biết việc tiếp theo.</p>
+      <div className="mt-8 flex flex-wrap gap-3">
+       <a data-testid="hero-register-cta" href={signedIn ? defaultSignedInHash : '#register'} className={cn(buttonVariants(), 'bg-[#eeeae2] text-[#121816] hover:bg-white')}>{signedIn ? 'Vào không gian làm việc' : 'Đăng ký doanh nghiệp'}<ArrowRight className="size-4" aria-hidden="true"/>
+    </a>
+       <a href="#workflow" className="inline-flex min-h-11 items-center rounded-lg border border-[#7e9488] px-4 text-sm hover:bg-[#1d4238]">Tìm hiểu quy trình</a>
+      </div>
+      {!signedIn && <a data-testid="hero-login-cta" href="#login" className="mt-5 inline-block rounded text-sm text-[#d7e2dc] underline underline-offset-4">Đã có tài khoản? Đăng nhập</a>}
+      <p className="mt-10 font-verune-display text-lg text-[#d7e2dc]">Verune brings every document into agreement.</p>
+     </div>
+     <div aria-label="Minh họa hồ sơ đối chiếu Verune bằng dữ liệu mẫu" className="rounded-2xl border border-[#526e60] bg-card p-5 text-card-foreground shadow-xl sm:p-7">
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+    <span className="font-semibold">Hồ sơ đối chiếu</span>
+    <span className="text-[11px] text-muted-foreground">Minh họa dữ liệu mẫu</span>
     </div>
-  );
+      <div className="mt-5 flex items-start justify-between gap-3">
+    <div>
+    <p className="text-xs text-muted-foreground">Minh Phát · Hóa đơn 0000128</p>
+    <p className="mt-2 text-2xl font-semibold tabular-nums">48.500.000 ₫</p>
+    </div>
+    <span className="rounded-full bg-pending-soft px-3 py-1 text-xs font-medium text-pending">Cần xác minh</span>
+    </div>
+      <div className="my-5 grid grid-cols-3 gap-2">{['Hóa đơn', 'Đơn hàng', 'Phiếu nhập'].map(label => <div key={label} className="rounded-lg border border-border p-3">
+        <FileText className="mb-3 size-5 text-muted-foreground" aria-hidden="true"/>
+        <span className="text-xs">{label}</span>
+        </div>)}</div>
+      <div className="rounded-lg border border-border bg-muted/40 p-4">
+    <p className="text-sm font-semibold">Số lượng chưa đồng nhất</p>
+    <div className="mt-3 grid grid-cols-2 gap-4 text-xs">
+    <div>
+    <span className="text-muted-foreground">Hóa đơn</span>
+    <p className="mt-1 font-mono text-base">120</p>
+    </div>
+    <div>
+    <span className="text-muted-foreground">Phiếu nhập</span>
+    <p className="mt-1 font-mono text-base">100</p>
+    </div>
+    </div>
+    </div>
+      <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+    <MessagesSquare className="size-4 shrink-0" aria-hidden="true"/>Bằng chứng bổ sung được giữ riêng với nguồn đối chiếu.</p>
+     </div>
+    </div>
+   </section>
+   <section id="features" className="mx-auto max-w-6xl px-5 py-16 sm:px-6 sm:py-24">
+    <p className="text-xs uppercase tracking-widest text-muted-foreground">Năng lực lõi</p>
+    <h2 className="mt-3 max-w-2xl font-verune-display text-3xl sm:text-4xl">Chứng từ có thể khác nhau.<br />Căn cứ cần rõ ràng.</h2>
+    <div className="mt-9 grid gap-5 md:grid-cols-3">{[
+            ['01', 'Thấy đúng vấn đề', 'Đối chiếu hóa đơn, đơn hàng và phiếu nhập. Mở nguồn bên cạnh dữ liệu, ưu tiên trường cần rà soát và cảnh báo theo chính sách.'],
+            ['02', 'Giữ đủ ngữ cảnh', 'Trao đổi, bằng chứng và lịch sử theo cùng hồ sơ. Nguồn cũ được giữ khi có phiên mới để nội bộ so sánh.'],
+            ['03', 'Biết bước tiếp theo', 'Mỗi vai trò có không gian làm việc riêng. Từ phần nháp chưa nộp đến hồ sơ chờ quyết định, trạng thái dẫn đến hành động cụ thể.'],
+        ].map(([n, title, body]) => <article key={n} className="border-t border-border pt-5">
+        <span className="font-mono text-xs text-muted-foreground">{n}</span>
+        <h3 className="mt-5 text-lg font-semibold">{title}</h3>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{body}</p>
+        </article>)}</div>
+   </section>
+   <section id="workflow" className="border-y border-border bg-card">
+    <div className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+    <p className="text-xs uppercase tracking-widest text-muted-foreground">Quy trình</p>
+    <h2 className="mt-3 font-verune-display text-3xl sm:text-4xl">Từ lần tải đầu tiên đến quyết định cuối.</h2>
+    <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+    <div className="grid gap-2" aria-label="Các bước quy trình">{steps.map((s, i) => {
+            const Icon = s.icon;
+            return <button key={s.title} type="button" aria-pressed={step === i} onClick={() => setStep(i)} className={cn('flex min-h-14 cursor-pointer items-center gap-4 rounded-lg border p-4 text-left text-sm', step === i ? 'border-input bg-secondary font-semibold' : 'border-transparent hover:bg-muted')}>
+            <Icon className="size-5 shrink-0" aria-hidden="true"/>
+            <span className="flex-1">{s.title}</span>
+            <span className="font-mono text-xs">0{i + 1}</span>
+            </button>;
+        })}</div>
+    <div className="flex flex-col justify-center rounded-xl border border-border bg-background p-6 sm:p-9" aria-live="polite">
+    <span className="w-fit rounded-full border border-input px-3 py-1 text-xs">{steps[step].state}</span>
+    <h3 className="mt-6 font-verune-display text-2xl">{steps[step].detail}</h3>
+    <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{steps[step].body}</p>
+    <p className="mt-6 flex items-center gap-2 text-xs text-muted-foreground">
+    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true"/>Giữ nguồn và lịch sử theo từng phiên chứng từ.</p>
+    </div>
+    </div>
+   </div>
+    </section>
+   <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+    <p className="text-xs uppercase tracking-widest text-muted-foreground">Dành cho cả hai phía</p>
+    <h2 className="mt-3 font-verune-display text-3xl">Mỗi người rõ phần việc của mình.</h2>
+    <div className="mt-8 grid gap-5 md:grid-cols-3">{[['Nhà cung cấp', 'Nộp phần đã sẵn sàng, theo dõi hồ sơ và trả lời yêu cầu kèm bằng chứng.'], ['Kế toán', 'Rà soát nguồn, xử lý sai lệch và trình hồ sơ khi đủ điều kiện.'], ['Admin', 'Thiết lập doanh nghiệp, xác minh căn cứ và quyết định theo quyền đầy đủ.']].map(([title, body]) => <article key={title} className="rounded-xl border border-border bg-card p-6">
+        <h3 className="font-semibold">{title}</h3>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{body}</p>
+        </article>)}</div>
+    </section>
+   <section id="security-faq" className="mx-auto max-w-4xl px-5 pb-16 sm:px-6">
+    <p className="text-xs uppercase tracking-widest text-muted-foreground">Kiểm soát &amp; Hỏi đáp</p>
+    <h2 className="mt-3 font-verune-display text-3xl">Hiểu rõ trước khi bắt đầu.</h2>
+    <div className="mt-7 divide-y divide-border rounded-xl border border-border bg-card">{faqs.map(([q, a], i) => <div key={q}>
+        <button type="button" aria-expanded={faq === i} aria-controls={'faq-' + i} onClick={() => setFaq(faq === i ? -1 : i)} className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 p-5 text-left text-sm font-semibold">
+        <span>{q}</span>
+        <ChevronDown className={cn('size-4 shrink-0', faq === i && 'rotate-180')} aria-hidden="true"/>
+        </button>{faq === i && <p id={'faq-' + i} className="px-5 pb-5 text-sm leading-relaxed text-muted-foreground">{a}</p>}</div>)}</div>
+    </section>
+   <section className="border-t border-border bg-card px-5 py-14 text-center">
+    <h2 className="font-verune-display text-3xl">Bắt đầu với một bộ chứng từ.</h2>
+    <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Tạo doanh nghiệp, xem chính sách và tiếp nhận hồ sơ đầu tiên theo tiến độ của bạn.</p>
+    <a href={signedIn ? defaultSignedInHash : '#register'} className={cn(buttonVariants(), 'mt-6')}>{signedIn ? 'Vào không gian làm việc' : 'Đăng ký doanh nghiệp'}<ArrowRight className="size-4" aria-hidden="true"/>
+    </a>
+    </section>
+  </main>
+    <SiteFooter signedIn={signedIn}/>
+ </div>;
 }

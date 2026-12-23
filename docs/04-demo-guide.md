@@ -2,7 +2,7 @@
 
 ## 1. Nguyên tắc Tách biệt Trang Trình diễn `/#demo`
 
-Pyneath giữ ranh giới tuyệt đối giữa **sản phẩm B2B thực** và **không gian trình diễn đánh giá**:
+Verune giữ ranh giới tuyệt đối giữa **sản phẩm B2B thực** và **không gian trình diễn đánh giá**:
 
 - Các trang `#home`, `#register`, `#login` là sản phẩm 100% thực — **không** có nút "Demo nhanh", **không** có chế độ khách, **không** hiển thị dữ liệu giả.
 - Trang `/#demo` chỉ truy cập trực tiếp qua URL `/#demo` hoặc một liên kết nhỏ ở chân trang công khai (`SiteFooter`), và **ẩn hoàn toàn sau khi người dùng đã đăng nhập** vào bất kỳ tài khoản nào.

@@ -24,6 +24,7 @@ export const accountSchema = z.object({
   organizationId: idSchema,
   organizationName: z.string().trim().min(1).max(200),
   vendorId: idSchema.nullable(),
+  isEvaluation: z.boolean().optional(),
 });
 
 export const registerOrgAdminSchema = z

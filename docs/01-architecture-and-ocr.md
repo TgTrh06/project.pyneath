@@ -2,7 +2,7 @@
 
 ## 1. Kiến trúc Monorepo & Ranh giới Module
 
-Pyneath được tổ chức thành monorepo 4 tầng rõ ràng nhằm chia sẻ hợp đồng dữ liệu nghiêm ngặt giữa frontend TypeScript, backend NestJS và dịch vụ xử lý chứng từ/AI bằng Python:
+Verune được tổ chức thành monorepo 4 tầng rõ ràng nhằm chia sẻ hợp đồng dữ liệu nghiêm ngặt giữa frontend TypeScript, backend NestJS và dịch vụ xử lý chứng từ/AI bằng Python:
 
 ```text
 +-----------------------------------------------------------------------------+

@@ -62,7 +62,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `pyneath-audit-trail.${format}`;
+      anchor.download = `verune-audit-trail.${format}`;
       document.body.append(anchor);
       anchor.click();
       anchor.remove();

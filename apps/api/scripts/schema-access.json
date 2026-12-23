@@ -27,5 +27,15 @@
     ],
     "kind": "foreign_key",
     "reason": "Server drafts, objects and durable submissions belong to organization and account."
+  },
+  {
+    "source": "modules/reconciliation/infrastructure/onboarding.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "organizations",
+      "users"
+    ],
+    "kind": "foreign_key",
+    "reason": "Organization policy acknowledgement and admin-scoped onboarding display state."
   }
 ]

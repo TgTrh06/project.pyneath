@@ -8,6 +8,7 @@ export interface AccountIdentity {
   role: AccountRole;
   organizationId: string;
   organizationName: string;
+  isEvaluation?: boolean;
   vendorId: string | null;
 }
 

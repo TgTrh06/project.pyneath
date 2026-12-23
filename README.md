@@ -1,6 +1,10 @@
-# Pyneath — Nền tảng Đối chiếu Hóa đơn & Chứng từ B2B Thông minh
+# Verune — Invoice & Document Reconciliation
 
-> **Pyneath** là nền tảng SaaS **Multi-Tenant B2B Smart Invoice & Document Reconciliation** dành cho doanh nghiệp Việt Nam và chuỗi cung ứng song ngữ (`vie+eng`), kết hợp **Phân tích XML NĐ123/TT78 (`<DSCKS>`)**, **OCR hỗn hợp PDF/Scan (`PyMuPDF` + `pdfplumber` + `Tesseract vie+eng`)**, **Chuỗi chuẩn hóa Vision-LLM (`Beeknoee → OpenRouter → OpenAI → deterministic`)**, **Đối chiếu 3 chiều (`PO ↔ GRN ↔ Hóa đơn`)**, **Lá chắn Gian lận BEC & MST**, **Tác tử LangGraph Đối chiếu Ngữ nghĩa**, **Quy trình Maker–Checker RBAC**, và **Nhật ký Kiểm toán Chuỗi Băm SHA-256**.
+*by Pyneath*
+
+> Verune brings every document into agreement.
+
+> **Verune** là nền tảng SaaS **Multi-Tenant B2B Smart Invoice & Document Reconciliation** dành cho doanh nghiệp Việt Nam và chuỗi cung ứng song ngữ (`vie+eng`), kết hợp **Phân tích XML NĐ123/TT78 (`<DSCKS>`)**, **OCR hỗn hợp PDF/Scan (`PyMuPDF` + `pdfplumber` + `Tesseract vie+eng`)**, **Chuỗi chuẩn hóa Vision-LLM (`Beeknoee → OpenRouter → OpenAI → deterministic`)**, **Đối chiếu 3 chiều (`PO ↔ GRN ↔ Hóa đơn`)**, **Lá chắn Gian lận BEC & MST**, **Tác tử LangGraph Đối chiếu Ngữ nghĩa**, **Quy trình Maker–Checker RBAC**, và **Nhật ký Kiểm toán Chuỗi Băm SHA-256**.
 
 ---
 
@@ -23,8 +27,8 @@
 - **Multi-Tenant RBAC Maker–Checker & Lưu trữ S3:**
   - Cô lập dữ liệu theo `organizationId` (và `vendorId` với vai trò nhà cung cấp):
     - **`vendor` (`#vendor`):** Tải lên hàng loạt + tự động gom bộ (`Auto-Bundle` cả tệp `.zip`), theo dõi tiến độ SSE, trả lời giải trình theo dòng hàng, nộp lại phiên bản `v1 → v2`. Bị chặn `403` khi truy cập nhà cung cấp khác hoặc thao tác nội bộ.
-    - **`accountant` — Maker (`#accountant`):** Hàng đợi đối chiếu, Workbench 2 cột với **OCR Bounding-Box Viewer** phóng to ô vàng `< 85%`, chỉnh sửa nội tuyến -> tự động chạy lại 3-Way Match và cập nhật **`Field Correction Rate`**, gửi yêu cầu giải trình & đề xuất phê duyệt (`propose-approval`).
-    - **`admin` — Checker & Audit (`#admin`):** Phê duyệt / Từ chối / Ghi đè ngoại lệ (bắt buộc nhập lý do `≥ 5` ký tự khi `reject`/`override`, tách biệt Maker–Checker `decided_by !== proposed_by`), quản lý danh mục (Nhà cung cấp, Tài khoản ngân hàng xác minh, MST Watchlist, Chính sách dung sai, PO, GRN, Người dùng), nhật ký kiểm toán chuỗi băm **SHA-256** (`Verify Chain Integrity`, xuất `CSV`/`JSON`/bản in), và bảng chỉ số vận hành (`pipelineLogs`).
+    - **`accountant` — Maker (`#accountant`):** Hàng đợi đối chiếu, Hybrid Workspace với **OCR Bounding-Box Viewer**, ngưỡng doanh nghiệp và gợi ý cá nhân; chỉnh sửa nội tuyến, đánh giá lại ở bước riêng và cập nhật **`Field Correction Rate`**, gửi yêu cầu giải trình & đề xuất phê duyệt (`propose-approval`).
+    - **`admin` — Checker & Audit (`#admin`):** Phê duyệt / Từ chối / Ghi đè ngoại lệ (bắt buộc nhập lý do `≥ 5` ký tự khi `reject`/`override`, Admin được tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện), quản lý danh mục (Nhà cung cấp, Tài khoản ngân hàng xác minh, MST Watchlist, Chính sách dung sai, PO, GRN, Người dùng), nhật ký kiểm toán chuỗi băm **SHA-256** (`Verify Chain Integrity`, xuất `CSV`/`JSON`/bản in), và bảng chỉ số vận hành (`pipelineLogs`).
   - **S3 Object Storage (`@aws-sdk/client-s3`):** Lưu trữ nhị phân lên Railway Storage Bucket (hoặc MinIO cục bộ), tính mã băm `SHA-256`, kiểm tra RBAC trước khi stream qua `/api/v1/reconciliation/documents/:docId/content`, tự động fallback `LOCAL_STORAGE_DIR` trong môi trường dev/test.
 - **Trang Trình diễn Độc lập (`/#demo`):**
   - Chỉ truy cập trực tiếp qua `/#demo` hoặc một liên kết nhỏ ở chân trang công khai (ẩn hoàn toàn sau khi đăng nhập; `#home`, `#register`, `#login` là sản phẩm B2B thực 100%, không chứa nút demo hay dữ liệu giả).
@@ -144,3 +148,9 @@ vercel.cmd deploy --prod --yes
 - **Production API:** `https://api-production-f39495da.up.railway.app` (`/health/ready`, `/api/v1/showcase/scenarios`)
 
 Xem đầy đủ bộ tài liệu kỹ thuật tại [docs/README.md](docs/README.md).
+
+## Bắt đầu với Verune
+
+Đăng ký hai bước tại `#register`: thông tin doanh nghiệp → tài khoản Admin (mật khẩu 12–64 ký tự). Sau đăng ký, checklist trong vùng Quản trị dẫn tới thành viên, nhà cung cấp, chính sách và hồ sơ đầu tiên. Có thể để sau và mở lại; dữ liệu tiến độ được đọc từ máy chủ. Chính sách mặc định chưa được tính là đã xem.
+
+Logo chữ B là nhận diện chính; favicon/sidebar thu gọn dùng V từ wordmark. Repo, `@pyneath/*`, cookie, khóa tùy chọn và tài nguyên cloud giữ tên kỹ thuật hiện có. Xem [P07](docs/uiux-redesign/24-p07-verune-onboarding.md).

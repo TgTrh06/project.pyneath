@@ -51,6 +51,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
             passwordHash: users.passwordHash,
             organizationId: users.organizationId,
             organizationName: organizations.name,
+            isEvaluation: organizations.isEvaluation,
             vendorId: users.vendorId,
             createdAt: users.createdAt,
           })
@@ -108,6 +109,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
             passwordHash: user.passwordHash,
             organizationId: org.id,
             organizationName: org.name,
+            isEvaluation: org.isEvaluation,
             vendorId: null,
             createdAt: user.createdAt,
           };
@@ -133,6 +135,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
           status: users.status,
           organizationId: users.organizationId,
           organizationName: organizations.name,
+            isEvaluation: organizations.isEvaluation,
           vendorId: users.vendorId,
           createdAt: users.createdAt,
         })
@@ -153,7 +156,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return this.run(async () => {
       const db = this.transactions.reader(context);
       const [org] = await db
-        .select({ id: organizations.id, name: organizations.name })
+        .select({ id: organizations.id, name: organizations.name, isEvaluation: organizations.isEvaluation })
         .from(organizations)
         .where(eq(organizations.id, input.organizationId));
       if (!org) return undefined;
@@ -179,6 +182,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(user.status),
         organizationId: org.id,
         organizationName: org.name,
+            isEvaluation: org.isEvaluation,
         vendorId: user.vendorId ?? null,
         createdAt: user.createdAt,
       };
@@ -199,7 +203,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         .returning();
       if (!updated) return undefined;
       const [org] = await db
-        .select({ name: organizations.name })
+        .select({ name: organizations.name, isEvaluation: organizations.isEvaluation })
         .from(organizations)
         .where(eq(organizations.id, organizationId));
       return {
@@ -210,6 +214,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(updated.status),
         organizationId: updated.organizationId,
         organizationName: org?.name ?? '',
+        isEvaluation: org?.isEvaluation ?? false,
         vendorId: updated.vendorId ?? null,
         createdAt: updated.createdAt,
       };
@@ -230,7 +235,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         .returning();
       if (!updated) return undefined;
       const [org] = await db
-        .select({ name: organizations.name })
+        .select({ name: organizations.name, isEvaluation: organizations.isEvaluation })
         .from(organizations)
         .where(eq(organizations.id, organizationId));
       return {
@@ -241,6 +246,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(updated.status),
         organizationId: updated.organizationId,
         organizationName: org?.name ?? '',
+        isEvaluation: org?.isEvaluation ?? false,
         vendorId: updated.vendorId ?? null,
         createdAt: updated.createdAt,
       };
@@ -273,6 +279,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
               vendorId: users.vendorId,
             },
             orgName: organizations.name,
+            orgIsEvaluation: organizations.isEvaluation,
           })
           .from(sessions)
           .leftJoin(users, eq(sessions.userId, users.id))
@@ -289,6 +296,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
               role: normalizeRole(row.user.role),
               organizationId: row.user.organizationId,
               organizationName: row.orgName ?? '',
+              isEvaluation: row.orgIsEvaluation ?? false,
               vendorId: row.user.vendorId ?? null,
             }
           : null;

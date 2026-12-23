@@ -166,3 +166,10 @@ Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm
 | AC27 | Hai lệnh thu hồi cùng phiên và gửi lại operationId | Một v2, giữ quyết định v1, bỏ xác nhận/lần trình/kết luận cũ, bắt buộc đánh giá lại, chỉ cộng giá trị quyết định hiện hành |
 | AC28 | Nhà cung cấp gọi danh sách, chi tiết, timeline | Chỉ thấy nội dung chủ động chia sẻ, không đọc lý do nội bộ hoặc kết luận/timeline nội bộ |
 | AC29 | Nhiều cảnh báo, thay chứng từ/hiệu chỉnh hoặc revision chính sách | Mỗi cảnh báo cần kết luận hợp lệ, thay dữ liệu làm kết luận cũ hết hiệu lực, xác minh và quyết định là hai sự kiện |
+
+## P07 · Kiểm chứng AC21–AC22
+
+- AC21: HTTP/PostgreSQL thật kiểm tra transaction đăng ký cạnh tranh, tiến độ đọc từ dữ liệu active và receipt, xác nhận chính sách theo revision, quyền Admin/tenant và để sau theo từng người. Browser kiểm tra hai bước/lỗi đúng trường/quay lại không mất giá trị, phục hồi phản hồi đăng ký bị mất mà không tạo lại, và 1→5 bước với receipt thật.
+- AC22: metadata phiên xác định tổ chức đánh giá; demo không tự thay phiên, không đóng góp tiến độ thật và không được xác nhận checklist thật. Giữ S1–S6 và tải tệp. Các ca P04–P06 tiếp tục chạy trong suite live.
+- Luồng identity mới đặt sau chuỗi nghiệp vụ trong cùng suite serial và chờ cửa sổ xác thực trước khi bắt đầu; không đổi giới hạn20 yêu cầu/phút, CSRF hoặc strict console/error checks.
+- [Checkpoint](23-p07-checkpoint.md) ghi kết quả cuối và giới hạn; [ảnh](evidence/verune-onboarding/compare.html) tách public trước/sau và tổ chức local thử.

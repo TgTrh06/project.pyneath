@@ -1,10 +1,12 @@
-# Pyneath · Kế hoạch thiết kế lại UI/UX
+# Verune · Kế hoạch thiết kế lại UI/UX
+
+**Trạng thái hiện hành:** P01–P06 đã phát hành; P06 qua PR28 (`0d69030`). P07 dùng logo chữ B, C2–C6 đã triển khai và kiểm chứng local, bàn giao draft PR develop. Chưa merge/deploy P07. Các đoạn bàn giao giai đoạn trước bên dưới là lịch sử; xem [checkpoint23](23-p07-checkpoint.md) và [ảnh P07](evidence/verune-onboarding/compare.html) cho kết quả hiện hành.
 
 **P02.2 đã triển khai để đánh giá.** [Toolbar thích ứng](12-p02.2-adaptive-toolbar.md) dùng chung ba vai trò với badge theo tìm kiếm và phân loại công việc theo quyền. [Checkpoint tiếp tục](11-p02.2-checkpoint.md) lưu kết quả và bằng chứng.
 
 **Cập nhật P02.1 đã duyệt.** [Admin Workspace & Authority](10-p02.1-admin-workspace.md) ghi nhận 17 quyết định mới, thay thế quy định cấm tự duyệt và chỉ kế toán được trình. Admin được trình, tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện. Quản trị đứng bên trái và là điểm vào lần đầu. Phạm vi triển khai theo Q17B.
 
-Pyneath giúp doanh nghiệp vừa và lớn tại Việt Nam nhận ra sai lệch giữa hóa đơn, đơn đặt hàng và phiếu nhập kho trước khi phê duyệt. Mục tiêu quan trọng nhất là giúp người xử lý quyết định đúng và giải thích được quyết định đó. Tiếp theo là tốc độ, sự dễ dàng khi làm quen và cảm nhận thương hiệu.
+Verune giúp doanh nghiệp vừa và lớn tại Việt Nam nhận ra sai lệch giữa hóa đơn, đơn đặt hàng và phiếu nhập kho trước khi phê duyệt. Mục tiêu quan trọng nhất là giúp người xử lý quyết định đúng và giải thích được quyết định đó. Tiếp theo là tốc độ, sự dễ dàng khi làm quen và cảm nhận thương hiệu.
 
 **Phạm vi đã duyệt ở Q29 là lập mười tài liệu kế hoạch.** Bản này đối chiếu mã tại `1a48839`. Các luồng đích, ví dụ, cấu trúc dữ liệu mới và tiêu chí kiểm thử dưới đây mô tả công việc dự kiến. Chưa kiểm chứng giao diện bằng bản chạy. Việc sửa phần mềm, cài gói, di chuyển dữ liệu và phát hành nằm ngoài lần duyệt này.
 
@@ -13,13 +15,13 @@ Pyneath giúp doanh nghiệp vừa và lớn tại Việt Nam nhận ra sai lệ
 - **Nhận diện.** Forest & Ink giữ xanh thông ở thương hiệu, dùng nút đen mực trong chế độ sáng và ngà sáng trong chế độ tối. Không gian nghiệp vụ ưu tiên nền trung tính, chờ phê duyệt xanh lam xám nhẹ và thành công xanh lá nổi bật. Forest Graphite dành cho giao diện tối. Giữ nguyên màu chứng từ gốc trong cả hai chế độ.
 - **Tiếp nhận.** Người dùng kiểm tra nhóm tệp trong Smart Upload, chọn các bộ hợp lệ để nộp và giữ phần còn lại trong Bản nháp. Kế toán và Admin còn có thể thiết lập nhà cung cấp, đơn hàng và phiếu nhập trước khi tải tệp.
 - **Bản nháp.** Tự động lưu khi nội dung thay đổi. Giữ nháp và tệp chưa nộp 7 ngày từ lần chỉnh sửa hợp lệ cuối, cảnh báo trong ứng dụng trước 48 giờ. Kết quả xem trước có hiệu lực 30 phút.
-- **Nộp lại (Q36).** Nhà cung cấp thay tệp đã đổi và xác nhận các nguồn còn hợp lệ. Kế toán và Admin xem phần thay đổi giữa hai phiên bản. Pyneath đối chiếu lại toàn bộ hồ sơ và kiểm tra lại rủi ro trước khi kế toán trình lại.
+- **Nộp lại (Q36).** Nhà cung cấp thay tệp đã đổi và xác nhận các nguồn còn hợp lệ. Kế toán và Admin xem phần thay đổi giữa hai phiên bản. Verune đối chiếu lại toàn bộ hồ sơ và kiểm tra lại rủi ro trước khi kế toán trình lại.
 - **Đối chiếu.** Hybrid Workspace đặt bằng chứng cạnh sai lệch. Smart Review phân biệt xác nhận đúng với sửa giá trị. Chỉ khoanh vùng khi xác định được vị trí thực.
 - **Rà soát OCR.** Ngưỡng doanh nghiệp quyết định trường bắt buộc kiểm tra. Người dùng có thể tăng mức nhắc nhở riêng. Tỷ lệ hiệu chỉnh chỉ tính trường hiện còn khác giá trị máy đọc ban đầu trong cùng phiên bản.
 - **Trình duyệt.** Kế toán trình thường khi hồ sơ khớp hoặc nằm trong dung sai. Vượt dung sai cần căn cứ và chính sách cho phép trình ngoại lệ. Thiếu chứng từ bắt buộc, chưa hoàn tất rà soát OCR hoặc còn rủi ro chưa xác minh thì chặn cả hai đường trình.
 - **Quyết định.** Chỉ sau khi kế toán hoặc Admin trình thành công, hồ sơ đủ điều kiện mới vào “Chờ duyệt”. Admin được tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện; xác minh căn cứ và quyết định là hai thao tác riêng.
 
-## Một hồ sơ đi qua Pyneath
+## Một hồ sơ đi qua Verune
 
 Ví dụ minh họa dùng đơn giá đặt hàng 120.000 ₫, hóa đơn 132.000 ₫, dung sai 3%. Đây là số liệu giả định cho thiết kế và kiểm thử.
 
@@ -86,3 +88,9 @@ P04 đã được duyệt trên staging và phát hành production qua PR #23, m
 ## P06 · Smart Upload và giải trình để đánh giá
 
 P05 đã được duyệt trên staging và phát hành production qua PR #25 (`4284d0c`). Người dùng duyệt toàn bộ P06 trên `feat/smart-upload`, tiếp nối develop `709c38f`. [Đặc tả triển khai và kiểm chứng](22-p06-smart-upload.md), [checkpoint](21-p06-checkpoint.md) và [44 ảnh so sánh](evidence/smart-upload/compare.html) là bản hiện hành. Gồm nháp máy chủ 7 ngày, xem trước 30 phút, nộp một phần có receipt bền vững, Action Center/lịch sử chia sẻ, bằng chứng riêng nguồn, kế thừa có chọn lọc và so sánh phiên. Admin giữ toàn quyền đã duyệt, kể cả tự duyệt/direct approval khi đủ điều kiện. Bàn giao draft PR vào develop; chưa merge hay deploy P06.
+
+## P07 · Verune — Bản triển khai để đánh giá
+
+P06 đã phát hành qua [PR #28](https://github.com/TgTrh06/project.pyneath/pull/28), Merge commit `0d69030`; CI/CD production thành công, smoke 14/14. Đây là cập nhật phát hành thay cho giới hạn bàn giao P06 ở đoạn lịch sử trên.
+
+Người dùng duyệt [kế hoạch P07](24-p07-verune-onboarding.md): Verune — Invoice & Document Reconciliation, by Pyneath; giữ Forest & Ink. Điều chỉnh C1 đã duyệt: chính **Verune là logo chữ serif đương đại**, tùy biến V và r/e, favicon dùng V trích từ wordmark; bộ biểu tượng vòng 1 giữ làm lịch sử. Đổi thương hiệu sản phẩm và tài liệu hiện hành, giữ định danh kỹ thuật/hạ tầng và dữ liệu cũ. Nhánh `feat/verune-onboarding`, **C1 đã chọn B · Vững vàng và người dùng đã duyệt C2–C6**. [Board logo chữ A/B/C](evidence/verune-wordmark/review.html), [checkpoint 23](23-p07-checkpoint.md). Landing, đăng ký hai bước, onboarding theo dữ liệu thật và demo đã được triển khai. [Ảnh so sánh P06/Verune](evidence/verune-onboarding/compare.html). Bàn giao draft PR develop sau kiểm chứng; chưa merge/deploy P07.

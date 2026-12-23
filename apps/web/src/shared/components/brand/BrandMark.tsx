@@ -1,40 +1,7 @@
-export function PyneathLogo({ className = 'h-6 w-6' }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 32 32"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="7" fill="currentColor" />
-      <rect
-        x="7.5"
-        y="7.5"
-        width="10.5"
-        height="13"
-        rx="1.75"
-        stroke="white"
-        strokeOpacity="0.92"
-        strokeWidth="2"
-      />
-      <rect
-        x="14"
-        y="11.5"
-        width="10.5"
-        height="13"
-        rx="1.75"
-        fill="currentColor"
-        stroke="white"
-        strokeWidth="2"
-      />
-      <path
-        d="M17.2 18.2L19 20L22.2 16.5"
-        stroke="#34D399"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+// Approved Verune B lettering. Keep the V outline identical in both forms.
+export function VeruneWordmark({ className = 'h-auto w-28' }: { className?: string }) {
+ return <svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 14 410 96" fill="currentColor" fillRule="evenodd" className={className} aria-hidden="true"><path data-letter="V" transform="translate(0 0) scale(1 1)" d="M0 19H32L31 24L23 27L47 83L68 28L58 24V19H84V24L76 28L46 102H38L8 29L0 24Z"/><path data-letter="e" transform="translate(71 0) scale(0.92 1)" d="M53 73H16C17 88 24 95 35 95C43 95 49 91 53 85L56 88C50 99 41 104 29 104C11 104 1 90 1 74C1 55 14 42 31 42C47 42 54 54 54 69ZM16 67H39C39 55 36 48 29 48C22 48 17 55 16 67Z"/><path data-letter="r" transform="translate(126 0) scale(0.92 1)" d="M0 98L9 94V55L1 50V46L24 42V56C29 46 36 42 45 43L50 45L47 59H42L36 52C31 52 26 57 24 66V94L35 98V102H0Z"/><path data-letter="u" transform="translate(182 0) scale(0.92 1)" d="M0 44H23V79C23 90 26 95 34 95C40 95 45 90 48 84V53L39 48V44H63V93L71 97V101L48 104V93C42 101 35 104 26 104C12 104 7 95 7 81V53L0 48Z"/><path data-letter="n" transform="translate(256 0) scale(0.92 1)" d="M0 98L9 94V55L1 50V46L24 42V54C30 46 38 42 46 42C60 42 66 50 66 65V94L75 98V102H43V98L51 94V65C51 54 48 49 40 49C34 49 28 54 24 61V94L32 98V102H0Z"/><path data-letter="e" transform="translate(335 0) scale(0.92 1)" d="M53 73H16C17 88 24 95 35 95C43 95 49 91 53 85L56 88C50 99 41 104 29 104C11 104 1 90 1 74C1 55 14 42 31 42C47 42 54 54 54 69ZM16 67H39C39 55 36 48 29 48C22 48 17 55 16 67Z"/></svg>;
+}
+export function VeruneInitial({ className = 'size-7' }: { className?: string }) {
+ return <svg xmlns="http://www.w3.org/2000/svg" viewBox="-9 6 102 108" fill="currentColor" className={className} aria-hidden="true"><path d="M0 19H32L31 24L23 27L47 83L68 28L58 24V19H84V24L76 28L46 102H38L8 29L0 24Z"/></svg>;
 }
