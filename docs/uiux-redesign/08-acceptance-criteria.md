@@ -23,7 +23,7 @@
 | AC11 | P04–P05 · M05–M07 | Đặt đơn giá 100.000 ₫, dung sai 3%. Thử 102.999, 103.000 và 103.001 ₫ khi mọi điều kiện khác đạt. Thử thêm tổng tiền vượt ngưỡng riêng, lượng vượt thực nhận, thiếu chứng từ, OCR chưa xác nhận và rủi ro chưa xác minh. Gọi thẳng API trình và duyệt. | Theo Q32, hai giá đầu cho kế toán trình thường. Giá cuối và trường hợp tổng vượt ngưỡng không được trình thường. Ngoại lệ cần chính sách cho phép, lý do và căn cứ. Lượng vượt thực nhận ngoài dung sai cần giải trình. Còn điều kiện chặn thì không được trình hay duyệt bằng cả hai đường. |
 | AC12 | P02.1 và P04 · M04–M07 | Thử kế toán quyết định trực tiếp, Admin trình, tự duyệt, duyệt trực tiếp và hồ sơ thiếu điều kiện. | Kế toán không được quyết định. Admin được trình, tự duyệt hoặc duyệt trực tiếp khi đủ điều kiện. Chờ duyệt chỉ đếm lần trình hợp lệ. Không gán người trình cho kết quả máy. |
 | AC13 | P05 · M07 | Trả nội bộ, bổ sung, trình lại, duyệt hoặc từ chối. Thử bỏ lý do với quyết định cần lý do. | Có lịch sử từng lần, đúng người nhận, không gửi ghi chú nội bộ ra ngoài. Không chấp nhận lý do không hợp lệ. |
-| AC14 | P05 · M07–M09 | Tổ chức chỉ có một Admin. Thử duyệt trước khi xác minh thay đổi tài khoản. Admin ghi căn cứ và kết luận. Sau khi đánh giá lại đạt và kế toán đã trình, chính Admin đó bấm duyệt. Thử lại với dữ liệu thay đổi hoặc Admin cũng là người trình. | Chặn khi chưa xác minh hoặc kết luận hết hiệu lực. Lưu xác minh không tự duyệt. Khi hợp lệ, cùng Admin duyệt được mà không cần tài khoản Admin thứ hai. Lịch sử có hai sự kiện riêng. API từ chối tự duyệt kể cả sau xác minh. |
+| AC14 | P05 · M07–M09 | Trong tổ chức có một Admin, thử duyệt trước khi xác minh thay đổi tài khoản thụ hưởng. Admin ghi căn cứ, lý do và kết luận rồi đánh giá lại. Trên các hồ sơ riêng, thử duyệt sau khi kế toán trình, tự duyệt sau khi chính Admin trình và duyệt trực tiếp khi chưa có lần trình. Đổi tài khoản sau xác minh rồi thử lại qua giao diện và API. | Khi đủ điều kiện, cùng Admin được xác minh và thực hiện cả ba hình thức duyệt trên từng hồ sơ tương ứng. Lưu xác minh không tự động phê duyệt. Nhật ký ghi riêng xác minh và quyết định, chỉ ghi người trình khi có lần trình thật. Giao diện và API chặn cả duyệt thường và duyệt ngoại lệ nếu chưa xác minh, kết luận hết hiệu lực hoặc còn điều kiện chặn. |
 | AC15 | P05 · M07–M09 | Hai phiên mở cùng hồ sơ rồi quyết định gần đồng thời. Đọc nhật ký và kiểm tra bộ đếm. | Chỉ một quyết định hợp lệ, phiên còn lại nhận thông báo tải lại. Lịch sử, số đếm và xuất dữ liệu nhất quán. |
 | AC16 | P06 · M10 | Tải hai hóa đơn, một tệp phụ không khớp, một ZIP. Thử thêm tệp vượt giới hạn và hủy xem trước. | Không ghép tệp mơ hồ vào bộ đầu. Nêu tệp lỗi, giữ tệp hợp lệ. Chưa xác nhận thì chưa tạo hồ sơ. Xử lý tệp tạm theo Q35. |
 | AC17 | P06 · M10 | Kế toán và Admin thử cả hai cách nộp. Đổi nhà cung cấp khi đã chọn PO, GRN. Nhà cung cấp thử gửi tham chiếu ngoài quyền. | Hai cách dùng chung bước kiểm tra. Mỗi nhóm liên kết đúng. Xóa liên kết không còn hợp lệ, báo lý do, API từ chối sai phạm vi. |
@@ -157,3 +157,12 @@ P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A
 ## P04 · Smart Review đã triển khai để đánh giá
 
 Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.
+
+
+## Ca nghiệm thu bổ sung P05
+
+| Mã | Thao tác | Kết quả cần đạt |
+|---|---|---|
+| AC27 | Hai lệnh thu hồi cùng phiên và gửi lại operationId | Một v2, giữ quyết định v1, bỏ xác nhận/lần trình/kết luận cũ, bắt buộc đánh giá lại, chỉ cộng giá trị quyết định hiện hành |
+| AC28 | Nhà cung cấp gọi danh sách, chi tiết, timeline | Chỉ thấy nội dung chủ động chia sẻ, không đọc lý do nội bộ hoặc kết luận/timeline nội bộ |
+| AC29 | Nhiều cảnh báo, thay chứng từ/hiệu chỉnh hoặc revision chính sách | Mỗi cảnh báo cần kết luận hợp lệ, thay dữ liệu làm kết luận cũ hết hiệu lực, xác minh và quyết định là hai sự kiện |

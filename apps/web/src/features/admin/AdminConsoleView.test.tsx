@@ -45,7 +45,7 @@ describe('AdminConsoleView', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Nhật ký Kiểm toán Chuỗi băm SHA-256');
+    expect(html).toContain('Nhật ký kiểm toán');
     expect(html).toContain('data-testid="verify-chain-btn"');
   });
 
@@ -56,6 +56,6 @@ describe('AdminConsoleView', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Tổng quan &amp; Chỉ số Pipeline');
+    expect(html).toContain('Tổng quan vận hành');
   });
 });

@@ -15,6 +15,13 @@
       "when": 1797939000000,
       "tag": "0002_smart_review",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797991755189,
+      "tag": "0003_contextual_decision",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { findingKey, riskFingerprint, type ContextualState } from './contextual-decision';
 import { z } from 'zod';
 import { dateTimeSchema, idSchema } from './shared';
 import type { ReconciliationBundleDetail, ReconciliationDocument } from './reconciliation';
@@ -5,6 +6,10 @@ import type { ReconciliationBundleDetail, ReconciliationDocument } from './recon
 export type ReviewValue = string | number | null;
 export interface ReviewConfirmation { value: ReviewValue; actorId: string; at: string }
 export interface ReviewLedger {
+  contextual?: ContextualState;
+  requiresReevaluation?: boolean;
+  publicDecisionReason?: string;
+  revocation?: { replacementId: string; actorId: string; reason: string; at: string; operationId: string };
   confirmations?: Record<string, ReviewConfirmation>;
   operations?: Record<string, { actorId: string; command: string }>;
   exception?: { reason: string; documentIds: string[]; messageIds: string[]; verifiedBy: string; verifiedAt: string; policyRevision: string };
@@ -180,7 +185,11 @@ export function evaluateApproval(bundle: ReconciliationBundleDetail, review: Sma
   if (!bundle.purchaseOrder || !bundle.grn) add('references', 'Cần liên kết đơn hàng và phiếu nhập có dữ liệu đối chiếu.');
   for (const doc of bundle.documents.filter(d => d.extractionStatus !== 'extracted')) blockers.push({ code: 'extraction', message: `Chưa trích xuất thành công ${doc.filename}.`, documentId: doc.id });
   for (const field of review.fields.filter(f => f.required && !f.confirmed)) blockers.push({ code: 'ocr', message: `Cần rà soát ${field.label} · ${field.filename}.`, documentId: field.documentId, fieldId: field.id });
-  if (bundle.matchResult?.fraudFindings.length || bundle.matchResult?.overallStatus === 'fraud_blocked' || bundle.status === 'fraud_flagged') add('risk', 'Cần xác minh cảnh báo rủi ro; xác nhận OCR không gỡ cảnh báo.');
+  if (ledger.requiresReevaluation) add('reevaluation', 'Cần đánh giá lại phiên bản điều chỉnh từ nguồn gốc.');
+  if (ledger.contextual?.returned) add('internal_return', 'Cần hoàn tất yêu cầu trả về nội bộ.');
+  const findings = bundle.matchResult?.fraudFindings ?? [];
+  const unresolved = findings.filter(f => !ledger.contextual?.verifications.some(v => v.findingKey === findingKey(f) && v.fingerprint === riskFingerprint(bundle, review.policy.revision) && v.conclusion === 'cleared'));
+  if (unresolved.length || (!findings.length && (bundle.matchResult?.overallStatus === 'fraud_blocked' || bundle.status === 'fraud_flagged'))) add('risk', 'Cần xác minh cảnh báo rủi ro; xác nhận OCR không gỡ cảnh báo.');
   if (bundle.clarifications.some(t => t.status !== 'resolved')) add('clarification', 'Còn yêu cầu giải trình chưa hoàn tất.');
   const outside = bundle.matchResult?.discrepancies.filter(d => !d.withinTolerance) ?? [];
   if (outside.some(d => d.code === 'QTY_EXCEEDS_GRN') && !bundle.clarifications.some(t => t.status === 'resolved' && t.messages.length > 0)) add('quantity_clarification', 'Số lượng vượt thực nhận cần giải trình đã được xử lý.');

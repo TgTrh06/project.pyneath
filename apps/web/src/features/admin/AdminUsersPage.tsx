@@ -33,6 +33,7 @@ export function AdminUsersPage({
   currentUserId: string;
   onNotice: (text: string) => void;
 }) {
+  const [query, setQuery] = useState('');
   const usersRes = useResource(listAdminUsers);
   const vendorsRes = useResource(listVendors);
 
@@ -75,9 +76,9 @@ export function AdminUsersPage({
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Nhân sự &amp; Phân quyền (RBAC)</h1>
+          <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Thành viên và quyền truy cập</h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
-            Quản lý tài khoản Quản trị (Checker), Kế toán (Maker) và cổng Nhà cung cấp cô lập theo tenant.
+            Quản lý thành viên doanh nghiệp, vai trò và trạng thái truy cập của từng người.
           </p>
         </div>
 
@@ -97,6 +98,7 @@ export function AdminUsersPage({
 
       <ErrorMessage message={usersRes.error} retry={usersRes.reload} />
 
+      <div className="mb-4 flex items-center gap-3"><Badge variant="secondary">{(usersRes.data?.users ?? []).filter(u => `${u.fullName} ${u.email}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))).length} thành viên</Badge><Input aria-label="Tìm thành viên" placeholder="Tìm tên hoặc email…" value={query} onChange={e => setQuery(e.target.value)} className="ml-auto max-w-sm" /></div>
       <Table>
         <TableHeader>
           <TableRow>
@@ -109,7 +111,7 @@ export function AdminUsersPage({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {(usersRes.data?.users ?? []).map(user => (
+          {(usersRes.data?.users ?? []).filter(u => `${u.fullName} ${u.email}`.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi'))).map(user => (
             <TableRow key={user.id}>
               <TableCell className="text-xs font-medium">{user.fullName}</TableCell>
               <TableCell className="font-mono text-xs">{user.email}</TableCell>

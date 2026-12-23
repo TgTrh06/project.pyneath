@@ -1,3 +1,4 @@
+import { ContextualDecisionPanel } from '../../shared/components/reconciliation/ContextualDecisionPanel';
 import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
 import { HybridWorkspace } from '../../shared/components/reconciliation/HybridWorkspace';
@@ -74,6 +75,7 @@ export function AdminBundleDetailPage({
   const [selectedDocId,setSelectedDocId] = useState<string | null>(null);
   const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
   const [decisionModal, setDecisionModal] = useState<'approve' | 'reject' | 'override' | null>(null);
+  const [publicReason, setPublicReason] = useState('');
   const [decisionReason, setDecisionReason] = useState('');
   const [deciding, setDeciding] = useState(false);
   const [decisionError, setDecisionError] = useState('');
@@ -106,7 +108,7 @@ export function AdminBundleDetailPage({
     setDeciding(true);
     setDecisionError('');
     try {
-      const res = await submitCheckerDecision(detail.id, { decision, reason: reason.trim(), expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview?.policy.revision });
+      const res = await submitCheckerDecision(detail.id, { decision, reason: reason.trim(), publicReason: publicReason.trim(), expectedUpdatedAt: detail.updatedAt, expectedPolicyRevision: detail.smartReview?.policy.revision });
       onUpdated(res.bundle);
       setDecisionModal(null);
       setDecisionReason('');
@@ -197,7 +199,7 @@ export function AdminBundleDetailPage({
               size="sm"
               disabled={deciding || !canNormalApprove}
               data-testid="checker-approve-btn"
-              onClick={() => { setDecisionReason(''); setDecisionError(''); setDecisionModal('approve'); }}
+              onClick={() => { setDecisionReason(''); setDecisionError(''); setPublicReason(''); setDecisionModal('approve'); }}
               className="h-8 gap-1.5 text-xs"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -207,12 +209,12 @@ export function AdminBundleDetailPage({
               type="button"
               size="sm"
               variant="outline"
-              disabled={deciding || isFinal || blockers.length > 0}
+              disabled={deciding || isFinal || !detail.eligibility?.exceptionAllowed}
               data-testid="checker-override-btn"
               onClick={() => {
                 setDecisionError('');
                 setDecisionReason('');
-                setDecisionModal('override');
+                setPublicReason(''); setDecisionModal('override');
               }}
               className="h-8 text-xs"
             >
@@ -229,7 +231,7 @@ export function AdminBundleDetailPage({
               onClick={() => {
                 setDecisionError('');
                 setDecisionReason('');
-                setDecisionModal('reject');
+                setPublicReason(''); setDecisionModal('reject');
               }}
               className="h-8 text-xs"
             >
@@ -267,6 +269,7 @@ export function AdminBundleDetailPage({
 
         {/* Right Unified 4-Tab Inspector */}
         <div className="grid min-w-0 content-start gap-4">
+          <ContextualDecisionPanel detail={detail} admin onUpdated={onUpdated} onReloadList={onReloadList} />
           {activeTab !== 'ocr' && <SubmissionEligibility detail={detail} admin onUpdated={onUpdated} onReloadList={onReloadList} onSelectField={(documentId, fieldKey) => { setSelectedDocId(documentId); setSelectedFieldKey(fieldKey); setActiveTab('ocr'); }} />}
           <div
             role="tablist"
@@ -449,7 +452,7 @@ export function AdminBundleDetailPage({
           >
             <p className="rounded-lg bg-muted p-3 text-sm">{methodLabel}. {method === 'self' ? 'Bạn là người đã trình hồ sơ này. ' : ''}Quyết định và danh tính người thực hiện được ghi vào nhật ký.</p>
             <div className="grid gap-1.5">
-              <Label htmlFor="checker-reason-input">{decisionModal === 'approve' ? 'Ghi chú (không bắt buộc)' : 'Lý do quyết định'}</Label>
+              <Label htmlFor="checker-reason-input">{decisionModal === 'approve' ? 'Ghi chú (không bắt buộc)' : 'Lý do quyết định nội bộ'}</Label>
               <Textarea
                 id="checker-reason-input"
                 rows={3}
@@ -460,6 +463,8 @@ export function AdminBundleDetailPage({
                 placeholder={decisionModal === 'approve' ? 'Ghi chú bổ sung…' : 'Nhập lý do (tối thiểu 5 ký tự)…'}
               />
             </div>
+            <Label htmlFor="public-decision-reason">Thông tin gửi nhà cung cấp (tùy chọn)</Label>
+            <Textarea id="public-decision-reason" value={publicReason} maxLength={2000} onChange={e => setPublicReason(e.target.value)} placeholder="Chỉ nội dung trong ô này được chia sẻ với nhà cung cấp." />
             <ErrorMessage message={decisionError} />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setDecisionModal(null)} disabled={deciding}>

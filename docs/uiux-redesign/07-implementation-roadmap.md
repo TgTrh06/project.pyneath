@@ -109,3 +109,8 @@ P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A
 ## P04 · Smart Review đã triển khai để đánh giá
 
 Người dùng đã duyệt toàn bộ P04. [Đặc tả triển khai và kiểm chứng](18-p04-smart-review.md), [checkpoint tiếp tục](17-p04-checkpoint.md) và [ảnh so sánh](evidence/smart-review/compare.html) là cập nhật hiện hành tiếp nối P03. Admin giữ toàn quyền nội bộ, kể cả tự duyệt/direct approval khi đủ điều kiện. Tách khuyến nghị máy khỏi lần trình của con người. Nhánh `feat/smart-review`, draft PR vào develop; không merge hoặc deploy trong đợt này.
+
+
+## P05 · Bản triển khai để đánh giá
+
+P04 đã được duyệt trên staging và phát hành production qua PR #23, merge `c8e0c58`. P05 được duyệt toàn bộ A trên `feat/contextual-decision`. Xem [đặc tả và lựa chọn kỹ thuật](20-p05-contextual-decision.md), [checkpoint](19-p05-checkpoint.md), [ảnh so sánh](evidence/contextual-decision/compare.html). Admin giữ toàn quyền nội bộ, kể cả tự duyệt và duyệt trực tiếp khi đủ điều kiện. AC14 đã chỉnh tương ứng. Bàn giao draft PR vào develop, chưa merge hoặc deploy P05.

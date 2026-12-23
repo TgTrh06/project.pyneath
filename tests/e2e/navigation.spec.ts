@@ -79,14 +79,16 @@ test('preserves deep links and confirms self approval with valid evidence', asyn
   await expect(page).toHaveURL('/#admin/bundles/demo-123');
   await expect(page.locator('header')).toContainText('HS-1028 · v2');
 
-  for (const action of ['approve', 'override']) await expect(page.getByTestId('checker-' + action + '-btn')).toBeEnabled();
+  await expect(page.getByTestId('checker-approve-btn')).toBeEnabled();
+  await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
   await expect(page.getByTestId('checker-reject-btn')).toBeEnabled();
   await page.getByTestId('admin-inspector-tab-decision').click();
   await expect(page.locator('main')).toContainText('Thời điểm trình');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   state.bundle.proposedBy = 'another-account';
   await page.reload();
-  for (const action of ['approve', 'override']) await expect(page.getByTestId('checker-' + action + '-btn')).toBeEnabled();
+  await expect(page.getByTestId('checker-approve-btn')).toBeEnabled();
+  await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
 });
 
 test('self approval requires confirmation and records a completed decision', async ({ page }) => {

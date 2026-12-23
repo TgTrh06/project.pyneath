@@ -1,3 +1,4 @@
+import { contextualStateSchema } from './contextual-decision';
 import { z } from 'zod';
 import { accountRoleSchema, taxCodeSchema } from './identity';
 import { dateTimeSchema, idSchema, vndAmountSchema } from './shared';
@@ -467,11 +468,12 @@ export const createClarificationMessageSchema = z
 export type CreateClarificationMessageInput = z.infer<typeof createClarificationMessageSchema>;
 
 export const workGroupSchema = z.enum(['needs_action', 'awaiting_approval', 'waiting', 'completed']);
-export const workReasonSchema = z.enum(['ocr_review', 'extraction_failed', 'missing_documents', 'discrepancy', 'risk_verification', 'response_received', 'ready_to_submit', 'reply_required', 'system_processing', 'awaiting_response']);
+export const workReasonSchema = z.enum(['ocr_review', 'extraction_failed', 'missing_documents', 'discrepancy', 'risk_verification', 'internal_return', 'response_received', 'ready_to_submit', 'reply_required', 'system_processing', 'awaiting_response']);
 export type WorkGroup = z.infer<typeof workGroupSchema>;
 export type WorkReason = z.infer<typeof workReasonSchema>;
 
 export const reconciliationBundleSummarySchema = z.object({
+  replacementId: idSchema.optional(),
   id: idSchema,
   organizationId: idSchema,
   vendorId: idSchema,
@@ -509,6 +511,7 @@ export const reconciliationBundleSummarySchema = z.object({
 export type ReconciliationBundleSummary = z.infer<typeof reconciliationBundleSummarySchema>;
 
 export const reconciliationBundleDetailSchema = reconciliationBundleSummarySchema.extend({
+  contextual: contextualStateSchema.optional(),
   smartReview: smartReviewSchema.optional(),
   eligibility: approvalEligibilitySchema.optional(),
   vendor: vendorSchema.nullable().optional(),
@@ -576,6 +579,7 @@ export type MakerProposeInput = z.infer<typeof makerProposeSchema>;
 export const checkerDecisionSchema = z
   .object({
     decision: z.enum(['approve', 'reject', 'override']),
+    publicReason: z.string().trim().max(2000).optional(),
     expectedUpdatedAt: dateTimeSchema.optional(),
     expectedPolicyRevision: dateTimeSchema.optional(),
     reason: z.string().trim().max(2000).optional().default(''),

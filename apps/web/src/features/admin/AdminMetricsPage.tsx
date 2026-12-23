@@ -27,9 +27,9 @@ export function AdminMetricsPage() {
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Tổng quan &amp; Chỉ số Pipeline</h1>
+          <h1 className="m-0 text-xl font-bold tracking-tight text-foreground">Tổng quan vận hành</h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">
-            Hiệu suất tự động đối chiếu, tỷ lệ hiệu chỉnh OCR, cảnh báo gian lận và nhật ký thực thi từng bước.
+            Theo dõi đối chiếu, hiệu chỉnh OCR và quyết định hiện hành. Giá trị đã thu hồi được loại khỏi tổng tiền phê duyệt.
           </p>
         </div>
         <Button
