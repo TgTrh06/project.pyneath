@@ -1,3 +1,5 @@
+import request from 'supertest';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { storeUploadObject } from '../src/modules/reconciliation/application/upload-object';
 import type { UploadObjectRecord } from '../src/modules/reconciliation/application/smart-upload.types';
 import { ReconciliationService } from '../src/modules/reconciliation/application/reconciliation.service';
@@ -15,7 +17,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
 import type { UploadGroup } from '@pyneath/contracts';
 import { readApiConfig } from '../src/platform/config/api-config';
-import type { DatabaseService } from '../src/platform/database/database.service';
+import { DatabaseService } from '../src/platform/database/database.service';
 import { users } from '../src/modules/identity/infrastructure/identity.schema';
 import { DrizzleAccountRepository } from '../src/modules/identity/infrastructure/account.repository';
 import { DrizzleReconciliationRepository } from '../src/modules/reconciliation/infrastructure/reconciliation.repository';
@@ -132,6 +134,96 @@ test('PostgreSQL Smart Upload lifecycle, concurrency, recovery, evidence and sel
       assert.equal(count.length, 1);
       assert.equal((await service.confirm(vendor, d.id, command)).jobs[0].bundleId, acceptedId);
     });
+    await t.test('HTTP validation and PostgreSQL preserve draft content semantics', async httpTest => {
+      const { Test } = await import('@nestjs/testing');
+      const { AppModule } = await import('../src/app.module');
+      const { API_CONFIG } = await import('../src/platform/config/api-config');
+      const { configureHttp } = await import('../src/platform/http/configure-http');
+      const { SmartUploadWorker } = await import('../src/modules/reconciliation/infrastructure/smart-upload.worker');
+      const module = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(API_CONFIG).useValue(config)
+        .overrideProvider(DatabaseService).useValue(database)
+        .overrideProvider(SmartUploadService).useValue(service)
+        .overrideProvider(EvidenceService).useValue(evidence)
+        // Drive the real durable worker explicitly so HTTP assertions do not race its timer.
+        .overrideProvider(SmartUploadWorker).useValue({})
+        .compile();
+      const app = module.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
+      configureHttp(app, config);
+      await app.init();
+      try {
+        const server = app.getHttpServer(), credentials = org.accounts.find(a => a.role === 'vendor')!;
+        const client = request.agent(server);
+        const session = await client.get('/api/v1/auth/session').expect(200);
+        const login = await client.post('/api/v1/auth/login').set('Origin', config.API_WEB_ORIGIN)
+          .set('X-XSRF-TOKEN', session.body.csrfToken).send({ email: credentials.email, password: credentials.password }).expect(200);
+        const bearer = `Bearer ${login.body.bearerToken}`;
+        await request(server).get('/api/v1/reconciliation/upload-drafts').expect(401);
+        const endpoint = (id: string) => `/api/v1/reconciliation/upload-drafts/${id}`;
+        const read = async (id: string) => (await request(server).get(endpoint(id)).set('Authorization', bearer).expect(200)).body.draft as Awaited<ReturnType<typeof service.detail>>;
+        const patch = (d: Awaited<ReturnType<typeof service.detail>>, nextGroups: UploadGroup[]) =>
+          request(server).patch(endpoint(d.id)).set('Authorization', bearer).send({ expectedRevision: d.revision, groups: nextGroups });
+        const upload = async (numbers: string[]) => {
+          const created = await request(server).post('/api/v1/reconciliation/upload-drafts').set('Authorization', bearer).send({ mode: 'automatic' }).expect(201);
+          const d = created.body.draft;
+          let multipart = request(server).post(endpoint(d.id) + '/files').set('Authorization', bearer).field('expectedRevision', String(d.revision));
+          for (const number of numbers) multipart = multipart.attach('files', xml(number), { filename: number + '.xml', contentType: 'application/xml' });
+          return (await multipart.expect(201)).body.draft as Awaited<ReturnType<typeof service.detail>>;
+        };
+        const preview = async (d: Awaited<ReturnType<typeof service.detail>>) =>
+          (await request(server).post(endpoint(d.id) + '/preview').set('Authorization', bearer).send({ expectedRevision: d.revision }).expect(200)).body.draft as typeof d;
+        const confirm = async (d: Awaited<ReturnType<typeof service.detail>>, groupId: string) =>
+          request(server).post(endpoint(d.id) + '/confirm').set('Authorization', bearer).send({ expectedRevision: d.revision, groupIds: [groupId], operationId: randomUUID() }).expect(200);
+
+        await httpTest.test('unchanged HTTP saves preserve revision, TTL and preview despite object key ordering', async () => {
+          let d = await preview(await upload(['HTTP-NOOP']));
+          const before = structuredClone(d);
+          now = new Date(now.getTime() + 10 * 60000);
+          const reordered = groups(d).map(g => Object.fromEntries(Object.entries(g).reverse()) as UploadGroup);
+          d = (await patch(d, reordered).expect(200)).body.draft;
+          for (const key of ['revision', 'expiresAt', 'updatedAt', 'previewExpiresAt'] as const) assert.equal(d[key], before[key]);
+          d = (await patch(d, groups(d)).expect(200)).body.draft;
+          for (const key of ['revision', 'expiresAt', 'updatedAt', 'previewExpiresAt'] as const) assert.equal(d[key], before[key]);
+          d = (await patch(d, groups(d).map(g => ({ ...g, label: 'HTTP content changed' }))).expect(200)).body.draft;
+          assert.equal(d.revision, before.revision + 1);
+          assert.equal(Date.parse(d.expiresAt), now.getTime() + 7 * 86400000);
+          assert.equal(d.previewExpiresAt, null);
+          await patch(before, groups(before)).expect(409);
+          assert.deepEqual(await read(d.id), d);
+        });
+
+        await httpTest.test('partial HTTP submission permits editing only remaining groups and rejects accepted-group changes', async () => {
+          let d = await preview(await upload(['HTTP-PART-A', 'HTTP-PART-B']));
+          const acceptedGroup = d.groups[0].id, remainingGroup = d.groups[1].id;
+          await confirm(d, acceptedGroup); await service.work(); d = await read(d.id);
+          assert.equal(d.jobs[0].state, 'accepted');
+          const acceptedJob = structuredClone(d.jobs[0]);
+          const acceptedSnapshot = await repository.getBundleDetail(acceptedJob.bundleId!);
+          const before = structuredClone(d);
+          now = new Date(now.getTime() + 5 * 60000);
+          d = (await patch(d, groups(d)).expect(200)).body.draft;
+          for (const key of ['revision', 'expiresAt', 'updatedAt', 'previewExpiresAt'] as const) assert.equal(d[key], before[key]);
+          d = (await patch(d, groups(d).map(g => g.id === remainingGroup ? { ...g, label: 'HTTP-PART-B reviewed' } : g)).expect(200)).body.draft;
+          assert.equal(d.revision, before.revision + 1);
+          assert.equal(Date.parse(d.expiresAt), now.getTime() + 7 * 86400000);
+          assert.equal(d.previewExpiresAt, null);
+          assert.deepEqual(d.jobs, [acceptedJob]);
+          assert.deepEqual(d.groups.find(g => g.id === acceptedGroup), before.groups.find(g => g.id === acceptedGroup));
+          await patch(d, groups(d).map(g => g.id === acceptedGroup ? { ...g, label: 'Forbidden accepted edit' } : g)).expect(409);
+          await patch(d, groups(d).filter(g => g.id !== acceptedGroup)).expect(409);
+          const fileId = d.groups.find(g => g.id === acceptedGroup)!.fileIds[0];
+          await patch(d, groups(d).map(g => ({ ...g, fileIds: g.id === acceptedGroup ? [] : [...g.fileIds, fileId] }))).expect(409);
+          assert.deepEqual(await read(d.id), d);
+          assert.deepEqual(await repository.getBundleDetail(acceptedJob.bundleId!), acceptedSnapshot);
+          d = await preview(d); await confirm(d, remainingGroup); await service.work(); d = await read(d.id);
+          assert.equal(d.jobs.length, 2);
+          assert.ok(d.jobs.every(j => j.state === 'accepted'));
+          assert.equal(d.jobs.find(j => j.groupId === acceptedGroup)!.bundleId, acceptedJob.bundleId);
+          assert.notEqual(d.jobs.find(j => j.groupId === remainingGroup)!.bundleId, acceptedJob.bundleId);
+        });
+      } finally { await app.close(); }
+    });
+
     await t.test('expired worker leases recover after restart; old lease cannot overwrite a receipt', async () => {
       let d = await newDraft(['LEASE']);
       d = await service.preview(vendor, d.id, d.revision);

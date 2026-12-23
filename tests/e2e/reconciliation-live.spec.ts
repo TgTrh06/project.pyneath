@@ -860,8 +860,21 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       await expect(page.getByRole('button',{name:'Mở hồ sơ đã tiếp nhận',exact:true})).toBeVisible({timeout:30000});
       const accepted=(await(await va.ctx.get(`${API_BASE}/reconciliation/upload-drafts/${draft.id}`,{headers:vendorHeaders})).json()).draft;
       expect(accepted.jobs).toHaveLength(1);const id=accepted.jobs[0].bundleId;
+      const unchangedGroups=accepted.groups.map(({errors: _errors,job: _job,...g}:Record<string,unknown>)=>g);
+      const unchangedResponse=await va.ctx.patch(`${API_BASE}/reconciliation/upload-drafts/${draft.id}`,{headers:vendorHeaders,data:{expectedRevision:accepted.revision,groups:unchangedGroups}});
+      expect(unchangedResponse.status(),await unchangedResponse.text()).toBe(200);
+      const unchanged=(await unchangedResponse.json()).draft;
+      for(const key of ['revision','updatedAt','expiresAt','previewExpiresAt'])expect(unchanged[key]).toEqual(accepted[key]);
       await page.reload();await page.getByRole('button',{name:'Tiếp tục xử lý',exact:true}).click();
       await expect(page.getByRole('checkbox',{name:'Chọn P06-B',exact:true})).toBeVisible();
+      const savedPending=page.waitForResponse(r=>r.url().endsWith(`/upload-drafts/${draft.id}`)&&r.request().method()==='PATCH');
+      await page.getByRole('textbox',{name:'Tên nhóm',exact:true}).fill('P06-B reviewed');
+      await page.getByRole('textbox',{name:'Tên nhóm',exact:true}).press('Tab');
+      const editedResponse=await savedPending;expect(editedResponse.status(),await editedResponse.text()).toBe(200);
+      const edited=(await editedResponse.json()).draft;
+      expect(edited.revision).toBe(accepted.revision+1);expect(edited.previewExpiresAt).toBeNull();expect(edited.jobs).toEqual(accepted.jobs);
+      await page.reload();await page.getByRole('button',{name:'Tiếp tục xử lý',exact:true}).click();
+      await expect(page.getByRole('checkbox',{name:'Chọn P06-B reviewed',exact:true})).toBeVisible();
       await expect(page.getByText('Cần phân loại · 1 tệp',{exact:true})).toBeVisible();
       for(const width of [1366,768,390,360]){await page.setViewportSize({width,height:900});await assertNoHorizontalOverflow(page,`P06 resumed draft ${width}`);await runAxeWcagAA(page,`P06 resumed draft ${width}`);}
       const listed=(await(await va.ctx.get(`${API_BASE}/reconciliation/bundles`,{headers:vendorHeaders})).json()).bundles;

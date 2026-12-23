@@ -2,6 +2,17 @@
 
 Nhánh `feat/smart-upload`, baseline develop `709c38fab5a4366c182429ae5499ff4d186b0fc8`, P05 production `4284d0c` qua PR#25. Người dùng duyệt toàn bộ A: frontend/backend/contracts/Agent, migration, checkpoint, kiểm thử, Master Plan, ảnh và draft PR vào develop. **Chưa merge hoặc deploy P06.**
 
+
+## Cập nhật sau triển khai staging · Sửa lưu nháp
+
+PR #26 đã merge Squash vào develop `5887819`; [CI](https://github.com/TgTrh06/project.pyneath/actions/runs/51280465101) và [CD staging](https://github.com/TgTrh06/project.pyneath/actions/runs/51281492363) đạt. Smoke bổ sung phát hiện lưu nháp qua HTTP bị phụ thuộc thứ tự khóa JSONB/Zod: lưu không đổi gia hạn revision/TTL, và lưu sau tiếp nhận một nhóm bị409.
+
+Người dùng đã duyệt sửa, thêm kiểm thử HTTP/PostgreSQL, cập nhật checkpoint, mở rồi merge PR sửa vào develop và deploy lại staging. Nhánh sửa `codex/fix-upload-draft-comparison`, baseline `5887819`. Quyền này thay thế các giới hạn giữ draft/chưa merge trong phần bàn giao ban đầu bên dưới; **main/production vẫn không được thay đổi**.
+
+Phạm vi sửa chỉ hai phép so sánh nội dung nhóm trong SmartUploadService: dùng so sánh sâu không phụ thuộc thứ tự khóa, giữ thứ tự mảng có ý nghĩa. Không đổi định dạng command/idempotency hoặc receipt đã lưu; không migration, không dependency mới. Các nhóm đã tiếp nhận/đang chạy vẫn bất biến.
+
+Kiểm chứng hồi quy: Nest AppModule thật, auth/CSRF và controller Zod thật, PostgreSQL thật. Trước sửa hai ca HTTP lần lượt lỗi revision3≠2 và409; sau sửa18/18 ca suite Smart Upload qua PG17. Bộ API đầy đủ **92/92 trên cả PG17 và PG18**, không skip. Lint/boundary và API build đạt. Ca Playwright lưu không đổi và sửa nhóm còn lại qua UI sau partial acceptance đã đạt local (1/1). CI, PR, merge và smoke staging của bản sửa sẽ được ghi trong mô tả PR và `.openai/p06/draft-fix-release.json` để tránh commit tài liệu lặp theo từng run.
+
 ## Trạng thái
 
 | Mốc | Kết quả |
