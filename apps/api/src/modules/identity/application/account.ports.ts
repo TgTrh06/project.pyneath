@@ -36,5 +36,7 @@ export const ACCOUNT_REMOVAL = Symbol('ACCOUNT_REMOVAL');
 export const ACCOUNT_PROVISIONING = Symbol('ACCOUNT_PROVISIONING');
 export interface OrganizationSetupAccess {
   setupFacts(organizationId: string): Promise<{ isEvaluation: boolean; hasActiveAccountant: boolean } | undefined>;
+  readFeatureFlags?(organizationId: string): Promise<Record<string, boolean>>;
+  updateFeatureFlags?(organizationId: string, overrides: Record<string, boolean>): Promise<Record<string, boolean>>;
 }
 export const ORGANIZATION_SETUP_ACCESS = Symbol('ORGANIZATION_SETUP_ACCESS');

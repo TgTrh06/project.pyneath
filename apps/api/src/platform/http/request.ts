@@ -1,7 +1,7 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import type { ZodType } from 'zod';
-import { idempotencyKeySchema, type AccountRole } from '@pyneath/contracts';
+import { idempotencyKeySchema, type AccountRole } from '@verune/contracts';
 
 export type Principal = {
   id: string;

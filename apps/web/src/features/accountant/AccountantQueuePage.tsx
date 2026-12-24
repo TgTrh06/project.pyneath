@@ -7,7 +7,7 @@ import {
   ArrowRight, CircleCheck, CircleX, Clock3, Files, FileUp, Hourglass, Plus,
   RefreshCw, ScanText, ShieldAlert, ShieldCheck, TriangleAlert,
 } from 'lucide-react';
-import type { ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleSummary } from '@verune/contracts';
 import {
   Badge,
   Button,

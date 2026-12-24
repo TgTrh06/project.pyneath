@@ -55,7 +55,7 @@ export function useAppSession() {
       let destination = getDefaultHashForRole(session.role);
       if (session.role === 'admin') {
         try {
-          if (localStorage.getItem('pyneath.workspace:' + owner) === 'approval') destination = 'admin/approvals';
+          if (localStorage.getItem('verune.workspace:' + owner) === 'approval') destination = 'admin/approvals';
         } catch { /* Use the default workspace if storage is unavailable. */ }
       }
       navigate(destination, true);
@@ -66,7 +66,7 @@ export function useAppSession() {
   useEffect(() => {
     if (!session || session.role !== 'admin' || route.view !== 'admin' || redirect) return;
     const space = ['metrics', 'audit', 'master-data', 'users'].includes(route.section ?? '') ? 'management' : 'approval';
-    try { localStorage.setItem('pyneath.workspace:' + owner, space); } catch { /* Session navigation still works. */ }
+    try { localStorage.setItem('verune.workspace:' + owner, space); } catch { /* Session navigation still works. */ }
   }, [session, route.view, route.section, owner, redirect]);
 
   const signOut = () =>

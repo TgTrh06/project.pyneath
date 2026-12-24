@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleSummary } from '@verune/contracts';
 import { fitWorkTabs, matchesWork, matchesSearch } from './workFilters';
 it('keeps the selected tab first in priority while preserving display order', () => {
   expect(fitWorkTabs([80, 100, 90, 120], 220, 3)).toEqual([0, 3]);

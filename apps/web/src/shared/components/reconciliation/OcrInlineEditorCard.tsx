@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { canonicalFieldKey, type ReconciliationBundleDetail, type ReviewCommand } from '@pyneath/contracts';
+import { canonicalFieldKey, type ReconciliationBundleDetail, type ReviewCommand } from '@verune/contracts';
 import { getBundle, reviewOcrFields } from '../../api/clients/reconciliation';
 import { formatPct } from '../../lib/format';
 import { cn } from '../../lib/cn';

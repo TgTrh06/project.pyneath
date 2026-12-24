@@ -5,7 +5,7 @@ const schemaAccess = require('./schema-access.json');
 
 const normalize = value => value.replace(/\\/g, '/');
 function publicExportError(source, target, names) {
-  return /^(?:\.\/domain\/|\.\/application\/.+\.ports$|@pyneath\/contracts$)/.test(target)
+  return /^(?:\.\/domain\/|\.\/application\/.+\.ports$|@verune\/contracts$)/.test(target)
     ? undefined : 'Public interfaces must export domain data or application ports, not implementations';
 }
 function boundaryError(source, target) {

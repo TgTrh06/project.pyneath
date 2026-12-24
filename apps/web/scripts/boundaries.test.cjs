@@ -16,7 +16,7 @@ it('rejects inward shared dependencies and private cross-feature imports', () =>
 });
 
 it('detects barrel imports that make Three.js eager while allowing an explicit lazy canvas', () => {
-  const root = mkdtempSync(join(tmpdir(), 'pyneath-web-boundaries-'));
+  const root = mkdtempSync(join(tmpdir(), 'verune-web-boundaries-'));
   try {
     mkdirSync(join(root, 'shared'));
     writeFileSync(join(root, 'shared', 'Canvas.tsx'), "import { Canvas } from '@react-three/fiber'; export const Scene = Canvas;");

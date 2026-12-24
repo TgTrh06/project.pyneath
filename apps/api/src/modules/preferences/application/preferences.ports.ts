@@ -1,4 +1,4 @@
-import type { Preferences } from '@pyneath/contracts';
+import type { Preferences } from '@verune/contracts';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import type { PreferencesPatch, PreferencesRecord } from '../domain/preferences';
 

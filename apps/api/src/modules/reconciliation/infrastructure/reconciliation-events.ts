@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ReconciliationSseEvent } from '@pyneath/contracts';
+import type { ReconciliationSseEvent } from '@verune/contracts';
 import type { ReconciliationEventsPort } from '../application/reconciliation.ports';
 
 @Injectable()

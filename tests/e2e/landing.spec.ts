@@ -3,7 +3,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const isLive = process.env.PYNEATH_E2E_LIVE === '1';
+const isLive = process.env.VERUNE_E2E_LIVE === '1';
 
 const anonymousSession = {
   authenticated: false,
@@ -175,7 +175,7 @@ test.beforeEach(async ({ page }) => {
   }
 });
 
-test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/legacy jargon, single footer #demo link, and #login/#register/#demo flows', async ({
+test('landing verifies Verune B2B reconciliation #home, skip-link, zero demo/legacy jargon, single footer #demo link, and #login/#register/#demo flows', async ({
   page,
 }, testInfo) => {
   const consoleErrors: string[] = [];

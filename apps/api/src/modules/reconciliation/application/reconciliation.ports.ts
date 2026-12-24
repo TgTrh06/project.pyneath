@@ -13,7 +13,7 @@ import type {
   ShowcaseScenario,
   ThreeWaySummary,
   XmlParsedFields,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import type {
   AuditEventRecord,
@@ -235,7 +235,7 @@ export interface AppendAuditEventInput {
 }
 
 export interface ReconciliationRepository {
-  saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal?: boolean): Promise<void>;
+  saveReviewLedger(bundleId: string, ledger: import('@verune/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal?: boolean): Promise<void>;
   // Master data
   listVendors(organizationId: string): Promise<VendorRecord[]>;
   findVendorById(vendorId: string, context?: TransactionContext): Promise<VendorRecord | undefined>;
@@ -376,7 +376,7 @@ export interface ReconciliationRepository {
         ocrEditedFieldsCount: number;
         ocrTotalFieldsCount: number;
         editedFieldKeys: string[];
-        reviewLedger?: import('@pyneath/contracts').ReviewLedger;
+        reviewLedger?: import('@verune/contracts').ReviewLedger;
         submittedBy: string;
       };
       documents: Array<{

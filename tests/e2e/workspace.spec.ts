@@ -1,4 +1,4 @@
-import { buildSmartReview, evaluateApproval } from '@pyneath/contracts';
+import { buildSmartReview, evaluateApproval } from '@verune/contracts';
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {readFileSync} from 'node:fs';

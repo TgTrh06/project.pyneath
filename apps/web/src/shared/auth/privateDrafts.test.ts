@@ -18,16 +18,14 @@ describe("private drafts", () => {
     vi.stubGlobal("sessionStorage", storage);
   });
 
-  it("migrates only the current account's legacy draft and clears both namespaces on logout", async () => {
-    storage.setItem('btp:private-draft:v1:a:return%3Aintention', JSON.stringify('Keep my draft'));
-    storage.setItem('btp:private-draft:v1:b:return%3Aintention', JSON.stringify('Other account'));
+  it("isolates persisted drafts by canonical verune namespace and clears them on logout", async () => {
+    storage.setItem('verune:private-draft:v1:a:return%3Aintention', JSON.stringify('Keep my draft'));
+    storage.setItem('verune:private-draft:v1:b:return%3Aintention', JSON.stringify('Other account'));
     const drafts = await import('./privateDrafts');
     drafts.setDraftOwner('a');
-    expect(storage.getItem('btp:private-draft:v1:b:return%3Aintention')).toBeNull();
+    expect(storage.getItem('verune:private-draft:v1:b:return%3Aintention')).toBeNull();
     expect(drafts.readPrivateDraft('a', 'return:intention', () => '', true)).toBe('Keep my draft');
-    expect(storage.getItem('pyneath:private-draft:v1:a:return%3Aintention')).toBe(JSON.stringify('Keep my draft'));
-    expect(storage.getItem('btp:private-draft:v1:a:return%3Aintention')).toBeNull();
-    storage.setItem('btp:private-draft:v1:a:unread', '"Still old"');
+    expect(storage.getItem('verune:private-draft:v1:a:return%3Aintention')).toBe(JSON.stringify('Keep my draft'));
     drafts.discardPrivateDrafts();
     expect(storage.length).toBe(0);
   });

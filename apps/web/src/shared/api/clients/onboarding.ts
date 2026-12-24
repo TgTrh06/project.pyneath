@@ -1,4 +1,4 @@
-import { onboardingViewSchema, type OnboardingView } from '@pyneath/contracts';
+import { onboardingViewSchema, type OnboardingView } from '@verune/contracts';
 import { mutation, request } from '../transport';
 
 export const getOnboarding = async () => {

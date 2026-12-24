@@ -3,11 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const csrf = 'a'.repeat(64);
 const adminAccount = {
   id: 'f9194eb2-3b02-47da-97fe-9ac81a6095ca',
-  email: 'admin@pyneath.vn',
+  email: 'admin@verune.vn',
   fullName: 'Nguyễn Minh Anh',
   role: 'admin' as const,
   organizationId: 'e9194eb2-3b02-47da-97fe-9ac81a6095cb',
-  organizationName: 'Công ty TNHH Pyneath',
+  organizationName: 'Công ty TNHH Verune',
   vendorId: null,
 };
 
@@ -30,7 +30,7 @@ it('registers organization + admin with CSRF and cookie credentials; logout clea
   auth.subscribeToAuth(listener);
 
   const result = await auth.register({
-    organizationName: 'Công ty TNHH Pyneath',
+    organizationName: 'Công ty TNHH Verune',
     taxCode: '0312345678',
     fullName: 'Nguyễn Minh Anh',
     email: adminAccount.email,
@@ -39,7 +39,7 @@ it('registers organization + admin with CSRF and cookie credentials; logout clea
 
   expect(result.email).toBe(adminAccount.email);
   expect(result.role).toBe('admin');
-  expect(result.organizationName).toBe('Công ty TNHH Pyneath');
+  expect(result.organizationName).toBe('Công ty TNHH Verune');
   expect(fetchMock.mock.calls[1][1]).toMatchObject({
     credentials: 'include',
     headers: { 'X-XSRF-TOKEN': csrf },

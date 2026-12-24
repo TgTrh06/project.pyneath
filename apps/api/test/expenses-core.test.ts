@@ -1,0 +1,480 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { describe, it } from 'node:test';
+import type {
+  ExpenseMatchStatus,
+  ExpenseMismatchReason,
+  ExpenseStatus,
+  ExtractionJobStatus,
+  FraudFlag,
+  NotificationEmailStatus,
+  NotificationType,
+  OjtExtractedFields,
+} from '@verune/contracts';
+import { ExpensesService } from '../src/modules/expenses/application/expenses.service';
+import type {
+  AuditHookPort,
+  ExpenseAgentPort,
+  ExpensesPrincipal,
+  ExpensesRepository,
+  ExtractionQueuePort,
+  FeatureFlagsPort,
+  MailerPort,
+  NotificationEventsPort,
+  RecipientInfo,
+  VendorSummary,
+} from '../src/modules/expenses/application/expenses.ports';
+import type {
+  ExpenseEntity,
+  ExpenseInvoiceEntity,
+  ExtractionJobEntity,
+  NotificationEntity,
+} from '../src/modules/expenses/domain/expenses';
+import { buildOpenApiSpec } from '../src/platform/openapi/openapi.spec';
+
+class MemoryExpensesRepo implements ExpensesRepository {
+  orgTaxCode = '0101234567';
+  vendors: VendorSummary[] = [
+    { id: '11111111-1111-4111-8111-111111111111', name: 'Vendor A', taxCode: '0312456783', email: 'vendor-a@example.com' },
+    { id: '22222222-2222-4222-8222-222222222222', name: 'Vendor B', taxCode: '0312456784', email: 'vendor-b@example.com' },
+  ];
+  users: RecipientInfo[] = [
+    { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'admin@verune.local', fullName: 'Admin', role: 'admin', vendorId: null },
+    { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'acc@verune.local', fullName: 'Accountant', role: 'accountant', vendorId: null },
+    { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', email: 'va@example.com', fullName: 'Vendor A User', role: 'vendor', vendorId: '11111111-1111-4111-8111-111111111111' },
+    { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', email: 'vb@example.com', fullName: 'Vendor B User', role: 'vendor', vendorId: '22222222-2222-4222-8222-222222222222' },
+  ];
+  expenses: ExpenseEntity[] = [];
+  invoices: ExpenseInvoiceEntity[] = [];
+  jobs: ExtractionJobEntity[] = [];
+  notifications: NotificationEntity[] = [];
+  watchlist: string[] = ['0312456783'];
+
+  async getOrganizationTaxCode() { return this.orgTaxCode; }
+  async getVendor(_orgId: string, vendorId: string) { return this.vendors.find(v => v.id === vendorId); }
+  async listVendors() { return this.vendors; }
+  async listWatchlistTaxCodes() { return this.watchlist; }
+  async listExistingHashesAndKeys(_orgId: string, excludeInvoiceId?: string) {
+    const others = this.invoices.filter(i => i.id !== excludeInvoiceId);
+    return {
+      hashes: others.map(i => i.sha256).filter(Boolean),
+      invoiceKeys: others
+        .map(i => `${i.extractedFields?.sellerTaxCode ?? ''}|${i.extractedFields?.invoiceSeries ?? ''}|${i.extractedFields?.invoiceNumber ?? ''}`)
+        .filter(k => !k.startsWith('|')),
+    };
+  }
+  async listRecipientsByVendor(_orgId: string, vendorId: string) {
+    return this.users.filter(u => u.vendorId === vendorId);
+  }
+  async listStaffRecipients() {
+    return this.users.filter(u => u.role === 'admin' || u.role === 'accountant');
+  }
+  async createExpense(input: Parameters<ExpensesRepository['createExpense']>[0]): Promise<ExpenseEntity> {
+    const vendor = this.vendors.find(v => v.id === input.vendorId);
+    const now = new Date();
+    const row: ExpenseEntity = {
+      id: randomUUID(),
+      ...input,
+      vendorName: vendor?.name,
+      vendorTaxCode: vendor?.taxCode,
+      status: 'assigned',
+      activeInvoiceId: null,
+      proposedBy: null,
+      proposedAt: null,
+      decidedBy: null,
+      decisionReason: null,
+      decidedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.expenses.push(row);
+    return row;
+  }
+  async listExpenses(orgId: string, filter?: { vendorId?: string; status?: ExpenseStatus }) {
+    return this.expenses.filter(
+      e => e.organizationId === orgId && (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.status || e.status === filter.status),
+    );
+  }
+  async getExpense(orgId: string, id: string) {
+    return this.expenses.find(e => e.organizationId === orgId && e.id === id);
+  }
+  async updateExpense(orgId: string, id: string, patch: Partial<ExpenseEntity>) {
+    const row = this.expenses.find(e => e.organizationId === orgId && e.id === id);
+    if (!row) return undefined;
+    Object.assign(row, patch, { updatedAt: new Date() });
+    return row;
+  }
+  async createInvoiceVersion(input: Parameters<ExpensesRepository['createInvoiceVersion']>[0]): Promise<ExpenseInvoiceEntity> {
+    const existing = this.invoices.filter(i => i.expenseId === input.expenseId);
+    for (const prev of existing) prev.isActive = false;
+    const now = new Date();
+    const row: ExpenseInvoiceEntity = {
+      id: randomUUID(),
+      ...input,
+      version: existing.length + 1,
+      isActive: true,
+      extractedFields: null,
+      editedFields: null,
+      matchStatus: 'pending',
+      mismatchReasons: [],
+      fraudFindings: [],
+      extractionProvider: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.invoices.push(row);
+    return row;
+  }
+  async listInvoices(orgId: string, expenseId: string) {
+    return this.invoices.filter(i => i.organizationId === orgId && i.expenseId === expenseId).sort((a, b) => b.version - a.version);
+  }
+  async getInvoice(orgId: string, expenseId: string, invoiceId: string) {
+    return this.invoices.find(i => i.organizationId === orgId && i.expenseId === expenseId && i.id === invoiceId);
+  }
+  async updateInvoice(
+    orgId: string,
+    invoiceId: string,
+    patch: Partial<{
+      extractedFields: OjtExtractedFields | null;
+      editedFields: Partial<OjtExtractedFields> | null;
+      matchStatus: ExpenseMatchStatus;
+      mismatchReasons: ExpenseMismatchReason[];
+      fraudFindings: FraudFlag[];
+      extractionProvider: string | null;
+    }>,
+  ) {
+    const row = this.invoices.find(i => i.organizationId === orgId && i.id === invoiceId);
+    if (!row) return undefined;
+    Object.assign(row, patch, { updatedAt: new Date() });
+    return row;
+  }
+  async createJob(input: { organizationId: string; expenseId: string; invoiceId: string; maxAttempts?: number }): Promise<ExtractionJobEntity> {
+    const now = new Date();
+    const row: ExtractionJobEntity = {
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      expenseId: input.expenseId,
+      invoiceId: input.invoiceId,
+      queueJobId: null,
+      status: 'queued',
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 3,
+      lastError: null,
+      startedAt: null,
+      finishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.jobs.push(row);
+    return row;
+  }
+  async listJobs(orgId: string, expenseId: string) {
+    return this.jobs.filter(j => j.organizationId === orgId && j.expenseId === expenseId);
+  }
+  async getJob(orgId: string, expenseId: string, jobId: string) {
+    return this.jobs.find(j => j.organizationId === orgId && j.expenseId === expenseId && j.id === jobId);
+  }
+  async updateJob(
+    orgId: string,
+    jobId: string,
+    patch: Partial<{
+      queueJobId: string | null;
+      status: ExtractionJobStatus;
+      attempts: number;
+      lastError: string | null;
+      startedAt: Date | null;
+      finishedAt: Date | null;
+    }>,
+  ) {
+    const row = this.jobs.find(j => j.organizationId === orgId && j.id === jobId);
+    if (!row) return undefined;
+    Object.assign(row, patch, { updatedAt: new Date() });
+    return row;
+  }
+  async createNotification(input: {
+    organizationId: string;
+    recipientUserId: string;
+    type: NotificationType;
+    title: string;
+    body: string;
+    linkPath: string;
+    metadata?: Record<string, unknown>;
+    emailStatus?: NotificationEmailStatus;
+    emailError?: string | null;
+  }): Promise<NotificationEntity> {
+    const row: NotificationEntity = {
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      recipientUserId: input.recipientUserId,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      linkPath: input.linkPath,
+      metadata: input.metadata ?? {},
+      readAt: null,
+      emailStatus: input.emailStatus ?? 'pending',
+      emailError: input.emailError ?? null,
+      createdAt: new Date(),
+    };
+    this.notifications.push(row);
+    return row;
+  }
+  async updateNotificationEmailStatus(id: string, emailStatus: NotificationEmailStatus, emailError?: string | null) {
+    const row = this.notifications.find(n => n.id === id);
+    if (row) {
+      row.emailStatus = emailStatus;
+      row.emailError = emailError ?? null;
+    }
+  }
+  async listNotifications(orgId: string, userId: string) {
+    return this.notifications.filter(n => n.organizationId === orgId && n.recipientUserId === userId);
+  }
+  async countUnreadNotifications(orgId: string, userId: string) {
+    return this.notifications.filter(n => n.organizationId === orgId && n.recipientUserId === userId && !n.readAt).length;
+  }
+  async markNotificationRead(orgId: string, userId: string, id: string) {
+    const row = this.notifications.find(n => n.organizationId === orgId && n.recipientUserId === userId && n.id === id);
+    if (!row) return false;
+    row.readAt = new Date();
+    return true;
+  }
+  async markAllNotificationsRead(orgId: string, userId: string) {
+    const list = this.notifications.filter(n => n.organizationId === orgId && n.recipientUserId === userId && !n.readAt);
+    for (const n of list) n.readAt = new Date();
+    return list.length;
+  }
+}
+
+function makeHarness(envMode: 'core' | 'full', failExtractTimes = 0) {
+  const repo = new MemoryExpensesRepo();
+  const files = new Map<string, Buffer>();
+  const mails: Array<{ to: string; subject: string }> = [];
+  const audits: Array<{ action: string; expenseId: string }> = [];
+  const published: NotificationEntity[] = [];
+  let extractCalls = 0;
+  let lastFraudFlag = false;
+  let overrides: Record<string, boolean> = {};
+
+  const storage = {
+    async putObject(input: { organizationId: string; bundleId: string; filename: string; content: Buffer }) {
+      const storageKey = `${input.organizationId}/${input.bundleId}/${input.filename}`;
+      files.set(storageKey, input.content);
+      return { storageKey, storageBackend: 'local' as const, sha256: 'abc123', byteSize: input.content.byteLength };
+    },
+    async getObject(storageKey: string) {
+      const buf = files.get(storageKey);
+      if (!buf) throw new Error('missing file');
+      return buf;
+    },
+  };
+
+  const agent: ExpenseAgentPort = {
+    async extract() {
+      extractCalls += 1;
+      if (extractCalls <= failExtractTimes) throw new Error(`Transient OCR error #${extractCalls}`);
+      return {
+        provider: 'mock_xml',
+        hasDigitalSignature: true,
+        fields: {
+          invoiceNumber: 'INV-001',
+          invoiceSeries: '1C26TVR',
+          issueDate: '2026-12-24',
+          sellerTaxCode: '0312456783',
+          buyerTaxCode: '0101234567',
+          subtotalVnd: 10000000,
+          vatAmountVnd: 1000000,
+          totalVnd: 12000000, // intentionally mismatched vs 11M
+        },
+      };
+    },
+    async match(input) {
+      lastFraudFlag = input.runFraudShield;
+      const delta = input.extracted.totalVnd - input.expected.expectedTotalVnd;
+      const mismatch = Math.abs(delta) > 50000;
+      return {
+        matchStatus: mismatch ? 'mismatch' : 'matched',
+        mismatchReasons: mismatch
+          ? [{ code: 'TOTAL_MISMATCH', field: 'totalVnd', expected: input.expected.expectedTotalVnd, actual: input.extracted.totalVnd, deltaVnd: delta, messageVi: 'Tổng tiền lệch' }]
+          : [],
+        fraudFindings: input.runFraudShield
+          ? [{ code: 'MST_WATCHLIST_HIT', severity: 'critical', titleVi: 'Watchlist', detailVi: 'Hit', evidence: {} }]
+          : [],
+        withinTolerance: !mismatch,
+        deltaTotalVnd: delta,
+      };
+    },
+  };
+
+  const queuedPayloads: Array<{ organizationId: string; expenseId: string; invoiceId: string; jobId: string }> = [];
+  const queue: ExtractionQueuePort = {
+    async enqueue(payload) {
+      queuedPayloads.push(payload);
+      return `local:q_${queuedPayloads.length}`;
+    },
+  };
+
+  const mailer: MailerPort = {
+    async send(input) {
+      mails.push({ to: input.to, subject: input.subject });
+      return { status: 'sent' };
+    },
+  };
+
+  const events: NotificationEventsPort = {
+    publish(_userId, n) { published.push(n); },
+    subscribe() { return () => undefined; },
+  };
+
+  const flags: FeatureFlagsPort = {
+    getEnvMode: () => envMode,
+    readOverrides: async () => overrides,
+    updateOverrides: async (_org, next) => { overrides = { ...overrides, ...next }; return overrides; },
+  };
+
+  const auditHook: AuditHookPort = {
+    async appendExpenseAudit(input) {
+      audits.push({ action: input.action, expenseId: input.expenseId });
+    },
+  };
+
+  const service = new ExpensesService(
+    repo,
+    storage,
+    { presignPut: () => null },
+    agent,
+    queue,
+    mailer,
+    events,
+    flags,
+    auditHook,
+    { retryBaseMs: 0 },
+  );
+
+  return { repo, service, queuedPayloads, mails, audits, published, getLastFraudFlag: () => lastFraudFlag };
+}
+
+const ORG = '00000000-0000-4000-8000-000000000001';
+const admin: ExpensesPrincipal = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'admin@verune.local', fullName: 'Admin', role: 'admin', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
+const accountant: ExpensesPrincipal = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'acc@verune.local', fullName: 'Accountant', role: 'accountant', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
+const vendorA: ExpensesPrincipal = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', email: 'va@example.com', fullName: 'Vendor A', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '11111111-1111-4111-8111-111111111111' };
+const vendorB: ExpensesPrincipal = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', email: 'vb@example.com', fullName: 'Vendor B', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '22222222-2222-4222-8222-222222222222' };
+
+describe('OJT Core Expenses & Optional Hooks', () => {
+  it('enforces RBAC isolation, async extraction, edit re-match, propose/reject/approve v2 & 4 notifications', async () => {
+    const h = makeHarness('full');
+    const created = await h.service.createExpense(accountant, {
+      vendorId: vendorA.vendorId!,
+      code: 'EXP-2026-0001',
+      title: 'Văn phòng phẩm Q4',
+      description: 'Test',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+    });
+    assert.equal(created.status, 'assigned');
+    assert.equal(created.expectedTotalVnd, 11000000);
+
+    // Vendor A sees expense; Vendor B does not
+    assert.equal((await h.service.listExpenses(vendorA)).length, 1);
+    assert.equal((await h.service.listExpenses(vendorB)).length, 0);
+    await assert.rejects(() => h.service.getExpenseDetail(vendorB, created.id));
+    await assert.rejects(() => h.service.createExpense(vendorA, {
+      vendorId: vendorA.vendorId!,
+      title: 'Nope',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 100,
+      expectedVatVnd: 10,
+    }));
+
+    // EXPENSE_ASSIGNED notification sent to Vendor A
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_ASSIGNED' && n.recipientUserId === vendorA.id));
+
+    // Upload v1 -> queued job
+    const up1 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'inv-v1.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    assert.equal(up1.invoice.version, 1);
+    assert.equal(h.queuedPayloads.length, 1);
+
+    // Process async job -> mismatch + fraudFindings enabled in 'full' mode
+    await h.service.processExtractionJob(h.queuedPayloads[0]);
+    assert.equal(h.getLastFraudFlag(), true);
+    const detail1 = await h.service.getExpenseDetail(admin, created.id);
+    assert.equal(detail1.expense.status, 'mismatch');
+    assert.equal(detail1.activeInvoice?.matchStatus, 'mismatch');
+    assert.equal(detail1.activeInvoice?.fraudFindings.length, 1);
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_COMPLETED'));
+    assert.ok(h.audits.length > 0);
+
+    // Accountant edits totalVnd -> re-match becomes matched
+    const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 });
+    assert.equal(edited.expense.status, 'matched');
+    assert.equal(edited.invoice.matchStatus, 'matched');
+
+    // Accountant proposes, Admin rejects
+    const proposed = await h.service.proposeExpense(accountant, created.id);
+    assert.equal(proposed.status, 'proposed');
+    await assert.rejects(() => h.service.decideExpense(accountant, created.id, { decision: 'approved', reason: '' }));
+    const rejected = await h.service.decideExpense(admin, created.id, { decision: 'rejected', reason: 'Thiếu chữ ký' });
+    assert.equal(rejected.status, 'rejected');
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === vendorA.id));
+
+    // Vendor uploads v2 after rejection
+    const up2 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'inv-v2.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    assert.equal(up2.invoice.version, 2);
+
+    // Approve locks further edits/uploads
+    const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });
+    assert.equal(approved.status, 'approved');
+    await assert.rejects(() => h.service.editInvoiceFields(admin, created.id, up2.invoice.id, { totalVnd: 1 }));
+    await assert.rejects(() => h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'inv-v3.xml',
+      mimetype: 'application/xml',
+      size: 5,
+      buffer: Buffer.from('<HDon/>'),
+    }));
+  });
+
+  it('retries extraction 3 times on failure, emits EXTRACTION_FAILED, and skips hooks in core mode', async () => {
+    const h = makeHarness('core', 10); // fail every attempt
+    const created = await h.service.createExpense(admin, {
+      vendorId: vendorA.vendorId!,
+      title: 'Core Mode Test',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+    });
+    assert.equal(h.audits.length, 0); // auditHashChain OFF in core mode
+
+    await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'broken.png',
+      mimetype: 'image/png',
+      size: 4,
+      buffer: Buffer.from('test'),
+    });
+    await h.service.processExtractionJob(h.queuedPayloads[0]);
+    const detail = await h.service.getExpenseDetail(admin, created.id);
+    assert.equal(detail.expense.status, 'failed');
+    assert.equal(detail.jobs[0].status, 'failed');
+    assert.equal(detail.jobs[0].attempts, 3);
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_FAILED'));
+  });
+
+  it('exposes OpenAPI 3.1.0 spec covering core and optional routes', () => {
+    const spec = buildOpenApiSpec('http://localhost:8081');
+    assert.equal(spec.openapi, '3.1.0');
+    assert.ok('/api/v1/expenses' in spec.paths);
+    assert.ok('/api/v1/notifications/stream' in spec.paths);
+    assert.ok('/api/v1/features' in spec.paths);
+  });
+});

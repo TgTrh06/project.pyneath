@@ -14,16 +14,16 @@ import {
   showcaseScenarioSchema,
   utcDateTimeSchema,
   xmlParsedFieldsSchema,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 
-describe('Pyneath B2B Invoice Reconciliation contracts', () => {
+describe('Verune B2B Invoice Reconciliation contracts', () => {
   it('validates registerOrgAdminSchema, accountSessionSchema, and preferencesSchema', () => {
     expect(
       registerOrgAdminSchema.safeParse({
-        organizationName: 'Công ty TNHH Pyneath Việt Nam',
+        organizationName: 'Công ty TNHH Verune Việt Nam',
         taxCode: '0312345678',
         fullName: 'Nguyễn Minh Anh',
-        email: 'admin@pyneath.vn',
+        email: 'admin@verune.vn',
         password: 'StrongPassword123!',
       }).success,
     ).toBe(true);
@@ -33,7 +33,7 @@ describe('Pyneath B2B Invoice Reconciliation contracts', () => {
         organizationName: 'Công ty A',
         taxCode: 'INVALID-MST',
         fullName: 'Nguyễn Văn A',
-        email: 'admin@pyneath.vn',
+        email: 'admin@verune.vn',
         password: 'StrongPassword123!',
       }).success,
     ).toBe(false);
@@ -43,11 +43,11 @@ describe('Pyneath B2B Invoice Reconciliation contracts', () => {
         authenticated: true,
         account: {
           id: '12345678-1234-1234-1234-123456789abc',
-          email: 'maker@pyneath.vn',
+          email: 'maker@verune.vn',
           fullName: 'Trần Kế Toán',
           role: 'accountant',
           organizationId: '22345678-1234-1234-1234-123456789abc',
-          organizationName: 'Pyneath Corp',
+          organizationName: 'Verune Corp',
           vendorId: null,
         },
         csrfToken: 'a'.repeat(64),

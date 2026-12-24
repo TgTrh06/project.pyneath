@@ -17,7 +17,7 @@ test('API config is isolated from legacy environment, parses S3/storage fields a
   assert.equal(config.API_DATABASE_URL, undefined);
   assert.equal(config.S3_REGION, 'auto');
   assert.equal(config.S3_FORCE_PATH_STYLE, 'true');
-  assert.equal(config.LOCAL_STORAGE_DIR, '/tmp/pyneath-storage');
+  assert.equal(config.LOCAL_STORAGE_DIR, '/tmp/verune-storage');
   for (const invalid of [
     { API_PORT: '0' }, { API_PORT: '65536' }, { API_HOST: 'arbitrary-host' },
     { API_DB_POOL_MAX: '5000' }, { API_DB_TIMEOUT_MS: '0' },

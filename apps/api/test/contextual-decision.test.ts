@@ -1,9 +1,9 @@
 import { ReconciliationService } from '../src/modules/reconciliation/application/reconciliation.service';
-import { contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@pyneath/contracts';
+import { contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@verune/contracts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { buildSmartReview, evaluateApproval, documentEffectiveFields, reviewCommandSchema, type ReconciliationBundleDetail, type ReviewLedger, type ReviewCommand } from '@pyneath/contracts';
+import { buildSmartReview, evaluateApproval, documentEffectiveFields, reviewCommandSchema, type ReconciliationBundleDetail, type ReviewLedger, type ReviewCommand } from '@verune/contracts';
 import { SmartReviewService, projectSmartDetail } from '../src/modules/reconciliation/application/smart-review.service';
 import type { ReconciliationRepository, BundleDetailRecord, AgentClientPort } from '../src/modules/reconciliation/application/reconciliation.ports';
 import type { AccountIdentity } from '../src/modules/identity/public-api';

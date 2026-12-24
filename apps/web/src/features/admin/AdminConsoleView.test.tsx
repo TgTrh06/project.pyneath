@@ -6,11 +6,11 @@ import { AdminConsoleView } from './AdminConsoleView';
 
 const adminSession: AuthSession = {
   subject: '12345678-1234-1234-1234-123456789abc',
-  email: 'admin@pyneath.vn',
+  email: 'admin@verune.vn',
   fullName: 'Nguyễn Quản Trị',
   role: 'admin',
   organizationId: '22345678-1234-1234-1234-123456789abc',
-  organizationName: 'Công ty Pyneath',
+  organizationName: 'Công ty Verune',
   vendorId: null,
 };
 

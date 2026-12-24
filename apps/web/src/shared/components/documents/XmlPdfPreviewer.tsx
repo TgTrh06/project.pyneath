@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { OcrBoundingBox, ReconciliationDocument } from '@pyneath/contracts';
+import type { OcrBoundingBox, ReconciliationDocument } from '@verune/contracts';
 import { getDocumentContentUrl } from '../../api/clients/reconciliation';
 import { cn } from '../../lib/cn';
 import { formatVnd } from '../../lib/format';

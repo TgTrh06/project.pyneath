@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { ShowcaseEvaluationOrgResponse, ShowcaseScenario } from '@pyneath/contracts';
+import type { ShowcaseEvaluationOrgResponse, ShowcaseScenario } from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { Clock } from '../../../shared/kernel/clock';
 import type { UnitOfWork } from '../../../shared/kernel/unit-of-work';
@@ -45,12 +45,12 @@ export class ShowcaseService {
   async createEvaluationOrg(): Promise<ShowcaseEvaluationOrgResponse> {
     const suffix = randomBytes(4).toString('hex');
     const now = this.clock.now();
-    const adminPassword = `PyneathAdmin!${suffix}`;
-    const accountantPassword = `PyneathAcc!${suffix}`;
-    const vendorPassword = `PyneathVend!${suffix}`;
-    const adminEmail = `admin-${suffix}@eval.pyneath.local`;
-    const accountantEmail = `accountant-${suffix}@eval.pyneath.local`;
-    const vendorEmail = `vendor-${suffix}@eval.pyneath.local`;
+    const adminPassword = `VeruneAdmin!${suffix}`;
+    const accountantPassword = `VeruneAcc!${suffix}`;
+    const vendorPassword = `VeruneVend!${suffix}`;
+    const adminEmail = `admin-${suffix}@eval.verune.local`;
+    const accountantEmail = `accountant-${suffix}@eval.verune.local`;
+    const vendorEmail = `vendor-${suffix}@eval.verune.local`;
 
     return this.transactions.run(async context => {
       const org = await this.accountProvisioning.createOrganization(
@@ -78,7 +78,7 @@ export class ShowcaseService {
           code: 'NCC-PHUONGNAM',
           name: 'Công ty TNHH Hạ Tầng Mạng Phương Nam',
           taxCode: '0100684378',
-          email: `network-${suffix}@eval.pyneath.local`,
+          email: `network-${suffix}@eval.verune.local`,
         },
         context,
       );
@@ -88,7 +88,7 @@ export class ShowcaseService {
           code: 'NCC-HOANGLIEN',
           name: 'Công ty TNHH Thương Mại Dịch Vụ Hoàng Liên',
           taxCode: '0312345673',
-          email: `semantic-${suffix}@eval.pyneath.local`,
+          email: `semantic-${suffix}@eval.verune.local`,
         },
         context,
       );

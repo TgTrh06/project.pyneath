@@ -14,7 +14,7 @@ import {
   type ReconciliationBundleSummary,
   type ReconciliationSseEvent,
   type Vendor,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { apiUrl } from '../config';
 import { mutation, request, uploadFormData } from '../transport';
 
@@ -118,7 +118,7 @@ export function subscribeBundleStream(
   };
 }
 
-export const reviewOcrFields = (bundleId: string, input: import('@pyneath/contracts').ReviewCommand) =>
+export const reviewOcrFields = (bundleId: string, input: import('@verune/contracts').ReviewCommand) =>
   mutation<{ bundle: ReconciliationBundleDetail }>(`/reconciliation/bundles/${encodeURIComponent(bundleId)}/ocr-review`, 'POST', input);
-export const verifyExceptionEvidence = (bundleId: string, input: import('@pyneath/contracts').ExceptionEvidence) =>
+export const verifyExceptionEvidence = (bundleId: string, input: import('@verune/contracts').ExceptionEvidence) =>
   mutation<{ bundle: ReconciliationBundleDetail }>(`/reconciliation/bundles/${encodeURIComponent(bundleId)}/exception-evidence`, 'POST', input);

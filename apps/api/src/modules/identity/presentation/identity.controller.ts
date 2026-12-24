@@ -17,7 +17,7 @@ import {
   registerOrgAdminSchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { principal } from '../../../platform/http/request';
 import { Public } from '../../../platform/security/public.decorator';
 import { IdentityHttpAdapter } from './identity-http.adapter';

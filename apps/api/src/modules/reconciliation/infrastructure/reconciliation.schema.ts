@@ -23,7 +23,7 @@ import type {
   SemanticMatch,
   ThreeWaySummary,
   XmlParsedFields,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { organizations, users } from '../../identity/infrastructure/identity.schema';
 
 export const vendors = pgTable(
@@ -179,7 +179,7 @@ export const grnLineItems = pgTable(
 export const reconciliationBundles = pgTable(
   'reconciliation_bundles',
   {
-    reviewLedger: jsonb('review_ledger').$type<import('@pyneath/contracts').ReviewLedger>().notNull().default({}),
+    reviewLedger: jsonb('review_ledger').$type<import('@verune/contracts').ReviewLedger>().notNull().default({}),
     id: uuid('id').defaultRandom().primaryKey(),
     organizationId: uuid('organization_id')
       .notNull()

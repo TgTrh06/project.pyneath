@@ -20,12 +20,12 @@ import { auditEvents } from '../src/modules/reconciliation/infrastructure/reconc
 import { verifyAuditEventChain } from '../src/modules/reconciliation/domain/hash-chain';
 import { createReconciliation, createShowcase } from './helpers/module-fixtures';
 
-test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detection', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async t => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-pg-recon-'));
+test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detection', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async t => {
+  const tempDir = await mkdtemp(join(tmpdir(), 'verune-pg-recon-'));
   t.after(() => rm(tempDir, { recursive: true, force: true }));
 
   const schema = `recon_test_${randomBytes(8).toString('hex')}`;
-  const setup = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
+  const setup = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1 });
   let pool: Pool | undefined;
   try {
     await setup.query(`CREATE SCHEMA "${schema}"`);
@@ -34,7 +34,7 @@ test('PostgreSQL reconciliation lifecycle, hash-chain FOR UPDATE & tamper detect
     for (const name of readdirSync(migrations).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
       await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     }
-    pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
+    pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
     const db = drizzle(pool);
     const database = { db } as unknown as DatabaseService;
     const config = readApiConfig({

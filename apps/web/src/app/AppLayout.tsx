@@ -6,10 +6,13 @@ import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { cn } from '../shared/lib/cn';
 import { VIEW_TRANSITION } from '../shared/lib/motion';
+import { openApiDocsUrl } from '../shared/api/expenses';
+import { useFeatureFlags } from '../shared/features/useFeatureFlags';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
 import type { AppRoute } from '../shared/types/domain';
 import { AppSidebar } from './navigation/AppSidebar';
 import { useSidebarState } from './navigation/useSidebarState';
+import { NotificationBell } from './NotificationBell';
 import { getNavigationItemsForRole, isNavItemActive, vendorNavigationItems } from './router';
 import { UserMenuPopover } from './UserMenuPopover';
 
@@ -22,15 +25,16 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
   children: ReactNode;
 }) {
   const main = useRef<HTMLElement>(null);
+  const { flags } = useFeatureFlags(true);
   const { compact, toggle, mobileOpen, setMobileOpen } = useSidebarState(session, route.id);
   let navigationRoute = route;
   if (session.role === 'admin' && route.view === 'settings') {
     try {
-      const key = 'pyneath.workspace:' + JSON.stringify([session.organizationId, session.subject, session.role]);
+      const key = 'verune.workspace:' + JSON.stringify([session.organizationId, session.subject, session.role]);
       navigationRoute = { view: 'admin', section: localStorage.getItem(key) === 'approval' ? 'approvals' : 'metrics' };
     } catch { navigationRoute = { view: 'admin', section: 'metrics' }; }
   }
-  const items = getNavigationItemsForRole(session.role, navigationRoute);
+  const items = getNavigationItemsForRole(session.role, navigationRoute, flags);
   const current = items.find(item => isNavItemActive(item, route)) ?? items[0];
   const section = current.workspace === 'approval' ? 'Phê duyệt' : current.workspace === 'management'
     ? 'Quản trị' : route.view === 'accountant' ? 'Đối chiếu' : current.group ?? 'Tài khoản';
@@ -95,6 +99,15 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <a
+              href={openApiDocsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden rounded-md border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
+            >
+              OpenAPI Docs
+            </a>
+            <NotificationBell onNavigate={onNavigate} />
             <ThemeToggle />
             <UserMenuPopover session={session} activeView={route.view} onNavigate={onNavigate} onLogout={onLogout} />
           </div>
@@ -108,7 +121,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
         </main>
       </div>
       {vendor && (
-        <nav aria-label="Tác vụ nhà cung cấp" className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="Tác vụ nhà cung cấp" className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
           {vendorNavigationItems.map((item, i) => {
             const Icon = item.view === 'settings' ? UserRound : item.icon;
             return (
@@ -116,7 +129,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
                 aria-current={isNavItemActive(item, route) ? 'page' : undefined}
                 className="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary">
                 <Icon size={19} aria-hidden="true" />
-                {['Hồ sơ', 'Nộp tệp', 'Trao đổi', 'Tôi'][i]}
+                {['Chi phí', 'Hồ sơ', 'Nộp tệp', 'Trao đổi', 'Tôi'][i]}
               </button>
             );
           })}

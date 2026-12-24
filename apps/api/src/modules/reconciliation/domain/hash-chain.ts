@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ChainVerifyResult } from '@pyneath/contracts';
+import type { ChainVerifyResult } from '@verune/contracts';
 import type { AuditEventRecord } from './reconciliation';
 
 export const GENESIS_PREV_HASH = '0'.repeat(64);

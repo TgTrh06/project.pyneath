@@ -4,10 +4,10 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-const isLive = process.env.PYNEATH_E2E_LIVE === '1';
+const isLive = process.env.VERUNE_E2E_LIVE === '1';
 
 const WEB_ORIGIN = 'http://127.0.0.1:4173';
-const API_BASE = (process.env.PYNEATH_E2E_API_URL || `${WEB_ORIGIN}/api/v1`).replace(/\/+$/, '');
+const API_BASE = (process.env.VERUNE_E2E_API_URL || `${WEB_ORIGIN}/api/v1`).replace(/\/+$/, '');
 const VISUAL_QA_DIR = path.resolve('.openai/playwright-results/visual-qa');
 
 const VIEWPORTS = [
@@ -102,9 +102,9 @@ async function uiLogout(page: Page) {
   await page.waitForURL(url => url.hash === '#home' || url.hash === '#login', { timeout: 10_000 });
 }
 
-test.describe('Pyneath Live Stack Reconciliation E2E', () => {
+test.describe('Verune Live Stack Reconciliation E2E', () => {
   test.describe.configure({ mode: 'serial' });
-  test.skip(!isLive, 'Live stack E2E tests require PYNEATH_E2E_LIVE=1');
+  test.skip(!isLive, 'Live stack E2E tests require VERUNE_E2E_LIVE=1');
 
   test('full end-to-end flow: /#demo samples, eval org init, RBAC 401/403, S1-S6 upload & SSE, v1->v2 & clarification, OCR review, Maker-Checker, SHA-256 chain verify/export, metrics & WCAG AA', async ({
     page,
@@ -259,7 +259,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
         await accountantApi.ctx.post(`${API_BASE}/admin/users`, {
           headers: authHeaders(accountantApi.bearerToken),
           data: {
-            email: 'unauth@eval.pyneath.local',
+            email: 'unauth@eval.verune.local',
             fullName: 'Should Fail',
             password: 'Password123456!',
             role: 'accountant',
@@ -273,6 +273,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     //    and Accountant uploads S2 & S6 (.zip) for vendorNetwork/vendorSemantic
     // ------------------------------------------------------------------
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
+    await page.goto('/#vendor/bundles');
     await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ đã nộp' })).toBeVisible();
 
     // Confirm #demo footer link is completely hidden after login (both in portal and on #home)
@@ -448,7 +449,8 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     //    clarification thread + vendor reply, and Maker Propose Approval
     // ------------------------------------------------------------------
     await uiLogout(page);
-    await uiLogin(page, accountantAcct.email, accountantAcct.password, '#accountant');
+    await uiLogin(page, accountantAcct.email, accountantAcct.password, '#expenses');
+    await page.goto('/#accountant/queue');
     await expect(page.getByRole('heading', { level: 1, name: 'Hàng đợi đối chiếu' })).toBeVisible();
 
     // Check S6 semantic matches visible in Split-Pane Detail
@@ -525,6 +527,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     // Vendor replies to clarification thread in #vendor/bundles/:id
     await uiLogout(page);
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
+    await page.goto('/#vendor/bundles');
     await page.getByTestId(`vendor-bundle-${s4BundleId}`).click();
     await page.waitForURL(url => url.hash.includes(`#vendor/bundles/${s4BundleId}`), { timeout: 10_000 });
     await page.getByTestId('vendor-detail-tab-clarifications').click();
@@ -538,7 +541,8 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
     //    SHA-256 Audit Chain verify & CSV/JSON export, Metrics & WCAG AA across 3 viewports
     // ------------------------------------------------------------------
     await uiLogout(page);
-    await uiLogin(page, adminAcct.email, adminAcct.password, '#admin');
+    await uiLogin(page, adminAcct.email, adminAcct.password, '#expenses');
+    await page.goto('/#admin/metrics');
     await expect(page.getByRole('heading', { level: 1, name: 'Tổng quan vận hành' })).toBeVisible();
     await switchAdminSpace(page, 'approval');
     await expect(page.getByRole('heading', { level: 1, name: 'Hồ sơ giao dịch' })).toBeVisible();
@@ -813,7 +817,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       expect(bundle.eligibility.exceptionCandidate).toBe(true); expect(bundle.eligibility.exceptionAllowed).toBe(false);
       expect((await c.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/propose-approval`, { headers: accHeaders, data: { kind: 'normal' } })).status()).toBe(409);
       expect((await c.ctx.post(`${API_BASE}/reconciliation/bundles/${id}/exception-evidence`, { headers: accHeaders, data: { expectedUpdatedAt: bundle.updatedAt, expectedPolicyRevision: bundle.smartReview.policy.revision, reason: 'Căn cứ điều chỉnh giá', documentIds: [bundle.documents[0].id], messageIds: [] } })).status()).toBe(403);
-      await uiLogin(page, admin.email, admin.password, '#admin'); await page.goto(`/#admin/bundles/${id}`);
+      await uiLogin(page, admin.email, admin.password, '#expenses'); await page.goto(`/#admin/bundles/${id}`);
       await expect(page.getByTestId('checker-override-btn')).toBeDisabled();
       await page.getByLabel('Lý do chấp nhận sai lệch').fill('Chấp nhận theo căn cứ điều chỉnh giá đã kiểm tra');
       await page.getByRole('checkbox', { name: 'INV-EXCEPTION.xml', exact: true }).check();

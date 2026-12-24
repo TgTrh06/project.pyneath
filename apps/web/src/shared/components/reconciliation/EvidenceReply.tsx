@@ -1,7 +1,7 @@
-import type { ClarificationMessage } from '@pyneath/contracts';
+import type { ClarificationMessage } from '@verune/contracts';
 import { formatDateTimeVi,ROLE_LABELS } from '../../lib/format';
 import {useEffect,useRef,useState} from 'react';
-import type {ClarificationAttachment} from '@pyneath/contracts';
+import type {ClarificationAttachment} from '@verune/contracts';
 import {listEvidence,sendEvidence,uploadEvidence} from '../../api/clients/smart-upload';
 import {apiUrl} from '../../api/config';
 import {Button,ErrorMessage,Label,Textarea} from '../ui';

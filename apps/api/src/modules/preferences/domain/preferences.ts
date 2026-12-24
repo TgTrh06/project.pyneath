@@ -1,4 +1,4 @@
-import type { LocalePreference, PaletteIdPreference, Preferences, ThemePreference, UpdatePreferences } from '@pyneath/contracts';
+import type { LocalePreference, PaletteIdPreference, Preferences, ThemePreference, UpdatePreferences } from '@verune/contracts';
 
 export interface PreferencesRecord {
   userId: string;

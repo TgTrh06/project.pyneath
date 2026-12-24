@@ -1,6 +1,6 @@
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
-const DISPOSABLE_DATABASE = /^pyneath_(?:ci|test|e2e|load|restore)(?:_[a-z0-9_]+)?$/;
-const TEST_APPLICATION_NAME = 'pyneath-test-suite';
+const DISPOSABLE_DATABASE = /^verune_(?:ci|test|e2e|load|restore)(?:_[a-z0-9_]+)?$/;
+const TEST_APPLICATION_NAME = 'verune-test-suite';
 
 function parseUrl(raw, name) {
   if (!raw) throw new Error(`Missing ${name}; integration tests must not silently skip`);
@@ -18,7 +18,7 @@ function assertDisposableDatabaseUrl(raw, name = 'database URL') {
   assertLoopback(url, name);
   const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
   if (!DISPOSABLE_DATABASE.test(database)) {
-    throw new Error(`${name} must name an explicitly disposable pyneath test database`);
+    throw new Error(`${name} must name an explicitly disposable verune test database`);
   }
   if (url.searchParams.get('application_name') !== TEST_APPLICATION_NAME) {
     throw new Error(`${name} must include application_name=${TEST_APPLICATION_NAME}`);

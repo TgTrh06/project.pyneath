@@ -1,4 +1,4 @@
-import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@verune/contracts';
 import type { BundleRecord } from '../domain/reconciliation';
 import type { BundleDetailRecord } from './reconciliation.ports';
 
