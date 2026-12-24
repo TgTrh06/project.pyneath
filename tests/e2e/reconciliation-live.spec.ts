@@ -527,6 +527,7 @@ test.describe('Verune Live Stack Reconciliation E2E', () => {
     // Vendor replies to clarification thread in #vendor/bundles/:id
     await uiLogout(page);
     await uiLogin(page, vendorAcct.email, vendorAcct.password, '#vendor');
+    await page.goto('/#vendor/bundles');
     await page.getByTestId(`vendor-bundle-${s4BundleId}`).click();
     await page.waitForURL(url => url.hash.includes(`#vendor/bundles/${s4BundleId}`), { timeout: 10_000 });
     await page.getByTestId('vendor-detail-tab-clarifications').click();
