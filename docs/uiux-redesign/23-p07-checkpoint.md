@@ -1,5 +1,43 @@
 # P07 · Checkpoint Verune
 
+## Hiện hành · Tích hợp VERUNE B Đằm chắc — bàn giao draft PR develop
+
+Người dùng đã duyệt bản vector và cho phép tích hợp logo/favicon vào sản phẩm, kiểm thử, cập nhật checkpoint, ảnh so sánh và mở draft PR develop. **Chưa được merge hoặc deploy.** Nhánh `feat/verune-wordmark`, baseline develop `5674d8153f60f4e1f2c72a4aa0de511ac423bc75`; giữ nguyên các tệp báo cáo người dùng trong `docs/bao-cao`.
+
+- Component dùng chung lấy đường nét từ B Đằm chắc đã duyệt, hai E dùng một master và V thu gọn cùng path V đầu wordmark. Header/footer, auth và sidebar có wordmark nhỏ nhất 128 px; panel auth lớn giữ kích thước 224 px.
+- Đồng bộ SVG công khai, favicon SVG/ICO/PNG32, Apple icon180 và ảnh social1200×630. `index.html` có khai báo SVG/fallback/Apple; bản build đã đối chiếu đủ 8 tài nguyên công khai với nguồn hiện hành. Tên trong câu văn, accessible labels và metadata vẫn viết Verune.
+- Kiểm chứng local: Web unit81/81 + boundary2/2; Web lint/build đạt; Playwright landing/navigation15/15; 18 lượt Axe bổ sung zero violations. Đối chiếu runtime/social/public với vector đã duyệt; không cắt glyph, đúng VERUNE, wordmark nhỏ ≥128 px.
+- [58 ảnh — 29 cặp trước/sau](evidence/verune-wordmark-integration/compare.html), cùng code baseline, chủ đề, kích thước và API fixture tổng hợp; đây là kiểm chứng giao diện, không phải smoke backend hoặc deployment mới. Gồm public/auth/demo, ba vai trò, sidebar gọn, menu mobile và social.
+- Không đổi backend/contracts/Agent, database, dependency, khóa phiên hoặc hạ tầng. Lượt CI feature/PR sẽ kiểm tra lại toàn bộ gates, CD phải skip theo chính sách feature branch. Kết quả CI/PR cuối được ghi trong mô tả PR và handoff để không tạo vòng commit tài liệu kích hoạt lại CI.
+
+[Bàn giao tích hợp](25-p07-wordmark-integration.md), [bằng chứng máy đọc](evidence/verune-wordmark-integration/validation.json). Checkpoint tiếp tục: `.openai/verune-wordmark/handoff.json`. Dừng với draft PR vào develop để người dùng đánh giá; không chuyển ready, merge hoặc deploy khi chưa được duyệt.
+
+## Lịch sử · B Đằm chắc · Chuẩn hóa vector và favicon trước tích hợp
+
+**Đã chọn B · Đằm chắc.** Người dùng duyệt chuẩn hóa logo vector VERUNE và favicon lấy từ chữ V, cập nhật checkpoint rồi dừng để duyệt. Phạm vi chỉ tài nguyên nhận diện và tài liệu; không tích hợp, commit/push hoặc deploy.
+
+- [Trang duyệt vector](evidence/verune-uppercase-b-vector/review.html), [ảnh logo](evidence/verune-uppercase-b-vector/logo-preview.png), [favicon kích thước thực](evidence/verune-uppercase-b-vector/favicon-proof.png), [hướng dẫn tài nguyên](evidence/verune-uppercase-b-vector/README.md).
+- 4 wordmark SVG (currentColor/Ink/Forest/đảo màu), V độc lập, 3 favicon SVG, 24 favicon PNG (16–512 px), ICO 16/32/48 và 3 wordmark PNG 1280 px. Tất cả nằm trong thư mục evidence, không nằm trong tài nguyên ứng dụng.
+- Nét Bézier số hóa từ B đã chọn; chuẩn hóa cap/baseline và hai E về cùng master. V độc lập và ba favicon dùng **chính xác cùng path V** đầu wordmark. Có nguồn JSON và vùng raster tham chiếu để đối chiếu.
+- Kiểm chứng: 8 SVG không phụ thuộc font/ảnh/script; đúng thứ tự VERUNE, cùng E master, đường nét trong viewBox. 24 PNG đúng kích thước, giải mã 3 frame ICO; 15 lượt V ở 16/24/32/48/64 px trên 3 nền đều liền và không chạm mép. Board 360/390/768/1440 px không tràn ngang, không lỗi tài nguyên/JavaScript; xem trực tiếp desktop, favicon và mobile.
+- Báo cáo `.openai/p07/c1-uppercase-vector-validation.json`; handoff `.openai/p07/handoff.json`. Không chạy lại API/Agent vì không đổi sản phẩm. Không cài dependency.
+
+**Bước kế tiếp:** người dùng duyệt bản vector/favicon hoặc yêu cầu chỉnh nét. Chưa được tự tích hợp dù hướng B đã được chọn. Logo Verune B cũ trên staging và production giữ nguyên.
+
+## Lịch sử · Vòng 3 · Ba mẫu VERUNE serif mềm
+
+P07 đã được duyệt merge vào develop qua [PR29](https://github.com/TgTrh06/project.pyneath/pull/29), squash commit `5674d8153f60f4e1f2c72a4aa0de511ac423bc75`. [CI develop](https://github.com/TgTrh06/project.pyneath/actions/runs/51310681439) và [CD staging](https://github.com/TgTrh06/project.pyneath/actions/runs/51312083609) thành công; smoke P07 bổ sung 12/12. Logo B dạng Verune vẫn đang chạy trên staging. Main/production giữ nguyên P06; các giới hạn chưa merge/deploy trong phần C0–C6 bên dưới là lịch sử trước lần duyệt PR29.
+
+**Phê duyệt mới:** `1A, 2A, 3A, 4A`; dựng ba mẫu logo chữ **VERUNE** viết hoa, serif mềm và phát triển từ B · Vững vàng. Trong câu văn vẫn dùng **Verune**, giữ descriptor, by Pyneath, tagline và Forest & Ink. Chỉ dựng mẫu, cập nhật checkpoint rồi **dừng để người dùng chọn**. Không tích hợp, commit/push hoặc deploy.
+
+- [Board xem/phóng to](evidence/verune-uppercase-soft-serif/review.html), [ảnh gốc](evidence/verune-uppercase-soft-serif/exploration-board.png), [phạm vi và hướng tiếp tục](evidence/verune-uppercase-soft-serif/README.md), [prompt](evidence/verune-uppercase-soft-serif/prompt.txt).
+- **A · Thanh thoát:** nhẹ, serif nối cong và nhịp thanh lịch. **B · Đằm chắc:** tiếp nối B rõ nhất, nét chắc và chân chữ mềm; đề xuất để tinh chỉnh tiếp. **C · Cởi mở:** dáng rộng, đầu nét tròn hơn và cảm giác thân thiện.
+- Board do imagegen dựng từ mẫu B cũ; gồm nền sáng/tối, sidebar mở/thu gọn, header landing và minh họa V cho favicon. Đây là **raster khám phá**, không phải SVG outline/font mới hoặc favicon runtime. Nhãn kích thước favicon trên board chỉ minh họa; chưa phải kiểm chứng pixel thực. Vòng vector sau lựa chọn sẽ chốt đường nét, khoảng cách VE/RU/NE và V nhỏ.
+- Không sửa nguồn ứng dụng, contracts, Agent, tài nguyên public, dependencies hoặc database. Không đổi nhận diện trên staging. Bộ vector B và board C1 trước được giữ nguyên làm nguồn đối chiếu.
+- Kiểm chứng board: ảnh gốc 1536×1024; Chromium tại 360/390/768/1440 px không tràn trang, không lỗi JavaScript/tài nguyên; font chú thích local tải đủ. Phóng 200% chỉ cuộn trong vùng ảnh và trở về vừa khung được. Lưu ba ảnh desktop/mobile/mobile-zoom; không chạy lại API/Agent vì không thay hành vi sản phẩm.
+
+**Checkpoint tiếp tục:** `.openai/p07/c1-uppercase-validation.json` và `.openai/p07/handoff.json`. Chờ người dùng chọn A/B/C hoặc chỉ rõ chi tiết muốn phối hợp. Chưa có mẫu uppercase được chọn; lựa chọn một mẫu cũng chưa cấp quyền tích hợp/deploy.
+
 ## Phê duyệt và điểm dừng
 
 Người dùng duyệt P07 theo [đặc tả 24](24-p07-verune-onboarding.md), **dừng ở C1 để duyệt nhận diện**. Chỉ sau lựa chọn nhận diện mới tiếp tục tích hợp C2–C6. Chưa được merge/deploy P07. **Phê duyệt tiếp theo: triển khai C2–C6 với wordmark B, sửa frontend/backend/contracts và migration, kiểm thử, ảnh so sánh và draft PR develop.** Không thay đổi cloud hoặc deploy.

@@ -19,7 +19,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
             href="#home"
             aria-label="Verune, về đầu trang"
           >
-            <VeruneWordmark className="h-auto w-28" />
+            <VeruneWordmark className="h-auto w-32" />
           </a>
           <p className="m-0 text-sm text-muted-foreground">
             Invoice &amp; Document Reconciliation · by Pyneath

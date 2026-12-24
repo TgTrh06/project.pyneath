@@ -104,6 +104,6 @@ P02.2 đã được người dùng duyệt. P03 triển khai theo phương án A
 
 ## Nhận diện Verune đã duyệt ở P07
 
-Logo chính là wordmark B · Vững vàng bằng outline SVG, không đặt biểu tượng riêng bên cạnh. Sidebar thu gọn và favicon dùng cùng path V. Dòng mô tả Invoice & Document Reconciliation và chữ ký by Pyneath giữ vai trò phụ. [Nguồn B](evidence/verune-wordmark/verune-b-wordmark.svg).
+Logo hiện hành đã duyệt là **VERUNE B · Đằm chắc**, serif mềm viết hoa bằng outline SVG, không đặt biểu tượng riêng bên cạnh. Hai E dùng cùng master; sidebar thu gọn và favicon dùng chính xác cùng path V. Wordmark nhỏ nhất đề xuất 128 px, khoảng trống ≥¼ chiều cao chữ; giữ tỷ lệ. Tên trong câu văn vẫn **Verune**. Dòng mô tả Invoice & Document Reconciliation và chữ ký by Pyneath giữ vai trò phụ. [Nguồn vector đã duyệt](evidence/verune-uppercase-b-vector/verune-b-wordmark.svg), [quy tắc tài nguyên](evidence/verune-uppercase-b-vector/README.md), [bản tích hợp](25-p07-wordmark-integration.md). B · Vững vàng trước đó giữ làm lịch sử.
 
 P07 giữ Forest & Ink/Graphite và component. Tiêu đề tiếng Việt P07 dùng token `font-verune-display` (Cambria, Times New Roman, Liberation Serif, serif) từ font hệ thống; đã phát hiện Georgia/Times trộn glyph dấu không đều trên Windows nên không dùng stack đó cho tiêu đề P07. Logo không phụ thuộc font; nội dung vẫn Be Vietnam Pro. Không thêm dependency/font.
