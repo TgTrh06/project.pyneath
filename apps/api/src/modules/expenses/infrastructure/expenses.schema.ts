@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -31,9 +32,9 @@ export const expenses = pgTable(
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     currency: text('currency').notNull().default('VND'),
-    expectedSubtotalVnd: integer('expected_subtotal_vnd').notNull(),
-    expectedVatVnd: integer('expected_vat_vnd').notNull().default(0),
-    expectedTotalVnd: integer('expected_total_vnd').notNull(),
+    expectedSubtotalVnd: bigint('expected_subtotal_vnd', { mode: 'number' }).notNull(),
+    expectedVatVnd: bigint('expected_vat_vnd', { mode: 'number' }).notNull().default(0),
+    expectedTotalVnd: bigint('expected_total_vnd', { mode: 'number' }).notNull(),
     dueDate: text('due_date'),
     status: text('status').notNull().default('assigned'),
     activeInvoiceId: uuid('active_invoice_id'),

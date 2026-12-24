@@ -422,10 +422,11 @@ CREATE TABLE IF NOT EXISTS "expenses" (
 	"code" text NOT NULL,
 	"title" text NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
-	"expected_subtotal_vnd" bigint,
-	"expected_vat_vnd" bigint,
+	"currency" text DEFAULT 'VND' NOT NULL,
+	"expected_subtotal_vnd" bigint NOT NULL,
+	"expected_vat_vnd" bigint DEFAULT 0 NOT NULL,
 	"expected_total_vnd" bigint NOT NULL,
-	"due_date" timestamp with time zone,
+	"due_date" text,
 	"status" text DEFAULT 'assigned' NOT NULL,
 	"active_invoice_id" uuid,
 	"created_by" uuid,
@@ -438,6 +439,8 @@ CREATE TABLE IF NOT EXISTS "expenses" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "expenses_org_code_uidx" UNIQUE("organization_id","code")
 );
+--> statement-breakpoint
+ALTER TABLE "expenses" ADD COLUMN IF NOT EXISTS "currency" text DEFAULT 'VND' NOT NULL;
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "expense_invoices" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
