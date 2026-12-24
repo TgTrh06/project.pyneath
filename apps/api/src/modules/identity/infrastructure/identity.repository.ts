@@ -1,16 +1,13 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
-import type {
-  CreateOrgAndAdminInput,
-  CreateOrgUserInput,
-  IdentityRepository,
-} from '../application/identity.ports';
+import type { CreateOrgUserInput, IdentityRepository } from '../application/identity.ports';
 import type {
   AccountRecord,
   AccountRole,
   AccountStatus,
   AdminUserRecord,
+  OrganizationEntity,
   SessionRecord,
 } from '../domain/identity';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
@@ -22,8 +19,6 @@ const normalizeRole = (raw?: string | null): AccountRole =>
 const normalizeStatus = (raw?: string | null): AccountStatus =>
   raw === 'disabled' ? 'disabled' : 'active';
 
-class DuplicateEmailRollback extends Error {}
-
 @Injectable()
 export class DrizzleIdentityRepository implements IdentityRepository {
   constructor(private readonly transactions: PostgresUnitOfWork) {}
@@ -31,8 +26,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
   private async run<T>(work: () => Promise<T>): Promise<T> {
     try {
       return await work();
-    } catch (error) {
-      if (error instanceof DuplicateEmailRollback) throw error;
+    } catch {
       throw new ServiceUnavailableException();
     }
   }
@@ -51,7 +45,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
             passwordHash: users.passwordHash,
             organizationId: users.organizationId,
             organizationName: organizations.name,
-            isEvaluation: organizations.isEvaluation,
             vendorId: users.vendorId,
             createdAt: users.createdAt,
           })
@@ -69,58 +62,77 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     });
   }
 
-  async createOrgAndAdmin(
-    input: CreateOrgAndAdminInput,
-    context?: TransactionContext,
-  ): Promise<AccountRecord | undefined> {
-    try {
-      return await this.run(async () => {
-        const execute = async (txCtx: TransactionContext) => {
-          const tx = this.transactions.reader(txCtx);
-          const [org] = await tx
-            .insert(organizations)
-            .values({
-              name: input.organizationName,
-              taxCode: input.taxCode,
-              status: 'active',
-              isEvaluation: false,
-            })
-            .returning();
-          const [user] = await tx
-            .insert(users)
-            .values({
-              organizationId: org.id,
-              vendorId: null,
-              email: input.email,
-              fullName: input.fullName,
-              passwordHash: input.passwordHash,
-              role: 'admin',
-              status: 'active',
-            })
-            .onConflictDoNothing()
-            .returning();
-          if (!user) throw new DuplicateEmailRollback();
-          return {
-            id: user.id,
-            email: user.email,
-            fullName: user.fullName,
-            role: 'admin' as const,
-            status: 'active' as const,
-            passwordHash: user.passwordHash,
-            organizationId: org.id,
-            organizationName: org.name,
-            isEvaluation: org.isEvaluation,
-            vendorId: null,
-            createdAt: user.createdAt,
-          };
-        };
-        if (context) return execute(context);
-        return this.transactions.run(execute);
-      });
-    } catch (error) {
-      if (error instanceof DuplicateEmailRollback) return undefined;
-      throw error;
-    }
+  findAccountById(userId: string): Promise<AccountRecord | undefined> {
+    return this.run(async () => {
+      const row = (
+        await this.transactions
+          .reader()
+          .select({
+            id: users.id,
+            email: users.email,
+            fullName: users.fullName,
+            role: users.role,
+            status: users.status,
+            passwordHash: users.passwordHash,
+            organizationId: users.organizationId,
+            organizationName: organizations.name,
+            vendorId: users.vendorId,
+            createdAt: users.createdAt,
+          })
+          .from(users)
+          .innerJoin(organizations, eq(users.organizationId, organizations.id))
+          .where(eq(users.id, userId))
+      )[0];
+      if (!row) return undefined;
+      return {
+        ...row,
+        role: normalizeRole(row.role),
+        status: normalizeStatus(row.status),
+        vendorId: row.vendorId ?? null,
+      };
+    });
+  }
+
+  getOrganization(organizationId: string): Promise<OrganizationEntity | undefined> {
+    return this.run(async () => {
+      const row = (
+        await this.transactions
+          .reader()
+          .select()
+          .from(organizations)
+          .where(eq(organizations.id, organizationId))
+      )[0];
+      if (!row) return undefined;
+      return {
+        id: row.id,
+        name: row.name,
+        taxCode: row.taxCode,
+        status: normalizeStatus(row.status),
+        createdAt: row.createdAt,
+      };
+    });
+  }
+
+  updateOrganization(
+    organizationId: string,
+    input: { name: string; taxCode: string },
+  ): Promise<OrganizationEntity | undefined> {
+    return this.run(async () => {
+      const [row] = await this.transactions
+        .reader()
+        .update(organizations)
+        .set({ name: input.name, taxCode: input.taxCode })
+        .where(eq(organizations.id, organizationId))
+        .returning();
+      if (!row) return undefined;
+      return {
+        id: row.id,
+        name: row.name,
+        taxCode: row.taxCode,
+        status: normalizeStatus(row.status),
+        createdAt: row.createdAt,
+      };
+    });
   }
 
   listOrgUsers(organizationId: string): Promise<AdminUserRecord[]> {
@@ -135,7 +147,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
           status: users.status,
           organizationId: users.organizationId,
           organizationName: organizations.name,
-            isEvaluation: organizations.isEvaluation,
           vendorId: users.vendorId,
           createdAt: users.createdAt,
         })
@@ -156,7 +167,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return this.run(async () => {
       const db = this.transactions.reader(context);
       const [org] = await db
-        .select({ id: organizations.id, name: organizations.name, isEvaluation: organizations.isEvaluation })
+        .select({ id: organizations.id, name: organizations.name })
         .from(organizations)
         .where(eq(organizations.id, input.organizationId));
       if (!org) return undefined;
@@ -182,7 +193,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(user.status),
         organizationId: org.id,
         organizationName: org.name,
-            isEvaluation: org.isEvaluation,
         vendorId: user.vendorId ?? null,
         createdAt: user.createdAt,
       };
@@ -203,7 +213,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         .returning();
       if (!updated) return undefined;
       const [org] = await db
-        .select({ name: organizations.name, isEvaluation: organizations.isEvaluation })
+        .select({ name: organizations.name })
         .from(organizations)
         .where(eq(organizations.id, organizationId));
       return {
@@ -214,7 +224,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(updated.status),
         organizationId: updated.organizationId,
         organizationName: org?.name ?? '',
-        isEvaluation: org?.isEvaluation ?? false,
         vendorId: updated.vendorId ?? null,
         createdAt: updated.createdAt,
       };
@@ -235,7 +244,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         .returning();
       if (!updated) return undefined;
       const [org] = await db
-        .select({ name: organizations.name, isEvaluation: organizations.isEvaluation })
+        .select({ name: organizations.name })
         .from(organizations)
         .where(eq(organizations.id, organizationId));
       return {
@@ -246,10 +255,27 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         status: normalizeStatus(updated.status),
         organizationId: updated.organizationId,
         organizationName: org?.name ?? '',
-        isEvaluation: org?.isEvaluation ?? false,
         vendorId: updated.vendorId ?? null,
         createdAt: updated.createdAt,
       };
+    });
+  }
+
+  updateUserPasswordHash(organizationId: string, userId: string, passwordHash: string): Promise<boolean> {
+    return this.run(async () => {
+      const updated = await this.transactions
+        .reader()
+        .update(users)
+        .set({ passwordHash })
+        .where(and(eq(users.id, userId), eq(users.organizationId, organizationId)))
+        .returning({ id: users.id });
+      return updated.length > 0;
+    });
+  }
+
+  revokeUserSessions(userId: string): Promise<void> {
+    return this.run(async () => {
+      await this.transactions.reader().delete(sessions).where(eq(sessions.userId, userId));
     });
   }
 
@@ -279,7 +305,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
               vendorId: users.vendorId,
             },
             orgName: organizations.name,
-            orgIsEvaluation: organizations.isEvaluation,
           })
           .from(sessions)
           .leftJoin(users, eq(sessions.userId, users.id))
@@ -296,7 +321,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
               role: normalizeRole(row.user.role),
               organizationId: row.user.organizationId,
               organizationName: row.orgName ?? '',
-              isEvaluation: row.orgIsEvaluation ?? false,
               vendorId: row.user.vendorId ?? null,
             }
           : null;

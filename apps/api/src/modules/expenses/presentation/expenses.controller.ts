@@ -39,6 +39,11 @@ function uuid(raw: string): string {
 export class ExpensesController {
   constructor(private readonly expenses: ExpensesService) {}
 
+  @Get('dashboard')
+  async dashboard(@Req() req: Request) {
+    return this.expenses.getDashboardSummary(principal(req));
+  }
+
   @Get('vendors')
   async listVendors(@Req() req: Request) {
     const vendors = await this.expenses.listVendors(principal(req));

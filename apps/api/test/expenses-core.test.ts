@@ -2,46 +2,69 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import type {
+  DemoSampleDescriptor,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
   ExpenseStatus,
   ExtractionJobStatus,
   FraudFlag,
+  InvoiceExtractedFields,
   NotificationEmailStatus,
   NotificationType,
-  OjtExtractedFields,
 } from '@verune/contracts';
 import { ExpensesService } from '../src/modules/expenses/application/expenses.service';
+import { DemoService } from '../src/modules/expenses/application/demo.service';
 import type {
-  AuditHookPort,
+  DocumentStoragePort,
   ExpenseAgentPort,
   ExpensesPrincipal,
   ExpensesRepository,
   ExtractionQueuePort,
-  FeatureFlagsPort,
   MailerPort,
   NotificationEventsPort,
   RecipientInfo,
-  VendorSummary,
 } from '../src/modules/expenses/application/expenses.ports';
 import {
   inferAllowedExpenseMimeType,
   safeDownloadMimeType,
+  type AuditEventEntity,
   type ExpenseEntity,
   type ExpenseInvoiceEntity,
   type ExtractionJobEntity,
   type NotificationEntity,
+  type VendorEntity,
+  type WatchlistEntryEntity,
 } from '../src/modules/expenses/domain/expenses';
-import { HttpExpenseAgentClient, validateVnMst } from '../src/modules/expenses/infrastructure/expense-agent-client';
+import { computeAuditEventHash, GENESIS_PREV_HASH } from '../src/modules/expenses/domain/hash-chain';
+import { validateVnMst } from '../src/modules/expenses/domain/mst-validator';
+import { HttpExpenseAgentClient } from '../src/modules/expenses/infrastructure/expense-agent-client';
 import { parseRespResponse } from '../src/modules/expenses/infrastructure/extraction-queue.service';
 import { readApiConfig } from '../src/platform/config/api-config';
 import { buildOpenApiSpec } from '../src/platform/openapi/openapi.spec';
 
 class MemoryExpensesRepo implements ExpensesRepository {
   orgTaxCode = '0101234567';
-  vendors: VendorSummary[] = [
-    { id: '11111111-1111-4111-8111-111111111111', name: 'Vendor A', taxCode: '0312456783', email: 'vendor-a@example.com' },
-    { id: '22222222-2222-4222-8222-222222222222', name: 'Vendor B', taxCode: '0312456784', email: 'vendor-b@example.com' },
+  vendors: VendorEntity[] = [
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      organizationId: ORG,
+      code: 'NCC-001',
+      name: 'Vendor A',
+      taxCode: '0312456783',
+      email: 'vendor-a@example.com',
+      status: 'active',
+      createdAt: new Date(),
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222222',
+      organizationId: ORG,
+      code: 'NCC-002',
+      name: 'Vendor B',
+      taxCode: '0312456784',
+      email: 'vendor-b@example.com',
+      status: 'active',
+      createdAt: new Date(),
+    },
   ];
   users: RecipientInfo[] = [
     { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'admin@verune.local', fullName: 'Admin', role: 'admin', vendorId: null },
@@ -53,12 +76,85 @@ class MemoryExpensesRepo implements ExpensesRepository {
   invoices: ExpenseInvoiceEntity[] = [];
   jobs: ExtractionJobEntity[] = [];
   notifications: NotificationEntity[] = [];
-  watchlist: string[] = ['0312456783'];
+  watchlist: WatchlistEntryEntity[] = [
+    {
+      id: randomUUID(),
+      organizationId: ORG,
+      taxCode: '0312456783',
+      companyName: 'Risky Co',
+      riskLevel: 'critical',
+      reason: 'Watchlist fixture',
+      createdBy: null,
+      createdAt: new Date(),
+    },
+  ];
+  audits: AuditEventEntity[] = [];
 
   async getOrganizationTaxCode() { return this.orgTaxCode; }
   async getVendor(_orgId: string, vendorId: string) { return this.vendors.find(v => v.id === vendorId); }
-  async listVendors() { return this.vendors; }
-  async listWatchlistTaxCodes() { return this.watchlist; }
+  async listVendors(orgId: string) { return this.vendors.filter(v => v.organizationId === orgId); }
+  async createVendor(input: Parameters<ExpensesRepository['createVendor']>[0]): Promise<VendorEntity> {
+    const row: VendorEntity = { id: randomUUID(), ...input, status: 'active', createdAt: new Date() };
+    this.vendors.push(row);
+    return row;
+  }
+  async updateVendor(orgId: string, vendorId: string, patch: Partial<VendorEntity>) {
+    const row = this.vendors.find(v => v.organizationId === orgId && v.id === vendorId);
+    if (!row) return undefined;
+    Object.assign(row, patch);
+    return row;
+  }
+
+  async listWatchlist(orgId: string) { return this.watchlist.filter(w => w.organizationId === orgId); }
+  async listWatchlistTaxCodes(orgId: string) { return this.watchlist.filter(w => w.organizationId === orgId).map(w => w.taxCode); }
+  async createWatchlistEntry(input: Parameters<ExpensesRepository['createWatchlistEntry']>[0]): Promise<WatchlistEntryEntity> {
+    const row: WatchlistEntryEntity = { id: randomUUID(), ...input, createdAt: new Date() };
+    this.watchlist.push(row);
+    return row;
+  }
+  async deleteWatchlistEntry(orgId: string, entryId: string) {
+    const idx = this.watchlist.findIndex(w => w.organizationId === orgId && w.id === entryId);
+    if (idx < 0) return false;
+    this.watchlist.splice(idx, 1);
+    return true;
+  }
+
+  async appendAuditEvent(input: Parameters<ExpensesRepository['appendAuditEvent']>[0]): Promise<AuditEventEntity> {
+    const orgAudits = this.audits.filter(a => a.organizationId === input.organizationId);
+    const prev = orgAudits[orgAudits.length - 1];
+    const seq = (prev?.seq ?? 0) + 1;
+    const prevHash = prev?.eventHash ?? GENESIS_PREV_HASH;
+    const createdAt = new Date();
+    const eventHash = computeAuditEventHash({
+      seq,
+      organizationId: input.organizationId,
+      actorId: input.actorId,
+      actorRole: input.actorRole,
+      action: input.action,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      payload: input.payload,
+      prevHash,
+      createdAtIso: createdAt.toISOString(),
+    });
+    const row: AuditEventEntity = {
+      id: randomUUID(),
+      ...input,
+      seq,
+      prevHash,
+      eventHash,
+      createdAt,
+    };
+    this.audits.push(row);
+    return row;
+  }
+  async listAuditEvents(orgId: string, limit = 100) {
+    return this.audits.filter(a => a.organizationId === orgId).sort((a, b) => b.seq - a.seq).slice(0, limit);
+  }
+  async listAllAuditEventsAsc(orgId: string) {
+    return this.audits.filter(a => a.organizationId === orgId).sort((a, b) => a.seq - b.seq);
+  }
+
   async listExistingHashesAndKeys(_orgId: string, excludeInvoiceId?: string) {
     const others = this.invoices.filter(i => i.id !== excludeInvoiceId);
     return {
@@ -100,6 +196,9 @@ class MemoryExpensesRepo implements ExpensesRepository {
       e => e.organizationId === orgId && (!filter?.vendorId || e.vendorId === filter.vendorId) && (!filter?.status || e.status === filter.status),
     );
   }
+  async listActiveInvoicesWithFraud(orgId: string) {
+    return this.invoices.filter(i => i.organizationId === orgId && i.isActive && i.fraudFindings.length > 0);
+  }
   async getExpense(orgId: string, id: string) {
     return this.expenses.find(e => e.organizationId === orgId && e.id === id);
   }
@@ -140,8 +239,8 @@ class MemoryExpensesRepo implements ExpensesRepository {
     orgId: string,
     invoiceId: string,
     patch: Partial<{
-      extractedFields: OjtExtractedFields | null;
-      editedFields: Partial<OjtExtractedFields> | null;
+      extractedFields: InvoiceExtractedFields | null;
+      editedFields: Partial<InvoiceExtractedFields> | null;
       matchStatus: ExpenseMatchStatus;
       mismatchReasons: ExpenseMismatchReason[];
       fraudFindings: FraudFlag[];
@@ -250,27 +349,46 @@ class MemoryExpensesRepo implements ExpensesRepository {
   }
 }
 
-function makeHarness(envMode: 'core' | 'full', failExtractTimes = 0) {
+const ORG = '00000000-0000-4000-8000-000000000001';
+const admin: ExpensesPrincipal = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'admin@verune.local', fullName: 'Admin', role: 'admin', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
+const accountant: ExpensesPrincipal = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'acc@verune.local', fullName: 'Accountant', role: 'accountant', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
+const vendorA: ExpensesPrincipal = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', email: 'va@example.com', fullName: 'Vendor A', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '11111111-1111-4111-8111-111111111111' };
+const vendorB: ExpensesPrincipal = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', email: 'vb@example.com', fullName: 'Vendor B', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '22222222-2222-4222-8222-222222222222' };
+
+const DEMO_SAMPLE: DemoSampleDescriptor = {
+  id: 'SAMPLE_CLEAN_XML',
+  titleVi: 'Hóa đơn XML chuẩn',
+  subtitleVi: 'Khớp toàn bộ 8 trường',
+  category: 'clean',
+  filename: 'sample-clean.xml',
+  mimeType: 'application/xml',
+  expectedSubtotalVnd: 10000000,
+  expectedVatVnd: 1000000,
+  expectedTotalVnd: 11000000,
+  vendorTaxCode: '0312456782',
+  buyerTaxCode: '0101234567',
+};
+
+function makeHarness(failExtractTimes = 0) {
   const repo = new MemoryExpensesRepo();
   const files = new Map<string, Buffer>();
   const mails: Array<{ to: string; subject: string }> = [];
-  const audits: Array<{ action: string; expenseId: string }> = [];
   const published: NotificationEntity[] = [];
   let extractCalls = 0;
   let lastFraudFlag = false;
-  let overrides: Record<string, boolean> = {};
 
-  const storage = {
-    async putObject(input: { organizationId: string; bundleId: string; filename: string; content: Buffer }) {
-      const storageKey = `${input.organizationId}/${input.bundleId}/${input.filename}`;
+  const storage: DocumentStoragePort = {
+    async putObject(input) {
+      const storageKey = `${input.organizationId}/${input.scope}/${input.filename}`;
       files.set(storageKey, input.content);
-      return { storageKey, storageBackend: 'local' as const, sha256: 'abc123', byteSize: input.content.byteLength };
+      return { storageKey, storageBackend: 'local', sha256: 'abc123', byteSize: input.content.byteLength };
     },
-    async getObject(storageKey: string) {
+    async getObject(storageKey) {
       const buf = files.get(storageKey);
       if (!buf) throw new Error('missing file');
       return buf;
     },
+    presignPutObject: () => null,
   };
 
   const agent: ExpenseAgentPort = {
@@ -288,7 +406,7 @@ function makeHarness(envMode: 'core' | 'full', failExtractTimes = 0) {
           buyerTaxCode: '0101234567',
           subtotalVnd: 10000000,
           vatAmountVnd: 1000000,
-          totalVnd: 12000000, // intentionally mismatched vs 11M
+          totalVnd: 12000000,
         },
       };
     },
@@ -307,6 +425,13 @@ function makeHarness(envMode: 'core' | 'full', failExtractTimes = 0) {
         withinTolerance: !mismatch,
         deltaTotalVnd: delta,
       };
+    },
+    async listDemoSamples() {
+      return [DEMO_SAMPLE];
+    },
+    async downloadDemoSample(id) {
+      if (id !== DEMO_SAMPLE.id) return undefined;
+      return { filename: DEMO_SAMPLE.filename, mimeType: DEMO_SAMPLE.mimeType, content: Buffer.from('<HDon/>') };
     },
   };
 
@@ -330,43 +455,19 @@ function makeHarness(envMode: 'core' | 'full', failExtractTimes = 0) {
     subscribe() { return () => undefined; },
   };
 
-  const flags: FeatureFlagsPort = {
-    getEnvMode: () => envMode,
-    readOverrides: async () => overrides,
-    updateOverrides: async (_org, next) => { overrides = { ...overrides, ...next }; return overrides; },
-  };
+  const service = new ExpensesService(repo, storage, agent, queue, mailer, events, { retryBaseMs: 0 });
+  const demo = new DemoService(agent, {
+    demoMode: true,
+    adminEmail: 'admin@verune.vn',
+    adminPassword: 'VeruneAdmin@2026',
+  });
 
-  const auditHook: AuditHookPort = {
-    async appendExpenseAudit(input) {
-      audits.push({ action: input.action, expenseId: input.expenseId });
-    },
-  };
-
-  const service = new ExpensesService(
-    repo,
-    storage,
-    { presignPut: () => null },
-    agent,
-    queue,
-    mailer,
-    events,
-    flags,
-    auditHook,
-    { retryBaseMs: 0 },
-  );
-
-  return { repo, service, queuedPayloads, mails, audits, published, getLastFraudFlag: () => lastFraudFlag };
+  return { repo, service, demo, queuedPayloads, mails, published, getLastFraudFlag: () => lastFraudFlag };
 }
 
-const ORG = '00000000-0000-4000-8000-000000000001';
-const admin: ExpensesPrincipal = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'admin@verune.local', fullName: 'Admin', role: 'admin', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
-const accountant: ExpensesPrincipal = { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'acc@verune.local', fullName: 'Accountant', role: 'accountant', organizationId: ORG, organizationName: 'Verune Corp', vendorId: null };
-const vendorA: ExpensesPrincipal = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', email: 'va@example.com', fullName: 'Vendor A', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '11111111-1111-4111-8111-111111111111' };
-const vendorB: ExpensesPrincipal = { id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', email: 'vb@example.com', fullName: 'Vendor B', role: 'vendor', organizationId: ORG, organizationName: 'Verune Corp', vendorId: '22222222-2222-4222-8222-222222222222' };
-
-describe('OJT Core Expenses & Optional Hooks', () => {
-  it('enforces RBAC isolation, async extraction, edit re-match, propose/reject/approve v2 & 4 notifications', async () => {
-    const h = makeHarness('full');
+describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo Sandbox', () => {
+  it('enforces RBAC isolation, always-on Fraud Shield, SHA-256 audit hash chain, and full approval workflow', async () => {
+    const h = makeHarness();
     const created = await h.service.createExpense(accountant, {
       vendorId: vendorA.vendorId!,
       code: 'EXP-2026-0001',
@@ -392,7 +493,6 @@ describe('OJT Core Expenses & Optional Hooks', () => {
       expectedVatVnd: 10,
     }));
 
-    // EXPENSE_ASSIGNED notification sent to Vendor A
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_ASSIGNED' && n.recipientUserId === vendorA.id));
 
     // Upload v1 -> queued job
@@ -405,7 +505,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.equal(up1.invoice.version, 1);
     assert.equal(h.queuedPayloads.length, 1);
 
-    // Process async job -> mismatch + fraudFindings enabled in 'full' mode
+    // Process async job -> mismatch + Fraud Shield ALWAYS ON
     await h.service.processExtractionJob(h.queuedPayloads[0]);
     assert.equal(h.getLastFraudFlag(), true);
     const detail1 = await h.service.getExpenseDetail(admin, created.id);
@@ -413,7 +513,13 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.equal(detail1.activeInvoice?.matchStatus, 'mismatch');
     assert.equal(detail1.activeInvoice?.fraudFindings.length, 1);
     assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_COMPLETED'));
-    assert.ok(h.audits.length > 0);
+    assert.ok(h.repo.audits.length >= 2);
+
+    // Dashboard summary reflects fraud alert & pending items
+    const summary = await h.service.getDashboardSummary(admin);
+    assert.equal(summary.totalExpenses, 1);
+    assert.equal(summary.fraudAlertCount, 1);
+    assert.equal(summary.activityDays.length, 84);
 
     // Accountant edits totalVnd -> re-match becomes matched
     const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 });
@@ -428,7 +534,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.equal(rejected.status, 'rejected');
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === vendorA.id));
 
-    // Vendor uploads v2 after rejection, extraction runs, then admin approves
+    // Vendor uploads v2, extraction runs, Admin approves -> locks further edits/uploads
     const up2 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'inv-v2.xml',
       mimetype: 'application/xml',
@@ -438,7 +544,6 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.equal(up2.invoice.version, 2);
     await h.service.processExtractionJob(h.queuedPayloads[1]);
 
-    // Approve locks further edits/uploads
     const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });
     assert.equal(approved.status, 'approved');
     await assert.rejects(() => h.service.editInvoiceFields(admin, created.id, up2.invoice.id, { totalVnd: 1 }));
@@ -448,19 +553,67 @@ describe('OJT Core Expenses & Optional Hooks', () => {
       size: 5,
       buffer: Buffer.from('<HDon/>'),
     }));
+
+    // Verify SHA-256 audit hash chain integrity & tamper detection
+    const validChain = await h.service.verifyAuditChain(admin);
+    assert.equal(validChain.valid, true);
+    assert.equal(validChain.checkedCount, h.repo.audits.length);
+    assert.equal(validChain.brokenAtSeq, null);
+
+    h.repo.audits[1].action = 'TAMPERED_ACTION';
+    const brokenChain = await h.service.verifyAuditChain(admin);
+    assert.equal(brokenChain.valid, false);
+    assert.equal(brokenChain.brokenAtSeq, 2);
   });
 
-  it('retries extraction 3 times on failure, emits EXTRACTION_FAILED, and skips hooks in core mode', async () => {
-    const h = makeHarness('core', 10); // fail every attempt
+  it('supports Vendors CRUD, Watchlist CRUD, and Demo Sandbox evaluation', async () => {
+    const h = makeHarness();
+
+    const vendor = await h.service.createVendor(admin, {
+      name: 'New Partner Co',
+      taxCode: '0100109106',
+      email: 'partner@example.vn',
+    });
+    assert.equal(vendor.status, 'active');
+    const updated = await h.service.updateVendor(admin, vendor.id, { status: 'inactive' });
+    assert.equal(updated.status, 'inactive');
+    await assert.rejects(() => h.service.createVendor(accountant, {
+      name: 'Forbidden',
+      taxCode: '0100109106',
+      email: 'x@example.vn',
+    }));
+
+    const watch = await h.service.createWatchlistEntry(admin, {
+      taxCode: '0312345679',
+      companyName: 'Shell Co',
+      riskLevel: 'high',
+      reason: 'High risk MST',
+    });
+    assert.equal((await h.service.listWatchlist(accountant)).length, 2);
+    await h.service.deleteWatchlistEntry(admin, watch.id);
+    assert.equal((await h.service.listWatchlist(admin)).length, 1);
+
+    const cfg = h.demo.getConfig();
+    assert.equal(cfg.demoMode, true);
+    assert.equal(cfg.accounts.length, 3);
+    const samples = await h.demo.listSamples();
+    assert.equal(samples.length, 1);
+    const evaluated = await h.demo.evaluateSample(DEMO_SAMPLE.id);
+    assert.equal(evaluated.sample.id, DEMO_SAMPLE.id);
+    assert.equal(evaluated.fraudFindings.length, 1);
+  });
+
+  it('retries extraction 3 times on failure and emits EXTRACTION_FAILED', async () => {
+    const h = makeHarness(10);
     const created = await h.service.createExpense(admin, {
       vendorId: vendorA.vendorId!,
-      title: 'Core Mode Test',
+      title: 'Retry Test',
       description: '',
       currency: 'VND',
       expectedSubtotalVnd: 10000000,
       expectedVatVnd: 1000000,
     });
-    assert.equal(h.audits.length, 0); // auditHashChain OFF in core mode
+    assert.ok(h.repo.audits.length >= 1);
 
     await h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'broken.png',
@@ -476,13 +629,19 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_FAILED'));
   });
 
-  it('exposes OpenAPI 3.1.0 spec covering core and optional routes', () => {
+  it('exposes OpenAPI 3.1.0 spec for single-enterprise product with no feature flags or registration', () => {
     const spec = buildOpenApiSpec('http://localhost:8081');
     assert.equal(spec.openapi, '3.1.0');
     assert.equal(spec.components.securitySchemes.cookieAuth.name, 'VERUNE_SESSION');
     assert.ok('/api/v1/expenses' in spec.paths);
+    assert.ok('/api/v1/vendors' in spec.paths);
+    assert.ok('/api/v1/watchlist' in spec.paths);
+    assert.ok('/api/v1/audit-events' in spec.paths);
+    assert.ok('/api/v1/organization' in spec.paths);
+    assert.ok('/api/v1/demo/samples' in spec.paths);
     assert.ok('/api/v1/notifications/stream' in spec.paths);
-    assert.ok('/api/v1/features' in spec.paths);
+    assert.ok(!('/api/v1/features' in spec.paths));
+    assert.ok(!('/api/v1/auth/register' in spec.paths));
   });
 
   it('rejects unsafe MIME types on upload/confirm and enforces safe download headers', async () => {
@@ -493,7 +652,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.deepEqual(safeDownloadMimeType('evil.html', 'text/html'), { mimeType: 'application/octet-stream', inline: false });
     assert.deepEqual(safeDownloadMimeType('invoice.pdf', 'application/pdf'), { mimeType: 'application/pdf', inline: true });
 
-    const h = makeHarness('core');
+    const h = makeHarness();
     const created = await h.service.createExpense(admin, {
       vendorId: vendorA.vendorId!,
       title: 'MIME Guard Test',
@@ -517,7 +676,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
   });
 
   it('guards state transitions, stale extraction jobs, and inactive invoice edits', async () => {
-    const h = makeHarness('full');
+    const h = makeHarness();
     const created = await h.service.createExpense(admin, {
       vendorId: vendorA.vendorId!,
       title: 'Versioning Guard',
@@ -526,7 +685,6 @@ describe('OJT Core Expenses & Optional Hooks', () => {
       expectedSubtotalVnd: 10000000,
       expectedVatVnd: 1000000,
     });
-    // Cannot propose or approve while in assigned state
     await assert.rejects(() => h.service.proposeExpense(accountant, created.id));
     await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'approved', reason: '' }));
 
@@ -542,13 +700,10 @@ describe('OJT Core Expenses & Optional Hooks', () => {
       size: 10,
       buffer: Buffer.from('<HDon/>'),
     });
-    // Cannot propose/approve while processing
     await assert.rejects(() => h.service.proposeExpense(accountant, created.id));
     await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'approved', reason: '' }));
-    // Cannot edit inactive v1
     await assert.rejects(() => h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 }));
 
-    // Stale v1 job finishing after v2 upload must NOT overwrite expense status
     await h.service.processExtractionJob(h.queuedPayloads[0]);
     const detail = await h.service.getExpenseDetail(admin, created.id);
     assert.equal(detail.expense.activeInvoiceId, up2.invoice.id);

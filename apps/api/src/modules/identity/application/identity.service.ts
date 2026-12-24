@@ -7,6 +7,7 @@ import {
   type AccountRole,
   type AccountStatus,
   type AdminUserRecord,
+  type OrganizationEntity,
 } from '../domain/identity';
 import type {
   IdentityAccess,
@@ -25,7 +26,6 @@ function toAccountIdentity(record: AccountIdentity): AccountIdentity {
     organizationId: record.organizationId,
     organizationName: record.organizationName,
     vendorId: record.vendorId,
-    ...(record.isEvaluation !== undefined ? { isEvaluation: record.isEvaluation } : {}),
   };
 }
 
@@ -59,25 +59,6 @@ export class IdentityService implements IdentityAccess {
     );
   }
 
-  async registerOrgAdmin(input: {
-    organizationName: string;
-    taxCode: string;
-    fullName: string;
-    email: string;
-    password: string;
-  }): Promise<AccountIdentity> {
-    const passwordHash = await this.crypto.hashPassword(input.password);
-    const created = await this.repository.createOrgAndAdmin({
-      organizationName: input.organizationName.trim(),
-      taxCode: input.taxCode.trim(),
-      fullName: input.fullName.trim(),
-      email: input.email.trim().toLowerCase(),
-      passwordHash,
-    });
-    if (!created) throw new BusinessError('STATE_CONFLICT');
-    return toAccountIdentity(created);
-  }
-
   async login(email: string, password: string): Promise<AccountIdentity> {
     const normalizedEmail = email.trim().toLowerCase();
     const account = await this.repository.findAccount(normalizedEmail);
@@ -87,6 +68,40 @@ export class IdentityService implements IdentityAccess {
       throw new BusinessError('UNAUTHENTICATED');
     }
     return toAccountIdentity(account);
+  }
+
+  async getOrganization(actor: AccountIdentity): Promise<OrganizationEntity> {
+    const org = await this.repository.getOrganization(actor.organizationId);
+    if (!org) throw new BusinessError('NOT_FOUND');
+    return org;
+  }
+
+  async updateOrganization(
+    actor: AccountIdentity,
+    input: { name: string; taxCode: string },
+  ): Promise<OrganizationEntity> {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const updated = await this.repository.updateOrganization(actor.organizationId, {
+      name: input.name.trim(),
+      taxCode: input.taxCode.trim(),
+    });
+    if (!updated) throw new BusinessError('NOT_FOUND');
+    return updated;
+  }
+
+  async changePassword(
+    actor: AccountIdentity,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const account = await this.repository.findAccountById(actor.id);
+    const verified = await this.crypto.verifyPassword(currentPassword, account?.passwordHash);
+    if (!verified || !account || account.status !== 'active') {
+      throw new BusinessError('UNAUTHENTICATED');
+    }
+    const nextHash = await this.crypto.hashPassword(newPassword);
+    const ok = await this.repository.updateUserPasswordHash(actor.organizationId, actor.id, nextHash);
+    if (!ok) throw new BusinessError('NOT_FOUND');
   }
 
   async listOrgUsers(actor: AccountIdentity): Promise<AdminUserRecord[]> {
@@ -133,6 +148,9 @@ export class IdentityService implements IdentityAccess {
     if (userId === actor.id && status === 'disabled') throw new BusinessError('STATE_CONFLICT');
     const updated = await this.repository.updateOrgUserStatus(actor.organizationId, userId, status);
     if (!updated) throw new BusinessError('NOT_FOUND');
+    if (status === 'disabled') {
+      await this.repository.revokeUserSessions(userId);
+    }
     return updated;
   }
 
@@ -150,6 +168,18 @@ export class IdentityService implements IdentityAccess {
     const updated = await this.repository.updateOrgUserRole(actor.organizationId, userId, role);
     if (!updated) throw new BusinessError('NOT_FOUND');
     return updated;
+  }
+
+  async resetOrgUserPassword(
+    actor: AccountIdentity,
+    userId: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const nextHash = await this.crypto.hashPassword(newPassword);
+    const ok = await this.repository.updateUserPasswordHash(actor.organizationId, userId, nextHash);
+    if (!ok) throw new BusinessError('NOT_FOUND');
+    await this.repository.revokeUserSessions(userId);
   }
 
   async csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean) {

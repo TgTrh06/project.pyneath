@@ -111,7 +111,7 @@ jobs:
 
       - name: Run Playwright Chromium E2E & Axe WCAG AA
         run: |
-          pnpm exec playwright test --config=tests/playwright.config.ts tests/e2e/landing.spec.ts tests/e2e/design-system.spec.ts tests/e2e/navigation.spec.ts tests/e2e/toolbar.spec.ts tests/e2e/workspace.spec.ts tests/e2e/reconciliation-live.spec.ts --project=chromium-desktop --workers=2
+          pnpm exec playwright test --config=tests/playwright.config.ts tests/e2e/landing.spec.ts tests/e2e/navigation.spec.ts --project=chromium-desktop --workers=2
 
       - name: Stop live stack processes
         if: always()

@@ -13,14 +13,49 @@ def test_internal_secret_fails_closed_when_unset(monkeypatch):
     monkeypatch.delenv("AGENT_INTERNAL_SECRET", raising=False)
     client = TestClient(app)
 
-    resp = client.get("/internal/v1/showcase/scenarios")
+    resp = client.get("/internal/v1/demo/samples")
     assert resp.status_code == 503
 
     wrong = client.get(
-        "/internal/v1/showcase/scenarios",
+        "/internal/v1/demo/samples",
         headers={"X-Agent-Internal-Secret": "anything"},
     )
     assert wrong.status_code == 503
+
+
+def test_fastapi_health_demo_samples_and_auth(monkeypatch):
+    monkeypatch.setenv("AGENT_INTERNAL_SECRET", "test-secret-token")
+    client = TestClient(app)
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+
+    assert client.get("/internal/v1/demo/samples").status_code == 401
+    assert client.get("/internal/v1/demo/samples", headers={"X-Agent-Internal-Secret": "wrong"}).status_code == 401
+
+    headers = {"X-Agent-Internal-Secret": "test-secret-token"}
+    samples_resp = client.get("/internal/v1/demo/samples", headers=headers)
+    assert samples_resp.status_code == 200
+    samples = samples_resp.json()
+    assert len(samples) == 4
+
+    dl = client.get("/internal/v1/demo/samples/SAMPLE_CLEAN_XML/download", headers=headers)
+    assert dl.status_code == 200
+    assert b"<HDon>" in dl.content
+
+    ext_resp = client.post(
+        "/internal/v1/reconciliation/extract",
+        headers=headers,
+        json={
+            "filename": "INV-2026-0101-clean.xml",
+            "mimeType": "application/xml",
+            "docType": "invoice_xml",
+            "contentBase64": base64.b64encode(dl.content).decode("ascii"),
+        },
+    )
+    assert ext_resp.status_code == 200
+    assert ext_resp.json()["xmlParsedFields"]["invoiceNumber"] == "00000101"
 
 
 def test_extract_corrupt_pdf_and_image_return_422_not_500(monkeypatch):
@@ -45,8 +80,7 @@ def test_extract_corrupt_pdf_and_image_return_422_not_500(monkeypatch):
         assert resp.status_code in (400, 422), f"Expected 400/422 for {filename}, got {resp.status_code}"
 
 
-def test_xml_parsed_fields_accepts_null_values_from_ts_fallback(monkeypatch):
-    monkeypatch.setenv("AGENT_INTERNAL_SECRET", "test-secret-token")
+def test_xml_parsed_fields_accepts_null_values():
     parsed = XmlParsedFields.model_validate(
         {
             "invoiceNumber": None,
@@ -65,36 +99,6 @@ def test_xml_parsed_fields_accepts_null_values_from_ts_fallback(monkeypatch):
     assert parsed.invoiceNumber == ""
     assert parsed.subtotalVnd == 0
     assert parsed.totalVnd == 0
-
-    client = TestClient(app)
-    resp = client.post(
-        "/internal/v1/reconciliation/evaluate",
-        headers={"X-Agent-Internal-Secret": "test-secret-token"},
-        json={
-            "bundleId": "b-null-fields",
-            "organizationId": "org-null-fields",
-            "allowLiveLlm": False,
-            "documents": [
-                {
-                    "documentId": "doc-null",
-                    "filename": "fallback.xml",
-                    "docType": "invoice_xml",
-                    "xmlParsedFields": {
-                        "invoiceNumber": None,
-                        "invoiceSeries": None,
-                        "issueDate": None,
-                        "sellerName": None,
-                        "sellerTaxCode": None,
-                        "subtotalVnd": None,
-                        "vatAmountVnd": None,
-                        "totalVnd": None,
-                    },
-                    "lineItems": [],
-                }
-            ],
-        },
-    )
-    assert resp.status_code == 200
 
 
 def test_expense_matcher_mst_validates_branch_suffix():

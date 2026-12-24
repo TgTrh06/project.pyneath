@@ -38,15 +38,15 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
   };
 
   return (
-    <div className="grid gap-3" data-testid="reconciliation-preferences-panel">
+    <div className="grid gap-4" data-testid="ocr-preferences-panel">
       <ErrorMessage message={prefsRes.error || error} retry={prefsRes.error ? prefsRes.reload : undefined} />
 
-      <div className="grid gap-2 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
+      <div className="grid gap-2.5 rounded-lg border border-border bg-background p-4">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={sliderId} className="text-xs font-semibold text-foreground">
-            Ngưỡng nhắc rà soát cá nhân
+            Ngưỡng tin cậy OCR cá nhân
           </Label>
-          <span className="font-mono text-xs font-bold text-primary" data-testid="ocr-threshold-value">
+          <span className="font-mono text-xs font-semibold tabular-nums text-foreground" data-testid="ocr-threshold-value">
             {threshold}%
           </span>
         </div>
@@ -65,7 +65,9 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
           <span>Mặc định: 85%</span>
           <span>99% (nghiêm ngặt)</span>
         </div>
-        <p className="text-xs text-muted-foreground">Ngưỡng cá nhân chỉ bổ sung gợi ý. Các trường bắt buộc theo chính sách doanh nghiệp vẫn cần được xác nhận.</p>
+        <p className="m-0 text-xs text-muted-foreground">
+          Các trường có độ tin cậy OCR thấp hơn ngưỡng này sẽ được đánh dấu nổi bật để kế toán rà soát.
+        </p>
         <div className="pt-1">
           <Button
             type="button"
@@ -79,12 +81,12 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
         </div>
       </div>
 
-      <div className="grid gap-1.5 rounded-[2px] border border-border bg-card/85 px-3.5 py-3">
-        <strong className="text-xs font-semibold text-foreground">Ngôn ngữ giao diện &amp; đối chiếu</strong>
-        <span className="text-[11px] text-muted-foreground">
-          Áp dụng cho nhãn trường chứng từ và thông báo đối chiếu.
+      <div className="grid gap-2 rounded-lg border border-border bg-background p-4">
+        <strong className="text-xs font-semibold text-foreground">Ngôn ngữ hiển thị</strong>
+        <span className="text-xs text-muted-foreground">
+          Áp dụng cho nhãn trường hóa đơn và thông báo đối chiếu.
         </span>
-        <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-label="Ngôn ngữ">
+        <div className="mt-1 grid grid-cols-2 gap-1.5 rounded-lg border border-border bg-muted/60 p-1" role="group" aria-label="Ngôn ngữ">
           {[
             { value: 'vi' as const, label: 'Tiếng Việt (VI)' },
             { value: 'en' as const, label: 'English (EN)' },
@@ -101,10 +103,10 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
                   void save({ locale: opt.value });
                 }}
                 className={cn(
-                  'h-8 cursor-pointer rounded-[2px] border px-2.5 text-xs font-medium transition-colors',
+                  'h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium transition-colors',
                   active
-                    ? 'border-primary bg-primary/14 text-foreground'
-                    : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                    ? 'border-border/70 bg-card text-foreground shadow-xs'
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
                 )}
               >
                 {opt.label}

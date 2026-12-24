@@ -1,14 +1,13 @@
 [project]
 name = "verune-agent"
-version = "1.0.0"
-description = "Verune B2B Invoice & Document Reconciliation Agent Service (OCR, NĐ123/TT78 XML, 3-Way Match, Fraud Shield, LangGraph Triage)"
+version = "2.0.0"
+description = "Verune Enterprise Invoice OCR, NĐ123/TT78 XML Extraction & Fraud Shield Service"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115.0,<1.0.0",
   "uvicorn>=0.32.0,<1.0.0",
   "pydantic>=2.10.0,<3.0.0",
   "httpx>=0.28.0,<1.0.0",
-  "langgraph>=0.2.60,<1.0.0",
   "lxml>=5.3.0,<7.0.0",
   "pymupdf>=1.25.0,<3.0.0",
   "pdfplumber>=0.11.4,<1.0.0",
@@ -26,7 +25,3 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-filterwarnings = [
-  "ignore:The default value of `allowed_objects` will change in a future version:DeprecationWarning",
-  "ignore:The default value of `allowed_objects` will change in a future version:PendingDeprecationWarning",
-]

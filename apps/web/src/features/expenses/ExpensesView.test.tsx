@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '../../shared/auth/auth';
 import { TooltipProvider } from '../../shared/components/ui';
 import { ExpensesListPage } from './ExpensesListPage';
+import { OverviewPage } from './OverviewPage';
 
 const adminSession: AuthSession = {
   subject: '12345678-1234-4234-8234-123456789abc',
-  email: 'admin@verune.local',
+  email: 'admin@verune.vn',
   fullName: 'Quản trị viên',
   role: 'admin',
   organizationId: '22345678-1234-4234-8234-123456789abc',
@@ -16,7 +17,7 @@ const adminSession: AuthSession = {
 
 const vendorSession: AuthSession = {
   subject: '32345678-1234-4234-8234-123456789abc',
-  email: 'vendor@supplier.vn',
+  email: 'vendor@verune.vn',
   fullName: 'Nhà cung cấp',
   role: 'vendor',
   organizationId: '22345678-1234-4234-8234-123456789abc',
@@ -24,7 +25,7 @@ const vendorSession: AuthSession = {
   vendorId: '42345678-1234-4234-8234-123456789abc',
 };
 
-describe('ExpensesListPage (OJT Core)', () => {
+describe('ExpensesListPage & OverviewPage', () => {
   it('renders expense management header and create button for admin/accountant', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
@@ -32,8 +33,8 @@ describe('ExpensesListPage (OJT Core)', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Chi phí Vendor &amp; Hóa đơn OCR');
-    expect(html).toContain('data-testid="btn-new-expense"');
+    expect(html).toContain('Chi phí &amp; Hóa đơn');
+    expect(html).toContain('data-testid="create-expense-btn"');
   });
 
   it('hides create button for vendor role', () => {
@@ -43,7 +44,19 @@ describe('ExpensesListPage (OJT Core)', () => {
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Khoản chi phí được giao');
-    expect(html).not.toContain('data-testid="btn-new-expense"');
+    expect(html).toContain('Hóa đơn của nhà cung cấp');
+    expect(html).not.toContain('data-testid="create-expense-btn"');
+  });
+
+  it('renders Mainline overview KPI strip and activity heatmap section', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <OverviewPage session={adminSession} onNavigate={vi.fn()} onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+
+    expect(html).toContain('Tổng quan vận hành');
+    expect(html).toContain('data-testid="overview-kpi-strip"');
+    expect(html).toContain('Hoạt động đối chiếu 12 tuần gần nhất');
   });
 });

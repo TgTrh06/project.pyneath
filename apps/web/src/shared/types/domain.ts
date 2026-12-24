@@ -1,12 +1,11 @@
 export type View =
-  | 'landing'
   | 'login'
-  | 'register'
   | 'demo'
-  | 'vendor'
-  | 'accountant'
-  | 'admin'
+  | 'overview'
   | 'expenses'
+  | 'vendors'
+  | 'audit'
+  | 'users'
   | 'settings';
 
 export type AppRoute = {

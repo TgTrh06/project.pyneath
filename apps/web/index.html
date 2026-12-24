@@ -3,22 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F8F7F2" />
+    <meta name="theme-color" content="#FFFFFF" />
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <script>
-      (() => { let theme = 'system'; try { theme = localStorage.getItem('verune.theme') ?? localStorage.getItem('verune.theme'); } catch {} const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#121816' : '#F8F7F2'; })();
+      (() => { let theme = 'light'; try { theme = localStorage.getItem('verune.theme') || 'light'; } catch {} const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; document.querySelector('meta[name="theme-color"]').content = dark ? '#0A0A0A' : '#FFFFFF'; })();
     </script>
-    <meta name="description" content="Verune — Đối chiếu hóa đơn và chứng từ: tiếp nhận, rà soát sai lệch, trao đổi bằng chứng và quyết định theo ngữ cảnh. by Verune." />
-    <meta property="og:title" content="Verune — Invoice &amp; Document Reconciliation" />
-    <meta property="og:description" content="Verune brings every document into agreement. by Verune." />
+    <meta name="description" content="Verune — Nền tảng quản trị chi phí doanh nghiệp, trích xuất hóa đơn OCR, cảnh báo Fraud Shield và nhật ký kiểm toán SHA-256." />
+    <meta property="og:title" content="Verune — Quản trị Chi phí &amp; Hóa đơn Doanh nghiệp" />
+    <meta property="og:description" content="Quản trị chi phí, trích xuất hóa đơn tự động và kiểm soát gian lận cho doanh nghiệp." />
     <meta property="og:locale" content="vi_VN" />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary" />
-    <title>Verune — Invoice &amp; Document Reconciliation</title>
-    <meta property="og:image" content="/verune-social.png" />
+    <title>Verune — Quản trị Chi phí &amp; Hóa đơn Doanh nghiệp</title>
   </head>
   <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

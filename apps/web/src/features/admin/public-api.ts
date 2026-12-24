@@ -1,2 +1,3 @@
-export { AdminConsoleView } from './AdminConsoleView';
-export { OnboardingChecklist } from './OnboardingChecklist';
+export { AdminAuditPage } from './AdminAuditPage';
+export { AdminUsersPage } from './AdminUsersPage';
+export { VendorsWatchlistPage } from './VendorsWatchlistPage';

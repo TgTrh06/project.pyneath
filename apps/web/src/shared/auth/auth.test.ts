@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('registers organization + admin with CSRF and cookie credentials; logout clears session', async () => {
+it('logs in with CSRF and cookie credentials, then clears session on logout', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValueOnce(Response.json({ authenticated: false, account: null, csrfToken: csrf }))
@@ -29,10 +29,7 @@ it('registers organization + admin with CSRF and cookie credentials; logout clea
   const listener = vi.fn();
   auth.subscribeToAuth(listener);
 
-  const result = await auth.register({
-    organizationName: 'Công ty TNHH Verune',
-    taxCode: '0312345678',
-    fullName: 'Nguyễn Minh Anh',
+  const result = await auth.login({
     email: adminAccount.email,
     password: 'StrongPassword123!',
   });
@@ -64,23 +61,16 @@ it('rejects invalid account payloads and safely reports non-JSON service errors'
   await expect(auth.initializeAuth()).rejects.toThrow('chưa sẵn sàng');
 });
 
-it('recovers the committed session after a lost registration response without creating again', async () => {
-  const fetchMock = vi.fn()
-    .mockResolvedValueOnce(Response.json({ authenticated: false, account: null, csrfToken: csrf }))
-    .mockRejectedValueOnce(new TypeError('Connection lost after server commit'))
-    .mockResolvedValueOnce(Response.json({ authenticated: true, account: adminAccount, csrfToken: csrf }));
-  vi.stubGlobal('fetch', fetchMock);
+it('surfaces friendly message when login fails due to network error', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ authenticated: false, account: null, csrfToken: csrf }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch')),
+  );
   const auth = await import('./auth');
-  const session = await auth.register({ organizationName: adminAccount.organizationName, taxCode: '0100109106', fullName: adminAccount.fullName, email: adminAccount.email, password: 'StrongPassword123!' });
-  expect(session.organizationId).toBe(adminAccount.organizationId);
-  expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith('/auth/register'))).toHaveLength(1);
-});
-
-it('does not recover an unrelated existing session as a successful registration', async () => {
-  vi.stubGlobal('fetch', vi.fn()
-    .mockResolvedValueOnce(Response.json({ authenticated: false, account: null, csrfToken: csrf }))
-    .mockRejectedValueOnce(new TypeError('Connection lost'))
-    .mockResolvedValueOnce(Response.json({ authenticated: true, account: adminAccount, csrfToken: csrf })));
-  const auth = await import('./auth');
-  await expect(auth.register({ organizationName: 'Different Company', taxCode: '0100109106', fullName: 'Other Admin', email: 'other@example.test', password: 'StrongPassword123!' })).rejects.toThrow('Chưa thể kết nối');
+  await expect(auth.login({ email: adminAccount.email, password: 'StrongPassword123!' })).rejects.toThrow(
+    'Chưa thể kết nối',
+  );
 });

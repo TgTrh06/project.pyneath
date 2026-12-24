@@ -8,11 +8,11 @@ import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
 import { organizations, sessions, users } from '../src/modules/identity/infrastructure/identity.schema';
-import { createIdentityStore } from './helpers/module-fixtures';
+import { createAccountProvisioning, createIdentityStore, transactionsFor } from './helpers/module-fixtures';
 import type { DatabaseService } from '../src/platform/database/database.service';
 
 // Opt-in only: never uses API_DATABASE_URL or the user's normal schema.
-test('PostgreSQL migration enforces unique users, org cascade, and session cascade', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
+test('PostgreSQL migrations 0001..0003 enforce unique users, org cascade, and session cascade', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
   const pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3000 });
   const client = await pool.connect();
   const schema = `identity_test_${randomBytes(8).toString('hex')}`;
@@ -25,25 +25,41 @@ test('PostgreSQL migration enforces unique users, org cascade, and session casca
       await client.query(migration);
     }
     const db = drizzle(client);
-    const repository = createIdentityStore({ db } as unknown as DatabaseService);
+    const fakeDb = { db } as unknown as DatabaseService;
+    const repository = createIdentityStore(fakeDb);
+    const accounts = createAccountProvisioning(fakeDb);
+    const uow = transactionsFor(fakeDb);
 
-    const admin = await repository.createOrgAndAdmin({
-      organizationName: 'Org One',
-      taxCode: '0100109106',
-      fullName: 'Admin One',
-      email: 'owner@example.test',
-      passwordHash: 'test-fixture-only',
+    const { org, admin } = await uow.run(async ctx => {
+      const createdOrg = await accounts.createOrganization(
+        { organizationName: 'Org One', taxCode: '0100109106' },
+        ctx,
+      );
+      const createdAdmin = await accounts.createUserInTransaction(
+        {
+          organizationId: createdOrg.organizationId,
+          fullName: 'Admin One',
+          email: 'owner@example.test',
+          password: 'StrongPassword123!',
+          role: 'admin',
+          vendorId: null,
+        },
+        ctx,
+      );
+      return { org: createdOrg, admin: createdAdmin };
     });
+    assert.ok(org.organizationId);
     assert.ok(admin);
     assert.equal(admin.role, 'admin');
 
-    // Duplicate email rolls back org creation cleanly
-    const dup = await repository.createOrgAndAdmin({
-      organizationName: 'Orphan Org',
-      taxCode: '0101245486',
+    // Duplicate email rejected cleanly
+    const dup = await repository.createOrgUser({
+      organizationId: org.organizationId,
       fullName: 'Dup Admin',
       email: 'owner@example.test',
       passwordHash: 'test-fixture-only',
+      role: 'accountant',
+      vendorId: null,
     });
     assert.equal(dup, undefined);
     assert.equal((await db.select().from(organizations)).length, 1);

@@ -1,63 +1,77 @@
-# Verune — Nền tảng Quản lý Chi phí Vendor, Trích xuất Hóa đơn & Phát hiện Gian lận AI
+# Verune — Enterprise Expense & Invoice OCR Platform
 
-**Verune** (`project.verune`) là nền tảng quản lý chi phí nhà cung cấp (Vendor Invoice OCR) kết hợp phát hiện gian lận thanh toán tích hợp trí tuệ nhân tạo, được thiết kế theo **kiến trúc mô-đun 2 lớp độc lập**:
+Nền tảng quản lý chi phí, trích xuất hóa đơn tự động (XML Nghị định 123 / PDF / ảnh scan OCR), phát hiện gian lận **Fraud Shield** và **Sổ nhật ký kiểm toán băm SHA-256** dành riêng cho nội bộ doanh nghiệp.
 
-- **Lớp Lõi OJT (`VERUNE_FEATURES=core`)**: Quản lý chi phí vendor (`expenses`), tải hóa đơn bất đồng bộ (`Presigned PUT MinIO/S3` + fallback multipart → `HTTP 202`), hàng đợi `extraction_jobs` (Redis RESP / in-process fallback, retry 3 lần backoff), trích xuất **8 trường OJT** (bao gồm `buyerTaxCode` — MST bên mua), đối chiếu tự động `matched`/`mismatch` (±2% / ±50.000đ), thông báo kép **Email (Mailpit/Resend/SendGrid) + In-App SSE**, tài liệu **OpenAPI 3.1** tại `/api/docs`.
-- **Lớp Nâng cao tùy chọn (`VERUNE_FEATURES=full`)**: Bật/tắt qua Feature Flags (env hoặc trang Cài đặt Admin) gồm **Fraud Shield** (7 luật gian lận), **Audit Hash Chain SHA-256**, **Đối chiếu 3 chiều PO/GRN** + Smart Review/Contextual Decision, và trang **Showcase `/demo`**.
+---
 
-## Cấu trúc mã nguồn (5 thư mục root)
+## Tính năng cốt lõi
+
+1. **Vận hành một doanh nghiệp thống nhất (Single-Enterprise)**:
+   - Không mở đăng ký công khai (`POST /api/v1/auth/register` bị vô hiệu hóa).
+   - Tự động khởi tạo doanh nghiệp và tài khoản Quản trị viên mặc định trên API startup (`EnterpriseBootstrapService`).
+   - Quản trị viên quản lý toàn bộ thành viên nội bộ (`admin`, `accountant`) và tài khoản đối tác (`vendor`), cấp/thu hồi quyền, khóa/mở khóa và đặt lại mật khẩu.
+2. **Quản lý chi phí & Trích xuất 8 trường hóa đơn tự động**:
+   - Tạo khoản chi phí, gán cho nhà cung cấp và tự động thông báo qua in-app SSE + email.
+   - Hỗ trợ nộp hóa đơn XML NĐ123/TT78, PDF, ảnh PNG/JPG với presigned S3 upload hoặc multipart fallback, theo dõi phiên bản (`v1`, `v2`, ...) và hàng đợi trích xuất bất đồng bộ có retry (tối đa 3 lần).
+   - Kế toán rà soát và chỉnh sửa 8 trường trích xuất, đề xuất phê duyệt; Quản trị viên phê duyệt hoặc từ chối yêu cầu nộp lại.
+3. **Fraud Shield tích hợp sẵn (Always-On)**:
+   - Kiểm tra chữ ký số `<DSCKS>` trên hóa đơn XML, đối chiếu công thức thuế GTGT, xác thực checksum mã số thuế Việt Nam (mod-11), phát hiện hóa đơn trùng lặp theo SHA-256 và đối chiếu **Watchlist MST rủi ro**.
+4. **Sổ nhật ký kiểm toán băm SHA-256 (Append-Only Hash Chain)**:
+   - Mọi thao tác tạo/sửa/duyệt chi phí, quản trị nhà cung cấp, watchlist đều được nối chuỗi băm SHA-256 liên tiếp, hỗ trợ xác minh toàn vẹn một chạm và xuất CSV/JSON.
+5. **Sandbox Dùng thử (`#demo`)**:
+   - Cho phép trải nghiệm trực tiếp 4 mẫu hóa đơn (XML khớp chuẩn, PDF lệch số tiền, XML thiếu chữ ký số, ảnh scan MST rủi ro) với OCR 8 trường & Fraud Shield ngay không cần đăng nhập.
+
+---
+
+## Kiến trúc Monorepo
 
 ```text
 project.verune/
 ├── apps/
-│   ├── api/            # NestJS 11 + Drizzle ORM (PG17) + OpenAPI /api/docs
-│   └── web/            # React 19 + Vite 7 + Tailwind CSS 4
-├── packages/
-│   └── contracts/      # @verune/contracts (Zod v4 schemas & types dùng chung)
+│   ├── web/              # React 19 + Vite 7 + Tailwind CSS v4 (Square UI Mainline theme)
+│   └── api/              # NestJS 11 + Drizzle ORM + PostgreSQL 17 + Redis/In-process Queue
 ├── services/
-│   └── agent/          # FastAPI + Python 3.12 (XML NĐ123, pdfplumber, Tesseract, Vision-LLM, LangGraph)
-├── tests/              # Playwright E2E tests (playwright.config.ts + e2e/)
-└── docs/               # Tài liệu dự án, Excel Tracker, Báo cáo ĐATN & Slide HTML EPU
+│   └── agent/            # Python 3.12 + FastAPI + XML NĐ123 Parser + PyMuPDF/Tesseract OCR + Fraud Engine
+├── packages/
+│   └── contracts/        # Zod v4 schemas & shared TypeScript types (@verune/contracts)
+├── docs/                 # Tài liệu kiến trúc, API & hướng dẫn vận hành
+└── .github/workflows/    # CI/CD thống nhất trên nhánh main + E2E thủ công
 ```
 
-## Khởi chạy nhanh bằng Docker Compose
+---
+
+## Khởi chạy nhanh (Local Development)
+
+### 1. Chạy toàn bộ stack bằng Docker Compose
 
 ```bash
-cp .env.example .env
 docker compose up --build
 ```
 
-Sau khi các container sẵn sàng:
-- **Web App**: `http://localhost:5173`
-- **Core API & OpenAPI Docs**: `http://localhost:8081/api/docs` (spec JSON: `/api/docs-json`)
-- **Mailpit UI (Email kiểm thử local)**: `http://localhost:8025`
-- **MinIO Console (S3 Object Storage)**: `http://localhost:9001`
-- **Python Agent Health**: `http://localhost:8090/health`
+- Web UI: `http://127.0.0.1:8080`
+- Core API & OpenAPI Docs: `http://127.0.0.1:8081/api/docs`
+- Mailpit UI (xem email thông báo cục bộ): `http://127.0.0.1:8025`
+- MinIO Console: `http://127.0.0.1:9001`
 
-## Phát triển cục bộ (Local Dev)
+Tài khoản khởi tạo mặc định (khi `DEMO_MODE=true` trong Docker Compose):
+- Quản trị viên: `admin@verune.vn` / `VeruneAdmin@2026`
+- Kế toán: `accountant@verune.vn` / `VeruneDemo@2026`
+- Nhà cung cấp: `vendor@verune.vn` / `VeruneDemo@2026`
+
+### 2. Chạy phát triển cục bộ không dùng Docker cho App
 
 ```bash
-pnpm install --offline --no-frozen-lockfile
+pnpm install
 pnpm build
-pnpm lint
-pnpm test:tooling
-pnpm --filter @verune/web test
-pnpm --filter @verune/api test
+pnpm --filter @verune/api db:migrate
+pnpm dev
 ```
 
-Kiểm thử dịch vụ AI Python:
+---
 
-```bash
-PYTHONPATH=services/agent ./services/agent/.venv/Scripts/python.exe -m pytest services/agent/tests -v
-```
+## Tài liệu chi tiết
 
-## Chế độ Feature Flags
-
-| Biến môi trường / Cờ | `core` | `full` (mặc định) |
-|---|---|---|
-| `fraudShield` | Tắt | Bật (7 luật gian lận gắn trên `expense_invoices`) |
-| `auditHashChain` | Tắt | Bật (ghi chuỗi băm SHA-256 cho thao tác chi phí) |
-| `threeWayAdvanced` | Tắt | Bật nhóm menu *Đối chiếu 3 chiều (Nâng cao)* |
-| `demoShowcase` | Tắt | Bật trang đánh giá `/demo` |
-
-Xem thêm tài liệu chi tiết tại [docs/README.md](docs/README.md).
+Xem mục lục tại [docs/README.md](docs/README.md):
+- [Kiến trúc hệ thống](docs/01-architecture.md)
+- [Đặc tả API & Mô hình dữ liệu](docs/02-api-and-data-model.md)
+- [Cài đặt, biến môi trường & kịch bản demo](docs/03-setup-and-demo.md)

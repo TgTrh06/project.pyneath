@@ -82,7 +82,7 @@ jobs:
         run: pnpm --filter @verune/api test
 
   python-ci:
-    name: Python — Agent, OCR & LangGraph Tests
+    name: Python — OCR & Fraud Shield Tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -167,7 +167,7 @@ jobs:
         id: web
         run: node .github/scripts/deploy-vercel.cjs deploy
 
-      - name: Verify production Web, showcase, CORS and access guards
+      - name: Verify production Web, demo samples, CORS and access guards
         id: smoke
         run: node .github/scripts/deployment-smoke.cjs
 

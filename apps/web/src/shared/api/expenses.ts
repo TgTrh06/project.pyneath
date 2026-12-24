@@ -1,6 +1,14 @@
 import type {
+  AuditEventRecord,
+  ChainVerifyResult,
   ConfirmExpenseUploadInput,
   CreateExpenseInput,
+  CreateVendorInput,
+  CreateWatchlistInput,
+  DashboardSummary,
+  DemoAccountDescriptor,
+  DemoEvaluateResponse,
+  DemoSampleDescriptor,
   EditExpenseInvoiceFieldsInput,
   ExpenseDecisionInput,
   ExpenseDetailResponse,
@@ -8,21 +16,15 @@ import type {
   ExpenseRecord,
   ExpenseStatus,
   ExtractionJobRecord,
-  FeatureFlagsOverride,
-  FeatureFlagsResponse,
   NotificationRecord,
   PresignExpenseUploadInput,
   UpdateExpenseInput,
+  UpdateVendorInput,
+  VendorRecord,
+  WatchlistEntry,
 } from '@verune/contracts';
 import { apiUrl } from './config';
 import { mutation, request } from './transport';
-
-export interface ExpenseVendorOption {
-  id: string;
-  name: string;
-  taxCode: string;
-  email: string;
-}
 
 export interface PresignUploadResponse {
   mode: 'presigned_put' | 'multipart_fallback';
@@ -35,11 +37,25 @@ export interface PresignUploadResponse {
 export const openApiDocsUrl = `${apiUrl.replace(/\/api\/v1\/?$/, '')}/api/docs`;
 
 export const expensesApi = {
-  getFeatures: () => request<FeatureFlagsResponse>('/features'),
-  updateFeatures: (overrides: FeatureFlagsOverride) =>
-    mutation<FeatureFlagsResponse>('/features', 'PATCH', overrides),
+  getDashboard: () => request<DashboardSummary>('/expenses/dashboard'),
 
-  listVendors: () => request<{ vendors: ExpenseVendorOption[] }>('/expenses/vendors'),
+  listVendors: () => request<{ vendors: VendorRecord[] }>('/vendors'),
+  createVendor: (input: CreateVendorInput) =>
+    mutation<{ vendor: VendorRecord }>('/vendors', 'POST', input),
+  updateVendor: (id: string, input: UpdateVendorInput) =>
+    mutation<{ vendor: VendorRecord }>(`/vendors/${encodeURIComponent(id)}`, 'PATCH', input),
+
+  listWatchlist: () => request<{ entries: WatchlistEntry[] }>('/watchlist'),
+  createWatchlist: (input: CreateWatchlistInput) =>
+    mutation<{ entry: WatchlistEntry }>('/watchlist', 'POST', input),
+  deleteWatchlist: (id: string) =>
+    mutation<{ ok: boolean }>(`/watchlist/${encodeURIComponent(id)}`, 'DELETE'),
+
+  listAuditEvents: (limit = 100) =>
+    request<{ events: AuditEventRecord[] }>(`/audit-events?limit=${limit}`),
+  verifyAuditChain: () => mutation<ChainVerifyResult>('/audit-events/verify', 'POST'),
+  auditExportUrl: (format: 'csv' | 'json') => `${apiUrl}/audit-events/export?format=${format}`,
+
   listExpenses: (status?: ExpenseStatus) =>
     request<{ expenses: ExpenseRecord[] }>(status ? `/expenses?status=${encodeURIComponent(status)}` : '/expenses'),
   getExpenseDetail: (id: string) => request<ExpenseDetailResponse>(`/expenses/${encodeURIComponent(id)}`),
@@ -91,6 +107,12 @@ export const expensesApi = {
   markAllNotificationsRead: () =>
     mutation<{ ok: boolean; count: number }>('/notifications/read-all', 'POST'),
   notificationsStreamUrl: () => `${apiUrl}/notifications/stream`,
+
+  getDemoConfig: () => request<{ demoMode: boolean; accounts: DemoAccountDescriptor[] }>('/demo/config'),
+  listDemoSamples: () => request<{ samples: DemoSampleDescriptor[] }>('/demo/samples'),
+  downloadDemoSampleUrl: (sampleId: string) => `${apiUrl}/demo/samples/${encodeURIComponent(sampleId)}/download`,
+  evaluateDemoSample: (sampleId: string) =>
+    request<DemoEvaluateResponse>(`/demo/samples/${encodeURIComponent(sampleId)}/evaluate`, { method: 'POST' }),
 };
 
 const INVOICE_EXT_MIME_MAP: Record<string, string> = {
@@ -134,7 +156,6 @@ export async function uploadExpenseInvoiceSmart(expenseId: string, file: File) {
       byteSize: file.size,
     });
   } catch {
-    // Fall back to multipart upload if presign request cannot be completed.
     return expensesApi.uploadMultipart(expenseId, file);
   }
   if (presign.mode === 'presigned_put' && presign.uploadUrl) {

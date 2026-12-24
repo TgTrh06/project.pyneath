@@ -11,10 +11,12 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import {
+  changePasswordSchema,
   createUserSchema,
   credentialsSchema,
   idSchema,
-  registerOrgAdminSchema,
+  resetUserPasswordSchema,
+  updateOrganizationSchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
 } from '@verune/contracts';
@@ -42,17 +44,6 @@ export class IdentityController {
   }
 
   @Public()
-  @Post('auth/register')
-  async register(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    this.identity.limit(req);
-    await this.identity.csrf(req);
-    const input = registerOrgAdminSchema.safeParse(req.body);
-    if (!input.success) throw new BadRequestException();
-    const account = await this.identity.core.registerOrgAdmin(input.data);
-    return this.identity.issue(req, res, account, { includeBearerToken: true });
-  }
-
-  @Public()
   @Post('auth/login')
   @HttpCode(200)
   async login(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -68,6 +59,39 @@ export class IdentityController {
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.identity.logout(req, res);
+  }
+
+  @Post('auth/change-password')
+  @HttpCode(200)
+  async changePassword(@Req() req: Request) {
+    const input = changePasswordSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    await this.identity.core.changePassword(principal(req), input.data.currentPassword, input.data.newPassword);
+    return { ok: true };
+  }
+
+  @Get('organization')
+  async getOrganization(@Req() req: Request) {
+    const org = await this.identity.core.getOrganization(principal(req));
+    return {
+      organization: {
+        ...org,
+        createdAt: org.createdAt.toISOString(),
+      },
+    };
+  }
+
+  @Patch('organization')
+  async updateOrganization(@Req() req: Request) {
+    const input = updateOrganizationSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    const org = await this.identity.core.updateOrganization(principal(req), input.data);
+    return {
+      organization: {
+        ...org,
+        createdAt: org.createdAt.toISOString(),
+      },
+    };
   }
 
   @Get('admin/users')
@@ -102,5 +126,16 @@ export class IdentityController {
     if (!input.success) throw new BadRequestException();
     const user = await this.identity.core.updateOrgUserRole(principal(req), parsedId.data, input.data.role);
     return { user };
+  }
+
+  @Post('admin/users/:id/reset-password')
+  @HttpCode(200)
+  async resetUserPassword(@Req() req: Request, @Param('id') id: string) {
+    const parsedId = idSchema.safeParse(id);
+    if (!parsedId.success) throw new BadRequestException();
+    const input = resetUserPasswordSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    await this.identity.core.resetOrgUserPassword(principal(req), parsedId.data, input.data.newPassword);
+    return { ok: true };
   }
 }

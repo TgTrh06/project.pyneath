@@ -10,7 +10,6 @@ import { API_CONFIG, readApiConfig } from '../src/platform/config/api-config';
 import { configureHttp } from '../src/platform/http/configure-http';
 import {
   IDENTITY_REPOSITORY,
-  type CreateOrgAndAdminInput,
   type CreateOrgUserInput,
   type IdentityRepository,
 } from '../src/modules/identity/application/identity.ports';
@@ -18,39 +17,65 @@ import type {
   AccountRecord,
   AccountStatus,
   AdminUserRecord,
+  OrganizationEntity,
   SessionRecord,
 } from '../src/modules/identity/domain/identity';
 import { hashPassword, verifyPassword } from '../src/modules/identity/infrastructure/password';
 import { sessionHash } from '../src/modules/identity/infrastructure/identity-crypto';
 
 class MemoryIdentityStore implements IdentityRepository {
-  orgs = new Map<string, { id: string; name: string; taxCode: string }>();
+  orgs = new Map<string, OrganizationEntity>();
   users: AccountRecord[] = [];
   vendors = new Map<string, string>(); // vendorId -> orgId
   sessions = new Map<string, SessionRecord>();
+
+  async seedEnterpriseAdmin(email: string, plainPassword: string, orgName = 'Verune Enterprise', taxCode = '0100109106') {
+    const orgId = randomUUID();
+    const org: OrganizationEntity = {
+      id: orgId,
+      name: orgName,
+      taxCode,
+      status: 'active',
+      createdAt: new Date(),
+    };
+    this.orgs.set(orgId, org);
+    const user: AccountRecord = {
+      id: randomUUID(),
+      email: email.trim().toLowerCase(),
+      fullName: 'Admin Tester',
+      role: 'admin',
+      organizationId: orgId,
+      organizationName: org.name,
+      vendorId: null,
+      passwordHash: await hashPassword(plainPassword),
+      status: 'active',
+      createdAt: new Date(),
+    };
+    this.users.push(user);
+    return { org, user };
+  }
 
   async findAccount(email: string) {
     return this.users.find(user => user.email === email);
   }
 
-  async createOrgAndAdmin(input: CreateOrgAndAdminInput): Promise<AccountRecord | undefined> {
-    if (await this.findAccount(input.email)) return undefined;
-    const orgId = randomUUID();
-    this.orgs.set(orgId, { id: orgId, name: input.organizationName, taxCode: input.taxCode });
-    const user: AccountRecord = {
-      id: randomUUID(),
-      email: input.email,
-      fullName: input.fullName,
-      role: 'admin',
-      organizationId: orgId,
-      organizationName: input.organizationName,
-      vendorId: null,
-      passwordHash: input.passwordHash,
-      status: 'active',
-      createdAt: new Date(),
-    };
-    this.users.push(user);
-    return user;
+  async findAccountById(userId: string) {
+    return this.users.find(user => user.id === userId);
+  }
+
+  async getOrganization(organizationId: string) {
+    return this.orgs.get(organizationId);
+  }
+
+  async updateOrganization(organizationId: string, input: { name: string; taxCode: string }) {
+    const org = this.orgs.get(organizationId);
+    if (!org) return undefined;
+    org.name = input.name;
+    org.taxCode = input.taxCode;
+    for (const u of this.users) {
+      if (u.organizationId === organizationId) u.organizationName = input.name;
+    }
+    return org;
   }
 
   async listOrgUsers(organizationId: string): Promise<AdminUserRecord[]> {
@@ -104,6 +129,19 @@ class MemoryIdentityStore implements IdentityRepository {
     return dto;
   }
 
+  async updateUserPasswordHash(organizationId: string, userId: string, passwordHash: string): Promise<boolean> {
+    const user = this.users.find(u => u.id === userId && u.organizationId === organizationId);
+    if (!user) return false;
+    user.passwordHash = passwordHash;
+    return true;
+  }
+
+  async revokeUserSessions(userId: string): Promise<void> {
+    for (const [hash, s] of this.sessions.entries()) {
+      if (s.userId === userId) this.sessions.delete(hash);
+    }
+  }
+
   async vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean> {
     return this.vendors.get(vendorId) === organizationId;
   }
@@ -145,6 +183,7 @@ const origin = 'http://127.0.0.1:5173';
 
 async function setup(t: { after: (fn: () => Promise<void>) => void }) {
   const store = new MemoryIdentityStore();
+  const seeded = await store.seedEnterpriseAdmin('admin@verune.vn', password);
   const config = readApiConfig({ API_WEB_ORIGIN: origin });
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(API_CONFIG)
@@ -161,23 +200,31 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
   const anon = await agent.get('/api/v1/auth/session').expect(200);
   assert.equal(anon.body.bearerToken, undefined);
 
-  const register = (email: string, organizationName = 'Verune Test Org', taxCode = '0100109106') =>
+  const loginAs = (email: string, pw = password) =>
     agent
-      .post('/api/v1/auth/register')
+      .post('/api/v1/auth/login')
       .set('Origin', origin)
       .set('X-XSRF-TOKEN', anon.body.csrfToken)
-      .send({ organizationName, taxCode, fullName: 'Admin Tester', email, password });
+      .send({ email, password: pw });
 
-  return { store, server, agent, anon, register };
+  return { store, seeded, server, agent, anon, loginAs };
 }
 
-test('org+admin registration normalizes email, rotates session, emits bearerToken only on login/register', async t => {
-  const { agent, anon, register, store } = await setup(t);
-  const result = await register('  Admin@Example.test ').expect(201);
+test('public registration is disabled (404) and enterprise login normalizes email and rotates session', async t => {
+  const { agent, anon, loginAs, store } = await setup(t);
+
+  await agent
+    .post('/api/v1/auth/register')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'new@example.test', password })
+    .expect(404);
+
+  const result = await loginAs('  ADMIN@VERUNE.VN ').expect(200);
   assert.equal(result.body.authenticated, true);
-  assert.equal(result.body.account.email, 'admin@example.test');
+  assert.equal(result.body.account.email, 'admin@verune.vn');
   assert.equal(result.body.account.role, 'admin');
-  assert.equal(result.body.account.organizationName, 'Verune Test Org');
+  assert.equal(result.body.account.organizationName, 'Verune Enterprise');
   assert.match(result.body.bearerToken, /^[a-f0-9]{64}$/);
   assert.notEqual(result.body.csrfToken, anon.body.csrfToken);
   assert.ok(!JSON.stringify(result.body).includes('password'));
@@ -193,50 +240,72 @@ test('org+admin registration normalizes email, rotates session, emits bearerToke
   assert.equal(current.body.bearerToken, undefined);
 
   await agent.post('/api/v1/auth/logout').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken).expect(403);
-  await agent
-    .post('/api/v1/auth/register')
-    .set('Origin', origin)
-    .set('X-XSRF-TOKEN', result.body.csrfToken)
-    .send({ organizationName: 'Other', taxCode: '0312456783', fullName: 'X', email: 'other@example.test', password, role: 'operator' })
-    .expect(400);
-  await agent
-    .post('/api/v1/auth/register')
-    .set('Origin', origin)
-    .set('X-XSRF-TOKEN', result.body.csrfToken)
-    .send({ organizationName: 'Other', taxCode: '0312456783', fullName: 'Dup', email: 'ADMIN@example.test', password })
-    .expect(409);
 });
 
-test('bearer token authenticates API mutations without Origin/CSRF while forged bearer fails closed', async t => {
-  const { server, register } = await setup(t);
-  const signed = await register('bearer@example.test').expect(201);
+test('bearer token supports org profile update, self password change, and admin password reset with session revocation', async t => {
+  const { server, loginAs } = await setup(t);
+  const signed = await loginAs('admin@verune.vn').expect(200);
   const bearer = signed.body.bearerToken as string;
-  assert.match(bearer, /^[a-f0-9]{64}$/);
 
-  // Valid Bearer token bypasses Origin + CSRF for API clients
-  await request(server)
-    .patch('/api/v1/me/preferences')
-    .set('Authorization', `Bearer ${bearer}`)
-    .send({ locale: 'en' })
-    .expect(200)
-    .catch(() => {
-      // Preferences DB isn't configured in MemoryIdentityStore unit test; check non-DB admin/users route instead
-    });
-
-  const usersRes = await request(server)
-    .get('/api/v1/admin/users')
+  // Read & update organization
+  const orgRes = await request(server)
+    .get('/api/v1/organization')
     .set('Authorization', `Bearer ${bearer}`)
     .expect(200);
-  assert.equal(usersRes.body.users.length, 1);
+  assert.equal(orgRes.body.organization.name, 'Verune Enterprise');
 
+  const updatedOrg = await request(server)
+    .patch('/api/v1/organization')
+    .set('Authorization', `Bearer ${bearer}`)
+    .send({ name: 'Verune Holdings JSC', taxCode: '0312456782' })
+    .expect(200);
+  assert.equal(updatedOrg.body.organization.name, 'Verune Holdings JSC');
+
+  // Create accountant and log them in
   const createdUser = await request(server)
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${bearer}`)
-    .send({ email: 'acc@example.test', fullName: 'Accountant', password, role: 'accountant' })
+    .send({ email: 'acc@verune.vn', fullName: 'Accountant', password, role: 'accountant' })
     .expect(201);
-  assert.equal(createdUser.body.user.role, 'accountant');
+  const accId = createdUser.body.user.id as string;
 
-  // Forged bearer token is rejected even without CSRF
+  const accAgent = request.agent(server);
+  const accAnon = await accAgent.get('/api/v1/auth/session').expect(200);
+  const accLogin = await accAgent
+    .post('/api/v1/auth/login')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', accAnon.body.csrfToken)
+    .send({ email: 'acc@verune.vn', password })
+    .expect(200);
+  const accBearer = accLogin.body.bearerToken as string;
+
+  // Accountant cannot update organization
+  await request(server)
+    .patch('/api/v1/organization')
+    .set('Authorization', `Bearer ${accBearer}`)
+    .send({ name: 'Forbidden', taxCode: '0312456782' })
+    .expect(403);
+
+  // Accountant changes own password
+  await request(server)
+    .post('/api/v1/auth/change-password')
+    .set('Authorization', `Bearer ${accBearer}`)
+    .send({ currentPassword: password, newPassword: 'AccNewStrongPassword@2026' })
+    .expect(200);
+
+  // Admin resets accountant password -> revokes existing accountant sessions
+  await request(server)
+    .post(`/api/v1/admin/users/${accId}/reset-password`)
+    .set('Authorization', `Bearer ${bearer}`)
+    .send({ newPassword: 'AdminResetPassword@2026' })
+    .expect(200);
+
+  await request(server)
+    .get('/api/v1/organization')
+    .set('Authorization', `Bearer ${accBearer}`)
+    .expect(401);
+
+  // Forged bearer token is rejected
   await request(server)
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${'f'.repeat(64)}`)
@@ -245,8 +314,8 @@ test('bearer token authenticates API mutations without Origin/CSRF while forged 
 });
 
 test('legacy cookie migrates without changing token, CSRF or expiry and logout revokes both names', async t => {
-  const { server, register, store } = await setup(t);
-  const signed = await register('migration@example.test').expect(201);
+  const { server, loginAs, store } = await setup(t);
+  const signed = await loginAs('admin@verune.vn').expect(200);
   const modern = signed.headers['set-cookie'][0].split(';')[0];
   assert.match(modern, /^VERUNE_SESSION=/);
   const legacy = modern.replace('VERUNE_SESSION=', 'BTP_SESSION=');
@@ -273,56 +342,53 @@ test('legacy cookie migrates without changing token, CSRF or expiry and logout r
   await request(server).get('/api/v1/admin/users').set('Cookie', legacy).expect(401);
 });
 
-test('CSRF rejects absent, forged, stale tokens and foreign origins without registering', async t => {
-  const { agent, anon, store } = await setup(t);
+test('CSRF rejects absent, forged, stale tokens and foreign origins on login', async t => {
+  const { agent, anon } = await setup(t);
   for (const headers of [
     {},
     { Origin: origin, 'X-XSRF-TOKEN': '0'.repeat(64) },
     { Origin: 'https://evil.test', 'X-XSRF-TOKEN': anon.body.csrfToken },
   ]) {
     await agent
-      .post('/api/v1/auth/register')
+      .post('/api/v1/auth/login')
       .set(headers)
-      .send({ organizationName: 'Evil', taxCode: '0312456783', fullName: 'X', email: 'nobody@example.test', password })
+      .send({ email: 'admin@verune.vn', password })
       .expect(403);
   }
-  assert.equal(store.users.length, 0);
 });
 
 test('login errors do not disclose account existence; logout and expiry revoke access', async t => {
-  const { agent, store, server, register } = await setup(t);
-  const signed = await register('owner@example.test').expect(201);
-  const cookie = signed.headers['set-cookie'][0].split(';')[0];
-  const csrf = signed.body.csrfToken;
+  const { agent, store, server, anon } = await setup(t);
   const wrong = await agent
     .post('/api/v1/auth/login')
     .set('Origin', origin)
-    .set('X-XSRF-TOKEN', csrf)
-    .send({ email: 'owner@example.test', password: 'a-wrong-long-password' })
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'admin@verune.vn', password: 'a-wrong-long-password' })
     .expect(401);
   const missing = await agent
     .post('/api/v1/auth/login')
     .set('Origin', origin)
-    .set('X-XSRF-TOKEN', csrf)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
     .send({ email: 'missing@example.test', password })
     .expect(401);
   assert.equal(wrong.body.message, missing.body.message);
+
   const logged = await agent
     .post('/api/v1/auth/login')
     .set('Origin', origin)
-    .set('X-XSRF-TOKEN', csrf)
-    .send({ email: 'owner@example.test', password })
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'admin@verune.vn', password })
     .expect(200);
   assert.match(logged.body.bearerToken, /^[a-f0-9]{64}$/);
-  await request(server).get('/api/v1/admin/users').set('Cookie', cookie).expect(401);
   await agent.post('/api/v1/auth/logout').set('Origin', origin).set('X-XSRF-TOKEN', logged.body.csrfToken).expect(204);
   await request(server).get('/api/v1/admin/users').set('Cookie', logged.headers['set-cookie'][0].split(';')[0]).expect(401);
-  const anon = await agent.get('/api/v1/auth/session').expect(200);
+
+  const anon2 = await agent.get('/api/v1/auth/session').expect(200);
   const relogged = await agent
     .post('/api/v1/auth/login')
     .set('Origin', origin)
-    .set('X-XSRF-TOKEN', anon.body.csrfToken)
-    .send({ email: 'owner@example.test', password })
+    .set('X-XSRF-TOKEN', anon2.body.csrfToken)
+    .send({ email: 'admin@verune.vn', password })
     .expect(200);
   const token = relogged.headers['set-cookie'][0].split(';')[0].split('=')[1];
   store.sessions.get(sessionHash(token))!.expiresAt = new Date(0);
@@ -330,39 +396,38 @@ test('login errors do not disclose account existence; logout and expiry revoke a
 });
 
 test('removed demo-login & guest routes stay 404 and admin/users enforces role & vendor org checks', async t => {
-  const { agent, anon, store, server, register } = await setup(t);
+  const { agent, anon, store, seeded, server, loginAs } = await setup(t);
   await agent.post('/api/v1/auth/demo-login').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken).send({}).expect(404);
   await agent.post('/api/v1/auth/guest').set('Origin', origin).set('X-XSRF-TOKEN', anon.body.csrfToken).send({}).expect(404);
 
-  const adminReg = await register('orgadmin@example.test').expect(201);
-  const orgId = adminReg.body.account.organizationId as string;
+  const adminSigned = await loginAs('admin@verune.vn').expect(200);
+  const orgId = seeded.org.id;
   const vendorId = randomUUID();
   const foreignVendorId = randomUUID();
   store.vendors.set(vendorId, orgId);
   store.vendors.set(foreignVendorId, randomUUID());
 
-  // Vendor role requires valid org-owned vendorId
   await request(server)
     .post('/api/v1/admin/users')
-    .set('Authorization', `Bearer ${adminReg.body.bearerToken}`)
+    .set('Authorization', `Bearer ${adminSigned.body.bearerToken}`)
     .send({ email: 'v1@example.test', fullName: 'Vendor 1', password, role: 'vendor' })
     .expect(400);
 
   await request(server)
     .post('/api/v1/admin/users')
-    .set('Authorization', `Bearer ${adminReg.body.bearerToken}`)
+    .set('Authorization', `Bearer ${adminSigned.body.bearerToken}`)
     .send({ email: 'v1@example.test', fullName: 'Vendor 1', password, role: 'vendor', vendorId: foreignVendorId })
     .expect(403);
 
   await request(server)
     .post('/api/v1/admin/users')
-    .set('Authorization', `Bearer ${adminReg.body.bearerToken}`)
+    .set('Authorization', `Bearer ${adminSigned.body.bearerToken}`)
     .send({ email: 'v1@example.test', fullName: 'Vendor 1', password, role: 'vendor', vendorId })
     .expect(201);
 
   await request(server)
     .post('/api/v1/admin/users')
-    .set('Authorization', `Bearer ${adminReg.body.bearerToken}`)
+    .set('Authorization', `Bearer ${adminSigned.body.bearerToken}`)
     .send({ email: 'acc1@example.test', fullName: 'Acc 1', password, role: 'accountant' })
     .expect(201);
 

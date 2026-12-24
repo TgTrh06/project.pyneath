@@ -41,7 +41,13 @@ const schema = z.object({
     catch { return false; }
   }).transform(value => value.replace(/\/+$/, '')).optional()),
   LOCAL_STORAGE_DIR: emptyToUndefined(z.string().trim().min(1).optional()).default('/tmp/verune-storage'),
-  VERUNE_FEATURES: z.enum(['full', 'core']).default('full'),
+  BOOTSTRAP_ORG_NAME: emptyToUndefined(z.string().trim().min(2).max(200).optional()).default('Verune Enterprise'),
+  BOOTSTRAP_ORG_TAX_CODE: emptyToUndefined(
+    z.string().trim().regex(/^\d{10}(?:-\d{3})?$/).optional(),
+  ).default('0101234567'),
+  BOOTSTRAP_ADMIN_EMAIL: emptyToUndefined(z.string().trim().toLowerCase().pipe(z.email()).optional()).default('admin@verune.vn'),
+  BOOTSTRAP_ADMIN_PASSWORD: emptyToUndefined(z.string().min(12).max(64).optional()).default('VeruneAdmin@2026'),
+  DEMO_MODE: z.enum(['true', 'false']).default('false'),
   REDIS_URL: emptyToUndefined(z.string().url().refine(value => {
     try { return ['redis:', 'rediss:'].includes(new URL(value).protocol); }
     catch { return false; }

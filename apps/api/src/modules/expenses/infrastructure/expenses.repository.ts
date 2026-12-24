@@ -1,26 +1,80 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, ne, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import type {
   ExpenseMatchStatus,
   ExpenseMismatchReason,
   ExpenseStatus,
   ExtractionJobStatus,
   FraudFlag,
+  InvoiceExtractedFields,
   NotificationEmailStatus,
   NotificationType,
-  OjtExtractedFields,
 } from '@verune/contracts';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import { organizations, users } from '../../identity/infrastructure/identity.schema';
-import { mstWatchlist, vendors } from '../../reconciliation/infrastructure/reconciliation.schema';
-import type { ExpensesRepository, RecipientInfo, VendorSummary } from '../application/expenses.ports';
+import type { ExpensesRepository, RecipientInfo } from '../application/expenses.ports';
 import type {
+  AuditEventEntity,
   ExpenseEntity,
   ExpenseInvoiceEntity,
   ExtractionJobEntity,
   NotificationEntity,
+  VendorEntity,
+  WatchlistEntryEntity,
 } from '../domain/expenses';
-import { expenseInvoices, expenses, extractionJobs, notifications } from './expenses.schema';
+import { computeAuditEventHash, GENESIS_PREV_HASH } from '../domain/hash-chain';
+import {
+  auditEvents,
+  expenseInvoices,
+  expenses,
+  extractionJobs,
+  mstWatchlist,
+  notifications,
+  vendors,
+} from './expenses.schema';
+
+function mapVendor(row: typeof vendors.$inferSelect): VendorEntity {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    code: row.code,
+    name: row.name,
+    taxCode: row.taxCode,
+    email: row.email,
+    status: row.status === 'inactive' ? 'inactive' : 'active',
+    createdAt: row.createdAt,
+  };
+}
+
+function mapWatchlist(row: typeof mstWatchlist.$inferSelect): WatchlistEntryEntity {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    taxCode: row.taxCode,
+    companyName: row.companyName,
+    riskLevel: row.riskLevel === 'critical' ? 'critical' : row.riskLevel === 'medium' ? 'medium' : 'high',
+    reason: row.reason,
+    createdBy: row.createdBy ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapAudit(row: typeof auditEvents.$inferSelect): AuditEventEntity {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    seq: row.seq,
+    actorId: row.actorId ?? null,
+    actorRole: row.actorRole,
+    action: row.action,
+    targetType: row.targetType,
+    targetId: row.targetId,
+    payload: row.payload ?? {},
+    prevHash: row.prevHash,
+    eventHash: row.eventHash,
+    createdAt: row.createdAt,
+  };
+}
 
 function mapExpense(row: typeof expenses.$inferSelect, vendor?: { name: string; taxCode: string }): ExpenseEntity {
   return {
@@ -112,40 +166,84 @@ function mapNotification(row: typeof notifications.$inferSelect): NotificationEn
 
 @Injectable()
 export class DrizzleExpensesRepository implements ExpensesRepository {
-  constructor(private readonly transactions: PostgresUnitOfWork) {}
+  constructor(private readonly uow: PostgresUnitOfWork) {}
 
   async getOrganizationTaxCode(organizationId: string): Promise<string> {
     const row = (
-      await this.transactions
-        .reader()
-        .select({ taxCode: organizations.taxCode })
-        .from(organizations)
-        .where(eq(organizations.id, organizationId))
+      await this.uow.reader().select({ taxCode: organizations.taxCode }).from(organizations).where(eq(organizations.id, organizationId))
     )[0];
     return row?.taxCode ?? '';
   }
 
-  async getVendor(organizationId: string, vendorId: string): Promise<VendorSummary | undefined> {
+  async getVendor(organizationId: string, vendorId: string): Promise<VendorEntity | undefined> {
     const row = (
-      await this.transactions
+      await this.uow
         .reader()
-        .select({ id: vendors.id, name: vendors.name, taxCode: vendors.taxCode, email: vendors.email })
+        .select()
         .from(vendors)
         .where(and(eq(vendors.organizationId, organizationId), eq(vendors.id, vendorId)))
     )[0];
-    return row;
+    return row ? mapVendor(row) : undefined;
   }
 
-  async listVendors(organizationId: string): Promise<VendorSummary[]> {
-    return this.transactions
+  async listVendors(organizationId: string): Promise<VendorEntity[]> {
+    const rows = await this.uow
       .reader()
-      .select({ id: vendors.id, name: vendors.name, taxCode: vendors.taxCode, email: vendors.email })
+      .select()
       .from(vendors)
-      .where(eq(vendors.organizationId, organizationId));
+      .where(eq(vendors.organizationId, organizationId))
+      .orderBy(asc(vendors.name));
+    return rows.map(mapVendor);
+  }
+
+  async createVendor(input: {
+    organizationId: string;
+    code: string;
+    name: string;
+    taxCode: string;
+    email: string;
+  }): Promise<VendorEntity> {
+    const [row] = await this.uow
+      .reader()
+      .insert(vendors)
+      .values({
+        organizationId: input.organizationId,
+        code: input.code,
+        name: input.name,
+        taxCode: input.taxCode,
+        email: input.email,
+        status: 'active',
+      })
+      .returning();
+    return mapVendor(row);
+  }
+
+  async updateVendor(
+    organizationId: string,
+    vendorId: string,
+    patch: Partial<{ name: string; taxCode: string; email: string; status: 'active' | 'inactive' }>,
+  ): Promise<VendorEntity | undefined> {
+    const [row] = await this.uow
+      .reader()
+      .update(vendors)
+      .set(patch)
+      .where(and(eq(vendors.organizationId, organizationId), eq(vendors.id, vendorId)))
+      .returning();
+    return row ? mapVendor(row) : undefined;
+  }
+
+  async listWatchlist(organizationId: string): Promise<WatchlistEntryEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(mstWatchlist)
+      .where(eq(mstWatchlist.organizationId, organizationId))
+      .orderBy(desc(mstWatchlist.createdAt));
+    return rows.map(mapWatchlist);
   }
 
   async listWatchlistTaxCodes(organizationId: string): Promise<string[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select({ taxCode: mstWatchlist.taxCode })
       .from(mstWatchlist)
@@ -153,17 +251,125 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     return rows.map(r => r.taxCode);
   }
 
+  async createWatchlistEntry(input: {
+    organizationId: string;
+    taxCode: string;
+    companyName: string;
+    riskLevel: 'medium' | 'high' | 'critical';
+    reason: string;
+    createdBy: string;
+  }): Promise<WatchlistEntryEntity> {
+    const [row] = await this.uow
+      .reader()
+      .insert(mstWatchlist)
+      .values({
+        organizationId: input.organizationId,
+        taxCode: input.taxCode,
+        companyName: input.companyName,
+        riskLevel: input.riskLevel,
+        reason: input.reason,
+        createdBy: input.createdBy,
+      })
+      .returning();
+    return mapWatchlist(row);
+  }
+
+  async deleteWatchlistEntry(organizationId: string, entryId: string): Promise<boolean> {
+    const deleted = await this.uow
+      .reader()
+      .delete(mstWatchlist)
+      .where(and(eq(mstWatchlist.organizationId, organizationId), eq(mstWatchlist.id, entryId)))
+      .returning({ id: mstWatchlist.id });
+    return deleted.length > 0;
+  }
+
+  async appendAuditEvent(input: {
+    organizationId: string;
+    actorId: string | null;
+    actorRole: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    payload: Record<string, unknown>;
+  }): Promise<AuditEventEntity> {
+    return this.uow.run(async ctx => {
+      const tx = this.uow.reader(ctx);
+      // Advisory transaction lock keyed by organizationId keeps seq strictly linear per org.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.organizationId}))`);
+      const last = (
+        await tx
+          .select({ seq: auditEvents.seq, eventHash: auditEvents.eventHash })
+          .from(auditEvents)
+          .where(eq(auditEvents.organizationId, input.organizationId))
+          .orderBy(desc(auditEvents.seq))
+          .limit(1)
+      )[0];
+      const seq = (last?.seq ?? 0) + 1;
+      const prevHash = last?.eventHash ?? GENESIS_PREV_HASH;
+      const createdAt = new Date();
+      const eventHash = computeAuditEventHash({
+        organizationId: input.organizationId,
+        seq,
+        actorId: input.actorId,
+        actorRole: input.actorRole,
+        action: input.action,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        payload: input.payload,
+        prevHash,
+        createdAtIso: createdAt.toISOString(),
+      });
+      const [inserted] = await tx
+        .insert(auditEvents)
+        .values({
+          organizationId: input.organizationId,
+          seq,
+          actorId: input.actorId,
+          actorRole: input.actorRole,
+          action: input.action,
+          targetType: input.targetType,
+          targetId: input.targetId,
+          payload: input.payload,
+          prevHash,
+          eventHash,
+          createdAt,
+        })
+        .returning();
+      return mapAudit(inserted);
+    });
+  }
+
+  async listAuditEvents(organizationId: string, limit = 100): Promise<AuditEventEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId))
+      .orderBy(desc(auditEvents.seq))
+      .limit(Math.max(1, Math.min(500, limit)));
+    return rows.map(mapAudit);
+  }
+
+  async listAllAuditEventsAsc(organizationId: string): Promise<AuditEventEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId))
+      .orderBy(asc(auditEvents.seq));
+    return rows.map(mapAudit);
+  }
+
   async listExistingHashesAndKeys(
     organizationId: string,
     excludeInvoiceId?: string,
   ): Promise<{ hashes: string[]; invoiceKeys: string[] }> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select({
         id: expenseInvoices.id,
         sha256: expenseInvoices.sha256,
         extractedFields: expenseInvoices.extractedFields,
-        editedFields: expenseInvoices.editedFields,
       })
       .from(expenseInvoices)
       .where(
@@ -175,16 +381,16 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     const invoiceKeys: string[] = [];
     for (const r of rows) {
       if (r.sha256) hashes.push(r.sha256);
-      const seller = r.editedFields?.sellerTaxCode ?? r.extractedFields?.sellerTaxCode ?? '';
-      const series = r.editedFields?.invoiceSeries ?? r.extractedFields?.invoiceSeries ?? '';
-      const num = r.editedFields?.invoiceNumber ?? r.extractedFields?.invoiceNumber ?? '';
-      if (seller && num) invoiceKeys.push(`${seller}|${series}|${num}`);
+      const ext = r.extractedFields;
+      if (ext?.sellerTaxCode && ext?.invoiceNumber) {
+        invoiceKeys.push(`${ext.sellerTaxCode.trim()}|${(ext.invoiceSeries || '').trim()}|${ext.invoiceNumber.trim()}`);
+      }
     }
     return { hashes, invoiceKeys };
   }
 
   async listRecipientsByVendor(organizationId: string, vendorId: string): Promise<RecipientInfo[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select({
         id: users.id,
@@ -194,16 +400,22 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
         vendorId: users.vendorId,
       })
       .from(users)
-      .where(and(eq(users.organizationId, organizationId), eq(users.vendorId, vendorId), eq(users.status, 'active')));
+      .where(
+        and(
+          eq(users.organizationId, organizationId),
+          eq(users.vendorId, vendorId),
+          eq(users.status, 'active'),
+        ),
+      );
     return rows.map(r => ({
       ...r,
-      role: (r.role === 'admin' ? 'admin' : r.role === 'accountant' ? 'accountant' : 'vendor') as RecipientInfo['role'],
+      role: (r.role === 'admin' || r.role === 'accountant' ? r.role : 'vendor') as RecipientInfo['role'],
       vendorId: r.vendorId ?? null,
     }));
   }
 
   async listStaffRecipients(organizationId: string): Promise<RecipientInfo[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select({
         id: users.id,
@@ -218,8 +430,8 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .filter(r => r.role === 'admin' || r.role === 'accountant')
       .map(r => ({
         ...r,
-        role: (r.role === 'admin' ? 'admin' : 'accountant') as RecipientInfo['role'],
-        vendorId: r.vendorId ?? null,
+        role: r.role as 'admin' | 'accountant',
+        vendorId: null,
       }));
   }
 
@@ -234,9 +446,9 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     expectedVatVnd: number;
     expectedTotalVnd: number;
     dueDate: string | null;
-    createdBy: string;
+    createdBy: string | null;
   }): Promise<ExpenseEntity> {
-    const [created] = await this.transactions
+    const [row] = await this.uow
       .reader()
       .insert(expenses)
       .values({
@@ -250,46 +462,68 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
         expectedVatVnd: input.expectedVatVnd,
         expectedTotalVnd: input.expectedTotalVnd,
         dueDate: input.dueDate,
-        status: 'assigned',
         createdBy: input.createdBy,
+        status: 'assigned',
       })
       .returning();
     const vendor = await this.getVendor(input.organizationId, input.vendorId);
-    return mapExpense(created, vendor);
+    return mapExpense(row, vendor ? { name: vendor.name, taxCode: vendor.taxCode } : undefined);
   }
 
   async listExpenses(
     organizationId: string,
     filter?: { vendorId?: string; status?: ExpenseStatus },
   ): Promise<ExpenseEntity[]> {
-    const conds = [eq(expenses.organizationId, organizationId)];
-    if (filter?.vendorId) conds.push(eq(expenses.vendorId, filter.vendorId));
-    if (filter?.status) conds.push(eq(expenses.status, filter.status));
+    const conditions = [eq(expenses.organizationId, organizationId)];
+    if (filter?.vendorId) conditions.push(eq(expenses.vendorId, filter.vendorId));
+    if (filter?.status) conditions.push(eq(expenses.status, filter.status));
 
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
-      .select({ expense: expenses, vendorName: vendors.name, vendorTaxCode: vendors.taxCode })
+      .select({
+        expense: expenses,
+        vendorName: vendors.name,
+        vendorTaxCode: vendors.taxCode,
+      })
       .from(expenses)
       .leftJoin(vendors, eq(expenses.vendorId, vendors.id))
-      .where(and(...conds))
-      .orderBy(desc(expenses.createdAt));
-
+      .where(and(...conditions))
+      .orderBy(desc(expenses.updatedAt));
     return rows.map(r =>
-      mapExpense(r.expense, r.vendorName ? { name: r.vendorName, taxCode: r.vendorTaxCode ?? '' } : undefined),
+      mapExpense(
+        r.expense,
+        r.vendorName ? { name: r.vendorName, taxCode: r.vendorTaxCode ?? '' } : undefined,
+      ),
     );
+  }
+
+  async listActiveInvoicesWithFraud(organizationId: string): Promise<ExpenseInvoiceEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(expenseInvoices)
+      .where(and(eq(expenseInvoices.organizationId, organizationId), eq(expenseInvoices.isActive, true)));
+    return rows.map(mapInvoice).filter(inv => inv.fraudFindings.length > 0);
   }
 
   async getExpense(organizationId: string, expenseId: string): Promise<ExpenseEntity | undefined> {
     const row = (
-      await this.transactions
+      await this.uow
         .reader()
-        .select({ expense: expenses, vendorName: vendors.name, vendorTaxCode: vendors.taxCode })
+        .select({
+          expense: expenses,
+          vendorName: vendors.name,
+          vendorTaxCode: vendors.taxCode,
+        })
         .from(expenses)
         .leftJoin(vendors, eq(expenses.vendorId, vendors.id))
         .where(and(eq(expenses.organizationId, organizationId), eq(expenses.id, expenseId)))
     )[0];
     if (!row) return undefined;
-    return mapExpense(row.expense, row.vendorName ? { name: row.vendorName, taxCode: row.vendorTaxCode ?? '' } : undefined);
+    return mapExpense(
+      row.expense,
+      row.vendorName ? { name: row.vendorName, taxCode: row.vendorTaxCode ?? '' } : undefined,
+    );
   }
 
   async updateExpense(
@@ -311,7 +545,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       decidedAt: Date | null;
     }>,
   ): Promise<ExpenseEntity | undefined> {
-    const [updated] = await this.transactions
+    const [updated] = await this.uow
       .reader()
       .update(expenses)
       .set({ ...patch, updatedAt: new Date() })
@@ -319,7 +553,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .returning();
     if (!updated) return undefined;
     const vendor = await this.getVendor(organizationId, updated.vendorId);
-    return mapExpense(updated, vendor);
+    return mapExpense(updated, vendor ? { name: vendor.name, taxCode: vendor.taxCode } : undefined);
   }
 
   async createInvoiceVersion(input: {
@@ -331,42 +565,46 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     sha256: string;
     storageKey: string;
     storageBackend: 's3' | 'local';
-    submittedBy: string;
+    submittedBy: string | null;
   }): Promise<ExpenseInvoiceEntity> {
-    const existing = await this.listInvoices(input.organizationId, input.expenseId);
-    const nextVersion = existing.reduce((max, item) => Math.max(max, item.version), 0) + 1;
-    if (existing.length > 0) {
-      await this.transactions
-        .reader()
+    return this.uow.run(async ctx => {
+      const tx = this.uow.reader(ctx);
+      const existing = await tx
+        .select({ version: expenseInvoices.version })
+        .from(expenseInvoices)
+        .where(eq(expenseInvoices.expenseId, input.expenseId))
+        .orderBy(desc(expenseInvoices.version))
+        .limit(1);
+      const nextVersion = (existing[0]?.version ?? 0) + 1;
+
+      await tx
         .update(expenseInvoices)
         .set({ isActive: false, updatedAt: new Date() })
-        .where(and(eq(expenseInvoices.organizationId, input.organizationId), eq(expenseInvoices.expenseId, input.expenseId)));
-    }
-    const [created] = await this.transactions
-      .reader()
-      .insert(expenseInvoices)
-      .values({
-        organizationId: input.organizationId,
-        expenseId: input.expenseId,
-        version: nextVersion,
-        isActive: true,
-        filename: input.filename,
-        mimeType: input.mimeType,
-        byteSize: input.byteSize,
-        sha256: input.sha256,
-        storageKey: input.storageKey,
-        storageBackend: input.storageBackend,
-        matchStatus: 'pending',
-        mismatchReasons: [],
-        fraudFindings: [],
-        submittedBy: input.submittedBy,
-      })
-      .returning();
-    return mapInvoice(created);
+        .where(eq(expenseInvoices.expenseId, input.expenseId));
+
+      const [created] = await tx
+        .insert(expenseInvoices)
+        .values({
+          organizationId: input.organizationId,
+          expenseId: input.expenseId,
+          version: nextVersion,
+          isActive: true,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          byteSize: input.byteSize,
+          sha256: input.sha256,
+          storageKey: input.storageKey,
+          storageBackend: input.storageBackend,
+          submittedBy: input.submittedBy,
+          matchStatus: 'pending',
+        })
+        .returning();
+      return mapInvoice(created);
+    });
   }
 
   async listInvoices(organizationId: string, expenseId: string): Promise<ExpenseInvoiceEntity[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select()
       .from(expenseInvoices)
@@ -377,7 +615,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
 
   async getInvoice(organizationId: string, expenseId: string, invoiceId: string): Promise<ExpenseInvoiceEntity | undefined> {
     const row = (
-      await this.transactions
+      await this.uow
         .reader()
         .select()
         .from(expenseInvoices)
@@ -396,15 +634,15 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     organizationId: string,
     invoiceId: string,
     patch: Partial<{
-      extractedFields: OjtExtractedFields | null;
-      editedFields: Partial<OjtExtractedFields> | null;
+      extractedFields: InvoiceExtractedFields | null;
+      editedFields: Partial<InvoiceExtractedFields> | null;
       matchStatus: ExpenseMatchStatus;
       mismatchReasons: ExpenseMismatchReason[];
       fraudFindings: FraudFlag[];
       extractionProvider: string | null;
     }>,
   ): Promise<ExpenseInvoiceEntity | undefined> {
-    const [updated] = await this.transactions
+    const [updated] = await this.uow
       .reader()
       .update(expenseInvoices)
       .set({ ...patch, updatedAt: new Date() })
@@ -419,7 +657,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     invoiceId: string;
     maxAttempts?: number;
   }): Promise<ExtractionJobEntity> {
-    const [created] = await this.transactions
+    const [created] = await this.uow
       .reader()
       .insert(extractionJobs)
       .values({
@@ -435,7 +673,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }
 
   async listJobs(organizationId: string, expenseId: string): Promise<ExtractionJobEntity[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select()
       .from(extractionJobs)
@@ -446,7 +684,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
 
   async getJob(organizationId: string, expenseId: string, jobId: string): Promise<ExtractionJobEntity | undefined> {
     const row = (
-      await this.transactions
+      await this.uow
         .reader()
         .select()
         .from(extractionJobs)
@@ -473,7 +711,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       finishedAt: Date | null;
     }>,
   ): Promise<ExtractionJobEntity | undefined> {
-    const [updated] = await this.transactions
+    const [updated] = await this.uow
       .reader()
       .update(extractionJobs)
       .set({ ...patch, updatedAt: new Date() })
@@ -493,7 +731,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     emailStatus?: NotificationEmailStatus;
     emailError?: string | null;
   }): Promise<NotificationEntity> {
-    const [created] = await this.transactions
+    const [created] = await this.uow
       .reader()
       .insert(notifications)
       .values({
@@ -516,7 +754,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     emailStatus: NotificationEmailStatus,
     emailError?: string | null,
   ): Promise<void> {
-    await this.transactions
+    await this.uow
       .reader()
       .update(notifications)
       .set({ emailStatus, emailError: emailError ?? null })
@@ -524,33 +762,27 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }
 
   async listNotifications(organizationId: string, recipientUserId: string, limit = 50): Promise<NotificationEntity[]> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
       .select()
       .from(notifications)
       .where(and(eq(notifications.organizationId, organizationId), eq(notifications.recipientUserId, recipientUserId)))
       .orderBy(desc(notifications.createdAt))
-      .limit(Math.max(1, Math.min(100, limit)));
+      .limit(Math.max(1, Math.min(200, limit)));
     return rows.map(mapNotification);
   }
 
   async countUnreadNotifications(organizationId: string, recipientUserId: string): Promise<number> {
-    const rows = await this.transactions
+    const rows = await this.uow
       .reader()
-      .select({ id: notifications.id })
+      .select({ id: notifications.id, readAt: notifications.readAt })
       .from(notifications)
-      .where(
-        and(
-          eq(notifications.organizationId, organizationId),
-          eq(notifications.recipientUserId, recipientUserId),
-          isNull(notifications.readAt),
-        ),
-      );
-    return rows.length;
+      .where(and(eq(notifications.organizationId, organizationId), eq(notifications.recipientUserId, recipientUserId)));
+    return rows.filter(r => !r.readAt).length;
   }
 
   async markNotificationRead(organizationId: string, recipientUserId: string, notificationId: string): Promise<boolean> {
-    const updated = await this.transactions
+    const updated = await this.uow
       .reader()
       .update(notifications)
       .set({ readAt: new Date() })
@@ -566,17 +798,11 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }
 
   async markAllNotificationsRead(organizationId: string, recipientUserId: string): Promise<number> {
-    const updated = await this.transactions
+    const updated = await this.uow
       .reader()
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(
-        and(
-          eq(notifications.organizationId, organizationId),
-          eq(notifications.recipientUserId, recipientUserId),
-          isNull(notifications.readAt),
-        ),
-      )
+      .where(and(eq(notifications.organizationId, organizationId), eq(notifications.recipientUserId, recipientUserId)))
       .returning({ id: notifications.id });
     return updated.length;
   }

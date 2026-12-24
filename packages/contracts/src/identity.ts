@@ -24,23 +24,40 @@ export const accountSchema = z.object({
   organizationId: idSchema,
   organizationName: z.string().trim().min(1).max(200),
   vendorId: idSchema.nullable(),
-  isEvaluation: z.boolean().optional(),
 });
 
-export const registerOrgAdminSchema = z
+export const organizationSchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(2).max(200),
+  taxCode: taxCodeSchema,
+  status: z.enum(['active', 'disabled']).default('active'),
+  createdAt: dateTimeSchema,
+});
+
+export const updateOrganizationSchema = z
   .object({
-    organizationName: z.string().trim().min(2).max(200),
+    name: z.string().trim().min(2).max(200),
     taxCode: taxCodeSchema,
-    fullName: z.string().trim().min(2).max(160),
-    email: emailInputSchema,
-    password: z.string().min(12).max(64),
   })
   .strict();
 
 export const credentialsSchema = z
   .object({
     email: emailInputSchema,
-    password: z.string().min(12).max(64),
+    password: z.string().min(8).max(64),
+  })
+  .strict();
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(8).max(64),
+    newPassword: z.string().min(12).max(64),
+  })
+  .strict();
+
+export const resetUserPasswordSchema = z
+  .object({
+    newPassword: z.string().min(12).max(64),
   })
   .strict();
 
@@ -93,8 +110,11 @@ export const authLoginResponseSchema = z
   });
 
 export type Account = z.infer<typeof accountSchema>;
-export type RegisterOrgAdminInput = z.infer<typeof registerOrgAdminSchema>;
+export type OrganizationRecord = z.infer<typeof organizationSchema>;
+export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
 export type CredentialsInput = z.infer<typeof credentialsSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type ResetUserPasswordInput = z.infer<typeof resetUserPasswordSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync, existsSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { validateDeploymentConfig } = require('./validate-deployment.cjs');
-const { waitForReadiness, smoke, scenarios } = require('./deployment-smoke.cjs');
+const { waitForReadiness, smoke, samples } = require('./deployment-smoke.cjs');
 const { vercelArgs, runVercel } = require('./deploy-vercel.cjs');
 const { railwayArgs, deployRailway, deployRailwayAll } = require('./deploy-railway.cjs');
 const { deploymentSummary } = require('./deployment-summary.cjs');
@@ -39,8 +39,11 @@ function smokeRequest(overrides = {}) {
         },
       });
     }
-    if (url.endsWith('/showcase/scenarios')) {
-      return Response.json({ scenarios: (overrides.scenarios ?? scenarios).map(id => ({ id })) });
+    if (url.endsWith('/demo/samples')) {
+      return Response.json({ samples: (overrides.samples ?? samples).map(id => ({ id })) });
+    }
+    if (url.endsWith('/auth/register')) {
+      return new Response('', { status: overrides.register ?? 404 });
     }
     return new Response('', { status: overrides.guard ?? (options.method === 'POST' ? 403 : 401) });
   };
@@ -78,13 +81,14 @@ test('readiness retries connection failures and DOWN responses with a bounded de
   );
 });
 
-test('smoke verifies web HTML, bundle API URL, all 6 scenarios, CORS and access guards', async () => {
+test('smoke verifies web HTML, bundle API URL, all 4 demo samples, CORS and access guards', async () => {
   await smoke(configured, smokeRequest());
   await assert.rejects(smoke(configured, smokeRequest({ web: 'unrelated' })), /Web smoke/);
   await assert.rejects(smoke(configured, smokeRequest({ script: 'wrong API' })), /does not target/);
   await assert.rejects(smoke(configured, smokeRequest({ web: 'Verune<script src="https://outside.example.test/app.js"></script>' })), /configured Web origin/);
-  await assert.rejects(smoke(configured, smokeRequest({ scenarios: scenarios.slice(1) })), /incomplete/);
+  await assert.rejects(smoke(configured, smokeRequest({ samples: samples.slice(1) })), /incomplete/);
   await assert.rejects(smoke(configured, smokeRequest({ guard: 200 })), /not rejected/);
+  await assert.rejects(smoke(configured, smokeRequest({ register: 201 })), /not rejected/);
   await assert.rejects(smoke(configured, smokeRequest({ origin: 'https://other.example.test' })), /CORS/);
   await assert.rejects(smoke(configured, async () => { throw Error('redirect'); }), /redirected/);
 });

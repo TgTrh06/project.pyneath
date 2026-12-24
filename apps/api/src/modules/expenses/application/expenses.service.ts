@@ -1,37 +1,51 @@
-import {
-  resolveFeatureFlags,
-  type CreateExpenseInput,
-  type ExpenseDecisionInput,
-  type FeatureFlags,
-  type FeatureFlagsOverride,
-  type NotificationType,
-  type OjtExtractedFields,
-  type UpdateExpenseInput,
+import type {
+  ChainVerifyResult,
+  CreateExpenseInput,
+  CreateVendorInput,
+  CreateWatchlistInput,
+  DashboardSummary,
+  ExpenseDecisionInput,
+  InvoiceExtractedFields,
+  NotificationType,
+  UpdateExpenseInput,
+  UpdateVendorInput,
 } from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
-import type { DocumentStoragePort } from '../../reconciliation/public-api';
 import {
   inferAllowedExpenseMimeType,
   inferExpenseDocType,
   mergeExtractedFields,
+  toAuditEventRecord,
   toExpenseRecord,
   toInvoiceRecord,
   toJobRecord,
   toNotificationRecord,
+  toVendorRecord,
+  toWatchlistRecord,
   type ExpenseEntity,
   type ExpenseInvoiceEntity,
 } from '../domain/expenses';
+import { verifyAuditEventChain } from '../domain/hash-chain';
 import type {
-  AuditHookPort,
+  DocumentStoragePort,
   ExpenseAgentPort,
-  ExpensePresignPort,
   ExpensesPrincipal,
   ExpensesRepository,
   ExtractionQueuePort,
-  FeatureFlagsPort,
   MailerPort,
   NotificationEventsPort,
 } from './expenses.ports';
+
+function isUniqueError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const rec = err as { code?: unknown; cause?: { code?: unknown } };
+  return rec.code === '23505' || rec.cause?.code === '23505';
+}
+
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? '');
+  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
 
 export class ExpensesService {
   private readonly retryBaseMs: number;
@@ -39,47 +53,13 @@ export class ExpensesService {
   constructor(
     private readonly repo: ExpensesRepository,
     private readonly storage: DocumentStoragePort,
-    private readonly presigner: ExpensePresignPort,
     private readonly agent: ExpenseAgentPort,
     private readonly queue: ExtractionQueuePort,
     private readonly mailer: MailerPort,
     private readonly events: NotificationEventsPort,
-    private readonly featureFlags: FeatureFlagsPort,
-    private readonly auditHook?: AuditHookPort,
     options?: { retryBaseMs?: number },
   ) {
     this.retryBaseMs = options?.retryBaseMs ?? 250;
-  }
-
-  async getFeatures(actor: ExpensesPrincipal) {
-    const mode = this.featureFlags.getEnvMode();
-    const overrides = await this.featureFlags.readOverrides(actor.organizationId);
-    return {
-      mode,
-      overrides,
-      flags: resolveFeatureFlags(mode, overrides),
-    };
-  }
-
-  async updateFeatures(actor: ExpensesPrincipal, input: FeatureFlagsOverride) {
-    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
-    const clean: Record<string, boolean> = {};
-    for (const [k, v] of Object.entries(input)) {
-      if (typeof v === 'boolean') clean[k] = v;
-    }
-    const overrides = await this.featureFlags.updateOverrides(actor.organizationId, clean);
-    const mode = this.featureFlags.getEnvMode();
-    return {
-      mode,
-      overrides,
-      flags: resolveFeatureFlags(mode, overrides),
-    };
-  }
-
-  private async resolveFlags(organizationId: string): Promise<FeatureFlags> {
-    const mode = this.featureFlags.getEnvMode();
-    const overrides = await this.featureFlags.readOverrides(organizationId);
-    return resolveFeatureFlags(mode, overrides);
   }
 
   private ensureCanAccessExpense(actor: ExpensesPrincipal, expense: ExpenseEntity) {
@@ -89,27 +69,22 @@ export class ExpensesService {
     }
   }
 
-  private async maybeAudit(
-    actor: { id: string; role: string; organizationId: string },
+  private async recordAudit(
+    actor: { id: string | null; role: string; organizationId: string },
     action: string,
-    expenseId: string,
+    targetType: string,
+    targetId: string,
     payload: Record<string, unknown>,
   ) {
-    if (!this.auditHook) return;
-    const flags = await this.resolveFlags(actor.organizationId);
-    if (!flags.auditHashChain) return;
-    try {
-      await this.auditHook.appendExpenseAudit({
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        actorRole: actor.role,
-        action,
-        expenseId,
-        payload,
-      });
-    } catch {
-      // Optional audit hook must not break core expense flow.
-    }
+    await this.repo.appendAuditEvent({
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorRole: actor.role,
+      action,
+      targetType,
+      targetId,
+      payload,
+    });
   }
 
   private async notifyUser(input: {
@@ -134,21 +109,205 @@ export class ExpensesService {
     });
     this.events.publish(input.recipientUserId, notification);
 
-    // Send email asynchronously without blocking caller (Mailpit/Resend/SendGrid).
     void this.mailer
       .send({ to: input.recipientEmail, subject: `[Verune] ${input.title}`, text: input.body })
       .then(result => this.repo.updateNotificationEmailStatus(notification.id, result.status, result.error ?? null))
       .catch(() => this.repo.updateNotificationEmailStatus(notification.id, 'failed', 'Email dispatch error'));
   }
 
+  // ---- Dashboard ----
+
+  async getDashboardSummary(actor: ExpensesPrincipal): Promise<DashboardSummary> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const [allExpenses, fraudInvoices] = await Promise.all([
+      this.repo.listExpenses(actor.organizationId),
+      this.repo.listActiveInvoicesWithFraud(actor.organizationId),
+    ]);
+
+    const statusCounts: Record<string, number> = {
+      assigned: 0,
+      processing: 0,
+      matched: 0,
+      mismatch: 0,
+      proposed: 0,
+      approved: 0,
+      rejected: 0,
+      failed: 0,
+    };
+
+    let totalExpectedVnd = 0;
+    const dayCounts = new Map<string, number>();
+    for (const exp of allExpenses) {
+      statusCounts[exp.status] = (statusCounts[exp.status] ?? 0) + 1;
+      totalExpectedVnd += exp.expectedTotalVnd;
+      const dayKey = exp.updatedAt.toISOString().slice(0, 10);
+      dayCounts.set(dayKey, (dayCounts.get(dayKey) ?? 0) + 1);
+    }
+
+    const totalExpenses = allExpenses.length;
+    const pendingReview = (statusCounts.proposed ?? 0) + (statusCounts.mismatch ?? 0) + (statusCounts.matched ?? 0);
+    const approvedCount = statusCounts.approved ?? 0;
+    const evaluatedCount = (statusCounts.matched ?? 0) + (statusCounts.mismatch ?? 0) + (statusCounts.proposed ?? 0) + approvedCount + (statusCounts.rejected ?? 0);
+    const cleanCount = (statusCounts.matched ?? 0) + (statusCounts.proposed ?? 0) + approvedCount;
+    const matchedRatePct = evaluatedCount > 0 ? Math.round((cleanCount / evaluatedCount) * 100) : 0;
+
+    // 84-day (12-week) activity calendar for Mainline overview heatmap
+    const today = new Date();
+    const activityDays: Array<{ date: string; count: number }> = [];
+    for (let i = 83; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - i));
+      const key = d.toISOString().slice(0, 10);
+      activityDays.push({ date: key, count: dayCounts.get(key) ?? 0 });
+    }
+
+    const actionableStatuses = new Set(['proposed', 'mismatch', 'matched', 'failed']);
+    const actionableExpenses = allExpenses
+      .filter(e => actionableStatuses.has(e.status))
+      .slice(0, 8)
+      .map(toExpenseRecord);
+
+    return {
+      totalExpenses,
+      pendingReview,
+      approvedCount,
+      matchedRatePct,
+      fraudAlertCount: fraudInvoices.length,
+      totalExpectedVnd,
+      statusCounts,
+      activityDays,
+      actionableExpenses,
+    };
+  }
+
+  // ---- Vendors & Watchlist ----
+
   async listVendors(actor: ExpensesPrincipal) {
     if (actor.role === 'vendor') {
       if (!actor.vendorId) return [];
       const v = await this.repo.getVendor(actor.organizationId, actor.vendorId);
-      return v ? [v] : [];
+      return v ? [toVendorRecord(v)] : [];
     }
-    return this.repo.listVendors(actor.organizationId);
+    const rows = await this.repo.listVendors(actor.organizationId);
+    return rows.map(toVendorRecord);
   }
+
+  async createVendor(actor: ExpensesPrincipal, input: CreateVendorInput) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const code = input.code?.trim() || `NCC-${Math.floor(1000 + Math.random() * 9000)}`;
+    try {
+      const created = await this.repo.createVendor({
+        organizationId: actor.organizationId,
+        code,
+        name: input.name.trim(),
+        taxCode: input.taxCode.trim(),
+        email: input.email.trim().toLowerCase(),
+      });
+      await this.recordAudit(actor, 'vendor.created', 'vendor', created.id, {
+        code: created.code,
+        taxCode: created.taxCode,
+      });
+      return toVendorRecord(created);
+    } catch (err) {
+      if (isUniqueError(err)) throw new BusinessError('STATE_CONFLICT');
+      throw err;
+    }
+  }
+
+  async updateVendor(actor: ExpensesPrincipal, vendorId: string, input: UpdateVendorInput) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    try {
+      const updated = await this.repo.updateVendor(actor.organizationId, vendorId, {
+        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.taxCode !== undefined ? { taxCode: input.taxCode.trim() } : {}),
+        ...(input.email !== undefined ? { email: input.email.trim().toLowerCase() } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+      });
+      if (!updated) throw new BusinessError('NOT_FOUND');
+      await this.recordAudit(actor, 'vendor.updated', 'vendor', updated.id, {
+        status: updated.status,
+        taxCode: updated.taxCode,
+      });
+      return toVendorRecord(updated);
+    } catch (err) {
+      if (isUniqueError(err)) throw new BusinessError('STATE_CONFLICT');
+      throw err;
+    }
+  }
+
+  async listWatchlist(actor: ExpensesPrincipal) {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const rows = await this.repo.listWatchlist(actor.organizationId);
+    return rows.map(toWatchlistRecord);
+  }
+
+  async createWatchlistEntry(actor: ExpensesPrincipal, input: CreateWatchlistInput) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    try {
+      const created = await this.repo.createWatchlistEntry({
+        organizationId: actor.organizationId,
+        taxCode: input.taxCode.trim(),
+        companyName: input.companyName.trim(),
+        riskLevel: input.riskLevel,
+        reason: input.reason.trim(),
+        createdBy: actor.id,
+      });
+      await this.recordAudit(actor, 'watchlist.added', 'watchlist', created.id, {
+        taxCode: created.taxCode,
+        riskLevel: created.riskLevel,
+      });
+      return toWatchlistRecord(created);
+    } catch (err) {
+      if (isUniqueError(err)) throw new BusinessError('STATE_CONFLICT');
+      throw err;
+    }
+  }
+
+  async deleteWatchlistEntry(actor: ExpensesPrincipal, entryId: string) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const ok = await this.repo.deleteWatchlistEntry(actor.organizationId, entryId);
+    if (!ok) throw new BusinessError('NOT_FOUND');
+    await this.recordAudit(actor, 'watchlist.removed', 'watchlist', entryId, {});
+    return { ok: true };
+  }
+
+  // ---- Audit Hash Chain ----
+
+  async listAuditEvents(actor: ExpensesPrincipal, limit = 100) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const rows = await this.repo.listAuditEvents(actor.organizationId, limit);
+    return rows.map(toAuditEventRecord);
+  }
+
+  async verifyAuditChain(actor: ExpensesPrincipal): Promise<ChainVerifyResult> {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const all = await this.repo.listAllAuditEventsAsc(actor.organizationId);
+    return verifyAuditEventChain(all);
+  }
+
+  async exportAuditCsv(actor: ExpensesPrincipal): Promise<string> {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const all = await this.repo.listAllAuditEventsAsc(actor.organizationId);
+    const header = ['seq', 'created_at', 'actor_role', 'actor_id', 'action', 'target_type', 'target_id', 'prev_hash', 'event_hash', 'payload'].join(',');
+    const lines = all.map(e =>
+      [
+        e.seq,
+        e.createdAt.toISOString(),
+        e.actorRole,
+        e.actorId ?? '',
+        e.action,
+        e.targetType,
+        e.targetId,
+        e.prevHash,
+        e.eventHash,
+        JSON.stringify(e.payload ?? {}),
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+    return [header, ...lines].join('\n');
+  }
+
+  // ---- Expenses & Invoice Extraction ----
 
   async listExpenses(actor: ExpensesPrincipal, statusFilter?: ExpenseEntity['status']) {
     const filter =
@@ -183,11 +342,6 @@ export class ExpensesService {
     if (!vendor) throw new BusinessError('NOT_FOUND');
     const expectedTotalVnd = input.expectedTotalVnd ?? input.expectedSubtotalVnd + input.expectedVatVnd;
     const explicitCode = input.code?.trim();
-    const isUniqueError = (err: unknown): boolean => {
-      if (!err || typeof err !== 'object') return false;
-      const rec = err as { code?: unknown; cause?: { code?: unknown } };
-      return rec.code === '23505' || rec.cause?.code === '23505';
-    };
     let expense: ExpenseEntity | undefined;
     const maxAttempts = explicitCode ? 1 : 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -216,7 +370,7 @@ export class ExpensesService {
     }
     if (!expense) throw new BusinessError('STATE_CONFLICT');
 
-    await this.maybeAudit(actor, 'expense.created', expense.id, {
+    await this.recordAudit(actor, 'expense.created', 'expense', expense.id, {
       code: expense.code,
       vendorId: expense.vendorId,
       expectedTotalVnd: expense.expectedTotalVnd,
@@ -247,7 +401,11 @@ export class ExpensesService {
 
     const subtotal = input.expectedSubtotalVnd ?? expense.expectedSubtotalVnd;
     const vat = input.expectedVatVnd ?? expense.expectedVatVnd;
-    const total = input.expectedTotalVnd ?? (input.expectedSubtotalVnd !== undefined || input.expectedVatVnd !== undefined ? subtotal + vat : expense.expectedTotalVnd);
+    const total =
+      input.expectedTotalVnd ??
+      (input.expectedSubtotalVnd !== undefined || input.expectedVatVnd !== undefined
+        ? subtotal + vat
+        : expense.expectedTotalVnd);
 
     const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       ...(input.title !== undefined ? { title: input.title } : {}),
@@ -258,7 +416,9 @@ export class ExpensesService {
       expectedTotalVnd: total,
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
-    await this.maybeAudit(actor, 'expense.updated', expense.id, { expectedTotalVnd: updated.expectedTotalVnd });
+    await this.recordAudit(actor, 'expense.updated', 'expense', expense.id, {
+      expectedTotalVnd: updated.expectedTotalVnd,
+    });
     return toExpenseRecord(updated);
   }
 
@@ -277,7 +437,7 @@ export class ExpensesService {
     }
     const cleanName = input.filename.replace(/[^A-Za-z0-9._-]/g, '_') || 'invoice.bin';
     const storageKey = `${actor.organizationId}/expense-${expenseId}/${Date.now()}-${cleanName}`;
-    const presigned = this.presigner.presignPut({ storageKey, mimeType, expiresSec: 600 });
+    const presigned = this.storage.presignPutObject({ storageKey, mimeType, expiresSec: 600 });
     if (!presigned) {
       return {
         mode: 'multipart_fallback' as const,
@@ -352,7 +512,7 @@ export class ExpensesService {
 
     const stored = await this.storage.putObject({
       organizationId: actor.organizationId,
-      bundleId: `expense-${expenseId}`,
+      scope: `expense-${expenseId}`,
       filename: file.originalname,
       mimeType,
       content: file.buffer,
@@ -399,7 +559,7 @@ export class ExpensesService {
       jobId: job.id,
     });
     const updated = (await this.repo.updateJob(actor.organizationId, job.id, { queueJobId })) ?? job;
-    await this.maybeAudit(actor, 'expense.invoice_uploaded', expense.id, {
+    await this.recordAudit(actor, 'expense.invoice_uploaded', 'expense', expense.id, {
       invoiceId: invoice.id,
       version: invoice.version,
       filename: invoice.filename,
@@ -440,13 +600,10 @@ export class ExpensesService {
           content: buffer,
         });
 
-        const flags = await this.resolveFlags(organizationId);
         const [buyerTaxCode, watchlist, existing] = await Promise.all([
           this.repo.getOrganizationTaxCode(organizationId),
-          flags.fraudShield ? this.repo.listWatchlistTaxCodes(organizationId) : Promise.resolve([]),
-          flags.fraudShield
-            ? this.repo.listExistingHashesAndKeys(organizationId, invoice.id)
-            : Promise.resolve({ hashes: [], invoiceKeys: [] }),
+          this.repo.listWatchlistTaxCodes(organizationId),
+          this.repo.listExistingHashesAndKeys(organizationId, invoice.id),
         ]);
 
         const match = await this.agent.match({
@@ -460,7 +617,7 @@ export class ExpensesService {
             currency: expense.currency,
           },
           extracted: extracted.fields,
-          runFraudShield: flags.fraudShield,
+          runFraudShield: true,
           sha256: invoice.sha256,
           existingDocHashes: existing.hashes,
           existingInvoiceKeys: existing.invoiceKeys,
@@ -513,7 +670,6 @@ export class ExpensesService {
       }
     }
 
-    // All retries exhausted
     await this.repo.updateJob(organizationId, jobId, {
       status: 'failed',
       attempts: maxAttempts,
@@ -566,7 +722,7 @@ export class ExpensesService {
     actor: ExpensesPrincipal,
     expenseId: string,
     invoiceId: string,
-    edits: Partial<OjtExtractedFields>,
+    edits: Partial<InvoiceExtractedFields>,
   ) {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
@@ -577,18 +733,15 @@ export class ExpensesService {
       throw new BusinessError('STATE_CONFLICT');
     }
 
-    const mergedEdited: Partial<OjtExtractedFields> = {
+    const mergedEdited: Partial<InvoiceExtractedFields> = {
       ...(invoice.editedFields ?? {}),
       ...edits,
     };
     const effective = mergeExtractedFields(invoice.extractedFields, mergedEdited);
-    const flags = await this.resolveFlags(actor.organizationId);
     const [buyerTaxCode, watchlist, existing] = await Promise.all([
       this.repo.getOrganizationTaxCode(actor.organizationId),
-      flags.fraudShield ? this.repo.listWatchlistTaxCodes(actor.organizationId) : Promise.resolve([]),
-      flags.fraudShield
-        ? this.repo.listExistingHashesAndKeys(actor.organizationId, invoice.id)
-        : Promise.resolve({ hashes: [], invoiceKeys: [] }),
+      this.repo.listWatchlistTaxCodes(actor.organizationId),
+      this.repo.listExistingHashesAndKeys(actor.organizationId, invoice.id),
     ]);
 
     const docType = inferExpenseDocType(invoice.filename, invoice.mimeType);
@@ -606,7 +759,7 @@ export class ExpensesService {
         currency: expense.currency,
       },
       extracted: effective,
-      runFraudShield: flags.fraudShield,
+      runFraudShield: true,
       sha256: invoice.sha256,
       existingDocHashes: existing.hashes,
       existingInvoiceKeys: existing.invoiceKeys,
@@ -624,7 +777,7 @@ export class ExpensesService {
       status: match.matchStatus === 'matched' ? 'matched' : 'mismatch',
     });
 
-    await this.maybeAudit(actor, 'expense.fields_edited', expense.id, {
+    await this.recordAudit(actor, 'expense.fields_edited', 'expense', expense.id, {
       invoiceId: invoice.id,
       matchStatus: match.matchStatus,
       editedKeys: Object.keys(edits),
@@ -650,7 +803,7 @@ export class ExpensesService {
       proposedAt: new Date(),
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
-    await this.maybeAudit(actor, 'expense.proposed', expense.id, { code: expense.code });
+    await this.recordAudit(actor, 'expense.proposed', 'expense', expense.id, { code: expense.code });
     return toExpenseRecord(updated);
   }
 
@@ -674,7 +827,7 @@ export class ExpensesService {
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
 
-    await this.maybeAudit(actor, `expense.${input.decision}`, expense.id, {
+    await this.recordAudit(actor, `expense.${input.decision}`, 'expense', expense.id, {
       code: expense.code,
       reason: input.reason,
     });

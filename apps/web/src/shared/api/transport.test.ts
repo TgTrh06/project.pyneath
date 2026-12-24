@@ -6,8 +6,7 @@ vi.mock('../auth/auth', () => auth);
 vi.mock('../logging/logger', () => logging);
 
 import { ApiRequestError, mutation, request, uploadFormData } from './transport';
-import { listBundles, uploadBundles } from './clients/reconciliation';
-import { deleteMstWatchlistEntry, listMstWatchlist, verifyAuditChain } from './clients/admin';
+import { expensesApi, inferInvoiceMimeType } from './expenses';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -16,12 +15,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it('retains credentials, CSRF, and Idempotency-Key across JSON mutations', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ bundle: { id: 'ok' } }));
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ expense: { id: 'ok' } }));
   vi.stubGlobal('fetch', fetcher);
 
-  await mutation('/reconciliation/bundles/b1/propose-approval', 'POST', { note: 'OK' }, 'same-action');
+  await mutation('/expenses/exp-1/propose', 'POST', { note: 'OK' }, 'same-action');
   expect(fetcher).toHaveBeenCalledTimes(1);
-  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/reconciliation/bundles/b1/propose-approval');
+  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/expenses/exp-1/propose');
   expect(fetcher.mock.calls[0][1]).toMatchObject({
     method: 'POST',
     credentials: 'include',
@@ -35,15 +34,14 @@ it('retains credentials, CSRF, and Idempotency-Key across JSON mutations', async
 });
 
 it('omits hardcoded content-type for FormData uploads while preserving CSRF and credentials', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ bundles: [] }));
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
   vi.stubGlobal('fetch', fetcher);
 
   const formData = new FormData();
-  formData.append('autoBundle', 'true');
-  await uploadFormData('/reconciliation/bundles', formData, 'upload-key-1');
-  await uploadBundles(formData);
+  formData.append('file', new Blob(['xml']), 'invoice.xml');
+  await uploadFormData('/expenses/exp-1/invoices/upload', formData, 'upload-key-1');
 
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenCalledTimes(1);
   const init = fetcher.mock.calls[0][1] as RequestInit;
   const headers = init.headers as Record<string, string>;
   expect(init.credentials).toBe('include');
@@ -53,24 +51,34 @@ it('omits hardcoded content-type for FormData uploads while preserving CSRF and 
   expect(headers['content-type']).toBeUndefined();
 });
 
-it('does not fetch CSRF for reads and accepts empty 204 responses', async () => {
-  const fetcher = vi.fn().mockImplementation(async () => Response.json({ bundles: [] }));
+it('does not fetch CSRF for reads and calls watchlist/audit endpoints cleanly', async () => {
+  const fetcher = vi.fn().mockImplementation(async () => Response.json({ expenses: [] }));
   vi.stubGlobal('fetch', fetcher);
-  await listBundles();
+  await expensesApi.listExpenses();
   expect(auth.getCsrfToken).not.toHaveBeenCalled();
 
-  fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
-  await expect(deleteMstWatchlistEntry('entry-1')).resolves.toBeUndefined();
+  fetcher.mockResolvedValueOnce(Response.json({ ok: true }));
+  await expect(expensesApi.deleteWatchlist('entry-1')).resolves.toEqual({ ok: true });
 
   fetcher.mockResolvedValueOnce(Response.json({ entries: [] }));
-  await expect(listMstWatchlist()).resolves.toEqual({ entries: [] });
+  await expect(expensesApi.listWatchlist()).resolves.toEqual({ entries: [] });
 
   fetcher.mockResolvedValueOnce(
-    Response.json({ result: { valid: true, checkedCount: 3, brokenAtSeq: null, headHash: 'abc' } }),
+    Response.json({ valid: true, checkedCount: 3, brokenAtSeq: null, headHash: 'abc' }),
   );
-  await expect(verifyAuditChain()).resolves.toEqual({
-    result: { valid: true, checkedCount: 3, brokenAtSeq: null, headHash: 'abc' },
+  await expect(expensesApi.verifyAuditChain()).resolves.toEqual({
+    valid: true,
+    checkedCount: 3,
+    brokenAtSeq: null,
+    headHash: 'abc',
   });
+});
+
+it('infers invoice MIME types accurately from filename when browser reports empty or octet-stream', () => {
+  expect(inferInvoiceMimeType({ name: 'hd.xml', type: '' })).toBe('application/xml');
+  expect(inferInvoiceMimeType({ name: 'hd.PDF', type: 'application/octet-stream' })).toBe('application/pdf');
+  expect(inferInvoiceMimeType({ name: 'scan.jpg', type: 'image/jpg' })).toBe('image/jpeg');
+  expect(inferInvoiceMimeType({ name: 'scan.png', type: '' })).toBe('image/png');
 });
 
 it('expires authentication on 401 without retrying and logs no private payload', async () => {
@@ -79,7 +87,7 @@ it('expires authentication on 401 without retrying and logs no private payload',
   );
   vi.stubGlobal('fetch', fetcher);
 
-  await expect(listBundles()).rejects.toMatchObject({
+  await expect(expensesApi.listExpenses()).rejects.toMatchObject({
     status: 401,
     code: 'UNAUTHENTICATED',
   });

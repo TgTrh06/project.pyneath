@@ -1,12 +1,10 @@
 const fs = require('node:fs');
 
-const scenarios = [
-  'S1_CLEAN_MATCH',
-  'S2_PRICE_QTY_MISMATCH',
-  'S3_XML_PDF_TAMPER',
-  'S4_SCANNED_LOW_CONFIDENCE',
-  'S5_BEC_RISKY_MST',
-  'S6_SEMANTIC_BUNDLED_ZIP',
+const samples = [
+  'SAMPLE_CLEAN_XML',
+  'SAMPLE_AMOUNT_MISMATCH_PDF',
+  'SAMPLE_MISSING_SIG_XML',
+  'SAMPLE_RISKY_MST_SCAN',
 ];
 
 async function waitForReadiness(apiUrl, { request = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 40 } = {}) {
@@ -33,16 +31,17 @@ async function smoke({ WEB_URL, API_URL }, request = fetch) {
   if (assetUrl.origin !== new URL(WEB_URL).origin) throw new Error('Web script must come from the configured Web origin.');
   const asset = await get(assetUrl.href);
   if (!asset.ok || !(await asset.text()).includes(`${API_URL}/api/v1`)) throw new Error('Web build does not target the configured API.');
-  const response = await get(`${API_URL}/api/v1/showcase/scenarios`);
-  if (!response.ok) throw new Error('Showcase request failed.');
+  const response = await get(`${API_URL}/api/v1/demo/samples`);
+  if (!response.ok) throw new Error('Demo samples request failed.');
   const data = await response.json();
-  const items = Array.isArray(data) ? data : data.scenarios;
+  const items = Array.isArray(data) ? data : data.samples;
   const ids = new Set(items?.map(item => item.id));
-  if (scenarios.some(id => !ids.has(id))) throw new Error('Showcase scenarios are incomplete.');
+  if (samples.some(id => !ids.has(id))) throw new Error('Demo samples are incomplete.');
   for (const [path, method, allowed] of [
-    ['/reconciliation/bundles', 'GET', [401]],
-    ['/reconciliation/audit-events', 'GET', [401]],
-    ['/reconciliation/audit-events/verify', 'POST', [401, 403]],
+    ['/expenses', 'GET', [401]],
+    ['/audit-events', 'GET', [401]],
+    ['/audit-events/verify', 'POST', [401, 403]],
+    ['/auth/register', 'POST', [404]],
   ]) {
     const result = await get(`${API_URL}/api/v1${path}`, { method });
     if (!allowed.includes(result.status)) throw new Error(`Unauthenticated access was not rejected for ${path}.`);
@@ -53,14 +52,14 @@ async function smoke({ WEB_URL, API_URL }, request = fetch) {
   }
 }
 
-module.exports = { waitForReadiness, smoke, scenarios };
+module.exports = { waitForReadiness, smoke, samples };
 if (require.main === module) {
   const operation = process.argv[2] === 'ready' ? waitForReadiness(process.env.API_URL) : smoke(process.env);
   operation.then(() => {
     if (process.argv[2] !== 'ready' && process.env.GITHUB_STEP_SUMMARY) {
       fs.appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
-        `\n### Verune production smoke passed\n\n- Commit ${process.env.DEPLOY_SHA}\n- Web ${process.env.WEB_URL}\n- API ${process.env.API_URL}\n- Six showcase scenarios, CORS, and unauthenticated guards verified.\n`,
+        `\n### Verune production smoke passed\n\n- Commit ${process.env.DEPLOY_SHA}\n- Web ${process.env.WEB_URL}\n- API ${process.env.API_URL}\n- Four demo samples, CORS, disabled registration, and unauthenticated guards verified.\n`,
       );
     }
   }).catch(error => { console.error(error.message); process.exitCode = 1; });

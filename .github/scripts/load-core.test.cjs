@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { percentile, workloadSlot, summarize } = require('./load-core.cjs');
 
-test('load metrics use nearest-rank percentiles and preserve the 60/20/15/5 reconciliation workload', () => {
+test('load metrics use nearest-rank percentiles and preserve the 60/20/15/5 expenses workload', () => {
   assert.equal(percentile([1, 2, 3, 4, 100], 0.95), 100);
   const counts = { read: 0, workspace: 0, mutation: 0, profile: 0 };
   for (let index = 0; index < 20; index++) counts[workloadSlot(index)]++;
@@ -19,7 +19,7 @@ test('load metrics use nearest-rank percentiles and preserve the 60/20/15/5 reco
   });
 
   const source = readFileSync(resolve(__dirname, './load-core.cjs'), 'utf8');
-  assert.ok(source.includes('/reconciliation/bundles'));
+  assert.ok(source.includes('/expenses'));
   assert.ok(source.includes('/me/preferences'));
   assert.ok(source.includes('insert into users'));
   assert.ok(!source.includes('identity_accounts'));

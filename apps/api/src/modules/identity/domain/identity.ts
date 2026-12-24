@@ -8,8 +8,15 @@ export interface AccountIdentity {
   role: AccountRole;
   organizationId: string;
   organizationName: string;
-  isEvaluation?: boolean;
   vendorId: string | null;
+}
+
+export interface OrganizationEntity {
+  id: string;
+  name: string;
+  taxCode: string;
+  status: AccountStatus;
+  createdAt: Date;
 }
 
 export interface AccountRecord extends AccountIdentity {

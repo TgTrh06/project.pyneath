@@ -9,36 +9,6 @@
     "reason": "User-scoped preferences reference users.id with cascade delete."
   },
   {
-    "source": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "organizations",
-      "users"
-    ],
-    "kind": "foreign_key",
-    "reason": "Multi-tenant B2B invoice reconciliation entities reference organizations and users."
-  },
-  {
-    "source": "modules/reconciliation/infrastructure/smart-upload.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "organizations",
-      "users"
-    ],
-    "kind": "foreign_key",
-    "reason": "Server drafts, objects and durable submissions belong to organization and account."
-  },
-  {
-    "source": "modules/reconciliation/infrastructure/onboarding.schema.ts",
-    "target": "modules/identity/infrastructure/identity.schema.ts",
-    "imports": [
-      "organizations",
-      "users"
-    ],
-    "kind": "foreign_key",
-    "reason": "Organization policy acknowledgement and admin-scoped onboarding display state."
-  },
-  {
     "source": "modules/expenses/infrastructure/expenses.schema.ts",
     "target": "modules/identity/infrastructure/identity.schema.ts",
     "imports": [
@@ -46,16 +16,7 @@
       "users"
     ],
     "kind": "foreign_key",
-    "reason": "OJT core expenses, expense_invoices, extraction_jobs, and notifications belong to organizations and users."
-  },
-  {
-    "source": "modules/expenses/infrastructure/expenses.schema.ts",
-    "target": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
-    "imports": [
-      "vendors"
-    ],
-    "kind": "foreign_key",
-    "reason": "Expenses reference vendors.id with restrict delete."
+    "reason": "Enterprise expenses, vendors, watchlist, invoices, jobs, notifications, and audit events belong to organizations and users."
   },
   {
     "source": "modules/expenses/infrastructure/expenses.repository.ts",
@@ -65,16 +26,6 @@
       "users"
     ],
     "kind": "read",
-    "reason": "Read org taxCode/featureFlags and recipient user emails for expense matching and notifications."
-  },
-  {
-    "source": "modules/expenses/infrastructure/expenses.repository.ts",
-    "target": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
-    "imports": [
-      "mstWatchlist",
-      "vendors"
-    ],
-    "kind": "read",
-    "reason": "Read vendor taxCode/name and optional watchlist taxCodes for fraudShield hook."
+    "reason": "Read organization tax code and recipient user emails for invoice matching and notifications."
   }
 ]

@@ -6,12 +6,12 @@ export type Theme = 'system' | 'light' | 'dark';
 export const themeKey = 'verune.theme';
 
 export const validTheme = (value: unknown): Theme =>
-  value === 'light' || value === 'dark' ? value : 'system';
+  value === 'light' || value === 'dark' || value === 'system' ? value : 'light';
 
 export const resolveTheme = (value: Theme, dark: boolean) =>
   value === 'system' ? (dark ? 'dark' : 'light') : value;
 
-let preference: Theme = 'system';
+let preference: Theme = 'light';
 const listeners = new Set<() => void>();
 let initialized = false;
 
@@ -30,7 +30,7 @@ function apply() {
     document.documentElement.style.colorScheme = resolved;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', resolved === 'dark' ? '#121816' : '#F8F7F2');
+      ?.setAttribute('content', resolved === 'dark' ? '#0A0A0A' : '#FFFFFF');
   }
   listeners.forEach(listener => listener());
 }
@@ -39,9 +39,10 @@ export function initializeTheme() {
   if (initialized) return;
   initialized = true;
   try {
-    preference = validTheme(readBrandValue(localStorage, themeKey));
+    const stored = readBrandValue(localStorage, themeKey);
+    preference = stored ? validTheme(stored) : 'light';
   } catch {
-    preference = 'system';
+    preference = 'light';
   }
   apply();
   try {
@@ -76,13 +77,12 @@ export function useTheme(): [Theme, (value: Theme) => void] {
   const current = useSyncExternalStore(
     subscribe,
     () => preference,
-    () => 'system' as Theme,
+    () => 'light' as Theme,
   );
   return [current, setTheme];
 }
 
 export function useResolvedTheme(): 'light' | 'dark' {
-  // System changes can alter the resolved color scheme without changing the preference.
   return useSyncExternalStore(
     subscribe,
     () => resolveTheme(preference, safeMatchMediaDark()),

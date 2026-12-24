@@ -1,0 +1,517 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { VendorRecord, WatchlistEntry } from '@verune/contracts';
+import { Building2, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import type { AuthSession } from '../../shared/auth/auth';
+import { expensesApi } from '../../shared/api/expenses';
+import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
+import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { cn } from '../../shared/lib/cn';
+import { formatDateVi } from '../../shared/lib/format';
+
+export function VendorsWatchlistPage({
+  session,
+  initialTab = 'vendors',
+  onNotice,
+}: {
+  session: AuthSession;
+  initialTab?: 'vendors' | 'watchlist';
+  onNotice: (text: string) => void;
+}) {
+  const isAdmin = session.role === 'admin';
+  const [tab, setTab] = useState<'vendors' | 'watchlist'>(initialTab);
+  const [vendors, setVendors] = useState<VendorRecord[]>([]);
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+
+  // Vendor dialog
+  const [vendorModalOpen, setVendorModalOpen] = useState(false);
+  const [editingVendor, setEditingVendor] = useState<VendorRecord | null>(null);
+  const [vCode, setVCode] = useState('');
+  const [vName, setVName] = useState('');
+  const [vTaxCode, setVTaxCode] = useState('');
+  const [vEmail, setVEmail] = useState('');
+  const [vStatus, setVStatus] = useState<'active' | 'inactive'>('active');
+  const [savingVendor, setSavingVendor] = useState(false);
+
+  // Watchlist dialog
+  const [watchModalOpen, setWatchModalOpen] = useState(false);
+  const [wTaxCode, setWTaxCode] = useState('');
+  const [wCompanyName, setWCompanyName] = useState('');
+  const [wReason, setWReason] = useState('');
+  const [wRisk, setWRisk] = useState<'medium' | 'high' | 'critical'>('high');
+  const [savingWatch, setSavingWatch] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [vRes, wRes] = await Promise.all([
+        expensesApi.listVendors(),
+        expensesApi.listWatchlist(),
+      ]);
+      setVendors(vRes.vendors);
+      setWatchlist(wRes.entries);
+    } catch (err) {
+      const msg = (err as Error).message || 'Không thể tải danh sách nhà cung cấp & watchlist.';
+      setError(msg);
+      onNotice(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, [onNotice]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filteredVendors = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return vendors;
+    return vendors.filter(
+      v =>
+        v.code.toLowerCase().includes(q) ||
+        v.name.toLowerCase().includes(q) ||
+        v.taxCode.toLowerCase().includes(q) ||
+        v.email.toLowerCase().includes(q),
+    );
+  }, [vendors, search]);
+
+  const filteredWatchlist = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return watchlist;
+    return watchlist.filter(
+      w =>
+        w.taxCode.toLowerCase().includes(q) ||
+        w.companyName.toLowerCase().includes(q) ||
+        w.reason.toLowerCase().includes(q),
+    );
+  }, [watchlist, search]);
+
+  const openCreateVendor = () => {
+    setEditingVendor(null);
+    setVCode('');
+    setVName('');
+    setVTaxCode('');
+    setVEmail('');
+    setVStatus('active');
+    setVendorModalOpen(true);
+  };
+
+  const openEditVendor = (v: VendorRecord) => {
+    setEditingVendor(v);
+    setVCode(v.code);
+    setVName(v.name);
+    setVTaxCode(v.taxCode);
+    setVEmail(v.email);
+    setVStatus(v.status);
+    setVendorModalOpen(true);
+  };
+
+  const handleSaveVendor = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingVendor(true);
+    try {
+      if (editingVendor) {
+        await expensesApi.updateVendor(editingVendor.id, {
+          name: vName.trim(),
+          taxCode: vTaxCode.trim(),
+          email: vEmail.trim(),
+          status: vStatus,
+        });
+        onNotice(`Đã cập nhật nhà cung cấp ${vName.trim()}.`);
+      } else {
+        await expensesApi.createVendor({
+          code: vCode.trim() || undefined,
+          name: vName.trim(),
+          taxCode: vTaxCode.trim(),
+          email: vEmail.trim(),
+        });
+        onNotice(`Đã thêm nhà cung cấp ${vName.trim()}.`);
+      }
+      setVendorModalOpen(false);
+      await load();
+    } catch (err) {
+      onNotice((err as Error).message || 'Không thể lưu thông tin nhà cung cấp.');
+    } finally {
+      setSavingVendor(false);
+    }
+  };
+
+  const handleSaveWatchlist = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingWatch(true);
+    try {
+      await expensesApi.createWatchlist({
+        taxCode: wTaxCode.trim(),
+        companyName: wCompanyName.trim(),
+        reason: wReason.trim(),
+        riskLevel: wRisk,
+      });
+      setWatchModalOpen(false);
+      setWTaxCode('');
+      setWCompanyName('');
+      setWReason('');
+      setWRisk('high');
+      onNotice('Đã thêm mã số thuế vào Watchlist Fraud Shield.');
+      await load();
+    } catch (err) {
+      onNotice((err as Error).message || 'Không thể thêm vào Watchlist.');
+    } finally {
+      setSavingWatch(false);
+    }
+  };
+
+  const handleDeleteWatchlist = async (entry: WatchlistEntry) => {
+    try {
+      await expensesApi.deleteWatchlist(entry.id);
+      onNotice(`Đã gỡ MST ${entry.taxCode} khỏi Watchlist.`);
+      await load();
+    } catch (err) {
+      onNotice((err as Error).message || 'Không thể xóa mục Watchlist.');
+    }
+  };
+
+  return (
+    <section className="flex min-w-0 flex-1 flex-col">
+      <WorkspaceHeader
+        icon="building"
+        title="Nhà cung cấp & Watchlist MST"
+        subtitle="Danh mục đối tác đã xác minh và danh sách cảnh báo mã số thuế rủi ro cho Fraud Shield"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              <span>Làm mới</span>
+            </Button>
+            {isAdmin &&
+              (tab === 'vendors' ? (
+                <Button size="sm" onClick={openCreateVendor}>
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>Thêm nhà cung cấp</span>
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => setWatchModalOpen(true)}>
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>Thêm MST cảnh báo</span>
+                </Button>
+              ))}
+          </div>
+        }
+      />
+
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        {error && <ErrorMessage message={error} retry={() => void load()} />}
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="tablist"
+            aria-label="Danh mục quản lý đối tác"
+            className="inline-flex rounded-lg border border-border bg-muted/60 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'vendors'}
+              onClick={() => setTab('vendors')}
+              className={cn(
+                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
+                tab === 'vendors'
+                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
+                  : 'border border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <Building2 className="size-3.5" aria-hidden="true" />
+              <span>Nhà cung cấp ({vendors.length})</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'watchlist'}
+              onClick={() => setTab('watchlist')}
+              className={cn(
+                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
+                tab === 'watchlist'
+                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
+                  : 'border border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <ShieldAlert className="size-3.5" aria-hidden="true" />
+              <span>Watchlist MST rủi ro ({watchlist.length})</span>
+            </button>
+          </div>
+
+          <div className="w-full sm:w-64">
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={tab === 'vendors' ? 'Tìm mã, tên NCC, MST, email…' : 'Tìm MST, đơn vị hoặc lý do…'}
+              startIcon={<Search className="size-3.5" aria-hidden="true" />}
+              className="h-8 text-xs"
+            />
+          </div>
+        </div>
+
+        {tab === 'vendors' ? (
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+            {loading ? (
+              <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải danh sách nhà cung cấp…</div>
+            ) : filteredVendors.length === 0 ? (
+              <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+                Chưa có nhà cung cấp nào phù hợp.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40 text-muted-foreground">
+                      <th className="px-4 py-2.5 font-medium">Mã NCC</th>
+                      <th className="px-4 py-2.5 font-medium">Nhà cung cấp</th>
+                      <th className="px-4 py-2.5 font-medium">Mã số thuế</th>
+                      <th className="px-4 py-2.5 font-medium">Email liên hệ</th>
+                      <th className="px-4 py-2.5 font-medium">Trạng thái</th>
+                      {isAdmin && <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredVendors.map(v => (
+                      <tr key={v.id} className="hover:bg-muted/40">
+                        <td className="px-4 py-3 font-mono text-muted-foreground">{v.code}</td>
+                        <td className="px-4 py-3 font-medium text-foreground">{v.name}</td>
+                        <td className="px-4 py-3 font-mono text-foreground">{v.taxCode}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{v.email}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant={v.status === 'active' ? 'success' : 'outline'}>
+                            {v.status === 'active' ? 'Hoạt động' : 'Tạm ngưng'}
+                          </Badge>
+                        </td>
+                        {isAdmin && (
+                          <td className="px-4 py-3 text-right">
+                            <Button size="sm" variant="ghost" onClick={() => openEditVendor(v)}>
+                              <Pencil className="size-3.5" aria-hidden="true" />
+                              <span>Sửa</span>
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+            {loading ? (
+              <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải Watchlist…</div>
+            ) : filteredWatchlist.length === 0 ? (
+              <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+                Chưa có mã số thuế nào trong danh sách cảnh báo.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40 text-muted-foreground">
+                      <th className="px-4 py-2.5 font-medium">Mã số thuế</th>
+                      <th className="px-4 py-2.5 font-medium">Tên đơn vị</th>
+                      <th className="px-4 py-2.5 font-medium">Mức rủi ro</th>
+                      <th className="px-4 py-2.5 font-medium">Lý do cảnh báo</th>
+                      <th className="px-4 py-2.5 font-medium">Ngày thêm</th>
+                      {isAdmin && <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredWatchlist.map(w => (
+                      <tr key={w.id} className="hover:bg-muted/40">
+                        <td className="px-4 py-3 font-mono font-semibold text-foreground">{w.taxCode}</td>
+                        <td className="px-4 py-3 text-foreground">{w.companyName || '—'}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant={w.riskLevel === 'medium' ? 'chestnut' : 'destructive'}>
+                            {w.riskLevel === 'critical'
+                              ? 'Nghiêm trọng'
+                              : w.riskLevel === 'high'
+                                ? 'Rủi ro cao'
+                                : 'Trung bình'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{w.reason}</td>
+                        <td className="px-4 py-3 font-mono text-muted-foreground tabular-nums">
+                          {formatDateVi(w.createdAt)}
+                        </td>
+                        {isAdmin && (
+                          <td className="px-4 py-3 text-right">
+                            <Button size="sm" variant="ghost" onClick={() => void handleDeleteWatchlist(w)}>
+                              <Trash2 className="size-3.5 text-rose" aria-hidden="true" />
+                              <span>Gỡ</span>
+                            </Button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {vendorModalOpen && (
+        <Dialog
+          title={editingVendor ? 'Cập nhật nhà cung cấp' : 'Thêm nhà cung cấp mới'}
+          description="Thông tin MST và email được dùng để đối chiếu hóa đơn và gửi thông báo tự động."
+          onClose={() => setVendorModalOpen(false)}
+        >
+          <form onSubmit={handleSaveVendor} className="space-y-3">
+            {!editingVendor && (
+              <div className="space-y-1">
+                <Label htmlFor="v-code" className="text-xs">
+                  Mã nhà cung cấp (tùy chọn)
+                </Label>
+                <Input
+                  id="v-code"
+                  value={vCode}
+                  onChange={e => setVCode(e.target.value)}
+                  placeholder="VD: NCC-003 (để trống sẽ tự sinh)"
+                  className="font-mono"
+                />
+              </div>
+            )}
+            <div className="space-y-1">
+              <Label htmlFor="v-name" className="text-xs">
+                Tên nhà cung cấp
+              </Label>
+              <Input id="v-name" value={vName} onChange={e => setVName(e.target.value)} required />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="v-tax" className="text-xs">
+                Mã số thuế (10 hoặc 10-3 chữ số)
+              </Label>
+              <Input
+                id="v-tax"
+                value={vTaxCode}
+                onChange={e => setVTaxCode(e.target.value)}
+                placeholder="0101243150"
+                className="font-mono"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="v-email" className="text-xs">
+                Email liên hệ
+              </Label>
+              <Input
+                id="v-email"
+                type="email"
+                value={vEmail}
+                onChange={e => setVEmail(e.target.value)}
+                placeholder="billing@vendor.vn"
+                required
+              />
+            </div>
+            {editingVendor && (
+              <div className="space-y-1">
+                <Label htmlFor="v-status" className="text-xs">
+                  Trạng thái
+                </Label>
+                <select
+                  id="v-status"
+                  value={vStatus}
+                  onChange={e => setVStatus(e.target.value as 'active' | 'inactive')}
+                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+                >
+                  <option value="active">Hoạt động</option>
+                  <option value="inactive">Tạm ngưng</option>
+                </select>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setVendorModalOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" size="sm" loading={savingVendor}>
+                {savingVendor ? 'Đang lưu…' : 'Lưu nhà cung cấp'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+
+      {watchModalOpen && (
+        <Dialog
+          title="Thêm mã số thuế vào Watchlist"
+          description="Mọi hóa đơn mang mã số thuế này sẽ bị Fraud Shield gắn cảnh báo ngay khi trích xuất."
+          onClose={() => setWatchModalOpen(false)}
+        >
+          <form onSubmit={handleSaveWatchlist} className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="w-tax" className="text-xs">
+                Mã số thuế rủi ro
+              </Label>
+              <Input
+                id="w-tax"
+                value={wTaxCode}
+                onChange={e => setWTaxCode(e.target.value)}
+                placeholder="0312345679"
+                className="font-mono"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="w-company" className="text-xs">
+                Tên đơn vị (tùy chọn)
+              </Label>
+              <Input
+                id="w-company"
+                value={wCompanyName}
+                onChange={e => setWCompanyName(e.target.value)}
+                placeholder="Công ty TNHH ABC"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="w-risk" className="text-xs">
+                Mức độ rủi ro
+              </Label>
+              <select
+                id="w-risk"
+                value={wRisk}
+                onChange={e => setWRisk(e.target.value as 'medium' | 'high' | 'critical')}
+                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
+              >
+                <option value="medium">Trung bình</option>
+                <option value="high">Rủi ro cao</option>
+                <option value="critical">Nghiêm trọng</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="w-reason" className="text-xs">
+                Lý do cảnh báo
+              </Label>
+              <Input
+                id="w-reason"
+                value={wReason}
+                onChange={e => setWReason(e.target.value)}
+                placeholder="VD: Doanh nghiệp bỏ địa chỉ kinh doanh theo thông báo cơ quan thuế"
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setWatchModalOpen(false)}>
+                Hủy
+              </Button>
+              <Button type="submit" size="sm" loading={savingWatch}>
+                {savingWatch ? 'Đang lưu…' : 'Thêm cảnh báo'}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </section>
+  );
+}

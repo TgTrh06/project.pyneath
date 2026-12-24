@@ -4,19 +4,12 @@ import type {
   AccountRole,
   AccountStatus,
   AdminUserRecord,
+  OrganizationEntity,
   SessionIdentity,
   SessionRecord,
 } from '../domain/identity';
 import type { EventChannel, EventSource } from '../../../shared/kernel/events';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
-
-export interface CreateOrgAndAdminInput {
-  organizationName: string;
-  taxCode: string;
-  fullName: string;
-  email: string;
-  passwordHash: string;
-}
 
 export interface CreateOrgUserInput {
   organizationId: string;
@@ -29,7 +22,12 @@ export interface CreateOrgUserInput {
 
 export interface IdentityRepository {
   findAccount(email: string): Promise<AccountRecord | undefined>;
-  createOrgAndAdmin(input: CreateOrgAndAdminInput, context?: TransactionContext): Promise<AccountRecord | undefined>;
+  findAccountById(userId: string): Promise<AccountRecord | undefined>;
+  getOrganization(organizationId: string): Promise<OrganizationEntity | undefined>;
+  updateOrganization(
+    organizationId: string,
+    input: { name: string; taxCode: string },
+  ): Promise<OrganizationEntity | undefined>;
   listOrgUsers(organizationId: string): Promise<AdminUserRecord[]>;
   createOrgUser(input: CreateOrgUserInput, context?: TransactionContext): Promise<AdminUserRecord | undefined>;
   updateOrgUserStatus(
@@ -42,6 +40,8 @@ export interface IdentityRepository {
     userId: string,
     role: 'admin' | 'accountant',
   ): Promise<AdminUserRecord | undefined>;
+  updateUserPasswordHash(organizationId: string, userId: string, passwordHash: string): Promise<boolean>;
+  revokeUserSessions(userId: string): Promise<void>;
   vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean>;
   findSession(tokenHash: string): Promise<SessionIdentity | undefined>;
   rotateSession(oldHash: string | undefined, value: SessionRecord): Promise<void>;

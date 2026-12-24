@@ -1,6 +1,100 @@
 import { z } from 'zod';
-import { fraudFlagSchema } from './reconciliation';
+import { accountRoleSchema, taxCodeSchema } from './identity';
 import { dateTimeSchema, idSchema, vndAmountSchema } from './shared';
+
+export const fraudCodeSchema = z.enum([
+  'XML_PDF_TAMPER',
+  'DUPLICATE_INVOICE',
+  'MST_CHECKSUM_INVALID',
+  'MST_WATCHLIST_HIT',
+  'BANK_ACCOUNT_CHANGED',
+  'VAT_FORMULA_MISMATCH',
+  'MISSING_DIGITAL_SIGNATURE',
+]);
+export type FraudCode = z.infer<typeof fraudCodeSchema>;
+
+export const fraudSeveritySchema = z.enum(['low', 'medium', 'high', 'critical']);
+export type FraudSeverity = z.infer<typeof fraudSeveritySchema>;
+
+export const fraudFlagSchema = z.object({
+  code: fraudCodeSchema,
+  severity: fraudSeveritySchema,
+  titleVi: z.string(),
+  detailVi: z.string(),
+  evidence: z.record(z.string(), z.unknown()).default({}),
+});
+export type FraudFlag = z.infer<typeof fraudFlagSchema>;
+
+export const vendorSchema = z.object({
+  id: idSchema,
+  organizationId: idSchema,
+  code: z.string(),
+  name: z.string(),
+  taxCode: z.string(),
+  email: z.string(),
+  status: z.enum(['active', 'inactive']),
+  createdAt: dateTimeSchema,
+});
+export type VendorRecord = z.infer<typeof vendorSchema>;
+
+export const createVendorSchema = z.object({
+  code: z.string().trim().min(2).max(40).optional(),
+  name: z.string().trim().min(2).max(200),
+  taxCode: taxCodeSchema,
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
+});
+export type CreateVendorInput = z.infer<typeof createVendorSchema>;
+
+export const updateVendorSchema = z.object({
+  name: z.string().trim().min(2).max(200).optional(),
+  taxCode: taxCodeSchema.optional(),
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()).optional(),
+  status: z.enum(['active', 'inactive']).optional(),
+});
+export type UpdateVendorInput = z.infer<typeof updateVendorSchema>;
+
+export const watchlistEntrySchema = z.object({
+  id: idSchema,
+  organizationId: idSchema,
+  taxCode: z.string(),
+  companyName: z.string(),
+  riskLevel: z.enum(['medium', 'high', 'critical']),
+  reason: z.string(),
+  createdAt: dateTimeSchema,
+});
+export type WatchlistEntry = z.infer<typeof watchlistEntrySchema>;
+
+export const createWatchlistSchema = z.object({
+  taxCode: taxCodeSchema,
+  companyName: z.string().trim().max(200).default(''),
+  riskLevel: z.enum(['medium', 'high', 'critical']).default('high'),
+  reason: z.string().trim().min(3).max(500),
+});
+export type CreateWatchlistInput = z.infer<typeof createWatchlistSchema>;
+
+export const auditEventSchema = z.object({
+  id: idSchema,
+  organizationId: idSchema,
+  seq: z.number().int().positive(),
+  actorId: idSchema.nullable(),
+  actorRole: z.string(),
+  action: z.string(),
+  targetType: z.string(),
+  targetId: z.string(),
+  payload: z.record(z.string(), z.unknown()).default({}),
+  prevHash: z.string(),
+  eventHash: z.string(),
+  createdAt: dateTimeSchema,
+});
+export type AuditEventRecord = z.infer<typeof auditEventSchema>;
+
+export const chainVerifyResultSchema = z.object({
+  valid: z.boolean(),
+  checkedCount: z.number().int().nonnegative(),
+  brokenAtSeq: z.number().int().nullable(),
+  headHash: z.string().nullable(),
+});
+export type ChainVerifyResult = z.infer<typeof chainVerifyResultSchema>;
 
 export const expenseStatusSchema = z.enum([
   'assigned',
@@ -37,7 +131,7 @@ export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export const notificationEmailStatusSchema = z.enum(['pending', 'sent', 'failed', 'skipped']);
 export type NotificationEmailStatus = z.infer<typeof notificationEmailStatusSchema>;
 
-export const ojtExtractedFieldsSchema = z.object({
+export const invoiceExtractedFieldsSchema = z.object({
   invoiceNumber: z.string().trim().max(64).default(''),
   invoiceSeries: z.string().trim().max(32).default(''),
   issueDate: z.string().trim().max(32).default(''),
@@ -47,7 +141,7 @@ export const ojtExtractedFieldsSchema = z.object({
   vatAmountVnd: vndAmountSchema.nonnegative().default(0),
   totalVnd: vndAmountSchema.nonnegative().default(0),
 });
-export type OjtExtractedFields = z.infer<typeof ojtExtractedFieldsSchema>;
+export type InvoiceExtractedFields = z.infer<typeof invoiceExtractedFieldsSchema>;
 
 export const expenseMismatchReasonSchema = z.object({
   code: z.string(),
@@ -98,8 +192,8 @@ export const expenseInvoiceSchema = z.object({
   sha256: z.string(),
   storageKey: z.string(),
   storageBackend: z.enum(['s3', 'local']),
-  extractedFields: ojtExtractedFieldsSchema.nullable(),
-  editedFields: ojtExtractedFieldsSchema.partial().nullable(),
+  extractedFields: invoiceExtractedFieldsSchema.nullable(),
+  editedFields: invoiceExtractedFieldsSchema.partial().nullable(),
   matchStatus: expenseMatchStatusSchema,
   mismatchReasons: z.array(expenseMismatchReasonSchema),
   fraudFindings: z.array(fraudFlagSchema),
@@ -182,7 +276,7 @@ export const confirmExpenseUploadSchema = z.object({
 });
 export type ConfirmExpenseUploadInput = z.infer<typeof confirmExpenseUploadSchema>;
 
-export const editExpenseInvoiceFieldsSchema = ojtExtractedFieldsSchema.partial();
+export const editExpenseInvoiceFieldsSchema = invoiceExtractedFieldsSchema.partial();
 export type EditExpenseInvoiceFieldsInput = z.infer<typeof editExpenseInvoiceFieldsSchema>;
 
 export const expenseDecisionSchema = z.object({
@@ -198,3 +292,57 @@ export const expenseDetailResponseSchema = z.object({
   jobs: z.array(extractionJobSchema),
 });
 export type ExpenseDetailResponse = z.infer<typeof expenseDetailResponseSchema>;
+
+export const dashboardActivityDaySchema = z.object({
+  date: z.string(),
+  count: z.number().int().nonnegative(),
+});
+export type DashboardActivityDay = z.infer<typeof dashboardActivityDaySchema>;
+
+export const dashboardSummarySchema = z.object({
+  totalExpenses: z.number().int().nonnegative(),
+  pendingReview: z.number().int().nonnegative(),
+  approvedCount: z.number().int().nonnegative(),
+  matchedRatePct: z.number().min(0).max(100),
+  fraudAlertCount: z.number().int().nonnegative(),
+  totalExpectedVnd: vndAmountSchema,
+  statusCounts: z.record(z.string(), z.number().int().nonnegative()),
+  activityDays: z.array(dashboardActivityDaySchema),
+  actionableExpenses: z.array(expenseSchema),
+});
+export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
+
+export const demoSampleDescriptorSchema = z.object({
+  id: z.string(),
+  titleVi: z.string(),
+  subtitleVi: z.string(),
+  category: z.enum(['clean', 'mismatch', 'fraud']),
+  filename: z.string(),
+  mimeType: z.string(),
+  expectedSubtotalVnd: vndAmountSchema,
+  expectedVatVnd: vndAmountSchema,
+  expectedTotalVnd: vndAmountSchema,
+  vendorTaxCode: z.string(),
+  buyerTaxCode: z.string(),
+});
+export type DemoSampleDescriptor = z.infer<typeof demoSampleDescriptorSchema>;
+
+export const demoAccountDescriptorSchema = z.object({
+  role: accountRoleSchema,
+  labelVi: z.string(),
+  email: z.email(),
+  password: z.string(),
+});
+export type DemoAccountDescriptor = z.infer<typeof demoAccountDescriptorSchema>;
+
+export const demoEvaluateResponseSchema = z.object({
+  sample: demoSampleDescriptorSchema,
+  extractionProvider: z.string(),
+  extractedFields: invoiceExtractedFieldsSchema,
+  matchStatus: z.enum(['matched', 'mismatch']),
+  mismatchReasons: z.array(expenseMismatchReasonSchema),
+  fraudFindings: z.array(fraudFlagSchema),
+  withinTolerance: z.boolean(),
+  deltaTotalVnd: z.number().int(),
+});
+export type DemoEvaluateResponse = z.infer<typeof demoEvaluateResponseSchema>;

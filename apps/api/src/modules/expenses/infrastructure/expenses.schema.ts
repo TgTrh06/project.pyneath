@@ -13,10 +13,64 @@ import {
 import type {
   ExpenseMismatchReason,
   FraudFlag,
-  OjtExtractedFields,
+  InvoiceExtractedFields,
 } from '@verune/contracts';
 import { organizations, users } from '../../identity/infrastructure/identity.schema';
-import { vendors } from '../../reconciliation/infrastructure/reconciliation.schema';
+
+export const vendors = pgTable(
+  'vendors',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    taxCode: text('tax_code').notNull(),
+    email: text('email').notNull(),
+    status: text('status').notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [unique('vendors_org_tax_code_uidx').on(table.organizationId, table.taxCode)],
+);
+
+export const mstWatchlist = pgTable(
+  'mst_watchlist',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    taxCode: text('tax_code').notNull(),
+    companyName: text('company_name').notNull().default(''),
+    riskLevel: text('risk_level').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [unique('mst_watchlist_org_tax_code_uidx').on(table.organizationId, table.taxCode)],
+);
+
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    actorRole: text('actor_role').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    prevHash: text('prev_hash').notNull(),
+    eventHash: text('event_hash').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [unique('audit_events_org_seq_uidx').on(table.organizationId, table.seq)],
+);
 
 export const expenses = pgTable(
   'expenses',
@@ -72,8 +126,8 @@ export const expenseInvoices = pgTable(
     sha256: text('sha256').notNull(),
     storageKey: text('storage_key').notNull(),
     storageBackend: text('storage_backend').notNull(),
-    extractedFields: jsonb('extracted_fields').$type<OjtExtractedFields | null>(),
-    editedFields: jsonb('edited_fields').$type<Partial<OjtExtractedFields> | null>(),
+    extractedFields: jsonb('extracted_fields').$type<InvoiceExtractedFields | null>(),
+    editedFields: jsonb('edited_fields').$type<Partial<InvoiceExtractedFields> | null>(),
     matchStatus: text('match_status').notNull().default('pending'),
     mismatchReasons: jsonb('mismatch_reasons').$type<ExpenseMismatchReason[]>().notNull().default([]),
     fraudFindings: jsonb('fraud_findings').$type<FraudFlag[]>().notNull().default([]),

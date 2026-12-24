@@ -1,40 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import {
   accountSessionSchema,
-  checkerDecisionSchema,
+  changePasswordSchema,
   credentialsSchema,
+  dashboardSummarySchema,
   dateTimeSchema,
+  demoSampleDescriptorSchema,
+  expenseDecisionSchema,
   fraudFlagSchema,
   idSchema,
-  ocrBoundingBoxSchema,
-  ocrFieldEditSchema,
+  invoiceExtractedFieldsSchema,
+  organizationSchema,
   preferencesSchema,
-  reconciliationSseEventSchema,
-  registerOrgAdminSchema,
-  showcaseScenarioSchema,
+  resetUserPasswordSchema,
+  updateOrganizationSchema,
   utcDateTimeSchema,
-  xmlParsedFieldsSchema,
 } from '@verune/contracts';
 
-describe('Verune B2B Invoice Reconciliation contracts', () => {
-  it('validates registerOrgAdminSchema, accountSessionSchema, and preferencesSchema', () => {
+describe('Verune Single-Enterprise Expense & Invoice OCR contracts', () => {
+  it('validates organization, password management, accountSessionSchema, and preferencesSchema', () => {
     expect(
-      registerOrgAdminSchema.safeParse({
-        organizationName: 'Công ty TNHH Verune Việt Nam',
+      organizationSchema.safeParse({
+        id: '22345678-1234-1234-1234-123456789abc',
+        name: 'Công ty TNHH Verune Việt Nam',
         taxCode: '0312345678',
-        fullName: 'Nguyễn Minh Anh',
-        email: 'admin@verune.vn',
-        password: 'StrongPassword123!',
+        status: 'active',
+        createdAt: '2026-12-19T08:00:00Z',
       }).success,
     ).toBe(true);
 
     expect(
-      registerOrgAdminSchema.safeParse({
-        organizationName: 'Công ty A',
+      updateOrganizationSchema.safeParse({
+        name: 'Công ty A',
         taxCode: 'INVALID-MST',
-        fullName: 'Nguyễn Văn A',
-        email: 'admin@verune.vn',
-        password: 'StrongPassword123!',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      changePasswordSchema.safeParse({
+        currentPassword: 'OldPassword123',
+        newPassword: 'NewStrongPassword@2026',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      resetUserPasswordSchema.safeParse({
+        newPassword: 'short',
       }).success,
     ).toBe(false);
 
@@ -58,90 +69,59 @@ describe('Verune B2B Invoice Reconciliation contracts', () => {
     expect(preferencesSchema.parse({}).locale).toBe('vi');
   });
 
-  it('validates OCR bounding boxes, XML parsed fields, fraud flags, OCR edits, Checker decisions, Showcase & SSE', () => {
+  it('validates 8 extracted invoice fields, fraud flags, expense decisions, dashboard summary & demo samples', () => {
     expect(
-      ocrBoundingBoxSchema.safeParse({
-        id: 'box-1',
-        fieldKey: 'totalVnd',
-        page: 1,
-        text: '11.000.000',
-        bbox: [0.6, 0.72, 0.2, 0.04],
-        confidence: 0.71,
-        needsReview: true,
-      }).success,
-    ).toBe(true);
-
-    expect(
-      xmlParsedFieldsSchema.safeParse({
+      invoiceExtractedFieldsSchema.safeParse({
         invoiceNumber: '0000123',
         invoiceSeries: '1C26TAA',
+        issueDate: '2026-12-20',
         sellerTaxCode: '0312345678',
+        buyerTaxCode: '0109998888',
         subtotalVnd: 10_000_000,
-        vatRate: 10,
         vatAmountVnd: 1_000_000,
         totalVnd: 11_000_000,
-        hasDigitalSignature: true,
-        signatureValid: true,
-        vatFormulaValid: true,
-        lineItems: [
-          {
-            lineNo: 1,
-            description: 'Máy chủ Dell PowerEdge',
-            quantity: 1,
-            unitPriceVnd: 10_000_000,
-            vatRate: 10,
-            vatAmountVnd: 1_000_000,
-            lineTotalVnd: 10_000_000,
-          },
-        ],
       }).success,
     ).toBe(true);
 
     expect(
       fraudFlagSchema.safeParse({
-        code: 'XML_PDF_TAMPER',
+        code: 'MST_WATCHLIST_HIT',
         severity: 'critical',
-        titleVi: 'Phát hiện chỉnh sửa PDF so với XML',
-        detailVi: 'Tổng tiền trên PDF khác 2.000.000 VND so với XML có chữ ký số.',
+        titleVi: 'MST nằm trong danh sách cảnh báo',
+        detailVi: 'MST 0312345679 thuộc danh sách rủi ro cao.',
       }).success,
     ).toBe(true);
 
-    expect(ocrFieldEditSchema.safeParse({}).success).toBe(false);
-    expect(ocrFieldEditSchema.safeParse({ totalVnd: 11_000_000 }).success).toBe(true);
-
-    expect(checkerDecisionSchema.safeParse({ decision: 'approve', reason: '' }).success).toBe(true);
-    expect(checkerDecisionSchema.safeParse({ decision: 'reject', reason: 'abc' }).success).toBe(false);
-    expect(checkerDecisionSchema.safeParse({ decision: 'override', reason: 'Đã xác nhận biên bản giao nhận bổ sung' }).success).toBe(true);
+    expect(expenseDecisionSchema.safeParse({ decision: 'approved', reason: '' }).success).toBe(true);
+    expect(expenseDecisionSchema.safeParse({ decision: 'rejected', reason: 'Thiếu chữ ký số' }).success).toBe(true);
 
     expect(
-      reconciliationSseEventSchema.safeParse({
-        type: 'stage',
-        bundleId: '12345678-1234-1234-1234-123456789abc',
-        stage: 'extract_normalize',
-        messageVi: 'Đang trích xuất XML & OCR...',
-        timestamp: '2026-12-19T08:00:00Z',
+      dashboardSummarySchema.safeParse({
+        totalExpenses: 3,
+        pendingReview: 1,
+        approvedCount: 1,
+        matchedRatePct: 66.7,
+        fraudAlertCount: 1,
+        totalExpectedVnd: 55_000_000,
+        statusCounts: { approved: 1, mismatch: 1, assigned: 1 },
+        activityDays: [{ date: '2026-12-24', count: 2 }],
+        actionableExpenses: [],
       }).success,
     ).toBe(true);
 
     expect(
-      showcaseScenarioSchema.safeParse({
-        id: 'S1_CLEAN_MATCH',
-        code: 'S1',
-        titleVi: 'Khớp 3 chiều hoàn hảo',
-        subtitleVi: 'XML NĐ123 + Vector PDF + PO + GRN',
-        descriptionVi: 'Kịch bản mẫu khớp hoàn toàn.',
-        expectedOutcomeVi: 'Chờ Maker đề xuất phê duyệt',
-        expectedStatus: 'needs_review',
-        highlights: ['XML hợp lệ'],
-        files: [
-          {
-            filename: 'S1_invoice.xml',
-            mimeType: 'application/xml',
-            docType: 'invoice_xml',
-            descriptionVi: 'Hóa đơn XML mẫu',
-            downloadPath: '/showcase/scenarios/S1_CLEAN_MATCH/download/S1_invoice.xml',
-          },
-        ],
+      demoSampleDescriptorSchema.safeParse({
+        id: 'SAMPLE_CLEAN_XML',
+        titleVi: 'Hóa đơn XML NĐ123 khớp chuẩn',
+        subtitleVi: 'XML đầy đủ chữ ký số',
+        category: 'clean',
+        filename: 'sample-clean.xml',
+        mimeType: 'application/xml',
+        expectedSubtotalVnd: 10_000_000,
+        expectedVatVnd: 1_000_000,
+        expectedTotalVnd: 11_000_000,
+        vendorTaxCode: '0101243150',
+        buyerTaxCode: '0109998888',
       }).success,
     ).toBe(true);
   });
@@ -158,7 +138,11 @@ describe('Zod 4 wire compatibility', () => {
   it('preserves datetime validation and strict credentials', () => {
     expect(dateTimeSchema.safeParse('2026-12-19T10:20:30+0700').success).toBe(true);
     expect(utcDateTimeSchema.safeParse('2026-12-19T10:20Z').success).toBe(true);
-    expect(credentialsSchema.parse({ email: '  Admin@EXAMPLE.COM  ', password: 'x'.repeat(12) }).email).toBe('admin@example.com');
-    expect(credentialsSchema.safeParse({ email: 'a@example.com', password: 'x'.repeat(12), extra: true }).success).toBe(false);
+    expect(credentialsSchema.parse({ email: '  Admin@EXAMPLE.COM  ', password: 'x'.repeat(12) }).email).toBe(
+      'admin@example.com',
+    );
+    expect(credentialsSchema.safeParse({ email: 'a@example.com', password: 'x'.repeat(12), extra: true }).success).toBe(
+      false,
+    );
   });
 });

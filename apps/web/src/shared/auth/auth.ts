@@ -3,7 +3,6 @@ import {
   type AccountRole,
   type AccountSessionPayload,
   type CredentialsInput,
-  type RegisterOrgAdminInput,
 } from '@verune/contracts';
 import { apiUrl } from '../api/config';
 import { logFrontendError } from '../logging/logger';
@@ -19,7 +18,6 @@ export type AuthSession = Readonly<{
   organizationId: string;
   organizationName: string;
   vendorId: string | null;
-  isEvaluation?: boolean;
 }>;
 
 type SessionPayload = AccountSessionPayload;
@@ -46,7 +44,6 @@ function readSession(payload: SessionPayload): AuthSession | null {
       organizationId: payload.account.organizationId,
       organizationName: payload.account.organizationName,
       vendorId: payload.account.vendorId,
-      ...(payload.account.isEvaluation !== undefined ? { isEvaluation: payload.account.isEvaluation } : {}),
     };
   }
   return null;
@@ -63,10 +60,9 @@ async function parseSessionResponse(response: Response): Promise<AuthSession | n
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) csrfToken = null;
     const messages: Record<number, string> = {
-      400: 'Vui lòng kiểm tra lại thông tin doanh nghiệp, email và mật khẩu (12–64 ký tự).',
+      400: 'Vui lòng kiểm tra lại email và mật khẩu.',
       401: 'Email hoặc mật khẩu không đúng.',
       403: 'Phiên bảo vệ đã hết hạn hoặc tài khoản đã bị khóa. Vui lòng thử lại.',
-      409: 'Email này đã được sử dụng. Hãy đăng nhập hoặc dùng email khác.',
       429: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.',
       503: 'Dịch vụ tài khoản chưa sẵn sàng. Vui lòng thử lại sau.',
     };
@@ -105,16 +101,16 @@ export function initializeAuth(): Promise<AuthSession | null> {
   return initialization;
 }
 
+export function refreshSession(): Promise<AuthSession | null> {
+  if (!isAuthConfigured) return Promise.resolve(null);
+  initialization = loadSession().then(publishSession);
+  return initialization;
+}
+
 export function getAccountDisplayName(session: AuthSession | null): string {
   if (!session) return 'Người dùng';
   if (session.fullName.trim()) return session.fullName.trim();
   return session.email.split('@')[0] || 'Người dùng';
-}
-
-export function getDefaultViewForRole(role?: AccountRole): 'vendor' | 'accountant' | 'admin' {
-  if (role === 'admin') return 'admin';
-  if (role === 'accountant') return 'accountant';
-  return 'vendor';
 }
 
 export async function login(credentials: CredentialsInput): Promise<AuthSession> {
@@ -134,38 +130,6 @@ export async function login(credentials: CredentialsInput): Promise<AuthSession>
     return session;
   } catch (error) {
     logFrontendError({ event: 'login_failed', area: 'auth' });
-    throw error instanceof TypeError
-      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
-      : error;
-  }
-}
-
-export async function register(input: RegisterOrgAdminInput): Promise<AuthSession> {
-  if (!apiUrl) throw new Error('Đăng ký chưa được cấu hình.');
-  try {
-    const token = await getCsrfToken();
-    const response = await fetch(`${apiUrl}/auth/register`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
-      body: JSON.stringify(input),
-    });
-    const session = await parseSessionResponse(response);
-    if (!session) throw new Error('Không thể tạo phiên đăng nhập.');
-    initialization = Promise.resolve(session);
-    publishSession(session);
-    return session;
-  } catch (error) {
-    // The server may have committed while the registration response was lost. Never repeat the create here.
-    try {
-      const recovered = await loadSession();
-      if (recovered && recovered.email === input.email.trim().toLowerCase() && recovered.organizationName === input.organizationName.trim()) {
-        initialization = Promise.resolve(recovered);
-        publishSession(recovered);
-        return recovered;
-      }
-    } catch { /* Keep the original failure and let the user sign in safely. */ }
-    logFrontendError({ event: 'registration_failed', area: 'auth' });
     throw error instanceof TypeError
       ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
       : error;

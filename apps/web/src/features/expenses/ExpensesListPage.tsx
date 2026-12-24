@@ -1,13 +1,24 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { ExpenseRecord, ExpenseStatus } from '@verune/contracts';
-import { Plus, ReceiptText, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { ExpenseRecord, ExpenseStatus, VendorRecord } from '@verune/contracts';
+import { Plus, RefreshCw, Search } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
-import { expensesApi, type ExpenseVendorOption } from '../../shared/api/expenses';
-import { Badge, Button, Input } from '../../shared/components/ui';
+import { expensesApi } from '../../shared/api/expenses';
+import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { cn } from '../../shared/lib/cn';
+import { formatDateVi, formatVnd } from '../../shared/lib/format';
 import { EXPENSE_STATUS_META } from './expenseStatus';
 
-const formatVnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+const STATUS_FILTERS: Array<{ value: ExpenseStatus | 'all'; label: string }> = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'assigned', label: 'Chờ nộp' },
+  { value: 'processing', label: 'Đang OCR' },
+  { value: 'matched', label: 'Khớp' },
+  { value: 'mismatch', label: 'Lệch' },
+  { value: 'proposed', label: 'Chờ duyệt' },
+  { value: 'approved', label: 'Đã duyệt' },
+  { value: 'rejected', label: 'Từ chối' },
+];
 
 export function ExpensesListPage({
   session,
@@ -20,251 +31,335 @@ export function ExpensesListPage({
 }) {
   const isStaff = session.role === 'admin' || session.role === 'accountant';
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
-  const [vendors, setVendors] = useState<ExpenseVendorOption[]>([]);
-  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | ''>('');
+  const [vendors, setVendors] = useState<VendorRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
+  const [error, setError] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>('all');
+  const [search, setSearch] = useState('');
 
-  const [vendorId, setVendorId] = useState('');
+  // Create expense modal state
+  const [creatingOpen, setCreatingOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
-  const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
-  const [subtotal, setSubtotal] = useState('10000000');
-  const [vat, setVat] = useState('1000000');
-  const [dueDate, setDueDate] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [vendorId, setVendorId] = useState('');
+  const [expectedSubtotal, setExpectedSubtotal] = useState('10000000');
+  const [expectedVat, setExpectedVat] = useState('1000000');
+  const [expectedTotal, setExpectedTotal] = useState('11000000');
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      const [listRes, vendorRes] = await Promise.all([
-        expensesApi.listExpenses(statusFilter || undefined),
-        isStaff ? expensesApi.listVendors() : Promise.resolve({ vendors: [] }),
+      const [expRes, vendorRes] = await Promise.all([
+        expensesApi.listExpenses(),
+        isStaff ? expensesApi.listVendors().catch(() => ({ vendors: [] })) : Promise.resolve({ vendors: [] }),
       ]);
-      setExpenses(Array.isArray(listRes?.expenses) ? listRes.expenses : []);
-      const nextVendors = Array.isArray(vendorRes?.vendors) ? vendorRes.vendors : [];
-      setVendors(nextVendors);
-      if (nextVendors.length > 0) {
-        setVendorId(prev => prev || nextVendors[0].id);
+      setExpenses(expRes.expenses);
+      setVendors(vendorRes.vendors);
+      if (vendorRes.vendors.length > 0 && !vendorId) {
+        setVendorId(vendorRes.vendors[0].id);
       }
     } catch (err) {
-      onNotice((err as Error).message || 'Không thể tải danh sách chi phí.');
+      const msg = (err as Error).message || 'Không thể tải danh sách chi phí.';
+      setError(msg);
+      onNotice(msg);
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, isStaff, onNotice]);
+  }, [isStaff, onNotice, vendorId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return expenses.filter(item => {
+      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        item.code.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        (item.vendorName ?? '').toLowerCase().includes(q) ||
+        (item.vendorTaxCode ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [expenses, statusFilter, search]);
+
+  const handleSubtotalChange = (val: string) => {
+    setExpectedSubtotal(val);
+    const sub = Number.parseInt(val, 10) || 0;
+    const vat = Math.round(sub * 0.1);
+    setExpectedVat(String(vat));
+    setExpectedTotal(String(sub + vat));
+  };
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!vendorId || !title.trim()) {
-      onNotice('Vui lòng chọn nhà cung cấp và nhập tiêu đề khoản chi phí.');
+    if (!title.trim() || !vendorId) {
+      onNotice('Vui lòng nhập tiêu đề chi phí và chọn nhà cung cấp.');
       return;
     }
-    setSubmitting(true);
+    setSaving(true);
     try {
-      const sub = Math.max(0, Number.parseInt(subtotal, 10) || 0);
-      const vatAmt = Math.max(0, Number.parseInt(vat, 10) || 0);
       const res = await expensesApi.createExpense({
-        vendorId,
-        code: code.trim() || undefined,
         title: title.trim(),
         description: description.trim(),
         currency: 'VND',
-        expectedSubtotalVnd: sub,
-        expectedVatVnd: vatAmt,
-        expectedTotalVnd: sub + vatAmt,
-        dueDate: dueDate || null,
+        vendorId,
+        expectedSubtotalVnd: Math.max(0, Number.parseInt(expectedSubtotal, 10) || 0),
+        expectedVatVnd: Math.max(0, Number.parseInt(expectedVat, 10) || 0),
+        expectedTotalVnd: Math.max(1, Number.parseInt(expectedTotal, 10) || 0),
       });
-      onNotice(`Đã tạo khoản chi phí ${res.expense.code} và gửi thông báo cho nhà cung cấp.`);
-      setShowCreate(false);
+      setCreatingOpen(false);
       setTitle('');
-      setCode('');
       setDescription('');
-      await load();
+      onNotice(`Đã tạo khoản chi phí ${res.expense.code}.`);
+      onNavigate(`expenses/${res.expense.id}`);
     } catch (err) {
       onNotice((err as Error).message || 'Không thể tạo khoản chi phí.');
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   };
 
-  const detailPrefix = session.role === 'vendor' ? 'vendor/expenses' : 'expenses';
-
   return (
-    <section className="flex flex-1 flex-col min-w-0" aria-labelledby="expenses-heading">
+    <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="receipt"
-        title={isStaff ? 'Chi phí Vendor & Hóa đơn OCR' : 'Khoản chi phí được giao'}
-        headingId="expenses-heading"
-        badge={<Badge variant="secondary">{expenses.length} khoản</Badge>}
+        title={isStaff ? 'Chi phí & Hóa đơn' : 'Hóa đơn của nhà cung cấp'}
+        subtitle={
+          isStaff
+            ? 'Theo dõi khoản chi, trích xuất 8 trường hóa đơn tự động và phê duyệt nội bộ'
+            : 'Nộp hóa đơn điện tử (XML/PDF/ảnh) và theo dõi tiến độ đối chiếu'
+        }
+        badge={
+          <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+            {filtered.length}
+          </span>
+        }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()}>
-              <RefreshCw size={14} className="mr-1.5" />
-              Làm mới
+            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              <span>Làm mới</span>
             </Button>
             {isStaff && (
-              <Button size="sm" onClick={() => setShowCreate(v => !v)} data-testid="btn-new-expense">
-                <Plus size={14} className="mr-1.5" />
-                Tạo chi phí
+              <Button size="sm" onClick={() => setCreatingOpen(true)} data-testid="create-expense-btn">
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Tạo khoản chi</span>
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
-        {isStaff && showCreate && (
-          <form onSubmit={e => void handleCreate(e)} className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="m-0 mb-3 text-sm font-semibold">Tạo khoản chi phí mới (giao cho Vendor)</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Nhà cung cấp *</span>
-                <select
-                  value={vendorId}
-                  onChange={e => setVendorId(e.target.value)}
-                  className="h-9 rounded-md border border-input bg-background px-2.5 text-sm"
-                  required
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        {error && <ErrorMessage message={error} retry={() => void load()} />}
+
+        {/* Search + Mainline Filter Pills */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lọc trạng thái chi phí">
+            {STATUS_FILTERS.map(f => {
+              const active = statusFilter === f.value;
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStatusFilter(f.value)}
+                  className={cn(
+                    'h-8 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'border border-border bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                  )}
                 >
-                  <option value="">— Chọn nhà cung cấp —</option>
-                  {vendors.map(v => (
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="w-full sm:w-64">
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Tìm mã, tiêu đề, NCC, MST…"
+              startIcon={<Search className="size-3.5" aria-hidden="true" />}
+              className="h-8 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Dense Mainline Table */}
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+          {loading ? (
+            <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải danh sách chi phí…</div>
+          ) : filtered.length === 0 ? (
+            <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+              Không tìm thấy khoản chi phí nào phù hợp.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
+                    <th className="px-4 py-2.5 font-medium">Mã</th>
+                    <th className="px-4 py-2.5 font-medium">Khoản chi phí</th>
+                    <th className="px-4 py-2.5 font-medium">Nhà cung cấp</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Tổng dự kiến</th>
+                    <th className="px-4 py-2.5 font-medium">Trạng thái</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Cập nhật</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filtered.map(item => {
+                    const meta = EXPENSE_STATUS_META[item.status];
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => onNavigate(`expenses/${item.id}`)}
+                        className="cursor-pointer transition-colors hover:bg-muted/50"
+                      >
+                        <td className="px-4 py-3 font-mono font-medium text-foreground">{item.code}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-foreground">{item.title}</div>
+                          {item.description && (
+                            <div className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="text-foreground">{item.vendorName || item.vendorId}</div>
+                          {item.vendorTaxCode && (
+                            <div className="font-mono text-[11px] text-muted-foreground">MST: {item.vendorTaxCode}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-foreground">
+                          {formatVnd(item.expectedTotalVnd)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-muted-foreground tabular-nums">
+                          {formatDateVi(item.updatedAt)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {creatingOpen && (
+        <Dialog
+          title="Tạo khoản chi phí mới"
+          description="Gán cho nhà cung cấp để họ tải hóa đơn điện tử lên hệ thống đối chiếu."
+          onClose={() => setCreatingOpen(false)}
+        >
+          <form onSubmit={handleCreate} className="space-y-3.5">
+            <div className="space-y-1">
+              <Label htmlFor="exp-title" className="text-xs">
+                Tiêu đề khoản chi
+              </Label>
+              <Input
+                id="exp-title"
+                placeholder="VD: Thuê hạ tầng Cloud tháng 12/2026"
+                value={title}
+                onChange={e => setTitle(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="exp-vendor" className="text-xs">
+                Nhà cung cấp
+              </Label>
+              <select
+                id="exp-vendor"
+                value={vendorId}
+                onChange={e => setVendorId(e.target.value)}
+                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
+                required
+              >
+                <option value="">— Chọn nhà cung cấp —</option>
+                {vendors
+                  .filter(v => v.status === 'active')
+                  .map(v => (
                     <option key={v.id} value={v.id}>
-                      {v.name} ({v.taxCode})
+                      {v.name} (MST: {v.taxCode})
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Mã chi phí (tự sinh nếu trống)</span>
-                <Input value={code} onChange={e => setCode(e.target.value)} placeholder="EXP-2026-0001" />
-              </label>
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Hạn nộp hóa đơn</span>
-                <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
-              </label>
-              <label className="grid gap-1 text-xs sm:col-span-2">
-                <span className="font-medium text-muted-foreground">Tiêu đề khoản chi phí *</span>
-                <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="Ví dụ: Chi phí văn phòng phẩm Q4" required />
-              </label>
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Ghi chú</span>
-                <Input value={description} onChange={e => setDescription(e.target.value)} placeholder="Hướng dẫn xuất hóa đơn" />
-              </label>
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Tiền trước thuế dự kiến (VND)</span>
-                <Input type="number" min={0} value={subtotal} onChange={e => setSubtotal(e.target.value)} />
-              </label>
-              <label className="grid gap-1 text-xs">
-                <span className="font-medium text-muted-foreground">Thuế GTGT dự kiến (VND)</span>
-                <Input type="number" min={0} value={vat} onChange={e => setVat(e.target.value)} />
-              </label>
-              <div className="flex flex-col justify-end text-xs">
-                <span className="text-muted-foreground">Tổng dự kiến:</span>
-                <strong className="text-base text-primary">
-                  {formatVnd((Number.parseInt(subtotal, 10) || 0) + (Number.parseInt(vat, 10) || 0))}
-                </strong>
+              </select>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="exp-sub" className="text-xs">
+                  Trước thuế
+                </Label>
+                <Input
+                  id="exp-sub"
+                  type="number"
+                  min={0}
+                  value={expectedSubtotal}
+                  onChange={e => handleSubtotalChange(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="exp-vat" className="text-xs">
+                  Thuế GTGT
+                </Label>
+                <Input
+                  id="exp-vat"
+                  type="number"
+                  min={0}
+                  value={expectedVat}
+                  onChange={e => setExpectedVat(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="exp-total" className="text-xs">
+                  Tổng tiền
+                </Label>
+                <Input
+                  id="exp-total"
+                  type="number"
+                  min={1}
+                  value={expectedTotal}
+                  onChange={e => setExpectedTotal(e.target.value)}
+                />
               </div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setShowCreate(false)}>
+
+            <div className="space-y-1">
+              <Label htmlFor="exp-desc" className="text-xs">
+                Ghi chú (tùy chọn)
+              </Label>
+              <Input
+                id="exp-desc"
+                placeholder="Số hợp đồng, kỳ thanh toán…"
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCreatingOpen(false)}>
                 Hủy
               </Button>
-              <Button type="submit" size="sm" disabled={submitting}>
-                {submitting ? 'Đang tạo...' : 'Tạo & Giao Vendor'}
+              <Button type="submit" size="sm" loading={saving}>
+                {saving ? 'Đang tạo…' : 'Tạo khoản chi'}
               </Button>
             </div>
           </form>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          {(['', 'assigned', 'processing', 'matched', 'mismatch', 'proposed', 'approved', 'rejected', 'failed'] as const).map(st => (
-            <button
-              key={st || 'all'}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                statusFilter === st
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {st ? EXPENSE_STATUS_META[st].label : 'Tất cả'}
-            </button>
-          ))}
-        </div>
-
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-                <th className="px-4 py-3 font-semibold">Mã</th>
-                <th className="px-4 py-3 font-semibold">Khoản chi phí</th>
-                <th className="px-4 py-3 font-semibold">Nhà cung cấp</th>
-                <th className="px-4 py-3 text-right font-semibold">Tổng dự kiến</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 font-semibold">Hạn</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
-                    Đang tải dữ liệu chi phí...
-                  </td>
-                </tr>
-              ) : expenses.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                    <ReceiptText size={28} className="mx-auto mb-2 opacity-40" />
-                    <p className="m-0 text-sm">Chưa có khoản chi phí nào.</p>
-                    {isStaff && (
-                      <p className="mt-1 mb-0 text-xs">
-                        Bấm &ldquo;Tạo chi phí&rdquo; để giao hóa đơn đầu tiên cho nhà cung cấp.
-                      </p>
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                expenses.map(item => {
-                  const meta = EXPENSE_STATUS_META[item.status];
-                  return (
-                    <tr
-                      key={item.id}
-                      onClick={() => onNavigate(`${detailPrefix}/${item.id}`)}
-                      className="cursor-pointer transition-colors hover:bg-muted/40"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">{item.code}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-foreground">{item.title}</div>
-                        {item.description && (
-                          <div className="truncate text-xs text-muted-foreground">{item.description}</div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div className="font-medium">{item.vendorName || item.vendorId.slice(0, 8)}</div>
-                        {item.vendorTaxCode && (
-                          <div className="font-mono text-muted-foreground">MST: {item.vendorTaxCode}</div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-medium">
-                        {formatVnd(item.expectedTotalVnd)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant={meta.variant}>{meta.label}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{item.dueDate || '—'}</td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </Dialog>
+      )}
     </section>
   );
 }

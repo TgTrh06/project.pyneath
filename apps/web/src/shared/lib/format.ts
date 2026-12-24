@@ -1,4 +1,4 @@
-import type { BundleStatus, FraudCode, OverallMatchStatus, RiskLevel } from '@verune/contracts';
+import type { AccountRole, FraudFlag } from '@verune/contracts';
 
 const vndFormatter = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -8,6 +8,17 @@ const vndFormatter = new Intl.NumberFormat('vi-VN', {
 
 export function formatVnd(amount: number | null | undefined): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return '—';
+  return vndFormatter.format(amount);
+}
+
+export function formatCompactVnd(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || Number.isNaN(amount)) return '—';
+  if (Math.abs(amount) >= 1_000_000_000) {
+    return `${(amount / 1_000_000_000).toFixed(2)} tỷ đ`;
+  }
+  if (Math.abs(amount) >= 1_000_000) {
+    return `${(amount / 1_000_000).toFixed(1)} tr đ`;
+  }
   return vndFormatter.format(amount);
 }
 
@@ -28,66 +39,20 @@ export function formatDateTimeVi(iso: string | null | undefined): string {
   }
 }
 
-export const BUNDLE_STATUS_META: Record<
-  BundleStatus,
-  { label: string; variant: 'pending' | 'default' | 'secondary' | 'outline' | 'chestnut' | 'success' | 'destructive' }
-> = {
-  uploaded: { label: 'Đã tải lên', variant: 'secondary' },
-  processing: { label: 'Đang trích xuất', variant: 'outline' },
-  needs_review: { label: 'Cần rà soát OCR', variant: 'chestnut' },
-  discrepancy: { label: 'Lệch đối chiếu 3 chiều', variant: 'chestnut' },
-  fraud_flagged: { label: 'Cảnh báo gian lận', variant: 'destructive' },
-  proposed_approval: { label: 'Chờ phê duyệt', variant: 'pending' },
-  approved: { label: 'Đã phê duyệt', variant: 'success' },
-  rejected: { label: 'Đã từ chối', variant: 'destructive' },
-  overridden: { label: 'Đã duyệt ngoại lệ', variant: 'chestnut' },
-};
+export function formatDateVi(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  try {
+    return new Intl.DateTimeFormat('vi-VN', {
+      dateStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
 
-export const RISK_LEVEL_META: Record<
-  RiskLevel,
-  { label: string; variant: 'secondary' | 'chestnut' | 'destructive' }
-> = {
-  low: { label: 'Rủi ro thấp', variant: 'secondary' },
-  medium: { label: 'Trung bình', variant: 'chestnut' },
-  high: { label: 'Cao', variant: 'destructive' },
-  critical: { label: 'Nghiêm trọng', variant: 'destructive' },
-};
-
-export const MATCH_STATUS_META: Record<
-  OverallMatchStatus,
-  { label: string; variant: 'success' | 'chestnut' | 'destructive' }
-> = {
-  matched: { label: 'Khớp hoàn hảo', variant: 'success' },
-  tolerance_pass: { label: 'Đạt ngưỡng dung sai', variant: 'success' },
-  mismatch: { label: 'Lệch đối chiếu', variant: 'chestnut' },
-  fraud_blocked: { label: 'Chặn bởi Lá chắn Gian lận', variant: 'destructive' },
-};
-
-export const FRAUD_CODE_LABELS: Record<FraudCode, string> = {
-  XML_PDF_TAMPER: 'Sai lệch XML ↔ PDF (Tamper)',
-  DUPLICATE_INVOICE: 'Trùng lặp hóa đơn',
-  MST_CHECKSUM_INVALID: 'Mã số thuế sai checksum',
-  MST_WATCHLIST_HIT: 'MST thuộc danh sách cảnh báo',
-  BANK_ACCOUNT_CHANGED: 'Tài khoản ngân hàng chưa xác minh / BEC',
-  VAT_FORMULA_MISMATCH: 'Sai công thức tính thuế GTGT',
-  MISSING_DIGITAL_SIGNATURE: 'Thiếu chữ ký số <DSCKS>',
-};
-
-export const SEMANTIC_STATUS_LABELS: Record<'matched' | 'partial' | 'unmatched', string> = {
-  matched: 'Khớp',
-  partial: 'Khớp một phần',
-  unmatched: 'Chưa khớp',
-};
-
-export const CLARIFICATION_STATUS_LABELS: Record<'open' | 'vendor_replied' | 'resolved', string> = {
-  open: 'Đang mở',
-  vendor_replied: 'NCC đã phản hồi',
-  resolved: 'Đã giải quyết',
-};
-
-export const ROLE_LABELS: Record<string, string> = {
-  admin: 'Quản trị viên (Checker)',
-  accountant: 'Kế toán (Maker)',
+export const ROLE_LABELS: Record<AccountRole, string> = {
+  admin: 'Quản trị viên',
+  accountant: 'Kế toán',
   vendor: 'Nhà cung cấp',
 };
 
@@ -96,7 +61,12 @@ export const USER_STATUS_LABELS: Record<'active' | 'disabled', string> = {
   disabled: 'Đã khóa',
 };
 
-/** Public workflow wording keeps internal risk conclusions in the company workspace. */
-export function vendorStatusLabel(status: keyof typeof BUNDLE_STATUS_META): string {
-  return status === 'fraud_flagged' ? 'Đang xác minh thông tin' : status === 'proposed_approval' ? 'Đang chờ doanh nghiệp' : BUNDLE_STATUS_META[status].label;
-}
+export const FRAUD_SEVERITY_META: Record<
+  FraudFlag['severity'],
+  { label: string; className: string }
+> = {
+  low: { label: 'Thấp', className: 'bg-muted text-muted-foreground border-border' },
+  medium: { label: 'Trung bình', className: 'bg-amber-soft text-amber border-amber/20' },
+  high: { label: 'Cao', className: 'bg-rose-soft text-rose border-rose/25' },
+  critical: { label: 'Nghiêm trọng', className: 'bg-rose-soft text-rose border-rose/40 font-semibold' },
+};

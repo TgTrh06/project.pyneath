@@ -1,18 +1,22 @@
 import type {
+  DemoSampleDescriptor,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
   ExpenseStatus,
   ExtractionJobStatus,
   FraudFlag,
+  InvoiceExtractedFields,
   NotificationEmailStatus,
   NotificationType,
-  OjtExtractedFields,
 } from '@verune/contracts';
 import type {
+  AuditEventEntity,
   ExpenseEntity,
   ExpenseInvoiceEntity,
   ExtractionJobEntity,
   NotificationEntity,
+  VendorEntity,
+  WatchlistEntryEntity,
 } from '../domain/expenses';
 
 export interface ExpensesPrincipal {
@@ -25,13 +29,6 @@ export interface ExpensesPrincipal {
   vendorId: string | null;
 }
 
-export interface VendorSummary {
-  id: string;
-  name: string;
-  taxCode: string;
-  email: string;
-}
-
 export interface RecipientInfo {
   id: string;
   email: string;
@@ -40,11 +37,76 @@ export interface RecipientInfo {
   vendorId: string | null;
 }
 
+export interface StoredObject {
+  storageKey: string;
+  storageBackend: 's3' | 'local';
+  sha256: string;
+  byteSize: number;
+}
+
+export interface PresignPutResult {
+  uploadUrl: string;
+  storageBackend: 's3' | 'local';
+  expiresInSec: number;
+  method: 'PUT';
+}
+
+export interface DocumentStoragePort {
+  putObject(input: {
+    organizationId: string;
+    scope: string;
+    filename: string;
+    mimeType: string;
+    content: Buffer;
+  }): Promise<StoredObject>;
+  getObject(storageKey: string, storageBackend: 's3' | 'local'): Promise<Buffer>;
+  presignPutObject(input: { storageKey: string; mimeType: string; expiresSec?: number }): PresignPutResult | null;
+}
+
+export const DOCUMENT_STORAGE = Symbol('DOCUMENT_STORAGE');
+
 export interface ExpensesRepository {
   getOrganizationTaxCode(organizationId: string): Promise<string>;
-  getVendor(organizationId: string, vendorId: string): Promise<VendorSummary | undefined>;
-  listVendors(organizationId: string): Promise<VendorSummary[]>;
+
+  getVendor(organizationId: string, vendorId: string): Promise<VendorEntity | undefined>;
+  listVendors(organizationId: string): Promise<VendorEntity[]>;
+  createVendor(input: {
+    organizationId: string;
+    code: string;
+    name: string;
+    taxCode: string;
+    email: string;
+  }): Promise<VendorEntity>;
+  updateVendor(
+    organizationId: string,
+    vendorId: string,
+    patch: Partial<{ name: string; taxCode: string; email: string; status: 'active' | 'inactive' }>,
+  ): Promise<VendorEntity | undefined>;
+
+  listWatchlist(organizationId: string): Promise<WatchlistEntryEntity[]>;
   listWatchlistTaxCodes(organizationId: string): Promise<string[]>;
+  createWatchlistEntry(input: {
+    organizationId: string;
+    taxCode: string;
+    companyName: string;
+    riskLevel: 'medium' | 'high' | 'critical';
+    reason: string;
+    createdBy: string;
+  }): Promise<WatchlistEntryEntity>;
+  deleteWatchlistEntry(organizationId: string, entryId: string): Promise<boolean>;
+
+  appendAuditEvent(input: {
+    organizationId: string;
+    actorId: string | null;
+    actorRole: string;
+    action: string;
+    targetType: string;
+    targetId: string;
+    payload: Record<string, unknown>;
+  }): Promise<AuditEventEntity>;
+  listAuditEvents(organizationId: string, limit?: number): Promise<AuditEventEntity[]>;
+  listAllAuditEventsAsc(organizationId: string): Promise<AuditEventEntity[]>;
+
   listExistingHashesAndKeys(
     organizationId: string,
     excludeInvoiceId?: string,
@@ -63,9 +125,10 @@ export interface ExpensesRepository {
     expectedVatVnd: number;
     expectedTotalVnd: number;
     dueDate: string | null;
-    createdBy: string;
+    createdBy: string | null;
   }): Promise<ExpenseEntity>;
   listExpenses(organizationId: string, filter?: { vendorId?: string; status?: ExpenseStatus }): Promise<ExpenseEntity[]>;
+  listActiveInvoicesWithFraud(organizationId: string): Promise<ExpenseInvoiceEntity[]>;
   getExpense(organizationId: string, expenseId: string): Promise<ExpenseEntity | undefined>;
   updateExpense(
     organizationId: string,
@@ -96,7 +159,7 @@ export interface ExpensesRepository {
     sha256: string;
     storageKey: string;
     storageBackend: 's3' | 'local';
-    submittedBy: string;
+    submittedBy: string | null;
   }): Promise<ExpenseInvoiceEntity>;
   listInvoices(organizationId: string, expenseId: string): Promise<ExpenseInvoiceEntity[]>;
   getInvoice(organizationId: string, expenseId: string, invoiceId: string): Promise<ExpenseInvoiceEntity | undefined>;
@@ -104,8 +167,8 @@ export interface ExpensesRepository {
     organizationId: string,
     invoiceId: string,
     patch: Partial<{
-      extractedFields: OjtExtractedFields | null;
-      editedFields: Partial<OjtExtractedFields> | null;
+      extractedFields: InvoiceExtractedFields | null;
+      editedFields: Partial<InvoiceExtractedFields> | null;
       matchStatus: ExpenseMatchStatus;
       mismatchReasons: ExpenseMismatchReason[];
       fraudFindings: FraudFlag[];
@@ -159,7 +222,7 @@ export interface ExpensesRepository {
 export const EXPENSES_REPOSITORY = Symbol('EXPENSES_REPOSITORY');
 
 export interface ExpenseExtractResult {
-  fields: OjtExtractedFields;
+  fields: InvoiceExtractedFields;
   provider: string;
   hasDigitalSignature: boolean | null;
 }
@@ -189,7 +252,7 @@ export interface ExpenseAgentPort {
       buyerTaxCode: string;
       currency: string;
     };
-    extracted: OjtExtractedFields;
+    extracted: InvoiceExtractedFields;
     tolerancePct?: number;
     toleranceVnd?: number;
     runFraudShield: boolean;
@@ -199,22 +262,11 @@ export interface ExpenseAgentPort {
     hasDigitalSignature?: boolean | null;
     watchlistTaxCodes?: string[];
   }): Promise<ExpenseMatchResult>;
+  listDemoSamples(): Promise<DemoSampleDescriptor[]>;
+  downloadDemoSample(sampleId: string): Promise<{ filename: string; mimeType: string; content: Buffer } | undefined>;
 }
 
 export const EXPENSE_AGENT = Symbol('EXPENSE_AGENT');
-
-export interface PresignPutResult {
-  uploadUrl: string;
-  storageBackend: 's3' | 'local';
-  expiresInSec: number;
-  method: 'PUT';
-}
-
-export interface ExpensePresignPort {
-  presignPut(input: { storageKey: string; mimeType: string; expiresSec?: number }): PresignPutResult | null;
-}
-
-export const EXPENSE_PRESIGN = Symbol('EXPENSE_PRESIGN');
 
 export interface ExtractionQueuePort {
   enqueue(payload: {
@@ -242,24 +294,3 @@ export interface NotificationEventsPort {
 }
 
 export const NOTIFICATION_EVENTS = Symbol('NOTIFICATION_EVENTS');
-
-export interface AuditHookPort {
-  appendExpenseAudit(input: {
-    organizationId: string;
-    actorId: string;
-    actorRole: string;
-    action: string;
-    expenseId: string;
-    payload: Record<string, unknown>;
-  }): Promise<void>;
-}
-
-export const EXPENSE_AUDIT_HOOK = Symbol('EXPENSE_AUDIT_HOOK');
-
-export interface FeatureFlagsPort {
-  getEnvMode(): 'core' | 'full';
-  readOverrides(organizationId: string): Promise<Record<string, boolean>>;
-  updateOverrides(organizationId: string, overrides: Record<string, boolean>): Promise<Record<string, boolean>>;
-}
-
-export const FEATURE_FLAGS_PORT = Symbol('FEATURE_FLAGS_PORT');

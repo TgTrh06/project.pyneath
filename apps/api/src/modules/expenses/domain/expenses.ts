@@ -1,4 +1,5 @@
 import type {
+  AuditEventRecord,
   ExpenseInvoiceRecord,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -7,13 +8,16 @@ import type {
   ExtractionJobRecord,
   ExtractionJobStatus,
   FraudFlag,
+  InvoiceExtractedFields,
   NotificationEmailStatus,
   NotificationRecord,
   NotificationType,
-  OjtExtractedFields,
+  VendorRecord,
+  WatchlistEntry,
 } from '@verune/contracts';
 
 export type {
+  AuditEventRecord,
   ExpenseInvoiceRecord,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -22,11 +26,50 @@ export type {
   ExtractionJobRecord,
   ExtractionJobStatus,
   FraudFlag,
+  InvoiceExtractedFields,
   NotificationEmailStatus,
   NotificationRecord,
   NotificationType,
-  OjtExtractedFields,
+  VendorRecord,
+  WatchlistEntry,
 };
+
+export interface VendorEntity {
+  id: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  taxCode: string;
+  email: string;
+  status: 'active' | 'inactive';
+  createdAt: Date;
+}
+
+export interface WatchlistEntryEntity {
+  id: string;
+  organizationId: string;
+  taxCode: string;
+  companyName: string;
+  riskLevel: 'medium' | 'high' | 'critical';
+  reason: string;
+  createdBy: string | null;
+  createdAt: Date;
+}
+
+export interface AuditEventEntity {
+  id: string;
+  organizationId: string;
+  seq: number;
+  actorId: string | null;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  payload: Record<string, unknown>;
+  prevHash: string;
+  eventHash: string;
+  createdAt: Date;
+}
 
 export interface ExpenseEntity {
   id: string;
@@ -66,8 +109,8 @@ export interface ExpenseInvoiceEntity {
   sha256: string;
   storageKey: string;
   storageBackend: 's3' | 'local';
-  extractedFields: OjtExtractedFields | null;
-  editedFields: Partial<OjtExtractedFields> | null;
+  extractedFields: InvoiceExtractedFields | null;
+  editedFields: Partial<InvoiceExtractedFields> | null;
   matchStatus: ExpenseMatchStatus;
   mismatchReasons: ExpenseMismatchReason[];
   fraudFindings: FraudFlag[];
@@ -165,9 +208,9 @@ export function inferExpenseDocType(filename: string, mimeType: string): 'invoic
 }
 
 export function mergeExtractedFields(
-  extracted: OjtExtractedFields | null,
-  edited: Partial<OjtExtractedFields> | null,
-): OjtExtractedFields {
+  extracted: InvoiceExtractedFields | null,
+  edited: Partial<InvoiceExtractedFields> | null,
+): InvoiceExtractedFields {
   return {
     invoiceNumber: edited?.invoiceNumber ?? extracted?.invoiceNumber ?? '',
     invoiceSeries: edited?.invoiceSeries ?? extracted?.invoiceSeries ?? '',
@@ -178,6 +221,26 @@ export function mergeExtractedFields(
     vatAmountVnd: edited?.vatAmountVnd ?? extracted?.vatAmountVnd ?? 0,
     totalVnd: edited?.totalVnd ?? extracted?.totalVnd ?? 0,
   };
+}
+
+export function toVendorRecord(v: VendorEntity): VendorRecord {
+  return { ...v, createdAt: v.createdAt.toISOString() };
+}
+
+export function toWatchlistRecord(w: WatchlistEntryEntity): WatchlistEntry {
+  return {
+    id: w.id,
+    organizationId: w.organizationId,
+    taxCode: w.taxCode,
+    companyName: w.companyName,
+    riskLevel: w.riskLevel,
+    reason: w.reason,
+    createdAt: w.createdAt.toISOString(),
+  };
+}
+
+export function toAuditEventRecord(e: AuditEventEntity): AuditEventRecord {
+  return { ...e, createdAt: e.createdAt.toISOString() };
 }
 
 export function toExpenseRecord(e: ExpenseEntity): ExpenseRecord {

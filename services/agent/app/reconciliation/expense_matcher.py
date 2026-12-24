@@ -100,7 +100,7 @@ def match_expense_invoice(req: ExpenseMatchRequest) -> ExpenseMatchResponse:
     reasons: list[ExpenseMismatchReason] = []
     fraud_findings: list[FraudFlag] = []
 
-    # Mandatory presence checks among the 8 OJT fields
+    # Mandatory presence checks among the 8 core invoice fields
     if not ext.invoiceNumber.strip():
         reasons.append(
             ExpenseMismatchReason(

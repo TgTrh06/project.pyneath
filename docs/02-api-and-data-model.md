@@ -1,55 +1,49 @@
-# 02. API & Mô hình dữ liệu Verune
+# 02. Đặc tả API & Mô hình dữ liệu
 
-## 1. Migration hợp nhất `0001_verune_init.sql` (29 bảng)
+Tài liệu tương tác OpenAPI 3.1.0 luôn sẵn sàng tại `/api/docs` (và JSON tại `/api/docs/openapi.json`).
 
-Toàn bộ cơ sở dữ liệu PostgreSQL 17 được gộp về duy nhất `apps/api/drizzle/0001_verune_init.sql` (`idx: 0`):
+## Danh mục Endpoint chính (`/api/v1`)
 
-- **4 bảng Lõi OJT (`modules/expenses`)**:
-  - `expenses`: Khoản chi phí giao cho Vendor (`code`, `expected_subtotal_vnd`, `expected_vat_vnd`, `expected_total_vnd`, `due_date`, `status`: `assigned | processing | matched | mismatch | proposed | approved | rejected | failed`, `active_invoice_id`).
-  - `expense_invoices`: Phiên bản hóa đơn (`version`, `is_active`, `storage_key`, `storage_backend`, `sha256`, `extracted_fields`, `edited_fields`, `match_status`, `mismatch_reasons`, `fraud_findings`).
-  - `extraction_jobs`: Trạng thái xử lý bất đồng bộ (`queued | processing | retrying | completed | failed`, `attempts`, `max_attempts=3`, `last_error`).
-  - `notifications`: Thông báo In-App & Email (`EXPENSE_ASSIGNED`, `EXTRACTION_COMPLETED`, `EXTRACTION_FAILED`, `EXPENSE_DECIDED`, `read_at`, `email_status`).
-- **25 bảng Nền tảng & Nâng cao**: `organizations` (bổ sung `feature_flags jsonb DEFAULT '{}'::jsonb`), `users`, `sessions`, `user_preferences`, `vendors`, `vendor_bank_accounts`, `mst_watchlist`, `tolerance_policies`, `purchase_orders`, `po_line_items`, `goods_receipt_notes`, `grn_line_items`, `reconciliation_bundles`, `reconciliation_documents`, `invoice_line_items`, `match_results`, `clarification_threads`, `clarification_messages`, `audit_events`, và các bảng smart-upload / onboarding / showcase.
+### Xác thực, Doanh nghiệp & Quản trị thành viên
+- `GET /auth/session` — Đọc trạng thái phiên hiện tại và cấp mã bảo vệ `csrfToken`.
+- `POST /auth/login` — Đăng nhập doanh nghiệp (HttpOnly cookie `VERUNE_SESSION` + tùy chọn `bearerToken`).
+- `POST /auth/logout` — Đăng xuất và thu hồi phiên.
+- `POST /auth/change-password` — Người dùng tự đổi mật khẩu của mình.
+- `GET /organization`, `PATCH /organization` — Đọc & cập nhật tên pháp lý và MST doanh nghiệp (Admin).
+- `GET /admin/users`, `POST /admin/users` — Danh sách và tạo mới tài khoản (`admin`, `accountant`, `vendor`).
+- `PATCH /admin/users/:id`, `PATCH /admin/users/:id/role` — Khóa/mở khóa và chuyển đổi vai trò `admin ↔ accountant`.
+- `POST /admin/users/:id/reset-password` — Quản trị viên đặt lại mật khẩu thành viên và thu hồi toàn bộ phiên cũ.
 
-## 2. Ma trận phân quyền RBAC (`Admin ⊃ Accountant` & `Vendor`)
+### Chi phí, Hóa đơn OCR & Tổng quan
+- `GET /expenses/dashboard` — Tổng hợp KPI 4 chỉ số, biểu đồ nhiệt hoạt động 84 ngày và danh sách khoản chi cần xử lý.
+- `GET /expenses`, `POST /expenses`, `GET /expenses/:id`, `PATCH /expenses/:id` — Quản lý vòng đời khoản chi.
+- `POST /expenses/:id/invoices/presign`, `POST /expenses/:id/invoices/confirm`, `POST /expenses/:id/invoices/upload` — Nộp hóa đơn theo phiên bản.
+- `GET /expenses/:id/invoices/:invoiceId/file` — Xem/tải chứng từ gốc với header MIME an toàn.
+- `PATCH /expenses/:id/invoices/:invoiceId/fields` — Chỉnh sửa 8 trường trích xuất và đối chiếu lại ngay lập tức.
+- `POST /expenses/:id/jobs/:jobId/retry` — Thử lại tác vụ trích xuất thất bại.
+- `POST /expenses/:id/propose`, `POST /expenses/:id/decision` — Đề xuất và phê duyệt/từ chối khoản chi.
 
-| Chức năng | Admin | Accountant | Vendor |
-|---|:---:|:---:|:---:|
-| Tạo & giao khoản chi phí | Toàn quyền | Toàn quyền | Không (403) |
-| Xem danh sách chi phí | Toàn bộ tổ chức | Toàn bộ tổ chức | Chỉ khoản của `vendor_id` mình |
-| Tải hóa đơn (`XML/PDF/JPG/PNG`, v1/v2...) | Có (khi chưa `approved`) | Có (khi chưa `approved`) | Có (trên khoản được giao) |
-| Sửa 8 trường trích xuất & đối chiếu lại | Có | Có | Không (403) |
-| Thử lại job lỗi (`retry`) | Có | Có | Không (403) |
-| Đề xuất phê duyệt (`propose`) | Có | Có | Không (403) |
-| Phê duyệt / Từ chối cuối (`decision`) | Có | Không (403) | Không (403) |
-| Bật/tắt Feature Flags (`PATCH /features`) | Có | Không (403) | Không (403) |
+### Nhà cung cấp, Watchlist, Kiểm toán SHA-256 & Thông báo
+- `GET /vendors`, `POST /vendors`, `PATCH /vendors/:id` — Danh mục nhà cung cấp.
+- `GET /watchlist`, `POST /watchlist`, `DELETE /watchlist/:id` — Quản lý Watchlist MST rủi ro cho Fraud Shield.
+- `GET /audit-events`, `POST /audit-events/verify`, `GET /audit-events/export?format=csv|json` — Tra cứu, xác minh chuỗi băm SHA-256 và xuất dữ liệu kiểm toán.
+- `GET /notifications`, `GET /notifications/stream`, `PATCH /notifications/:id/read`, `POST /notifications/read-all` — Thông báo thời gian thực SSE.
 
-## 3. 8 trường OJT trích xuất & quy tắc đối chiếu
+### Demo Sandbox (Công khai)
+- `GET /demo/config` — Kiểm tra trạng thái `DEMO_MODE` và danh sách tài khoản đăng nhập nhanh (khi bật demo).
+- `GET /demo/samples`, `GET /demo/samples/:sampleId/download`, `POST /demo/samples/:sampleId/evaluate` — Lấy, tải về và chạy thử OCR + Fraud Shield trên 4 hóa đơn mẫu.
 
-| Trường JSON | Ý nghĩa | Quy tắc kiểm tra |
-|---|---|---|
-| `invoiceNumber` | Số hóa đơn | Bắt buộc có giá trị |
-| `invoiceSeries` | Ký hiệu hóa đơn | Bắt buộc có giá trị |
-| `issueDate` | Ngày lập hóa đơn | Bắt buộc có giá trị |
-| `sellerTaxCode` | MST bên bán | So khớp với `vendors.tax_code` |
-| `buyerTaxCode` | MST bên mua | Trích xuất XML/regex/LLM, so khớp `organizations.tax_code` |
-| `subtotalVnd` | Tiền trước thuế | Dung sai mặc định `±2%` hoặc `±50.000đ` |
-| `vatAmountVnd` | Tiền thuế GTGT | Dung sai mặc định `±2%` hoặc `±50.000đ` |
-| `totalVnd` | Tổng thanh toán | Dung sai mặc định `±2%` hoặc `±50.000đ` |
+## Mô hình cơ sở dữ liệu (PostgreSQL 17 — 11 bảng cốt lõi)
 
-## 4. OpenAPI & Endpoints chính
-
-Tài liệu trực quan OpenAPI 3.1.0 phục vụ offline tại:
-- `GET /api/docs` (HTML Explorer)
-- `GET /api/docs-json` (JSON spec)
-
-Các nhóm route chính:
-- `GET /health/live`, `GET /health/ready`
-- `GET /api/v1/features`, `PATCH /api/v1/features`
-- `GET/POST /api/v1/expenses`, `GET/PATCH /api/v1/expenses/:id`, `GET /api/v1/expenses/vendors`
-- `POST /api/v1/expenses/:id/invoices/presign`, `POST /api/v1/expenses/:id/invoices/confirm`, `POST /api/v1/expenses/:id/invoices/upload` (HTTP 202)
-- `GET /api/v1/expenses/:id/invoices/:invoiceId/file`, `PATCH /api/v1/expenses/:id/invoices/:invoiceId/fields`
-- `POST /api/v1/expenses/:id/jobs/:jobId/retry` (HTTP 202)
-- `POST /api/v1/expenses/:id/propose`, `POST /api/v1/expenses/:id/decision`
-- `GET /api/v1/notifications`, `GET /api/v1/notifications/stream` (SSE), `PATCH /api/v1/notifications/:id/read`, `POST /api/v1/notifications/read-all`
-- `GET /api/v1/reconciliation/bundles`, `GET /api/v1/reconciliation/audit-events` (lớp nâng cao)
+Migration `0001` → `0003` duy trì đúng 11 bảng tối gọn:
+1. `organizations` — Hồ sơ doanh nghiệp duy nhất (`id`, `name`, `tax_code`, `status`).
+2. `users` — Thành viên nội bộ và tài khoản nhà cung cấp (`role`, `vendor_id`, `status`).
+3. `sessions` — Phiên đăng nhập có hash SHA-256 token & CSRF token.
+4. `user_preferences` — Tùy chọn giao diện, ngôn ngữ và ngưỡng tin cậy OCR cá nhân.
+5. `vendors` — Danh mục nhà cung cấp và MST đối chiếu.
+6. `mst_watchlist` — Danh sách MST cảnh báo rủi ro cho Fraud Shield.
+7. `expenses` — Khoản chi phí, giá trị dự kiến và trạng thái duyệt.
+8. `expense_invoices` — Phiên bản hóa đơn nộp lên, 8 trường trích xuất, kết quả đối chiếu và cảnh báo Fraud Shield.
+9. `extraction_jobs` — Trạng thái hàng đợi trích xuất bất đồng bộ và số lần retry.
+10. `notifications` — Thông báo in-app và trạng thái gửi email.
+11. `audit_events` — Sổ nhật ký bất biến nối chuỗi `prev_hash → event_hash` bằng SHA-256.

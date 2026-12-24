@@ -30,11 +30,15 @@ function setup(rotateSession: IdentityRepository['rotateSession']) {
   const events = { revokedSessions: new Subject<string>(), deletedAccounts: new Subject<string>() };
   const repository: IdentityRepository = {
     findAccount: async () => undefined,
-    createOrgAndAdmin: async () => undefined,
+    findAccountById: async () => undefined,
+    getOrganization: async () => undefined,
+    updateOrganization: async () => undefined,
     listOrgUsers: async () => [],
     createOrgUser: async () => undefined,
     updateOrgUserStatus: async () => undefined,
     updateOrgUserRole: async () => undefined,
+    updateUserPasswordHash: async () => false,
+    revokeUserSessions: async () => undefined,
     vendorBelongsToOrg: async () => false,
     findSession: async () => undefined,
     rotateSession,

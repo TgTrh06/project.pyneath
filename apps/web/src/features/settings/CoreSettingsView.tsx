@@ -1,16 +1,29 @@
-import type { AuthSession } from '../../shared/auth/auth';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import type { OrganizationRecord } from '@verune/contracts';
+import {
+  Building2,
+  ExternalLink,
+  KeyRound,
+  Palette,
+  SlidersHorizontal,
+  Terminal,
+  User,
+} from 'lucide-react';
+import {
+  changeMyPassword,
+  getOrganization,
+  updateOrganization,
+} from '../../shared/api/clients/identity';
+import { openApiDocsUrl } from '../../shared/api/expenses';
+import { refreshSession, type AuthSession } from '../../shared/auth/auth';
+import { Badge, Button, Card, Input, Label } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { Badge, Button } from '../../shared/components/ui';
-import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
+import { cn } from '../../shared/lib/cn';
+import { ROLE_LABELS } from '../../shared/lib/format';
 import { ThemeSettingsSection } from '../../shared/theme/ThemeSelect';
 import { PreferencesSettings } from './PreferencesSettings';
 
-const FLAG_ITEMS = [
-  { key: 'fraudShield', label: 'Fraud Shield (7 luật gian lận)', desc: 'Quét thêm cảnh báo MST, trùng lặp, thiếu chữ ký số ngay trên expense_invoices.' },
-  { key: 'auditHashChain', label: 'Nhật ký kiểm toán SHA-256', desc: 'Ghi thêm chuỗi băm kiểm toán cho mọi thao tác Chi phí.' },
-  { key: 'threeWayAdvanced', label: 'Đối chiếu 3 chiều PO/GRN (Nâng cao)', desc: 'Hiển thị nhóm menu PO/GRN 3 chiều, P04/P05 và giải trình nâng cao.' },
-  { key: 'demoShowcase', label: 'Trang Showcase (/demo)', desc: 'Bật kịch bản đánh giá mẫu 1-Click.' },
-] as const;
+type SettingsSectionId = 'profile' | 'enterprise' | 'appearance' | 'ocr' | 'security' | 'api';
 
 export function CoreSettingsView({
   session,
@@ -19,134 +32,314 @@ export function CoreSettingsView({
   session: AuthSession;
   onNotice: (text: string) => void;
 }) {
-  const { mode, flags, update } = useFeatureFlags(session.role === 'admin');
-  const toggleFlag = async (key: (typeof FLAG_ITEMS)[number]['key'], next: boolean) => {
+  const isAdmin = session.role === 'admin';
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>('profile');
+
+  // Enterprise profile state
+  const [org, setOrg] = useState<OrganizationRecord | null>(null);
+  const [orgName, setOrgName] = useState(session.organizationName);
+  const [orgTaxCode, setOrgTaxCode] = useState('');
+  const [savingOrg, setSavingOrg] = useState(false);
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPass, setChangingPass] = useState(false);
+
+  const loadOrg = useCallback(async () => {
     try {
-      await update({ [key]: next });
-      onNotice(`Đã cập nhật Feature Flag "${key}" → ${next ? 'BẬT' : 'TẮT'}.`);
+      const res = await getOrganization();
+      setOrg(res.organization);
+      setOrgName(res.organization.name);
+      setOrgTaxCode(res.organization.taxCode ?? '');
+    } catch {
+      // Fall back to session organizationName
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOrg();
+  }, [loadOrg]);
+
+  const handleSaveOrg = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setSavingOrg(true);
+    try {
+      const res = await updateOrganization({
+        name: orgName.trim(),
+        taxCode: orgTaxCode.trim(),
+      });
+      setOrg(res.organization);
+      await refreshSession();
+      onNotice('Đã cập nhật thông tin doanh nghiệp.');
     } catch (err) {
-      onNotice((err as Error).message || 'Không thể cập nhật Feature Flag.');
+      onNotice((err as Error).message || 'Không thể cập nhật thông tin doanh nghiệp.');
+    } finally {
+      setSavingOrg(false);
     }
   };
-  const setPreset = async (preset: 'core' | 'full') => {
-    const val = preset === 'full';
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      onNotice('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+    setChangingPass(true);
     try {
-      await update({ fraudShield: val, auditHashChain: val, threeWayAdvanced: val, demoShowcase: val });
-      onNotice(`Đã chuyển chế độ nền tảng sang ${preset === 'core' ? 'CORE (Thuần OJT)' : 'FULL (Đầy đủ tính năng nâng cao)'}.`);
+      await changeMyPassword({ currentPassword, newPassword });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      onNotice('Đã đổi mật khẩu thành công.');
     } catch (err) {
-      onNotice((err as Error).message || 'Không thể đổi chế độ.');
+      onNotice((err as Error).message || 'Không thể đổi mật khẩu.');
+    } finally {
+      setChangingPass(false);
     }
   };
-  const roleLabel =
-    session.role === 'admin'
-      ? 'Quản trị viên (Checker)'
-      : session.role === 'accountant'
-        ? 'Kế toán viên (Maker)'
-        : 'Nhà cung cấp (Vendor)';
+
+  const allNavItems: Array<{ id: SettingsSectionId; label: string; icon: typeof User; adminOnly?: boolean }> = [
+    { id: 'profile', label: 'Hồ sơ cá nhân', icon: User },
+    { id: 'enterprise', label: 'Doanh nghiệp', icon: Building2 },
+    { id: 'appearance', label: 'Giao diện', icon: Palette },
+    { id: 'ocr', label: 'Ngưỡng OCR', icon: SlidersHorizontal },
+    { id: 'security', label: 'Bảo mật & Mật khẩu', icon: KeyRound },
+    { id: 'api', label: 'Tài liệu API', icon: Terminal, adminOnly: true },
+  ];
+  const navItems = allNavItems.filter(item => !item.adminOnly || isAdmin);
 
   return (
-    <section className="flex flex-1 flex-col min-w-0" aria-labelledby="settings-heading">
+    <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="settings"
-        title="Cài đặt tài khoản & OCR"
-        headingId="settings-heading"
-        badge={<Badge variant="secondary">{session.email}</Badge>}
+        title="Cài đặt"
+        subtitle="Quản lý tài khoản, thông tin doanh nghiệp, giao diện và cấu hình đối chiếu"
       />
 
-      <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-        <div className="divide-y divide-border">
-          <section className="grid gap-4 pb-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-profile">
-            <div>
-              <h2 id="settings-profile" className="m-0 text-sm font-semibold text-foreground">
-                Hồ sơ &amp; Tổ chức
-              </h2>
-              <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Thông tin định danh doanh nghiệp và vai trò phân quyền hiện tại.
-              </p>
-            </div>
-            <dl className="m-0 grid gap-3 rounded-lg border border-border bg-card p-4 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-[11px] text-muted-foreground">Họ và tên</dt>
-                <dd className="m-0 mt-0.5 font-semibold text-foreground">{session.fullName}</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-muted-foreground">Email</dt>
-                <dd className="m-0 mt-0.5 font-mono text-foreground">{session.email}</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-muted-foreground">Doanh nghiệp</dt>
-                <dd className="m-0 mt-0.5 font-medium text-foreground">{session.organizationName}</dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-muted-foreground">Vai trò</dt>
-                <dd className="m-0 mt-0.5 font-semibold text-primary">{roleLabel}</dd>
-              </div>
-            </dl>
-          </section>
+      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[210px_minmax(0,1fr)]">
+        {/* Mainline Sticky Left Sub-nav */}
+        <nav aria-label="Danh mục cài đặt" className="lg:sticky lg:top-6 lg:self-start">
+          <ul className="m-0 flex list-none flex-wrap gap-1 p-0 lg:flex-col">
+            {navItems.map(item => {
+              const Icon = item.icon;
+              const active = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection(item.id)}
+                    className={cn(
+                      'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors',
+                      active
+                        ? 'bg-muted text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                    )}
+                  >
+                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
-          <section className="grid gap-4 py-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-theme">
-            <div>
-              <h2 id="settings-theme" className="m-0 text-sm font-semibold text-foreground">
-                Giao diện Sáng / Tối
-              </h2>
-              <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Chọn chế độ hiển thị phù hợp môi trường làm việc hoặc tự động theo hệ điều hành.
-              </p>
-            </div>
-            <div className="rounded-lg border border-border bg-card p-4">
-              <ThemeSettingsSection />
-            </div>
-          </section>
+        {/* Main Settings Content Panel */}
+        <div className="min-w-0 space-y-5">
+          {activeSection === 'profile' && (
+            <Card className="p-5">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="m-0 text-sm font-semibold text-foreground">Hồ sơ cá nhân</h2>
+                  <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                    Thông tin tài khoản đang sử dụng trong hệ thống.
+                  </p>
+                </div>
+                <Badge variant="secondary">{ROLE_LABELS[session.role]}</Badge>
+              </div>
+              <dl className="m-0 grid gap-3 text-xs sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <dt className="text-muted-foreground">Họ và tên</dt>
+                  <dd className="m-0 mt-1 font-medium text-foreground">{session.fullName}</dd>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <dt className="text-muted-foreground">Email đăng nhập</dt>
+                  <dd className="m-0 mt-1 font-mono text-foreground">{session.email}</dd>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <dt className="text-muted-foreground">Vai trò</dt>
+                  <dd className="m-0 mt-1 font-medium text-foreground">{ROLE_LABELS[session.role]}</dd>
+                </div>
+                <div className="rounded-lg border border-border bg-background p-3">
+                  <dt className="text-muted-foreground">Doanh nghiệp</dt>
+                  <dd className="m-0 mt-1 font-medium text-foreground">{session.organizationName}</dd>
+                </div>
+              </dl>
+            </Card>
+          )}
 
-          <section className="grid gap-4 pt-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-ocr-prefs">
-            <div>
-              <h2 id="settings-ocr-prefs" className="m-0 text-sm font-semibold text-foreground">
-                Tùy chọn OCR &amp; Ngôn ngữ
-              </h2>
-              <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                Điều chỉnh ngưỡng tin cậy tô vàng trường OCR cần rà soát thủ công (50%–99%).
-              </p>
-            </div>
-            <PreferencesSettings onNotice={onNotice} />
-          </section>
-
-          {session.role === 'admin' && (
-            <section className="grid gap-4 pt-6 sm:grid-cols-[220px_minmax(0,1fr)]" aria-labelledby="settings-feature-flags">
-              <div>
-                <h2 id="settings-feature-flags" className="m-0 text-sm font-semibold text-foreground">
-                  Chế độ mô-đun (Feature Flags)
-                </h2>
-                <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                  Bật/tắt lớp nâng cao mà không ảnh hưởng lõi OJT. Env mặc định: <code>{mode}</code>.
+          {activeSection === 'enterprise' && (
+            <Card className="p-5">
+              <div className="mb-4">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Thông tin doanh nghiệp</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  Tên pháp lý và mã số thuế bên mua được dùng tự động để đối chiếu hóa đơn đầu vào.
                 </p>
               </div>
-              <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => void setPreset('core')}>
-                    Chỉ Lõi OJT (core)
-                  </Button>
-                  <Button size="sm" onClick={() => void setPreset('full')}>
-                    Đầy đủ nâng cao (full)
-                  </Button>
+              <form onSubmit={handleSaveOrg} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="org-name" className="text-xs">
+                    Tên doanh nghiệp
+                  </Label>
+                  <Input
+                    id="org-name"
+                    value={orgName}
+                    onChange={e => setOrgName(e.target.value)}
+                    disabled={!isAdmin || savingOrg}
+                    required
+                  />
                 </div>
-                <div className="divide-y divide-border">
-                  {FLAG_ITEMS.map(item => (
-                    <label key={item.key} className="flex cursor-pointer items-center justify-between gap-3 py-2.5 text-xs">
-                      <span>
-                        <strong className="block text-foreground">{item.label}</strong>
-                        <span className="text-muted-foreground">{item.desc}</span>
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={Boolean(flags[item.key])}
-                        onChange={e => void toggleFlag(item.key, e.target.checked)}
-                        className="size-4 accent-primary"
-                      />
-                    </label>
-                  ))}
+                <div className="space-y-1.5">
+                  <Label htmlFor="org-tax" className="text-xs">
+                    Mã số thuế doanh nghiệp (MST bên mua)
+                  </Label>
+                  <Input
+                    id="org-tax"
+                    value={orgTaxCode}
+                    onChange={e => setOrgTaxCode(e.target.value)}
+                    placeholder="0109998888"
+                    className="font-mono"
+                    disabled={!isAdmin || savingOrg}
+                    required
+                  />
                 </div>
+                {org && (
+                  <p className="m-0 font-mono text-[11px] text-muted-foreground">
+                    Mã doanh nghiệp: {org.id.slice(0, 8)}
+                  </p>
+                )}
+                {isAdmin ? (
+                  <div className="flex justify-end">
+                    <Button type="submit" size="sm" loading={savingOrg}>
+                      {savingOrg ? 'Đang lưu…' : 'Lưu thông tin doanh nghiệp'}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="m-0 text-xs text-muted-foreground">
+                    Chỉ Quản trị viên mới có quyền chỉnh sửa thông tin doanh nghiệp.
+                  </p>
+                )}
+              </form>
+            </Card>
+          )}
+
+          {activeSection === 'appearance' && (
+            <Card className="p-5">
+              <div className="mb-4">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Giao diện hiển thị</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  Chọn chế độ Sáng (mặc định), Tối hoặc đồng bộ theo hệ điều hành.
+                </p>
               </div>
-            </section>
+              <ThemeSettingsSection />
+            </Card>
+          )}
+
+          {activeSection === 'ocr' && (
+            <Card className="p-5">
+              <div className="mb-4">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Ngưỡng tin cậy OCR &amp; Ngôn ngữ</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  Tùy chỉnh cách hệ thống nhắc kiểm tra các trường hóa đơn được trích xuất tự động.
+                </p>
+              </div>
+              <PreferencesSettings onNotice={onNotice} />
+            </Card>
+          )}
+
+          {activeSection === 'security' && (
+            <Card className="p-5">
+              <div className="mb-4">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Đổi mật khẩu</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  Nên dùng mật khẩu mạnh tối thiểu 12 ký tự kết hợp chữ hoa, chữ thường và chữ số.
+                </p>
+              </div>
+              <form onSubmit={handleChangePassword} className="space-y-3.5">
+                <div className="space-y-1">
+                  <Label htmlFor="pw-current" className="text-xs">
+                    Mật khẩu hiện tại
+                  </Label>
+                  <Input
+                    id="pw-current"
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={e => setCurrentPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="pw-new" className="text-xs">
+                    Mật khẩu mới
+                  </Label>
+                  <Input
+                    id="pw-new"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={e => setNewPassword(e.target.value)}
+                    minLength={12}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="pw-confirm" className="text-xs">
+                    Xác nhận mật khẩu mới
+                  </Label>
+                  <Input
+                    id="pw-confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={e => setConfirmPassword(e.target.value)}
+                    minLength={12}
+                    required
+                  />
+                </div>
+                <div className="flex justify-end pt-1">
+                  <Button type="submit" size="sm" loading={changingPass}>
+                    {changingPass ? 'Đang cập nhật…' : 'Cập nhật mật khẩu'}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          )}
+
+          {activeSection === 'api' && isAdmin && (
+            <Card className="p-5">
+              <div className="mb-4">
+                <h2 className="m-0 text-sm font-semibold text-foreground">Tài liệu OpenAPI &amp; Tích hợp</h2>
+                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  Tra cứu đặc tả REST API v1 của Verune để kết nối ERP hoặc hệ thống kế toán nội bộ.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4 text-xs">
+                <div>
+                  <div className="font-semibold text-foreground">OpenAPI 3.1 Specification</div>
+                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{openApiDocsUrl}</div>
+                </div>
+                <Button size="sm" variant="outline" asChild>
+                  <a href={openApiDocsUrl} target="_blank" rel="noreferrer">
+                    <span>Mở OpenAPI Docs</span>
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+              </div>
+            </Card>
           )}
         </div>
       </div>

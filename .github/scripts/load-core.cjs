@@ -39,7 +39,7 @@ class LoadUser {
     this.metrics = metrics;
     this.cookies = new Map();
     this.csrf = '';
-    this.bundleId = '';
+    this.expenseId = '';
     this.toggle = false;
   }
 
@@ -99,22 +99,8 @@ class LoadUser {
     }
   }
 
-  async prepare(runId, provisioned = false) {
-    if (!provisioned) {
-      await this.request('/auth/session', { measured: false });
-      await this.request('/auth/register', {
-        method: 'POST',
-        measured: false,
-        body: {
-          organizationName: `Load Org ${runId}-${this.index}`,
-          taxCode: '0100109106',
-          fullName: `Load Admin ${this.index}`,
-          email: `load-${runId}-${this.index}@example.test`,
-          password: `Load-test-password-${runId}`,
-        },
-      });
-    }
-    const vendorRes = await this.request('/reconciliation/vendors', {
+  async prepare(runId) {
+    const vendorRes = await this.request('/vendors', {
       method: 'POST',
       measured: false,
       body: {
@@ -125,34 +111,38 @@ class LoadUser {
       },
     });
     const vendorId = vendorRes.vendor?.id;
-    const form = new FormData();
-    if (vendorId) form.append('vendorId', vendorId);
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TAA</KHHDon><SHDon>INV-LOAD-${this.index}</SHDon><NLap>2026-12-10</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Load Vendor</Ten><MST>0100109106</MST><STKNHang>19034567890011</STKNHang></NBan><DSHHDVu><HHDVu><STT>1</STT><THHDVu>Giấy in A4</THHDVu><DVTinh>thùng</DVTinh><SLuong>1</SLuong><DGia>450000</DGia><TSuat>10%</TSuat><ThTien>450000</ThTien><TThue>45000</TThue></HHDVu></DSHHDVu><TToan><TgTCThue>450000</TgTCThue><TgTThue>45000</TgTThue><TgTTTBSo>495000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><NBan><Signature><SignatureValue>SIG</SignatureValue></Signature></NBan></DSCKS></HDon>`;
-    form.append('files', new Blob([xml], { type: 'application/xml' }), `INV-LOAD-${this.index}.xml`);
-    const result = await this.request('/reconciliation/bundles', {
+    const expRes = await this.request('/expenses', {
       method: 'POST',
       measured: false,
-      body: form,
+      body: {
+        vendorId,
+        title: `Load Expense ${this.index}`,
+        description: 'Automated load run',
+        currency: 'VND',
+        expectedSubtotalVnd: 450000,
+        expectedVatVnd: 45000,
+        expectedTotalVnd: 495000,
+      },
     });
-    this.bundleId = result.bundle?.id ?? '';
+    this.expenseId = expRes.expense?.id ?? '';
   }
 
   async measuredAction(index) {
     const slot = workloadSlot(index);
     if (slot === 'read') {
       const paths = [
-        '/reconciliation/bundles',
-        '/reconciliation/vendors',
-        '/reconciliation/metrics',
+        '/expenses',
+        '/vendors',
+        '/expenses/dashboard',
         '/me/preferences',
       ];
       return this.request(paths[index % paths.length], { label: 'core-read' });
     }
     if (slot === 'workspace') {
       const path =
-        this.bundleId && index % 2 === 0
-          ? `/reconciliation/bundles/${this.bundleId}`
-          : '/reconciliation/bundles';
+        this.expenseId && index % 2 === 0
+          ? `/expenses/${this.expenseId}`
+          : '/expenses';
       return this.request(path, { label: 'workspace-read' });
     }
     if (slot === 'mutation') {
@@ -163,12 +153,12 @@ class LoadUser {
         label: 'core-write',
       });
     }
-    return this.request('/reconciliation/tolerance-policies', { label: 'policy-read' });
+    return this.request('/organization', { label: 'org-read' });
   }
 
   async finish() {
-    if (this.bundleId) {
-      await this.request(`/reconciliation/bundles/${this.bundleId}`, { measured: false }).catch(() => undefined);
+    if (this.expenseId) {
+      await this.request(`/expenses/${this.expenseId}`, { measured: false }).catch(() => undefined);
     }
   }
 }
@@ -183,16 +173,16 @@ async function provisionUsers(users, rawDatabaseUrl, runId) {
   try {
     await verifyDatabaseIdentity(client, target.database);
     await client.query('begin');
+    const organizationId = randomUUID();
+    await client.query(
+      'insert into organizations (id, name, tax_code) values ($1, $2, $3)',
+      [organizationId, `Load Enterprise ${runId}`, '0100109106'],
+    );
     for (const user of users) {
-      const organizationId = randomUUID();
       const userId = randomUUID();
       const token = randomBytes(32).toString('hex');
       const csrf = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(token).digest('hex');
-      await client.query(
-        'insert into organizations (id, name, tax_code) values ($1, $2, $3)',
-        [organizationId, `Load Org ${runId}-${user.index}`, '0100109106'],
-      );
       await client.query(
         'insert into users (id, organization_id, email, full_name, password_hash, role) values ($1, $2, $3, $4, $5, $6)',
         [
@@ -258,13 +248,13 @@ async function main() {
   console.log(JSON.stringify({ phase: 'prepare', users: userCount }));
   const preparationStarted = performance.now();
   const databaseUrl = process.env.VERUNE_LOAD_DATABASE_URL;
-  if (userCount > 10 && !databaseUrl) {
-    throw new Error('More than 10 users require marked disposable DB provisioning to preserve the auth rate limit');
+  if (!databaseUrl) {
+    throw new Error('VERUNE_LOAD_DATABASE_URL is required for disposable DB user provisioning');
   }
-  if (databaseUrl) await provisionUsers(users, databaseUrl, runId);
+  await provisionUsers(users, databaseUrl, runId);
   const batchSize = Math.min(10, userCount);
   for (let offset = 0; offset < users.length; offset += batchSize) {
-    await Promise.all(users.slice(offset, offset + batchSize).map(user => user.prepare(runId, Boolean(databaseUrl))));
+    await Promise.all(users.slice(offset, offset + batchSize).map(user => user.prepare(runId)));
   }
   const preparationMs = Math.round(performance.now() - preparationStarted);
 

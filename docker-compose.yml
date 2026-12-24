@@ -136,7 +136,11 @@ services:
       API_COOKIE_DOMAIN: ${API_COOKIE_DOMAIN:-}
       API_DATABASE_URL: postgresql://${POSTGRES_USER:-verune}:${POSTGRES_PASSWORD:-verune_stack_password}@postgres:5432/${POSTGRES_DB:-verune}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      VERUNE_FEATURES: ${VERUNE_FEATURES:-full}
+      BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-Công ty Cổ phần Verune Việt Nam}
+      BOOTSTRAP_ORG_TAX_CODE: ${BOOTSTRAP_ORG_TAX_CODE:-0109998888}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@verune.vn}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-VeruneAdmin@2026}
+      DEMO_MODE: ${DEMO_MODE:-true}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       EMAIL_FROM: ${EMAIL_FROM:-noreply@verune.local}

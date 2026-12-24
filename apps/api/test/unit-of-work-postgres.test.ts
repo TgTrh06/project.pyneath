@@ -10,9 +10,12 @@ import { organizations, users } from '../src/modules/identity/infrastructure/ide
 import type { DatabaseService } from '../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-work';
 import { DrizzlePreferencesRepository } from '../src/modules/preferences/infrastructure/preferences.repository';
-import { DrizzleReconciliationRepository } from '../src/modules/reconciliation/infrastructure/reconciliation.repository';
+import { DrizzleExpensesRepository } from '../src/modules/expenses/infrastructure/expenses.repository';
+import { EnterpriseBootstrapService } from '../src/modules/expenses/infrastructure/enterprise-bootstrap.service';
+import { DrizzleAccountRepository } from '../src/modules/identity/infrastructure/account.repository';
+import { readApiConfig } from '../src/platform/config/api-config';
 
-test('owner repositories roll back together and commit together on the same PostgreSQL transaction', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
+test('owner repositories roll back together and EnterpriseBootstrapService is idempotent on PostgreSQL', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
   const schema = `uow_test_${randomBytes(8).toString('hex')}`;
   const setup = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1 });
   let pool: Pool | undefined;
@@ -25,11 +28,32 @@ test('owner repositories roll back together and commit together on the same Post
     }
     pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
     const db = drizzle(pool);
-    const orgId = randomUUID();
-    const userId = randomUUID();
-    const vendorId = randomUUID();
 
-    await db.insert(organizations).values({ id: orgId, name: 'UOW Org', taxCode: '0100109106' });
+    const transactions = new PostgresUnitOfWork({ db } as unknown as DatabaseService);
+    const preferences = new DrizzlePreferencesRepository(transactions);
+    const expenses = new DrizzleExpensesRepository(transactions);
+    const accounts = new DrizzleAccountRepository(transactions);
+
+    // 1. Verify EnterpriseBootstrapService idempotency with DEMO_MODE=true
+    const bootstrap = new EnterpriseBootstrapService(
+      readApiConfig({ DEMO_MODE: 'true' }),
+      accounts,
+      expenses,
+      transactions,
+    );
+    const first = await bootstrap.bootstrapEnterprise();
+    assert.equal(first.createdOrg, true);
+    assert.equal(first.createdAdmin, true);
+    const second = await bootstrap.bootstrapEnterprise();
+    assert.equal(second.createdOrg, false);
+    assert.equal(second.createdAdmin, false);
+    assert.equal(second.organizationId, first.organizationId);
+    assert.equal((await expenses.listVendors(first.organizationId)).length, 2);
+    assert.equal((await expenses.listExpenses(first.organizationId)).length, 3);
+
+    // 2. Verify cross-owner transaction rollback & commit + repeatable read isolation
+    const orgId = first.organizationId;
+    const userId = randomUUID();
     await db.insert(users).values({
       id: userId,
       organizationId: orgId,
@@ -39,45 +63,27 @@ test('owner repositories roll back together and commit together on the same Post
       role: 'admin',
     });
 
-    const transactions = new PostgresUnitOfWork({ db } as unknown as DatabaseService);
-    const preferences = new DrizzlePreferencesRepository(transactions);
-    const reconciliation = new DrizzleReconciliationRepository(transactions);
-
     const write = async (fail: boolean) =>
       transactions.run(async context => {
         await preferences.save(userId, { ocrConfidenceThreshold: 91, locale: 'en' }, new Date(), context);
-        const vendor = await reconciliation.createVendor(
-          {
-            organizationId: orgId,
-            code: 'V-UOW',
-            name: 'Vendor UOW',
-            taxCode: '0100109106',
-            email: 'vendor-uow@example.test',
-          },
-          context,
-        );
-        assert.ok(vendor);
         assert.equal((await preferences.get(userId, context))?.ocrConfidenceThreshold, 91);
-        if (fail) throw new Error('fixture failure after second owner write');
-        return vendor.id;
+        if (fail) throw new Error('fixture failure after write');
       });
 
     await assert.rejects(write(true), /fixture failure/);
     assert.equal(await preferences.get(userId), undefined);
-    assert.equal((await reconciliation.listVendors(orgId)).length, 0);
 
-    const savedVendorId = await write(false);
+    await write(false);
     assert.equal((await preferences.get(userId))?.ocrConfidenceThreshold, 91);
-    assert.equal((await reconciliation.listVendors(orgId))[0]?.id, savedVendorId);
-    assert.notEqual(vendorId, savedVendorId);
 
-    // Repeatable read snapshot isolation check
     await transactions.run(async context => {
       assert.equal((await preferences.get(userId, context))?.locale, 'en');
       await preferences.save(userId, { locale: 'vi' }, new Date());
       assert.equal((await preferences.get(userId, context))?.locale, 'en');
     }, { isolationLevel: 'repeatable read' });
     assert.equal((await preferences.get(userId))?.locale, 'vi');
+
+    assert.equal((await db.select().from(organizations)).length, 1);
   } finally {
     await pool?.end();
     await setup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);

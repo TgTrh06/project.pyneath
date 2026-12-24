@@ -1,259 +1,327 @@
 import { useEffect, useState } from 'react';
-import { Building2, Check, Copy, Download, FileArchive, ShieldCheck } from 'lucide-react';
-import type { ShowcaseEvaluationOrgResponse } from '@verune/contracts';
+import type {
+  DemoAccountDescriptor,
+  DemoEvaluateResponse,
+  DemoSampleDescriptor,
+} from '@verune/contracts';
 import {
-  createShowcaseEvaluationOrg,
-  getShowcaseDownloadUrl,
-  listShowcaseScenarios,
-} from '../../shared/api/clients/showcase';
-import { useResource } from '../../shared/api/useResource';
-import { SiteFooter } from '../../shared/components/site/SiteFooter';
-import { SiteHeader } from '../../shared/components/site/SiteHeader';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  ErrorMessage,
-  buttonVariants,
-} from '../../shared/components/ui';
-import { cn } from '../../shared/lib/cn';
-import { BUNDLE_STATUS_META } from '../../shared/lib/format';
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  FileCode2,
+  FileImage,
+  FileText,
+  FlaskConical,
+  Play,
+  ShieldAlert,
+} from 'lucide-react';
+import { expensesApi } from '../../shared/api/expenses';
+import { login } from '../../shared/auth/auth';
+import { VeruneWordmark } from '../../shared/components/brand/BrandMark';
+import { Badge, Button, Card, ErrorMessage } from '../../shared/components/ui';
+import { formatVnd, FRAUD_SEVERITY_META, ROLE_LABELS } from '../../shared/lib/format';
+import { ThemeToggle } from '../../shared/theme/ThemeSelect';
+
+const CATEGORY_META: Record<
+  DemoSampleDescriptor['category'],
+  { label: string; variant: 'success' | 'chestnut' | 'destructive' }
+> = {
+  clean: { label: 'Khớp chuẩn', variant: 'success' },
+  mismatch: { label: 'Lệch số tiền', variant: 'chestnut' },
+  fraud: { label: 'Cảnh báo gian lận', variant: 'destructive' },
+};
+
+function SampleIcon({ mimeType }: { mimeType: string }) {
+  if (mimeType.includes('xml')) return <FileCode2 className="size-4 text-muted-foreground" aria-hidden="true" />;
+  if (mimeType.startsWith('image/')) return <FileImage className="size-4 text-muted-foreground" aria-hidden="true" />;
+  return <FileText className="size-4 text-muted-foreground" aria-hidden="true" />;
+}
+
+function formatLabel(mimeType: string): string {
+  if (mimeType.includes('xml')) return 'XML';
+  if (mimeType.includes('pdf')) return 'PDF';
+  if (mimeType.includes('png')) return 'PNG';
+  return 'FILE';
+}
 
 export function ShowcaseView({
-  signedIn = false,
-  defaultSignedInHash = '#accountant/queue',
+  signedIn,
+  defaultSignedInHash = '#overview',
   onNotice,
+  onSignedIn,
+  onNavigate,
 }: {
-  signedIn?: boolean;
+  signedIn: boolean;
   defaultSignedInHash?: string;
   onNotice?: (text: string) => void;
+  onSignedIn?: () => void;
+  onNavigate?: (hash: string) => void;
 }) {
-  useEffect(() => { document.title = 'Bộ chứng từ mẫu — Verune'; }, []);
-  const scenariosRes = useResource(listShowcaseScenarios);
-  const [evalOrg, setEvalOrg] = useState<ShowcaseEvaluationOrgResponse | null>(null);
-  const [creatingOrg, setCreatingOrg] = useState(false);
-  const [orgError, setOrgError] = useState('');
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [samples, setSamples] = useState<DemoSampleDescriptor[]>([]);
+  const [accounts, setAccounts] = useState<DemoAccountDescriptor[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [result, setResult] = useState<DemoEvaluateResponse | null>(null);
+  const [loggingInEmail, setLoggingInEmail] = useState<string | null>(null);
 
-  const handleCreateEvalOrg = async () => {
-    if (creatingOrg) return;
-    setCreatingOrg(true);
-    setOrgError('');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    Promise.all([
+      expensesApi.listDemoSamples(),
+      expensesApi.getDemoConfig().catch(() => ({ demoMode: false, accounts: [] })),
+    ])
+      .then(([sampleRes, cfgRes]) => {
+        if (!active) return;
+        setSamples(sampleRes.samples);
+        setAccounts(cfgRes.demoMode ? cfgRes.accounts : []);
+      })
+      .catch(err => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Không thể tải danh sách hóa đơn mẫu.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleEvaluate = async (sample: DemoSampleDescriptor) => {
+    setRunningId(sample.id);
+    setError('');
     try {
-      const created = await createShowcaseEvaluationOrg();
-      setEvalOrg(created);
-      onNotice?.('Đã khởi tạo Tổ chức Đánh giá độc lập với 3 vai trò.');
+      const res = await expensesApi.evaluateDemoSample(sample.id);
+      setResult(res);
+      onNotice?.(`Đã chạy xong OCR & Fraud Shield cho mẫu ${sample.titleVi}.`);
     } catch (err) {
-      setOrgError(err instanceof Error ? err.message : 'Chưa thể khởi tạo tổ chức đánh giá.');
+      const msg = err instanceof Error ? err.message : 'Không thể đánh giá mẫu hóa đơn.';
+      setError(msg);
+      onNotice?.(msg);
     } finally {
-      setCreatingOrg(false);
+      setRunningId(null);
     }
   };
 
-  const copyText = async (key: string, text: string) => {
+  const handleQuickLogin = async (acc: DemoAccountDescriptor) => {
+    setLoggingInEmail(acc.email);
     try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      setTimeout(() => setCopiedKey(curr => (curr === key ? null : curr)), 1800);
-    } catch {
-      onNotice?.('Không thể sao chép tự động, vui lòng bôi đen để sao chép.');
+      await login({ email: acc.email, password: acc.password });
+      onSignedIn?.();
+      onNavigate?.(acc.role === 'vendor' ? 'expenses' : 'overview');
+    } catch (err) {
+      onNotice?.(err instanceof Error ? err.message : 'Đăng nhập nhanh thất bại.');
+    } finally {
+      setLoggingInEmail(null);
     }
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <SiteHeader signedIn={signedIn} signedInHref={defaultSignedInHash} showTheme={true} />
+    <div className="flex min-h-dvh flex-col bg-sidebar text-foreground">
+      <header className="border-b border-border bg-background px-4 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <VeruneWordmark className="h-5" />
+            <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+            <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
+              <FlaskConical className="size-3.5" aria-hidden="true" />
+              <span>Sandbox OCR &amp; Fraud Shield</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button
+              size="sm"
+              variant={signedIn ? 'default' : 'outline'}
+              onClick={() => onNavigate?.(signedIn ? defaultSignedInHash.replace(/^#/, '') : 'login')}
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              <span>{signedIn ? 'Quay lại ứng dụng' : 'Đăng nhập doanh nghiệp'}</span>
+            </Button>
+          </div>
+        </div>
+      </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        {signedIn && <aside className="mb-5 rounded-lg border border-input bg-card p-4 text-sm">Bạn đang có phiên đăng nhập. Tạo tổ chức đánh giá không thay đổi phiên này; đăng xuất chủ động nếu muốn dùng tài khoản đánh giá.</aside>}
-        <section className="mb-8 rounded-xl border border-border bg-card p-6 shadow-xs sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-5">
-            <div className="grid gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="pending" dot>Không gian đánh giá độc lập</Badge>
-                <span className="font-mono text-[11px] text-muted-foreground">6 kịch bản XML / PDF / Scan / ZIP</span>
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-8">
+        <div className="space-y-1.5">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground">
+            Trải nghiệm trực tiếp OCR 8 trường &amp; Fraud Shield
+          </h1>
+          <p className="m-0 max-w-2xl text-sm text-muted-foreground">
+            Chạy thử ngay trên 4 mẫu hóa đơn chuẩn Nghị định 123 (XML, PDF, ảnh scan PNG) hoặc tải xuống để tự tải lên trong workspace.
+          </p>
+        </div>
+
+        {error && <ErrorMessage message={error} />}
+
+        <div className="grid gap-4 md:grid-cols-2" data-testid="demo-samples-grid">
+          {loading ? (
+            <Card className="p-6 text-xs text-muted-foreground md:col-span-2">
+              Đang tải danh sách mẫu hóa đơn…
+            </Card>
+          ) : (
+            samples.map(sample => {
+              const cat = CATEGORY_META[sample.category];
+              const isRunning = runningId === sample.id;
+              const isSelected = result?.sample.id === sample.id;
+              return (
+                <Card
+                  key={sample.id}
+                  className={isSelected ? 'border-foreground p-5 transition-colors' : 'p-5 transition-colors'}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <SampleIcon mimeType={sample.mimeType} />
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {formatLabel(sample.mimeType)} · {sample.filename}
+                      </span>
+                    </div>
+                    <Badge variant={cat.variant}>{cat.label}</Badge>
+                  </div>
+
+                  <h2 className="mt-3 mb-1 text-sm font-semibold text-foreground">{sample.titleVi}</h2>
+                  <p className="m-0 text-xs leading-relaxed text-muted-foreground">{sample.subtitleVi}</p>
+
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                    <span>MST bán: {sample.vendorTaxCode}</span>
+                    <span>Tổng dự kiến: {formatVnd(sample.expectedTotalVnd)}</span>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      loading={isRunning}
+                      onClick={() => void handleEvaluate(sample)}
+                      data-testid={`demo-run-${sample.id}`}
+                    >
+                      <Play className="size-3.5" aria-hidden="true" />
+                      <span>{isRunning ? 'Đang chạy OCR…' : 'Chạy thử OCR & Fraud Shield'}</span>
+                    </Button>
+                    <Button size="sm" variant="outline" asChild>
+                      <a href={expensesApi.downloadDemoSampleUrl(sample.id)} download={sample.filename}>
+                        <Download className="size-3.5" aria-hidden="true" />
+                        <span>Tải tệp mẫu</span>
+                      </a>
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })
+          )}
+        </div>
+
+        {result && (
+          <Card className="p-5" data-testid="demo-evaluation-result">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+              <div>
+                <h2 className="m-0 text-sm font-semibold text-foreground">
+                  Kết quả trích xuất: {result.sample.titleVi}
+                </h2>
+                <p className="m-0 mt-0.5 font-mono text-[11px] text-muted-foreground">
+                  Provider: {result.extractionProvider} · Chênh lệch tổng tiền: {formatVnd(result.deltaTotalVnd)}
+                </p>
               </div>
-              <h1 className="m-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-                Bộ Chứng từ Mẫu &amp; Tổ chức Đánh giá
-              </h1>
-              <p className="m-0 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                Tải trực tiếp các tệp hóa đơn điện tử NĐ123/TT78 (.xml), bản PDF vector, bản scan tiếng Việt có độ nhiễu OCR thực tế, chứng từ giả mạo BEC/MST và gói nén .zip để kiểm thử quy trình đối chiếu trên Verune.
+              <Badge variant={result.matchStatus === 'matched' ? 'success' : 'chestnut'}>
+                {result.matchStatus === 'matched' ? (
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="size-3" aria-hidden="true" /> Khớp 8 trường
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1">
+                    <AlertTriangle className="size-3" aria-hidden="true" /> Lệch dữ liệu
+                  </span>
+                )}
+              </Badge>
+            </div>
+
+            {result.fraudFindings.length > 0 && (
+              <div className="mt-4 rounded-lg border border-rose/35 bg-rose-soft/60 p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-rose">
+                  <ShieldAlert className="size-4" aria-hidden="true" />
+                  <span>Cảnh báo Fraud Shield ({result.fraudFindings.length})</span>
+                </div>
+                <ul className="mt-2 mb-0 list-none space-y-1.5 pl-0">
+                  {result.fraudFindings.map((f, idx) => {
+                    const sev = FRAUD_SEVERITY_META[f.severity];
+                    return (
+                      <li key={`${f.code}-${idx}`} className="flex flex-wrap items-start gap-2">
+                        <span className={`rounded border px-1.5 py-0.5 text-[10px] ${sev.className}`}>
+                          {sev.label}
+                        </span>
+                        <span>
+                          <strong>{f.titleVi}:</strong> {f.detailVi}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {result.mismatchReasons.length > 0 && (
+              <div className="mt-4 rounded-lg border border-amber/30 bg-amber-soft/70 p-3.5 text-xs">
+                <div className="font-semibold text-amber">Điểm lệch phát hiện:</div>
+                <ul className="mt-1 mb-0 list-disc space-y-1 pl-5">
+                  {result.mismatchReasons.map((r, i) => (
+                    <li key={`${r.code}-${i}`}>{r.messageVi}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <dl className="mt-4 mb-0 grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['Số hóa đơn', result.extractedFields.invoiceNumber || '—'],
+                ['Ký hiệu', result.extractedFields.invoiceSeries || '—'],
+                ['Ngày lập', result.extractedFields.issueDate || '—'],
+                ['MST bên bán', result.extractedFields.sellerTaxCode || '—'],
+                ['MST bên mua', result.extractedFields.buyerTaxCode || '—'],
+                ['Tiền trước thuế', formatVnd(result.extractedFields.subtotalVnd)],
+                ['Thuế GTGT', formatVnd(result.extractedFields.vatAmountVnd)],
+                ['Tổng thanh toán', formatVnd(result.extractedFields.totalVnd)],
+              ].map(([label, val]) => (
+                <div key={label} className="rounded-lg border border-border bg-background p-3">
+                  <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                  <dd className="m-0 mt-1 font-mono font-medium text-foreground tabular-nums">{val}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        )}
+
+        {!signedIn && accounts.length > 0 && (
+          <Card className="p-5">
+            <div className="mb-3">
+              <h2 className="m-0 text-sm font-semibold text-foreground">Đăng nhập nhanh vào Workspace Demo</h2>
+              <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                Chọn vai trò để trải nghiệm đầy đủ quy trình tạo chi phí, nộp hóa đơn, phê duyệt và kiểm toán SHA-256.
               </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Button
-                type="button"
-                size="lg"
-                disabled={creatingOrg}
-                onClick={() => void handleCreateEvalOrg()}
-                data-testid="init-eval-org-btn"
-                className="h-10 font-semibold"
-              >
-                <Building2 className="h-4 w-4" aria-hidden="true" />
-                <span>{creatingOrg ? 'Đang khởi tạo…' : 'Khởi tạo Tổ chức Đánh giá'}</span>
-              </Button>
-              <a
-                href="#login"
-                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-10')}
-              >
-                Đến trang Đăng nhập
-              </a>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {accounts.map(acc => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  disabled={loggingInEmail !== null}
+                  onClick={() => void handleQuickLogin(acc)}
+                  className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-background p-3.5 text-left text-xs transition-colors hover:bg-muted/70 disabled:opacity-50"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-foreground">{ROLE_LABELS[acc.role] ?? acc.labelVi}</div>
+                    <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{acc.email}</div>
+                  </div>
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              ))}
             </div>
-          </div>
-
-          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">Dữ liệu mẫu và tiến độ đánh giá được giữ riêng. Đăng ký doanh nghiệp thật sẽ tạo không gian mới; không sao chép tài liệu hoặc thành viên mẫu.</p>
-          {orgError && (
-            <div className="mt-4">
-              <ErrorMessage message={orgError} />
-            </div>
-          )}
-
-          {evalOrg && (
-            <div
-              data-testid="eval-org-credentials"
-              className="mt-6 grid gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/6 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  <span>Đã tạo tổ chức cô lập: {evalOrg.organizationName}</span>
-                </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  MST: {evalOrg.taxCode}
-                </span>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-3">
-                {evalOrg.accounts.map(acct => {
-                  const roleTitle =
-                    acct.role === 'admin'
-                      ? 'Admin (Toàn quyền)'
-                      : acct.role === 'accountant'
-                        ? 'Kế toán'
-                        : 'Nhà cung cấp (Vendor)';
-                  const emailKey = `${acct.role}-email`;
-                  const passKey = `${acct.role}-pass`;
-                  return (
-                    <div
-                      key={acct.role}
-                      data-testid={`eval-account-${acct.role}`}
-                      className="grid gap-2 rounded-lg border border-border bg-card p-3.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <strong className="text-foreground">{roleTitle}</strong>
-                        <Badge variant="outline">{acct.role}</Badge>
-                      </div>
-                      <div className="grid gap-1.5">
-                        <div className="flex items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5">
-                          <span className="truncate font-mono text-[11px] text-foreground">{acct.email}</span>
-                          <button
-                            type="button"
-                            aria-label="Sao chép email"
-                            onClick={() => void copyText(emailKey, acct.email)}
-                            className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                          >
-                            {copiedKey === emailKey ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                          </button>
-                        </div>
-                        <div className="flex items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2.5 py-1.5">
-                          <span className="truncate font-mono text-[11px] text-foreground">{acct.password}</span>
-                          <button
-                            type="button"
-                            aria-label="Sao chép mật khẩu"
-                            onClick={() => void copyText(passKey, acct.password)}
-                            className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                          >
-                            {copiedKey === passKey ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="showcase-scenarios-heading" className="grid gap-4">
-          <h2 id="showcase-scenarios-heading" className="m-0 text-lg font-bold tracking-tight text-foreground">
-            6 Kịch bản Chứng từ Thực tế
-          </h2>
-
-          <ErrorMessage message={scenariosRes.error} retry={scenariosRes.reload} />
-
-          {scenariosRes.loading ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-              Đang tải danh sách 6 kịch bản chứng từ mẫu…
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2">
-              {(scenariosRes.data?.scenarios ?? []).map(scenario => {
-                const statusMeta = BUNDLE_STATUS_META[scenario.expectedStatus];
-                return (
-                  <Card
-                    key={scenario.id}
-                    data-testid={`scenario-card-${scenario.id}`}
-                    className="flex flex-col rounded-xl"
-                  >
-                    <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-primary">{scenario.code}</span>
-                        <Badge variant={statusMeta.variant} dot>{statusMeta.label}</Badge>
-                      </div>
-                      <CardTitle className="text-base">{scenario.titleVi}</CardTitle>
-                      <CardDescription className="text-xs leading-relaxed">
-                        {scenario.subtitleVi}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex flex-1 flex-col gap-3">
-                      <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-                        {scenario.descriptionVi}
-                      </p>
-
-                      <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
-                        <strong className="font-semibold">Kết quả kỳ vọng: </strong>
-                        <span className="text-muted-foreground">{scenario.expectedOutcomeVi}</span>
-                      </div>
-
-                      <div className="mt-auto grid gap-2 pt-2">
-                        <span className="text-[11px] font-semibold text-muted-foreground">Tệp chứng từ tải xuống</span>
-                        <div className="flex flex-wrap gap-2">
-                          {scenario.files.map(file => {
-                            const isZip = file.filename.endsWith('.zip');
-                            return (
-                              <a
-                                key={file.filename}
-                                href={getShowcaseDownloadUrl(scenario.id, file.filename)}
-                                download={file.filename}
-                                data-testid={`download-${scenario.id}-${file.filename}`}
-                                className={cn(
-                                  buttonVariants({ variant: isZip ? 'default' : 'outline', size: 'sm' }),
-                                  'h-8 gap-1.5 font-mono text-[11px]',
-                                )}
-                              >
-                                {isZip ? <FileArchive className="h-3.5 w-3.5" /> : <Download className="h-3.5 w-3.5" />}
-                                <span>{file.filename}</span>
-                              </a>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </section>
+          </Card>
+        )}
       </main>
-
-      <SiteFooter signedIn={signedIn} />
     </div>
   );
 }

@@ -36,7 +36,7 @@ def test_parse_invoice_text_extracts_buyer_tax_code() -> None:
     assert fields["totalVnd"] == 11_000_000
 
 
-def test_xml_extraction_includes_all_8_ojt_fields() -> None:
+def test_xml_extraction_includes_all_8_core_fields() -> None:
     xml = """<?xml version="1.0" encoding="UTF-8"?>
     <HDon>
       <DLHDon>

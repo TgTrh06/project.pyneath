@@ -1,5 +1,5 @@
 import { Subject } from 'rxjs';
-import { readApiConfig, type ApiConfig } from '../../src/platform/config/api-config';
+import type { ApiConfig } from '../../src/platform/config/api-config';
 import type { DatabaseService } from '../../src/platform/database/database.service';
 import { PostgresUnitOfWork } from '../../src/platform/database/postgres-unit-of-work';
 import type { IdentityRepository } from '../../src/modules/identity/application/identity.ports';
@@ -10,13 +10,7 @@ import { DrizzleIdentityRepository } from '../../src/modules/identity/infrastruc
 import { IdentityHttpAdapter } from '../../src/modules/identity/presentation/identity-http.adapter';
 import { PreferencesService } from '../../src/modules/preferences/application/preferences.service';
 import { DrizzlePreferencesRepository } from '../../src/modules/preferences/infrastructure/preferences.repository';
-import { ReconciliationService } from '../../src/modules/reconciliation/application/reconciliation.service';
-import { ShowcaseService } from '../../src/modules/reconciliation/application/showcase.service';
-import { HttpReconciliationAgentClient } from '../../src/modules/reconciliation/infrastructure/agent-client';
-import { HybridDocumentStorage } from '../../src/modules/reconciliation/infrastructure/document-storage';
-import { InMemoryReconciliationEvents } from '../../src/modules/reconciliation/infrastructure/reconciliation-events';
-import { DrizzleReconciliationRepository } from '../../src/modules/reconciliation/infrastructure/reconciliation.repository';
-import { SafeAdmZipExtractor } from '../../src/modules/reconciliation/infrastructure/zip-extractor';
+import { DrizzleExpensesRepository } from '../../src/modules/expenses/infrastructure/expenses.repository';
 
 const transactionOwners = new WeakMap<DatabaseService, PostgresUnitOfWork>();
 
@@ -31,6 +25,10 @@ export function transactionsFor(database: DatabaseService) {
 
 export function createIdentityStore(database: DatabaseService) {
   return new DrizzleIdentityRepository(transactionsFor(database));
+}
+
+export function createAccountProvisioning(database: DatabaseService) {
+  return new DrizzleAccountRepository(transactionsFor(database));
 }
 
 export function createIdentity(store: IdentityRepository, config: ApiConfig) {
@@ -48,26 +46,6 @@ export function createPreferences(database: DatabaseService) {
   return new PreferencesService(new DrizzlePreferencesRepository(transactions), { now: () => new Date() });
 }
 
-export function createReconciliation(database: DatabaseService, config: ApiConfig = readApiConfig({})) {
-  const transactions = transactionsFor(database);
-  return new ReconciliationService(
-    new DrizzleReconciliationRepository(transactions),
-    new HybridDocumentStorage(config),
-    new SafeAdmZipExtractor(),
-    new HttpReconciliationAgentClient(config),
-    new InMemoryReconciliationEvents(),
-    transactions,
-    { now: () => new Date() },
-  );
-}
-
-export function createShowcase(database: DatabaseService, config: ApiConfig = readApiConfig({})) {
-  const transactions = transactionsFor(database);
-  return new ShowcaseService(
-    new DrizzleReconciliationRepository(transactions),
-    new DrizzleAccountRepository(transactions),
-    new HttpReconciliationAgentClient(config),
-    transactions,
-    { now: () => new Date() },
-  );
+export function createExpensesRepo(database: DatabaseService) {
+  return new DrizzleExpensesRepository(transactionsFor(database));
 }

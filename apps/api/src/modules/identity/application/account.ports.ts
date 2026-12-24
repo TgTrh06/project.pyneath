@@ -11,9 +11,10 @@ export interface AccountRemoval {
 }
 
 export interface AccountProvisioning {
-  findActiveAccount?(id:string):Promise<AccountIdentity|undefined>;
+  findActiveAccount?(id: string): Promise<AccountIdentity | undefined>;
+  findPrimaryOrganization(context?: TransactionContext): Promise<{ organizationId: string; organizationName: string; taxCode: string } | undefined>;
   createOrganization(
-    input: { organizationName: string; taxCode: string; isEvaluation?: boolean },
+    input: { organizationName: string; taxCode: string },
     context: TransactionContext,
   ): Promise<{ organizationId: string; organizationName: string; taxCode: string }>;
   createUserInTransaction(
@@ -27,16 +28,11 @@ export interface AccountProvisioning {
     },
     context: TransactionContext,
   ): Promise<AccountIdentity>;
+  findAccountByEmail(email: string, context?: TransactionContext): Promise<AccountIdentity | undefined>;
   listAccountsByIds(accountIds: string[]): Promise<AccountIdentity[]>;
-  listAccountsByRole(organizationId: string, role: AccountRole): Promise<AccountIdentity[]>;
+  listAccountsByRole(organizationId: string, role: AccountRole, context?: TransactionContext): Promise<AccountIdentity[]>;
 }
 
 export const ACCOUNT_ACCESS = Symbol('ACCOUNT_ACCESS');
 export const ACCOUNT_REMOVAL = Symbol('ACCOUNT_REMOVAL');
 export const ACCOUNT_PROVISIONING = Symbol('ACCOUNT_PROVISIONING');
-export interface OrganizationSetupAccess {
-  setupFacts(organizationId: string): Promise<{ isEvaluation: boolean; hasActiveAccountant: boolean } | undefined>;
-  readFeatureFlags?(organizationId: string): Promise<Record<string, boolean>>;
-  updateFeatureFlags?(organizationId: string, overrides: Record<string, boolean>): Promise<Record<string, boolean>>;
-}
-export const ORGANIZATION_SETUP_ACCESS = Symbol('ORGANIZATION_SETUP_ACCESS');

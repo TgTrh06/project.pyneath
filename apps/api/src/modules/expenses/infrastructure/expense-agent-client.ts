@@ -1,11 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { ExpenseMismatchReason, FraudFlag, OjtExtractedFields } from '@verune/contracts';
+import type {
+  DemoSampleDescriptor,
+  ExpenseMismatchReason,
+  FraudFlag,
+  InvoiceExtractedFields,
+} from '@verune/contracts';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
 import type {
   ExpenseAgentPort,
   ExpenseExtractResult,
   ExpenseMatchResult,
 } from '../application/expenses.ports';
+import { validateVnMst } from '../domain/mst-validator';
+
+export { validateVnMst };
 
 function xmlTag(xml: string, tag: string): string | null {
   const match = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i').exec(xml);
@@ -18,31 +26,79 @@ function parseIntOr(raw: string | null, fallback = 0): number {
   return Number.isFinite(num) ? num : fallback;
 }
 
-export function validateVnMst(taxCode: string): boolean {
-  const cleaned = taxCode.replace(/\s+/g, '').trim();
-  let base: string;
-  if (/^\d{10}$/.test(cleaned)) {
-    base = cleaned;
-  } else if (/^\d{10}-\d{3}$/.test(cleaned)) {
-    const [head, branch] = cleaned.split('-');
-    if (branch === '000') return false;
-    base = head;
-  } else {
-    return false;
-  }
-  const weights = [31, 29, 23, 19, 17, 13, 7, 5, 3];
-  const sum = weights.reduce((acc, w, idx) => acc + Number(base[idx]) * w, 0);
-  const rem = sum % 11;
-  if (rem === 0) return false;
-  return Number(base[9]) === 10 - rem;
-}
-
 function withinTolerance(expected: number, actual: number, tolPct: number, tolVnd: number): boolean {
   const delta = Math.abs(actual - expected);
   if (delta === 0 || delta <= tolVnd) return true;
   if (expected > 0 && (delta / expected) * 100 <= tolPct) return true;
   return false;
 }
+
+const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlContent: string }> = [
+  {
+    descriptor: {
+      id: 'SAMPLE_CLEAN_XML',
+      titleVi: 'Hóa đơn điện tử NĐ123 chuẩn (Khớp 8 trường)',
+      subtitleVi: 'XML có chữ ký số hợp lệ, MST mod-11 đúng, khớp 100% số tiền dự kiến.',
+      category: 'clean',
+      filename: 'INV-2026-0101-clean.xml',
+      mimeType: 'application/xml',
+      expectedSubtotalVnd: 20000000,
+      expectedVatVnd: 2000000,
+      expectedTotalVnd: 22000000,
+      vendorTaxCode: '0312456782',
+      buyerTaxCode: '0101234567',
+    },
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000101</SHDon><NLap>2026-12-20</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>20000000</TgTCThue><TgTThue>2000000</TgTThue><TgTTTBSo>22000000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+  },
+  {
+    descriptor: {
+      id: 'SAMPLE_AMOUNT_MISMATCH_XML',
+      titleVi: 'Hóa đơn lệch tổng tiền vượt ngưỡng dung sai',
+      subtitleVi: 'Tổng thanh toán trên hóa đơn cao hơn 1.650.000đ so với chi phí dự kiến.',
+      category: 'mismatch',
+      filename: 'INV-2026-0102-mismatch.xml',
+      mimeType: 'application/xml',
+      expectedSubtotalVnd: 15000000,
+      expectedVatVnd: 1500000,
+      expectedTotalVnd: 16500000,
+      vendorTaxCode: '0312456782',
+      buyerTaxCode: '0101234567',
+    },
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000102</SHDon><NLap>2026-12-21</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>16500000</TgTCThue><TgTThue>1650000</TgTThue><TgTTTBSo>18150000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+  },
+  {
+    descriptor: {
+      id: 'SAMPLE_MISSING_SIG_XML',
+      titleVi: 'Hóa đơn XML thiếu chữ ký số & sai công thức VAT',
+      subtitleVi: 'Fraud Shield phát hiện thiếu thẻ DSCKS/Signature và lệch cộng tiền thuế.',
+      category: 'fraud',
+      filename: 'INV-2026-0103-unsigned.xml',
+      mimeType: 'application/xml',
+      expectedSubtotalVnd: 12000000,
+      expectedVatVnd: 1200000,
+      expectedTotalVnd: 13200000,
+      vendorTaxCode: '0312456782',
+      buyerTaxCode: '0101234567',
+    },
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000103</SHDon><NLap>2026-12-22</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>12000000</TgTCThue><TgTThue>1200000</TgTThue><TgTTTBSo>13900000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>`,
+  },
+  {
+    descriptor: {
+      id: 'SAMPLE_RISKY_MST_XML',
+      titleVi: 'Cảnh báo Fraud Shield: MST sai mod-11 & thuộc Watchlist',
+      subtitleVi: 'MST bên bán không đạt chuẩn kiểm tra mod-11 và trùng danh sách rủi ro.',
+      category: 'fraud',
+      filename: 'INV-2026-0104-risky-mst.xml',
+      mimeType: 'application/xml',
+      expectedSubtotalVnd: 8000000,
+      expectedVatVnd: 800000,
+      expectedTotalVnd: 8800000,
+      vendorTaxCode: '0312456782',
+      buyerTaxCode: '0101234567',
+    },
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000104</SHDon><NLap>2026-12-23</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Doanh nghiệp Rủi Ro Mẫu</Ten><MST>0312345679</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>8000000</TgTCThue><TgTThue>800000</TgTThue><TgTTTBSo>8800000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+  },
+];
 
 @Injectable()
 export class HttpExpenseAgentClient implements ExpenseAgentPort {
@@ -122,7 +178,7 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
       buyerTaxCode: string;
       currency: string;
     };
-    extracted: OjtExtractedFields;
+    extracted: InvoiceExtractedFields;
     tolerancePct?: number;
     toleranceVnd?: number;
     runFraudShield: boolean;
@@ -152,13 +208,71 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
         signal: AbortSignal.timeout(this.config.API_AGENT_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`Agent match HTTP ${res.status}`);
-      return (await res.json()) as ExpenseMatchResult;
+      const data = (await res.json()) as ExpenseMatchResult;
+      return {
+        matchStatus: data.matchStatus === 'matched' ? 'matched' : 'mismatch',
+        mismatchReasons: Array.isArray(data.mismatchReasons) ? data.mismatchReasons : [],
+        fraudFindings: Array.isArray(data.fraudFindings) ? data.fraudFindings : [],
+        withinTolerance: Boolean(data.withinTolerance),
+        deltaTotalVnd: Number(data.deltaTotalVnd ?? 0),
+      };
     } catch (err) {
       if (process.env.NODE_ENV === 'production') {
-        this.logger.warn({ event: 'expense_agent_match_fallback_prod', error: (err as Error).message });
+        this.logger.error({ event: 'expense_agent_match_failed', error: (err as Error).message });
+        throw err;
       }
+      this.logger.warn({ event: 'expense_agent_match_fallback', error: (err as Error).message });
       return this.matchLocalFallback(input);
     }
+  }
+
+  async listDemoSamples(): Promise<DemoSampleDescriptor[]> {
+    const url = new URL('/internal/v1/demo/samples', this.config.API_AGENT_SERVICE_URL);
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: this.headers(),
+        signal: AbortSignal.timeout(Math.min(this.config.API_AGENT_TIMEOUT_MS, 8000)),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as DemoSampleDescriptor[];
+        if (Array.isArray(data) && data.length > 0) return data;
+      }
+    } catch {
+      // Fallback to built-in deterministic samples when agent is unreachable.
+    }
+    return FALLBACK_DEMO_SAMPLES.map(s => s.descriptor);
+  }
+
+  async downloadDemoSample(sampleId: string): Promise<{ filename: string; mimeType: string; content: Buffer } | undefined> {
+    const url = new URL(`/internal/v1/demo/samples/${encodeURIComponent(sampleId)}/download`, this.config.API_AGENT_SERVICE_URL);
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: this.headers(),
+        signal: AbortSignal.timeout(Math.min(this.config.API_AGENT_TIMEOUT_MS, 8000)),
+      });
+      if (res.ok) {
+        const content = Buffer.from(await res.arrayBuffer());
+        const disp = res.headers.get('content-disposition') ?? '';
+        const match = /filename="([^"]+)"/i.exec(disp);
+        const fallback = FALLBACK_DEMO_SAMPLES.find(s => s.descriptor.id === sampleId);
+        return {
+          filename: match?.[1] ?? fallback?.descriptor.filename ?? `${sampleId}.xml`,
+          mimeType: res.headers.get('content-type') ?? fallback?.descriptor.mimeType ?? 'application/xml',
+          content,
+        };
+      }
+    } catch {
+      // Fallback to built-in sample content.
+    }
+    const found = FALLBACK_DEMO_SAMPLES.find(s => s.descriptor.id === sampleId);
+    if (!found) return undefined;
+    return {
+      filename: found.descriptor.filename,
+      mimeType: found.descriptor.mimeType,
+      content: Buffer.from(found.xmlContent, 'utf8'),
+    };
   }
 
   private extractLocalFallback(input: {
@@ -167,21 +281,20 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
     content: Buffer;
   }): ExpenseExtractResult {
     const text = input.content.toString('utf8');
-    if (input.docType === 'invoice_xml' || text.includes('<HDon')) {
-      const nban = xmlTag(text, 'NBan') ?? text;
-      const nmua = xmlTag(text, 'NMua') ?? '';
-      const dscks = xmlTag(text, 'DSCKS');
-      const subtotalVnd = parseIntOr(xmlTag(text, 'TgTCThue'), 0);
-      const vatAmountVnd = parseIntOr(xmlTag(text, 'TgTThue'), 0);
+    if (input.docType === 'invoice_xml') {
+      const nban = /<NBan\b[^>]*>([\s\S]*?)<\/NBan>/i.exec(text)?.[1] ?? '';
+      const nmua = /<NMua\b[^>]*>([\s\S]*?)<\/NMua>/i.exec(text)?.[1] ?? '';
+      const subtotalVnd = parseIntOr(xmlTag(text, 'TgTCThue'));
+      const vatAmountVnd = parseIntOr(xmlTag(text, 'TgTThue'));
       const totalVnd = parseIntOr(xmlTag(text, 'TgTTTBSo'), subtotalVnd + vatAmountVnd);
       return {
         provider: 'local_xml_fallback',
-        hasDigitalSignature: Boolean(dscks && /<Signature/i.test(dscks)),
+        hasDigitalSignature: /<(?:DSCKS|Signature)\b/i.test(text),
         fields: {
           invoiceNumber: xmlTag(text, 'SHDon') ?? '',
           invoiceSeries: xmlTag(text, 'KHHDon') ?? '',
           issueDate: xmlTag(text, 'NLap') ?? '',
-          sellerTaxCode: xmlTag(nban, 'MST') ?? '',
+          sellerTaxCode: xmlTag(nban, 'MST') ?? xmlTag(text, 'MST') ?? '',
           buyerTaxCode: xmlTag(nmua, 'MST') ?? '',
           subtotalVnd,
           vatAmountVnd,
@@ -190,22 +303,19 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
       };
     }
 
-    const invNo = /(?:Số\s*hóa\s*đơn|Invoice\s*No\.?)\s*[:#]?\s*([A-Z0-9\-/]{2,24})/i.exec(text)?.[1] ?? '';
-    const series = /(?:Ký\s*hiệu|Series)\s*[:#]?\s*([A-Z0-9\-/]{2,16})/i.exec(text)?.[1] ?? '';
-    const issueDate = /(?:Ngày\s*lập|Issue\s*Date)\s*[:#]?\s*(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/i.exec(text)?.[1] ?? '';
-    const msts = [...text.matchAll(/(?:MST|Tax\s*Code)\s*[:#]?\s*(\d{10}(?:-\d{3})?)/gi)].map(m => m[1]);
-    const subtotalVnd = parseIntOr(/(?:Tiền\s*hàng\s*chưa\s*thuế|Cộng\s*tiền\s*hàng|Subtotal)\s*[:#]?\s*([0-9.,]+)/i.exec(text)?.[1] ?? null, 0);
-    const vatAmountVnd = parseIntOr(/(?:Tiền\s*thuế\s*GTGT|VAT\s*Amount)\s*[:#]?\s*([0-9.,]+)/i.exec(text)?.[1] ?? null, 0);
-    const totalVnd = parseIntOr(/(?:Tổng\s*cộng|Grand\s*Total)\s*[:#]?\s*([0-9.,]+)/i.exec(text)?.[1] ?? null, subtotalVnd + vatAmountVnd);
+    const findNum = (re: RegExp) => parseIntOr(re.exec(text)?.[1] ?? null, 0);
+    const subtotalVnd = findNum(/(?:cộng tiền hàng|subtotal)[:\s]*([0-9.,]+)/i);
+    const vatAmountVnd = findNum(/(?:tiền thuế|vat)[:\s]*([0-9.,]+)/i);
+    const totalVnd = findNum(/(?:tổng cộng|tổng tiền thanh toán|total)[:\s]*([0-9.,]+)/i) || subtotalVnd + vatAmountVnd;
     return {
       provider: 'local_text_fallback',
       hasDigitalSignature: null,
       fields: {
-        invoiceNumber: invNo,
-        invoiceSeries: series,
-        issueDate,
-        sellerTaxCode: msts[0] ?? '',
-        buyerTaxCode: msts[1] ?? '',
+        invoiceNumber: /(?:số hóa đơn|invoice\s*(?:no|number))[:\s#]*([A-Z0-9/-]+)/i.exec(text)?.[1] ?? '',
+        invoiceSeries: /(?:ký hiệu|series)[:\s]*([A-Z0-9/-]+)/i.exec(text)?.[1] ?? '',
+        issueDate: /(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})/.exec(text)?.[1] ?? '',
+        sellerTaxCode: /(?:mst(?:\s*bên bán)?|mã số thuế)[:\s]*(\d{10}(?:-\d{3})?)/i.exec(text)?.[1] ?? '',
+        buyerTaxCode: /(?:mst\s*bên mua|buyer\s*tax\s*code)[:\s]*(\d{10}(?:-\d{3})?)/i.exec(text)?.[1] ?? '',
         subtotalVnd,
         vatAmountVnd,
         totalVnd,
@@ -221,7 +331,7 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
       vendorTaxCode: string;
       buyerTaxCode: string;
     };
-    extracted: OjtExtractedFields;
+    extracted: InvoiceExtractedFields;
     tolerancePct?: number;
     toleranceVnd?: number;
     runFraudShield: boolean;
@@ -233,10 +343,10 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
   }): ExpenseMatchResult {
     const tolPct = input.tolerancePct ?? 2.0;
     const tolVnd = input.toleranceVnd ?? 50000;
-    const reasons: ExpenseMismatchReason[] = [];
-    const fraudFindings: FraudFlag[] = [];
     const exp = input.expected;
     const ext = input.extracted;
+    const reasons: ExpenseMismatchReason[] = [];
+    const fraudFindings: FraudFlag[] = [];
 
     if (!ext.invoiceNumber.trim()) {
       reasons.push({ code: 'MISSING_INVOICE_NUMBER', field: 'invoiceNumber', messageVi: 'Thiếu số hóa đơn.' });
@@ -323,31 +433,31 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
         fraudFindings.push({
           code: 'VAT_FORMULA_MISMATCH',
           severity: 'high',
-          titleVi: 'Sai lệch công thức tiền hàng + VAT ≠ tổng tiền',
-          detailVi: `${ext.subtotalVnd} + ${ext.vatAmountVnd} ≠ ${ext.totalVnd}.`,
-          evidence: {},
+          titleVi: 'Sai lệch công thức tiền trước thuế + VAT != tổng thanh toán',
+          detailVi: `${ext.subtotalVnd} + ${ext.vatAmountVnd} != ${ext.totalVnd}`,
+          evidence: { subtotalVnd: ext.subtotalVnd, vatAmountVnd: ext.vatAmountVnd, totalVnd: ext.totalVnd },
         });
       }
       if (input.hasDigitalSignature === false) {
         fraudFindings.push({
           code: 'MISSING_DIGITAL_SIGNATURE',
-          severity: 'high',
-          titleVi: 'Hóa đơn XML thiếu chữ ký số <DSCKS>',
-          detailVi: 'Không tìm thấy chữ ký số hợp lệ.',
+          severity: 'medium',
+          titleVi: 'Hóa đơn XML thiếu chữ ký số (DSCKS/Signature)',
+          detailVi: 'Không tìm thấy chữ ký số hợp lệ theo NĐ123/TT78.',
           evidence: {},
         });
       }
-      const invKey = ext.sellerTaxCode && ext.invoiceNumber ? `${ext.sellerTaxCode}|${ext.invoiceSeries}|${ext.invoiceNumber}` : '';
+      const key = `${ext.sellerTaxCode.trim()}|${ext.invoiceSeries.trim()}|${ext.invoiceNumber.trim()}`;
       if (
         (input.sha256 && (input.existingDocHashes ?? []).includes(input.sha256)) ||
-        (invKey && (input.existingInvoiceKeys ?? []).includes(invKey))
+        (ext.invoiceNumber && (input.existingInvoiceKeys ?? []).includes(key))
       ) {
         fraudFindings.push({
           code: 'DUPLICATE_INVOICE',
-          severity: 'high',
+          severity: 'critical',
           titleVi: 'Phát hiện hóa đơn trùng lặp',
-          detailVi: `Hóa đơn ${ext.invoiceNumber} đã tồn tại.`,
-          evidence: { invoiceKey: invKey },
+          detailVi: 'Tệp hoặc số hóa đơn đã tồn tại trong tổ chức.',
+          evidence: { key },
         });
       }
     }

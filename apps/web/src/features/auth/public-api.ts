@@ -1,2 +1,2 @@
-export { AuthView } from './AuthView';
 export { AuthLoading } from './AuthLoading';
+export { AuthView } from './AuthView';

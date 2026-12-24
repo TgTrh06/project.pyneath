@@ -1,45 +1,39 @@
-# 03. Hướng dẫn Cài đặt & Kịch bản Demo GVHD
+# 03. Cài đặt, Vận hành & Demo Sandbox
 
-## 1. Biến môi trường chính (`.env.example`)
+## Biến môi trường chính
 
-| Biến | Mặc định | Ý nghĩa |
-|---|---|---|
-| `VERUNE_FEATURES` | `full` | `core` (thuần OJT) hoặc `full` (bật cả 4 cờ nâng cao) |
+Sao chép `.env.example` và `apps/api/.env.example` khi phát triển cục bộ.
+
+| Biến môi trường | Mặc định | Mô tả |
+| --- | --- | --- |
+| `BOOTSTRAP_ORG_NAME` | `Công ty Cổ phần Verune Việt Nam` | Tên doanh nghiệp tự động khởi tạo khi DB trống |
+| `BOOTSTRAP_ORG_TAX_CODE` | `0109998888` | Mã số thuế doanh nghiệp (dùng đối chiếu MST bên mua) |
+| `BOOTSTRAP_ADMIN_EMAIL` | `admin@verune.vn` | Email Quản trị viên khởi tạo lần đầu |
+| `BOOTSTRAP_ADMIN_PASSWORD` | `VeruneAdmin@2026` | Mật khẩu Quản trị viên ban đầu (nên đổi ngay trên production) |
+| `DEMO_MODE` | `false` (`true` trong Docker Compose) | Khi `true`, tự động seed thêm tài khoản Kế toán/NCC, 2 nhà cung cấp, 1 MST watchlist và 3 khoản chi mẫu |
 | `API_DATABASE_URL` | — | Chuỗi kết nối PostgreSQL 17 |
-| `REDIS_URL` | — | Chuỗi Redis cho hàng đợi `extraction_jobs` (thiếu → fallback in-process) |
-| `S3_ENDPOINT` / `S3_PUBLIC_ENDPOINT` | — | Endpoint MinIO/S3 nội bộ & URL public để browser Presigned PUT |
-| `SMTP_HOST` / `SMTP_PORT` | `mailpit` / `1025` | Máy chủ SMTP local (Mailpit UI ở `:8025`) |
-| `RESEND_API_KEY` / `SENDGRID_API_KEY` | — | Gửi email HTTPS trên môi trường Cloud (tùy chọn) |
-| `API_AGENT_SERVICE_URL` | `http://127.0.0.1:8090` | Địa chỉ dịch vụ Python Agent |
+| `REDIS_URL` | — | URL Redis cho hàng đợi trích xuất (để trống sẽ tự dùng worker in-process) |
+| `API_AGENT_SERVICE_URL` | `http://127.0.0.1:8090` | Địa chỉ dịch vụ Python OCR & Fraud Shield |
 
-## 2. Chạy toàn bộ hệ thống bằng Docker Compose
+## Khởi tạo doanh nghiệp tự động (Idempotent Bootstrap)
 
-```bash
-cp .env.example .env
-docker compose up --build
-```
+Mỗi khi API khởi động (ngoài môi trường test), `EnterpriseBootstrapService` tự động:
+1. Tái sử dụng doanh nghiệp chính nếu đã tồn tại trong bảng `organizations`, hoặc tạo mới từ `BOOTSTRAP_ORG_*`.
+2. Tạo tài khoản Quản trị viên ban đầu nếu doanh nghiệp chưa có `admin`.
+3. Nếu `DEMO_MODE=true`, khởi tạo thêm dữ liệu mẫu idempotent mà không ghi đè dữ liệu hiện có.
 
-Các container khởi chạy trong stack `verune-stack`:
-1. `postgres` (PostgreSQL 17)
-2. `redis` (Redis 7 Alpine)
-3. `minio` + `minio-init` (S3 Bucket `verune-docs`, Console `:9001`)
-4. `mailpit` (SMTP `:1025`, Web UI `:8025`)
-5. `migrate` (áp dụng `0001_verune_init.sql`)
-6. `agent` (FastAPI Python `:8090`)
-7. `api` (NestJS 11 `:8081`, OpenAPI `/api/docs`)
-8. `web` (React 19 `:5173`)
+## Trải nghiệm Sandbox `#demo`
 
-## 3. Kịch bản Demo trực tiếp trước GVHD (7–10 phút)
+Truy cập `/#demo` (hoặc nhấn **"Trải nghiệm OCR & Fraud Shield (Demo)"** tại màn hình đăng nhập) để chạy thử trực tiếp trên 4 mẫu hóa đơn:
+1. `SAMPLE_CLEAN_XML` — Hóa đơn XML NĐ123 có chữ ký số, khớp chuẩn 8/8 trường.
+2. `SAMPLE_AMOUNT_MISMATCH_PDF` — Hóa đơn PDF lệch tổng tiền thanh toán so với dự kiến.
+3. `SAMPLE_MISSING_SIG_XML` — Hóa đơn XML thiếu thẻ `<DSCKS>`, kích hoạt cảnh báo Fraud Shield.
+4. `SAMPLE_RISKY_MST_SCAN` — Ảnh scan PNG mang MST nằm trong Watchlist rủi ro (`0312345679`).
 
-1. **Mở đầu & Kiến trúc (1 phút)**: Giới thiệu mục tiêu *Vendor Invoice OCR* và mở `http://localhost:8081/api/docs` để xác nhận đặc tả OpenAPI 3.1.
-2. **Admin/Accountant tạo chi phí & Giao Vendor (2 phút)**:
-   - Đăng nhập Admin → vào mặc định `#expenses` → tạo khoản chi phí `EXP-2026-0001` (10.000.000đ + 1.000.000đ VAT = 11.000.000đ).
-   - Mở Mailpit (`:8025`) kiểm tra email `EXPENSE_ASSIGNED` & chuông thông báo SSE của Vendor.
-3. **Vendor tải hóa đơn & Xử lý bất đồng bộ (2 phút)**:
-   - Đăng nhập Vendor → `#vendor/expenses` (xác nhận cô lập: chỉ thấy khoản được giao).
-   - Tải hóa đơn XML/PDF/ảnh → API trả `HTTP 202` không treo UI → xem bảng `extraction_jobs` chuyển `queued → processing → completed` & hiện đủ **8 trường** (có `buyerTaxCode`).
-4. **Sửa trường lệch, Phê duyệt & Fraud Shield (2 phút)**:
-   - Đăng nhập Accountant → so sánh chứng từ gốc ↔ 8 trường → xem lý do lệch tiếng Việt → sửa lại số liệu khớp → bấm **Đề xuất phê duyệt**.
-   - Đăng nhập Admin → xem cảnh báo **Fraud Shield** (nếu bật `full`) → **Từ chối** để Vendor tải `v2`, hoặc **Phê duyệt** (khóa chỉnh sửa).
-5. **Chuyển chế độ `core ↔ full` (1–2 phút)**:
-   - Vào **Cài đặt → Chế độ mô-đun (Feature Flags)** → bấm **Chỉ Lõi OJT (core)** → nhóm menu *Đối chiếu 3 chiều (Nâng cao)* & *Nhật ký kiểm toán* tự động ẩn đi mà lõi OJT vẫn hoạt động 100%.
+## Quy trình CI/CD trên nhánh `main`
+
+- Workflow `.github/workflows/ci-cd.yml` chỉ kích hoạt trên push vào `main` (hoặc chạy thủ công `workflow_dispatch`):
+  1. `node-ci`: Lint, kiểm tra ranh giới kiến trúc, Build, Tooling tests, Security Audit, Web Vitest, PG17 migration `0001..0003` và API unit/integration tests.
+  2. `python-ci`: Cài Tesseract (`vie+eng`) và chạy toàn bộ `pytest` cho XML Parser, OCR Extractor và Fraud Shield.
+  3. `deploy`: Deploy song song `agent-service` + `api` lên Railway, đợi `/health/ready`, deploy Frontend lên Vercel production và chạy smoke test kiểm tra 4 mẫu demo, CORS và bảo mật route.
+- Workflow `.github/workflows/e2e.yml`: Chạy Playwright Chromium E2E & Axe WCAG AA theo yêu cầu thủ công (`workflow_dispatch`).

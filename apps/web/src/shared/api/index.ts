@@ -4,6 +4,4 @@ export * from './useResource';
 export * from './requestKey';
 export * from './clients/identity';
 export * from './clients/preferences';
-export * from './clients/reconciliation';
-export * from './clients/admin';
-export * from './clients/showcase';
+export * from './expenses';

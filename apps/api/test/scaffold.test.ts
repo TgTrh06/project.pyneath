@@ -34,22 +34,23 @@ test('application composition, HTTP foundation and fail-closed access', async t 
   t.after(() => app.close());
   const server = app.getHttpServer();
 
-  await t.test('target core modules compose and removed legacy routes stay absent', async () => {
-    const expected = ['Identity', 'Preferences', 'Reconciliation'].map(name => `${name}Module`);
+  await t.test('target core modules compose and removed routes stay absent', async () => {
+    const expected = ['Identity', 'Preferences', 'Expenses'].map(name => `${name}Module`);
     const names = [...app.get(ModulesContainer).values()].map(m => m.metatype.name);
     for (const name of expected) assert.ok(names.includes(name), `${name} missing`);
-    for (const absent of ['SocraticModule', 'PrivacyModule', 'ProfileModule']) {
+    for (const absent of ['ReconciliationModule', 'SocraticModule', 'PrivacyModule', 'ProfileModule']) {
       assert.ok(!names.includes(absent), `${absent} should be removed`);
     }
     for (const route of [
+      '/api/v1/reconciliation/bundles',
+      '/api/v1/features',
       '/api/v1/camps',
       '/api/v1/me/pacts',
-      '/api/v1/me/profile',
-      '/api/v1/chess/sessions',
     ]) {
       const response = await request(server).get(route).expect(404);
       assert.equal(response.body.code, 'NOT_FOUND');
     }
+    await request(server).post('/api/v1/auth/register').send({}).expect(404);
     await request(server).get('/api/v1/auth/session').expect(503);
   });
 
@@ -74,8 +75,9 @@ test('application composition, HTTP foundation and fail-closed access', async t 
       assert.ok(!JSON.stringify(response.body).includes('shouldNeverReach'));
     }
     await request(server).post('/test-only/protected').send({ userId: 'owner' }).expect(401);
-    await request(server).get('/api/v1/reconciliation/bundles').expect(401);
-    await request(server).get('/api/v1/reconciliation/vendors').expect(401);
+    await request(server).get('/api/v1/expenses').expect(401);
+    await request(server).get('/api/v1/vendors').expect(401);
+    await request(server).get('/api/v1/audit-events').expect(401);
     await request(server).get('/api/v1/me/preferences').expect(401);
     await request(server).get('/api/v1/admin/users').expect(401);
   });
@@ -114,8 +116,8 @@ test('application composition, HTTP foundation and fail-closed access', async t 
   await t.test('all browser command preflights permit method, CSRF and idempotency headers', async () => {
     for (const [path, method] of [
       ['/api/v1/me/preferences', 'PATCH'],
-      ['/api/v1/reconciliation/bundles', 'POST'],
-      ['/api/v1/reconciliation/bundles/00000000-0000-4000-8000-000000000001/decision', 'POST'],
+      ['/api/v1/expenses', 'POST'],
+      ['/api/v1/expenses/00000000-0000-4000-8000-000000000001/decision', 'POST'],
     ]) {
       const result = await request(server)
         .options(path)

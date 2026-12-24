@@ -2,31 +2,32 @@ export function buildOpenApiSpec(serverUrl = '') {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Verune API — Vendor Invoice OCR & Reconciliation Platform',
-      version: '1.0.0',
+      title: 'Verune API — Enterprise Expense & Invoice OCR Platform',
+      version: '2.0.0',
       description:
-        'Tài liệu OpenAPI 3.1 cho nền tảng Verune gồm Lõi OJT (Expenses, Upload Presigned/Multipart, Async Extraction Queue, Match 8 trường, Notifications SSE) và Lớp Nâng cao tùy chọn (Fraud Shield, Audit SHA-256, Đối chiếu 3 chiều PO/GRN).',
+        'Tài liệu OpenAPI 3.1 cho nền tảng quản trị Chi phí & Hóa đơn OCR doanh nghiệp Verune: xác thực phiên, quản trị thành viên & tổ chức, quản lý chi phí/hóa đơn bất đồng bộ, Fraud Shield 7 luật, Nhật ký kiểm toán SHA-256 và thông báo SSE.',
     },
     servers: serverUrl ? [{ url: serverUrl }] : [{ url: '/' }],
     tags: [
       { name: 'Health', description: 'Kiểm tra trạng thái dịch vụ' },
-      { name: 'Features', description: 'Cấu hình Feature Flags (core ↔ full)' },
-      { name: 'Expenses (OJT Core)', description: 'Quản lý chi phí vendor, tải hóa đơn, hàng đợi OCR & đối chiếu' },
+      { name: 'Identity & Organization', description: 'Xác thực, mật khẩu, thông tin doanh nghiệp và phân quyền thành viên' },
+      { name: 'Expenses & Invoices', description: 'Quản lý khoản chi phí, tải hóa đơn, trích xuất OCR & phê duyệt' },
+      { name: 'Vendors & Fraud Shield', description: 'Quản lý nhà cung cấp và danh sách cảnh báo MST rủi ro' },
+      { name: 'Audit Hash Chain', description: 'Nhật ký kiểm toán SHA-256 chống giả mạo' },
       { name: 'Notifications', description: 'Thông báo trong ứng dụng & luồng SSE thời gian thực' },
-      { name: 'Identity', description: 'Xác thực & phiên làm việc' },
-      { name: 'Reconciliation (Advanced)', description: 'Phân hệ nâng cao PO/GRN 3 chiều, Fraud Shield & Audit SHA-256' },
+      { name: 'Demo Sandbox', description: 'Thử nghiệm hóa đơn mẫu XML/PDF/ảnh với OCR & Fraud Shield' },
     ],
     components: {
       securitySchemes: {
         cookieAuth: { type: 'apiKey', in: 'cookie', name: 'VERUNE_SESSION' },
       },
       schemas: {
-        OjtExtractedFields: {
+        InvoiceExtractedFields: {
           type: 'object',
           properties: {
-            invoiceNumber: { type: 'string', example: '00000088' },
+            invoiceNumber: { type: 'string', example: '00000101' },
             invoiceSeries: { type: 'string', example: '1C26TVR' },
-            issueDate: { type: 'string', example: '2026-12-24' },
+            issueDate: { type: 'string', example: '2026-12-20' },
             sellerTaxCode: { type: 'string', example: '0312456782' },
             buyerTaxCode: { type: 'string', example: '0101234567' },
             subtotalVnd: { type: 'integer', example: 20000000 },
@@ -39,23 +40,22 @@ export function buildOpenApiSpec(serverUrl = '') {
           required: ['vendorId', 'title', 'expectedSubtotalVnd'],
           properties: {
             vendorId: { type: 'string', format: 'uuid' },
-            code: { type: 'string', example: 'EXP-2026-0001' },
-            title: { type: 'string', example: 'Chi phí văn phòng phẩm Q4' },
+            code: { type: 'string', example: 'EXP-2026-1001' },
+            title: { type: 'string', example: 'Thiết bị văn phòng Q4' },
             description: { type: 'string' },
             currency: { type: 'string', default: 'VND' },
             expectedSubtotalVnd: { type: 'integer', example: 20000000 },
             expectedVatVnd: { type: 'integer', example: 2000000 },
             expectedTotalVnd: { type: 'integer', example: 22000000 },
-            dueDate: { type: 'string', nullable: true, example: '2026-12-30' },
+            dueDate: { type: 'string', nullable: true, example: '2026-12-31' },
           },
         },
-        FeatureFlagsOverride: {
+        ExpenseDecision: {
           type: 'object',
+          required: ['decision'],
           properties: {
-            fraudShield: { type: 'boolean' },
-            auditHashChain: { type: 'boolean' },
-            threeWayAdvanced: { type: 'boolean' },
-            demoShowcase: { type: 'boolean' },
+            decision: { type: 'string', enum: ['approved', 'rejected'] },
+            reason: { type: 'string', example: 'Đã kiểm tra khớp 8 trường và chữ ký số.' },
           },
         },
       },
@@ -65,66 +65,111 @@ export function buildOpenApiSpec(serverUrl = '') {
         get: { tags: ['Health'], summary: 'Liveness probe', responses: { '200': { description: 'OK' } } },
       },
       '/health/ready': {
-        get: { tags: ['Health'], summary: 'Readiness probe (DB)', responses: { '200': { description: 'Ready' }, '503': { description: 'DB unavailable' } } },
+        get: { tags: ['Health'], summary: 'Readiness probe (PostgreSQL)', responses: { '200': { description: 'UP' } } },
       },
-      '/api/v1/features': {
+      '/api/v1/auth/session': {
+        get: { tags: ['Identity & Organization'], summary: 'Lấy phiên hiện tại và CSRF token', responses: { '200': { description: 'Session state' } } },
+      },
+      '/api/v1/auth/login': {
+        post: { tags: ['Identity & Organization'], summary: 'Đăng nhập tài khoản doanh nghiệp', responses: { '200': { description: 'Authenticated session' } } },
+      },
+      '/api/v1/auth/logout': {
+        post: { tags: ['Identity & Organization'], summary: 'Đăng xuất', responses: { '204': { description: 'Logged out' } } },
+      },
+      '/api/v1/auth/change-password': {
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Đổi mật khẩu tài khoản hiện tại',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Password updated' } },
+        },
+      },
+      '/api/v1/organization': {
         get: {
-          tags: ['Features'],
-          summary: 'Lấy trạng thái Feature Flags hiện hành',
-          responses: { '200': { description: 'FeatureFlagsResponse' } },
+          tags: ['Identity & Organization'],
+          summary: 'Xem thông tin doanh nghiệp hiện tại',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Organization profile' } },
         },
         patch: {
-          tags: ['Features'],
-          summary: 'Admin cập nhật bật/tắt Feature Flags theo tổ chức',
+          tags: ['Identity & Organization'],
+          summary: 'Cập nhật tên và MST doanh nghiệp (Admin)',
           security: [{ cookieAuth: [] }],
-          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/FeatureFlagsOverride' } } } },
-          responses: { '200': { description: 'Updated flags' }, '403': { description: 'Forbidden (Admin only)' } },
+          responses: { '200': { description: 'Updated organization' } },
+        },
+      },
+      '/api/v1/admin/users': {
+        get: {
+          tags: ['Identity & Organization'],
+          summary: 'Danh sách tài khoản thành viên (Admin)',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Users list' } },
+        },
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Tạo tài khoản mới và gán vai trò / nhà cung cấp (Admin)',
+          security: [{ cookieAuth: [] }],
+          responses: { '201': { description: 'User created' } },
+        },
+      },
+      '/api/v1/admin/users/{id}/reset-password': {
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Đặt lại mật khẩu tạm thời và thu hồi phiên (Admin)',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Password reset' } },
+        },
+      },
+      '/api/v1/expenses/dashboard': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Tổng quan KPI, lịch hoạt động 12 tuần và danh sách cần xử lý',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Dashboard summary' } },
         },
       },
       '/api/v1/expenses': {
         get: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Danh sách khoản chi phí (Admin/Accountant xem toàn bộ; Vendor chỉ xem khoản được giao)',
+          tags: ['Expenses & Invoices'],
+          summary: 'Danh sách khoản chi phí (RBAC theo vai trò)',
           security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'Danh sách expenses' } },
+          parameters: [{ name: 'status', in: 'query', schema: { type: 'string' } }],
+          responses: { '200': { description: 'Expense list' } },
         },
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Tạo khoản chi phí mới và giao cho Vendor (Admin/Accountant)',
+          tags: ['Expenses & Invoices'],
+          summary: 'Tạo khoản chi phí mới và giao cho nhà cung cấp',
           security: [{ cookieAuth: [] }],
-          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseCreate' } } } },
-          responses: { '201': { description: 'Created expense' }, '403': { description: 'Forbidden' } },
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseCreate' } } },
+          },
+          responses: { '201': { description: 'Created expense' } },
         },
       },
       '/api/v1/expenses/{id}': {
         get: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Chi tiết khoản chi phí, hóa đơn các phiên bản (v1/v2...) & lịch sử extraction jobs',
+          tags: ['Expenses & Invoices'],
+          summary: 'Chi tiết khoản chi phí, các phiên bản hóa đơn và lịch sử job OCR',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Expense detail' }, '404': { description: 'Not found' } },
-        },
-        patch: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Cập nhật thông tin dự kiến khoản chi phí (chưa duyệt)',
-          security: [{ cookieAuth: [] }],
-          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Updated' } },
+          responses: { '200': { description: 'Expense detail' } },
         },
       },
       '/api/v1/expenses/{id}/invoices/presign': {
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Cấp Presigned PUT URL lên MinIO/S3 (hoặc báo fallback multipart)',
+          tags: ['Expenses & Invoices'],
+          summary: 'Tạo Presigned PUT URL để tải hóa đơn trực tiếp lên S3/MinIO',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Presigned URL metadata' } },
+          responses: { '201': { description: 'Presigned upload target or multipart fallback' } },
         },
       },
       '/api/v1/expenses/{id}/invoices/confirm': {
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Xác nhận tệp đã upload lên MinIO/S3 & đưa job trích xuất vào hàng đợi (HTTP 202)',
+          tags: ['Expenses & Invoices'],
+          summary: 'Xác nhận tệp đã tải lên S3 và đẩy job OCR vào hàng đợi',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
           responses: { '202': { description: 'Extraction job queued' } },
@@ -132,188 +177,153 @@ export function buildOpenApiSpec(serverUrl = '') {
       },
       '/api/v1/expenses/{id}/invoices/upload': {
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Fallback multipart upload hóa đơn (XML/PDF/JPG/PNG) & xếp hàng trích xuất bất đồng bộ (HTTP 202)',
+          tags: ['Expenses & Invoices'],
+          summary: 'Tải hóa đơn multipart (XML/PDF/JPG/PNG) và đẩy job OCR vào hàng đợi',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
           responses: { '202': { description: 'Extraction job queued' } },
         },
       },
-      '/api/v1/expenses/{id}/invoices/{invoiceId}/file': {
-        get: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Tải / xem trước tệp hóa đơn gốc',
-          security: [{ cookieAuth: [] }],
-          parameters: [
-            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
-            { name: 'invoiceId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
-          ],
-          responses: { '200': { description: 'Binary file stream' } },
-        },
-      },
       '/api/v1/expenses/{id}/invoices/{invoiceId}/fields': {
         patch: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Admin/Accountant sửa kết quả 8 trường trích xuất và đối chiếu lại',
+          tags: ['Expenses & Invoices'],
+          summary: 'Chỉnh sửa 8 trường hóa đơn và đối chiếu + kiểm tra Fraud Shield lại ngay',
           security: [{ cookieAuth: [] }],
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
             { name: 'invoiceId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
           ],
-          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/OjtExtractedFields' } } } },
-          responses: { '200': { description: 'Re-matched invoice' } },
-        },
-      },
-      '/api/v1/expenses/{id}/jobs/{jobId}/retry': {
-        post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Thử lại thủ công job trích xuất bị lỗi',
-          security: [{ cookieAuth: [] }],
-          parameters: [
-            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
-            { name: 'jobId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
-          ],
-          responses: { '202': { description: 'Re-queued job' } },
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/InvoiceExtractedFields' } } },
+          },
+          responses: { '200': { description: 'Updated invoice and re-match result' } },
         },
       },
       '/api/v1/expenses/{id}/propose': {
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Accountant đề xuất Admin phê duyệt chi phí',
+          tags: ['Expenses & Invoices'],
+          summary: 'Kế toán đề xuất phê duyệt khoản chi phí',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Proposed' } },
+          responses: { '200': { description: 'Proposed expense' } },
         },
       },
       '/api/v1/expenses/{id}/decision': {
         post: {
-          tags: ['Expenses (OJT Core)'],
-          summary: 'Admin phê duyệt hoặc từ chối chi phí & gửi thông báo cho Vendor',
+          tags: ['Expenses & Invoices'],
+          summary: 'Admin phê duyệt hoặc từ chối khoản chi phí',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Decision recorded' } },
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseDecision' } } },
+          },
+          responses: { '200': { description: 'Decided expense' } },
         },
+      },
+      '/api/v1/vendors': {
+        get: { tags: ['Vendors & Fraud Shield'], summary: 'Danh sách nhà cung cấp', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Vendors' } } },
+        post: { tags: ['Vendors & Fraud Shield'], summary: 'Thêm nhà cung cấp mới (Admin)', security: [{ cookieAuth: [] }], responses: { '201': { description: 'Vendor created' } } },
+      },
+      '/api/v1/watchlist': {
+        get: { tags: ['Vendors & Fraud Shield'], summary: 'Danh sách MST rủi ro (Watchlist)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Watchlist entries' } } },
+        post: { tags: ['Vendors & Fraud Shield'], summary: 'Thêm MST rủi ro (Admin)', security: [{ cookieAuth: [] }], responses: { '201': { description: 'Watchlist entry created' } } },
+      },
+      '/api/v1/audit-events': {
+        get: { tags: ['Audit Hash Chain'], summary: 'Danh sách nhật ký kiểm toán SHA-256 (Admin)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Audit events' } } },
+      },
+      '/api/v1/audit-events/verify': {
+        post: { tags: ['Audit Hash Chain'], summary: 'Xác minh tính toàn vẹn chuỗi băm SHA-256 (Admin)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Verification result' } } },
+      },
+      '/api/v1/audit-events/export': {
+        get: { tags: ['Audit Hash Chain'], summary: 'Xuất nhật ký kiểm toán CSV/JSON (Admin)', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Exported file' } } },
       },
       '/api/v1/notifications': {
-        get: {
-          tags: ['Notifications'],
-          summary: 'Danh sách thông báo của người dùng hiện tại + số chưa đọc',
-          security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'Notifications list' } },
-        },
+        get: { tags: ['Notifications'], summary: 'Danh sách thông báo của người dùng', security: [{ cookieAuth: [] }], responses: { '200': { description: 'Notifications' } } },
       },
       '/api/v1/notifications/stream': {
-        get: {
-          tags: ['Notifications'],
-          summary: 'Luồng SSE thông báo thời gian thực',
-          security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'text/event-stream' } },
-        },
+        get: { tags: ['Notifications'], summary: 'Luồng SSE thông báo thời gian thực', security: [{ cookieAuth: [] }], responses: { '200': { description: 'text/event-stream' } } },
       },
-      '/api/v1/notifications/{id}/read': {
-        patch: {
-          tags: ['Notifications'],
-          summary: 'Đánh dấu 1 thông báo đã đọc',
-          security: [{ cookieAuth: [] }],
-          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-          responses: { '200': { description: 'Marked read' } },
-        },
+      '/api/v1/demo/samples': {
+        get: { tags: ['Demo Sandbox'], summary: 'Danh sách 4 hóa đơn mẫu để thử nghiệm OCR & Fraud Shield', responses: { '200': { description: 'Demo samples' } } },
       },
-      '/api/v1/notifications/read-all': {
+      '/api/v1/demo/samples/{sampleId}/evaluate': {
         post: {
-          tags: ['Notifications'],
-          summary: 'Đánh dấu tất cả thông báo đã đọc',
-          security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'All marked read' } },
-        },
-      },
-      '/api/v1/reconciliation/bundles': {
-        get: {
-          tags: ['Reconciliation (Advanced)'],
-          summary: 'Danh sách hồ sơ đối chiếu 3 chiều PO/GRN (bật bởi flag threeWayAdvanced)',
-          security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'Bundles list' } },
-        },
-      },
-      '/api/v1/reconciliation/audit-events': {
-        get: {
-          tags: ['Reconciliation (Advanced)'],
-          summary: 'Nhật ký kiểm toán chuỗi băm SHA-256 (bật bởi flag auditHashChain)',
-          security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'Audit chain events' } },
+          tags: ['Demo Sandbox'],
+          summary: 'Chạy thử trích xuất OCR, đối chiếu 8 trường & Fraud Shield trên hóa đơn mẫu',
+          parameters: [{ name: 'sampleId', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Evaluation result' } },
         },
       },
     },
   };
 }
 
-export function renderOpenApiHtml(specJsonUrl = '/api/docs-json'): string {
+export function renderOpenApiHtml(specUrl: string): string {
   return `<!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Verune API — OpenAPI Docs</title>
-<style>
-  :root { color-scheme: light dark; --bg:#f8fafc; --card:#ffffff; --fg:#0f172a; --muted:#475569; --border:#e2e8f0; --accent:#1e3a8a; --get:#0369a1; --post:#15803d; --patch:#b45309; --del:#b91c1c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --fg:#f8fafc; --muted:#94a3b8; --border:#334155; --accent:#60a5fa; } }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--fg); line-height:1.5; }
-  header { background:#0f172a; color:#fff; padding:20px 28px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
-  header h1 { margin:0; font-size:20px; }
-  header a { color:#facc15; text-decoration:none; font-size:13px; border:1px solid #facc15; padding:6px 12px; border-radius:6px; }
-  main { max-width:1080px; margin:24px auto; padding:0 20px 60px; }
-  .tag { margin-top:28px; }
-  .tag h2 { font-size:16px; border-bottom:2px solid var(--border); padding-bottom:6px; margin-bottom:12px; }
-  .ep { background:var(--card); border:1px solid var(--border); border-radius:10px; margin-bottom:10px; overflow:hidden; }
-  .ep summary { cursor:pointer; padding:12px 16px; display:flex; align-items:center; gap:12px; list-style:none; }
-  .method { font-size:11px; font-weight:700; color:#fff; padding:3px 8px; border-radius:5px; text-transform:uppercase; min-width:58px; text-align:center; }
-  .m-get { background:var(--get); } .m-post { background:var(--post); } .m-patch { background:var(--patch); } .m-delete { background:var(--del); }
-  .path { font-family: ui-monospace, SFMono-Regular, monospace; font-size:13px; font-weight:600; }
-  .sum { color:var(--muted); font-size:13px; margin-left:auto; }
-  .body { padding:0 16px 14px; font-size:13px; border-top:1px dashed var(--border); }
-  pre { background:#0f172a; color:#e2e8f0; padding:10px 12px; border-radius:8px; overflow:auto; font-size:12px; }
-  .meta { color:var(--muted); font-size:13px; margin-bottom:18px; }
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verune API — OpenAPI 3.1</title>
+  <style>
+    :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #fafafa; color: #0a0a0a; line-height: 1.5; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e5e5e5; padding-bottom: 16px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    a { color: #171717; font-size: 13px; }
+    .group { margin-bottom: 24px; }
+    .group h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #737373; margin: 0 0 10px; }
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; overflow: hidden; }
+    .row { display: flex; gap: 12px; align-items: baseline; padding: 10px 14px; border-top: 1px solid #f0f0f0; font-size: 13px; }
+    .row:first-child { border-top: 0; }
+    .method { font-family: ui-monospace, monospace; font-weight: 600; font-size: 11px; padding: 2px 7px; border-radius: 5px; background: #f5f5f5; border: 1px solid #e5e5e5; min-width: 54px; text-align: center; }
+    .path { font-family: ui-monospace, monospace; font-weight: 500; }
+    .summary { color: #525252; margin-left: auto; text-align: right; }
+  </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>Verune API — OpenAPI 3.1 Explorer</h1>
-    <div style="font-size:12px;color:#cbd5e1">Vendor Invoice OCR (Lõi OJT) &amp; Nâng cao tùy chọn</div>
-  </div>
-  <a href="${specJsonUrl}" target="_blank" rel="noreferrer">Tải openapi.json</a>
-</header>
-<main>
-  <p class="meta" id="meta">Đang tải đặc tả OpenAPI...</p>
-  <div id="content"></div>
-</main>
-<script>
-fetch(${JSON.stringify(specJsonUrl)}).then(r => r.json()).then(spec => {
-  document.getElementById('meta').textContent = spec.info.title + ' · v' + spec.info.version + ' — ' + spec.info.description;
-  const groups = {};
-  for (const [path, ops] of Object.entries(spec.paths || {})) {
-    for (const [method, op] of Object.entries(ops)) {
-      const tag = (op.tags && op.tags[0]) || 'General';
-      (groups[tag] ||= []).push({ method, path, op });
-    }
-  }
-  const container = document.getElementById('content');
-  for (const [tag, items] of Object.entries(groups)) {
-    const sec = document.createElement('section'); sec.className = 'tag';
-    sec.innerHTML = '<h2>' + tag + '</h2>';
-    for (const it of items) {
-      const d = document.createElement('details'); d.className = 'ep';
-      const detail = JSON.stringify({ parameters: it.op.parameters, requestBody: it.op.requestBody, responses: it.op.responses }, null, 2);
-      d.innerHTML = '<summary><span class="method m-' + it.method + '">' + it.method + '</span><span class="path">' + it.path + '</span><span class="sum">' + (it.op.summary || '') + '</span></summary><div class="body"><pre>' + detail.replace(/</g,'&lt;') + '</pre></div>';
-      sec.appendChild(d);
-    }
-    container.appendChild(sec);
-  }
-}).catch(err => {
-  document.getElementById('meta').textContent = 'Không thể tải đặc tả OpenAPI: ' + err;
-});
-</script>
+  <main>
+    <header>
+      <div>
+        <h1>Verune Enterprise API (OpenAPI 3.1)</h1>
+        <div style="font-size:13px;color:#737373;margin-top:4px">Expense &amp; Invoice OCR, Fraud Shield, SHA-256 Audit Hash Chain</div>
+      </div>
+      <a href="${specUrl}">Tải JSON Spec (${specUrl})</a>
+    </header>
+    <div id="root">Đang tải danh sách endpoint...</div>
+  </main>
+  <script>
+    fetch(${JSON.stringify(specUrl)}).then(r => r.json()).then(spec => {
+      const groups = new Map();
+      for (const [path, methods] of Object.entries(spec.paths || {})) {
+        for (const [method, op] of Object.entries(methods)) {
+          const tag = (op.tags && op.tags[0]) || 'General';
+          if (!groups.has(tag)) groups.set(tag, []);
+          groups.get(tag).push({ method: method.toUpperCase(), path, summary: op.summary || '' });
+        }
+      }
+      const root = document.getElementById('root');
+      root.innerHTML = '';
+      for (const [tag, items] of groups.entries()) {
+        const sec = document.createElement('section');
+        sec.className = 'group';
+        sec.innerHTML = '<h2>' + tag + '</h2>';
+        const card = document.createElement('div');
+        card.className = 'card';
+        for (const item of items) {
+          const row = document.createElement('div');
+          row.className = 'row';
+          row.innerHTML = '<span class="method">' + item.method + '</span><span class="path">' + item.path + '</span><span class="summary">' + item.summary + '</span>';
+          card.appendChild(row);
+        }
+        sec.appendChild(card);
+        root.appendChild(sec);
+      }
+    }).catch(() => { document.getElementById('root').textContent = 'Không thể tải OpenAPI JSON.'; });
+  </script>
 </body>
 </html>`;
 }
