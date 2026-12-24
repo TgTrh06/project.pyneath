@@ -13,7 +13,7 @@ import type {
   BundleStatus,
   OverallMatchStatus,
   PipelineMetrics,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { AppModule } from '../src/app.module';
 import { API_CONFIG, readApiConfig } from '../src/platform/config/api-config';
 import { configureHttp } from '../src/platform/http/configure-http';
@@ -220,7 +220,7 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
 }
 
 class MemoryReconciliationRepository implements ReconciliationRepository {
-  async saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
+  async saveReviewLedger(bundleId: string, ledger: import('@verune/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
     const bundle = this.bundles.find(b => b.id === bundleId)!;
     bundle.reviewLedger = structuredClone(ledger); bundle.updatedAt = now;
     if (resetProposal) { bundle.proposedBy = null; bundle.proposedAt = null; }
@@ -703,7 +703,7 @@ test('challenger REGRESSION: zip with spoofed entry header size throws VALIDATIO
 });
 
 test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker-Checker invariants', async t => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-challenger-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'verune-challenger-'));
   t.after(() => rm(tempDir, { recursive: true, force: true }));
 
   const identityRepo = new MemoryIdentityAndProvisioning();
@@ -770,9 +770,9 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
   await request(server)
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${admin1.bearer}`)
-    .send({ email: 'admin2@eval.pyneath.local', fullName: 'Admin 2', password: 'Admin2-Password-2026!', role: 'admin' })
+    .send({ email: 'admin2@eval.verune.local', fullName: 'Admin 2', password: 'Admin2-Password-2026!', role: 'admin' })
     .expect(201);
-  const admin2 = await login('admin2@eval.pyneath.local', 'Admin2-Password-2026!');
+  const admin2 = await login('admin2@eval.verune.local', 'Admin2-Password-2026!');
 
   const vendors = (
     await request(server)
@@ -786,14 +786,14 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${admin1.bearer}`)
     .send({
-      email: 'vendor2@eval.pyneath.local',
+      email: 'vendor2@eval.verune.local',
       fullName: 'Vendor 2',
       password: 'Vendor2-Password-2026!',
       role: 'vendor',
       vendorId: vendor2Record.id,
     })
     .expect(201);
-  const vendor2 = await login('vendor2@eval.pyneath.local', 'Vendor2-Password-2026!');
+  const vendor2 = await login('vendor2@eval.verune.local', 'Vendor2-Password-2026!');
 
   const orgBReg = await anonAgent
     .post('/api/v1/auth/register')
@@ -831,13 +831,13 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
   await admin1.agent
     .post('/api/v1/admin/users')
     .set('Origin', origin)
-    .send({ email: 'nocsrf@eval.pyneath.local', fullName: 'No CSRF', password: 'Password-123456!', role: 'accountant' })
+    .send({ email: 'nocsrf@eval.verune.local', fullName: 'No CSRF', password: 'Password-123456!', role: 'accountant' })
     .expect(403);
   await admin1.agent
     .post('/api/v1/admin/users')
     .set('Origin', 'https://evil.test')
     .set('X-XSRF-TOKEN', admin1.csrf)
-    .send({ email: 'badorigin@eval.pyneath.local', fullName: 'Bad Origin', password: 'Password-123456!', role: 'accountant' })
+    .send({ email: 'badorigin@eval.verune.local', fullName: 'Bad Origin', password: 'Password-123456!', role: 'accountant' })
     .expect(403);
 
   for (const badAuth of ['Bearer invalid', `Bearer ${'f'.repeat(64)}`, 'Basic dXNlcjpwYXNz']) {
@@ -847,7 +847,7 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
       .set('Origin', origin)
       .set('X-XSRF-TOKEN', admin1.csrf)
       .set('Authorization', badAuth)
-      .send({ email: 'badauth@eval.pyneath.local', fullName: 'Bad Auth', password: 'Password-123456!', role: 'accountant' })
+      .send({ email: 'badauth@eval.verune.local', fullName: 'Bad Auth', password: 'Password-123456!', role: 'accountant' })
       .expect(401);
   }
 
@@ -960,7 +960,7 @@ test('challenger: RBAC, Bearer-vs-CSRF, upload bounds, hash-chain tamper & Maker
 });
 
 test('challenger REGRESSION: direct upload must not store/serve spoofed text/html MIME inline and lied-header zip must return 400 (not 500)', async t => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-challenger-reg-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'verune-challenger-reg-'));
   t.after(() => rm(tempDir, { recursive: true, force: true }));
 
   const identityRepo = new MemoryIdentityAndProvisioning();

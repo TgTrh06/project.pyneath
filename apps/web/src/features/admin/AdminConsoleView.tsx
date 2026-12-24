@@ -1,7 +1,7 @@
 import { QueueNavigator } from '../../shared/components/reconciliation/QueueNavigator';
 import { AccountantReferencesPage } from '../accountant/public-api';
 import { useEffect, useState } from 'react';
-import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@verune/contracts';
 import { getPreferences } from '../../shared/api/clients/preferences';
 import { getBundle, listBundles } from '../../shared/api/clients/reconciliation';
 import { useResource } from '../../shared/api/useResource';

@@ -43,7 +43,7 @@ importers:
       '@nestjs/platform-express':
         specifier: 11.2.8
         version: 11.2.8(@nestjs/common@11.2.8(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.8)
-      '@pyneath/contracts':
+      '@verune/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       adm-zip:
@@ -110,9 +110,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@pyneath/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
       '@radix-ui/react-checkbox':
         specifier: ^1.4.4
         version: 1.4.4(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -134,6 +131,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@7.3.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)(tsx@4.23.11))
+      '@verune/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

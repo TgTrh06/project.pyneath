@@ -11,16 +11,16 @@ test('readApiConfig parses proxy, cookie, S3, and agent service URL fields while
     API_DATABASE_URL: 'postgresql://user:pass@postgres.railway.internal:5432/railway',
     API_AGENT_SERVICE_URL: 'https://agent-service.railway.internal:8090',
     API_TRUST_PROXY: 'true',
-    API_WEB_ORIGIN: 'https://pyneath.vercel.app',
+    API_WEB_ORIGIN: 'https://verune.vercel.app',
     API_COOKIE_SAME_SITE: 'none',
-    API_COOKIE_DOMAIN: '.pyneath.vn',
+    API_COOKIE_DOMAIN: '.verune.vn',
     S3_ENDPOINT: 'https://storage.railway.app',
-    S3_BUCKET: 'pyneath-docs',
+    S3_BUCKET: 'verune-docs',
     S3_ACCESS_KEY_ID: 'key-id',
     S3_SECRET_ACCESS_KEY: 'secret-key',
     S3_REGION: 'auto',
     S3_FORCE_PATH_STYLE: 'true',
-    LOCAL_STORAGE_DIR: '/tmp/pyneath-storage',
+    LOCAL_STORAGE_DIR: '/tmp/verune-storage',
     BEEKNOEE_BASE_URL: 'https://platform.beeknoee.com/v1/',
   });
 
@@ -29,9 +29,9 @@ test('readApiConfig parses proxy, cookie, S3, and agent service URL fields while
   assert.equal(railway.API_AGENT_SERVICE_URL, 'https://agent-service.railway.internal:8090');
   assert.equal(railway.API_TRUST_PROXY, 'true');
   assert.equal(railway.API_COOKIE_SAME_SITE, 'none');
-  assert.equal(railway.API_COOKIE_DOMAIN, '.pyneath.vn');
+  assert.equal(railway.API_COOKIE_DOMAIN, '.verune.vn');
   assert.equal(railway.S3_ENDPOINT, 'https://storage.railway.app');
-  assert.equal(railway.S3_BUCKET, 'pyneath-docs');
+  assert.equal(railway.S3_BUCKET, 'verune-docs');
   assert.equal(railway.BEEKNOEE_BASE_URL, 'https://platform.beeknoee.com/v1');
 
   const isolated = readApiConfig({
@@ -64,7 +64,7 @@ test('readApiConfig rejects SameSite=None without HTTPS origin and sessionCookie
   });
 
   const crossSite = readApiConfig({
-    API_WEB_ORIGIN: 'https://pyneath.vercel.app',
+    API_WEB_ORIGIN: 'https://verune.vercel.app',
     API_COOKIE_SAME_SITE: 'none',
   });
   assert.deepEqual(sessionCookieOptions(crossSite), {
@@ -75,15 +75,15 @@ test('readApiConfig rejects SameSite=None without HTTPS origin and sessionCookie
   });
 
   const customDomain = readApiConfig({
-    API_WEB_ORIGIN: 'https://pyneath.vn',
+    API_WEB_ORIGIN: 'https://verune.vn',
     API_COOKIE_SAME_SITE: 'lax',
-    API_COOKIE_DOMAIN: '.pyneath.vn',
+    API_COOKIE_DOMAIN: '.verune.vn',
   });
   assert.deepEqual(sessionCookieOptions(customDomain), {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',
     path: '/',
-    domain: '.pyneath.vn',
+    domain: '.verune.vn',
   });
 });

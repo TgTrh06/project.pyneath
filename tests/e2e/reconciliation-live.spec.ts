@@ -4,10 +4,10 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-const isLive = process.env.PYNEATH_E2E_LIVE === '1';
+const isLive = process.env.VERUNE_E2E_LIVE === '1';
 
 const WEB_ORIGIN = 'http://127.0.0.1:4173';
-const API_BASE = (process.env.PYNEATH_E2E_API_URL || `${WEB_ORIGIN}/api/v1`).replace(/\/+$/, '');
+const API_BASE = (process.env.VERUNE_E2E_API_URL || `${WEB_ORIGIN}/api/v1`).replace(/\/+$/, '');
 const VISUAL_QA_DIR = path.resolve('.openai/playwright-results/visual-qa');
 
 const VIEWPORTS = [
@@ -102,9 +102,9 @@ async function uiLogout(page: Page) {
   await page.waitForURL(url => url.hash === '#home' || url.hash === '#login', { timeout: 10_000 });
 }
 
-test.describe('Pyneath Live Stack Reconciliation E2E', () => {
+test.describe('Verune Live Stack Reconciliation E2E', () => {
   test.describe.configure({ mode: 'serial' });
-  test.skip(!isLive, 'Live stack E2E tests require PYNEATH_E2E_LIVE=1');
+  test.skip(!isLive, 'Live stack E2E tests require VERUNE_E2E_LIVE=1');
 
   test('full end-to-end flow: /#demo samples, eval org init, RBAC 401/403, S1-S6 upload & SSE, v1->v2 & clarification, OCR review, Maker-Checker, SHA-256 chain verify/export, metrics & WCAG AA', async ({
     page,
@@ -259,7 +259,7 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
         await accountantApi.ctx.post(`${API_BASE}/admin/users`, {
           headers: authHeaders(accountantApi.bearerToken),
           data: {
-            email: 'unauth@eval.pyneath.local',
+            email: 'unauth@eval.verune.local',
             fullName: 'Should Fail',
             password: 'Password123456!',
             role: 'accountant',

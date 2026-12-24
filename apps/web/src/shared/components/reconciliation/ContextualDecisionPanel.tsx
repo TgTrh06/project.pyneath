@@ -1,6 +1,6 @@
 import { DecisionTimeline } from './DecisionTimeline';
 import { useState } from 'react';
-import { findingKey, riskFingerprint, type ContextualCommand, type ReconciliationBundleDetail } from '@pyneath/contracts';
+import { findingKey, riskFingerprint, type ContextualCommand, type ReconciliationBundleDetail } from '@verune/contracts';
 import { mutation } from '../../api/transport';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, ErrorMessage, Label, Textarea } from '../ui';
 import { FRAUD_CODE_LABELS } from '../../lib/format';

@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
-import type { UploadGroup } from '@pyneath/contracts';
+import type { UploadGroup } from '@verune/contracts';
 import { readApiConfig } from '../src/platform/config/api-config';
 import { DatabaseService } from '../src/platform/database/database.service';
 import { users } from '../src/modules/identity/infrastructure/identity.schema';
@@ -35,10 +35,10 @@ test('draft time boundaries use absolute server time', () => {
   assert.equal(draftTimes(new Date('2026-04-06T09:00:00Z'), edit).expiringSoon, true);
   assert.equal(draftTimes(new Date('2026-04-08T09:00:00Z'), edit).expired, true);
 });
-test('PostgreSQL Smart Upload lifecycle, concurrency, recovery, evidence and selective reuse', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async (t) => {
+test('PostgreSQL Smart Upload lifecycle, concurrency, recovery, evidence and selective reuse', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async (t) => {
   const schema = `upload_test_${randomUUID().replaceAll('-', '')}`;
-  const setup = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
-  const root = await mkdtemp(join(tmpdir(), 'pyneath-upload-'));
+  const setup = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1 });
+  const root = await mkdtemp(join(tmpdir(), 'verune-upload-'));
   let pool: Pool | undefined;
   try {
     await setup.query(`CREATE SCHEMA "${schema}"`);
@@ -47,7 +47,7 @@ test('PostgreSQL Smart Upload lifecycle, concurrency, recovery, evidence and sel
     for (const name of readdirSync(migrations).filter(n => /^\d+.*\.sql$/.test(n)).sort())
       await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     // Two connections expose accidental queries outside a held transaction.
-    pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema} -c statement_timeout=10000` });
+    pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema} -c statement_timeout=10000` });
     const db = drizzle(pool), database = { db } as unknown as DatabaseService;
     const transactions = transactionsFor(database);
     const config = readApiConfig({ LOCAL_STORAGE_DIR: root, API_AGENT_SERVICE_URL: 'http://127.0.0.1:59999', API_AGENT_TIMEOUT_MS: '500' });

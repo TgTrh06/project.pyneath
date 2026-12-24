@@ -1,4 +1,4 @@
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail } from '@verune/contracts';
 import { useState } from 'react';
 import { formatVnd } from '../../lib/format';
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui';

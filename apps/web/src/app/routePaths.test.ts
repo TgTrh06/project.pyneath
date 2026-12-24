@@ -37,5 +37,9 @@ describe('routePaths multi-page reconciliation routing', () => {
     expect(resolveHashRoute('#admin/master-data')).toEqual({ view: 'admin', section: 'master-data' });
     expect(resolveHashRoute('#admin/users')).toEqual({ view: 'admin', section: 'users' });
     expect(resolveHashRoute('#admin/bundles/xyz777')).toEqual({ view: 'admin', section: 'approvals', id: 'xyz777' });
+    expect(resolveHashRoute('#expenses')).toEqual({ view: 'expenses' });
+    expect(resolveHashRoute('#expenses/exp-1234')).toEqual({ view: 'expenses', id: 'exp-1234' });
+    expect(resolveHashRoute('#vendor/expenses')).toEqual({ view: 'vendor', section: 'expenses' });
+    expect(resolveHashRoute('#vendor/expenses/exp-1234')).toEqual({ view: 'vendor', section: 'expenses', id: 'exp-1234' });
   });
 });

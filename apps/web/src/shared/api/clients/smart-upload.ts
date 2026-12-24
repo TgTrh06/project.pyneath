@@ -1,4 +1,4 @@
-import type {UploadDraftView,UploadGroup,ClarificationAttachment,VersionDiff} from '@pyneath/contracts';
+import type {UploadDraftView,UploadGroup,ClarificationAttachment,VersionDiff} from '@verune/contracts';
 import {mutation,request,uploadFormData} from '../transport';
 export const listUploadDrafts=()=>request<{drafts:Array<{id:string;mode:string;revision:number;expiresAt:string;updatedAt:string;expired:boolean;expiringSoon:boolean}>}>('/reconciliation/upload-drafts');
 export const getUploadDraft=(id:string)=>request<{draft:UploadDraftView}>(`/reconciliation/upload-drafts/${id}`);

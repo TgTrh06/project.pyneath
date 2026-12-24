@@ -8,7 +8,7 @@ function railwayArgs(kind, env) {
   if (!['agent', 'api'].includes(kind) || !/^[a-f0-9]{40}$/.test(env.DEPLOY_SHA || '')) throw new Error('Invalid Railway deployment target.');
   const target = ['--service', serviceNames[env.DEPLOY_ENVIRONMENT][kind], '--environment', env.RAILWAY_ENVIRONMENT, '--project', env.RAILWAY_PROJECT_ID];
   return {
-    upload: ['up', ...(kind === 'agent' ? ['./services/agent-service', '--path-as-root'] : []), ...target,
+    upload: ['up', ...(kind === 'agent' ? ['./services/agent', '--path-as-root'] : []), ...target,
       '--detach', '--json', '--message', `GitHub ${env.DEPLOY_SHA} run ${env.GITHUB_RUN_ID || 'manual'}/${env.GITHUB_RUN_ATTEMPT || '1'}`],
     list: ['deployment', 'list', ...target, '--json', '--limit', '20'],
   };

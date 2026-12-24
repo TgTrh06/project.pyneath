@@ -1,5 +1,5 @@
 import { vendorStatusLabel } from '../../shared/lib/format';
-import type { ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleSummary } from '@verune/contracts';
 import { Badge, Button, Card, CardContent } from '../../shared/components/ui';
 import { BUNDLE_STATUS_META, formatDateTimeVi } from '../../shared/lib/format';
 

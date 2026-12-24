@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
-import { idSchema, utcDateTimeSchema } from '@pyneath/contracts';
+import { idSchema, utcDateTimeSchema } from '@verune/contracts';
 
 const cursorSchema = z.object({ time: utcDateTimeSchema, id: idSchema, scope: z.string() }).strict();
 export function decodeCursor(cursor: string | undefined, scope: string) {

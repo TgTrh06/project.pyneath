@@ -1,6 +1,6 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { basename, dirname, resolve, sep } from 'node:path';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
@@ -16,6 +16,14 @@ function sanitizeFilename(filename: string): string {
 export class HybridDocumentStorage implements DocumentStoragePort {
   private readonly s3Client?: S3Client;
   private readonly s3Bucket?: string;
+  private readonly s3Config?: {
+    endpoint: string;
+    publicEndpoint: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    forcePathStyle: boolean;
+  };
   private readonly localRoot: string;
 
   constructor(@Inject(API_CONFIG) config: ApiConfig) {
@@ -27,6 +35,14 @@ export class HybridDocumentStorage implements DocumentStoragePort {
       config.S3_SECRET_ACCESS_KEY
     ) {
       this.s3Bucket = config.S3_BUCKET;
+      this.s3Config = {
+        endpoint: config.S3_ENDPOINT.replace(/\/+$/, ''),
+        publicEndpoint: (config.S3_PUBLIC_ENDPOINT ?? config.S3_ENDPOINT).replace(/\/+$/, ''),
+        region: config.S3_REGION || 'us-east-1',
+        accessKeyId: config.S3_ACCESS_KEY_ID,
+        secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+        forcePathStyle: config.S3_FORCE_PATH_STYLE === 'true',
+      };
       this.s3Client = new S3Client({
         endpoint: config.S3_ENDPOINT,
         region: config.S3_REGION || 'auto',
@@ -41,6 +57,78 @@ export class HybridDocumentStorage implements DocumentStoragePort {
 
   isS3Enabled(): boolean {
     return Boolean(this.s3Client && this.s3Bucket);
+  }
+
+  /**
+   * Zero-dependency AWS SigV4 presigned PUT URL generator for MinIO/S3.
+   * Rewrites internal endpoint to S3_PUBLIC_ENDPOINT so browsers can upload directly.
+   */
+  presignPutObject(input: {
+    storageKey: string;
+    mimeType: string;
+    expiresSec?: number;
+  }): { uploadUrl: string; storageBackend: 's3' | 'local'; expiresInSec: number; method: 'PUT' } | null {
+    if (!this.s3Config || !this.s3Bucket) return null;
+    const expiresInSec = Math.max(60, Math.min(3600, Math.floor(input.expiresSec ?? 600)));
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const region = this.s3Config.region === 'auto' ? 'us-east-1' : this.s3Config.region;
+    const service = 's3';
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const baseUrl = new URL(this.s3Config.publicEndpoint);
+    const encodedKey = input.storageKey
+      .split('/')
+      .map(seg => encodeURIComponent(seg))
+      .join('/');
+
+    let host = baseUrl.host;
+    let canonicalUri = baseUrl.pathname.replace(/\/+$/, '');
+    if (this.s3Config.forcePathStyle) {
+      canonicalUri = `${canonicalUri}/${encodeURIComponent(this.s3Bucket)}/${encodedKey}`.replace(/\/+/g, '/');
+    } else {
+      host = `${this.s3Bucket}.${baseUrl.host}`;
+      canonicalUri = `${canonicalUri}/${encodedKey}`.replace(/\/+/g, '/');
+    }
+
+    const rfc3986 = (s: string) =>
+      encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+    const params: Array<[string, string]> = [
+      ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+      ['X-Amz-Credential', `${this.s3Config.accessKeyId}/${credentialScope}`],
+      ['X-Amz-Date', amzDate],
+      ['X-Amz-Expires', String(expiresInSec)],
+      ['X-Amz-SignedHeaders', 'content-type;host'],
+    ];
+    params.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    const canonicalQuery = params.map(([k, v]) => `${rfc3986(k)}=${rfc3986(v)}`).join('&');
+    const canonicalHeaders = `content-type:${input.mimeType.trim()}\nhost:${host}\n`;
+    const canonicalRequest = [
+      'PUT',
+      canonicalUri,
+      canonicalQuery,
+      canonicalHeaders,
+      'content-type;host',
+      'UNSIGNED-PAYLOAD',
+    ].join('\n');
+
+    const stringToSign = [
+      'AWS4-HMAC-SHA256',
+      amzDate,
+      credentialScope,
+      createHash('sha256').update(canonicalRequest).digest('hex'),
+    ].join('\n');
+
+    const hmac = (key: Buffer | string, data: string) => createHmac('sha256', key).update(data).digest();
+    const kDate = hmac(`AWS4${this.s3Config.secretAccessKey}`, dateStamp);
+    const kRegion = hmac(kDate, region);
+    const kService = hmac(kRegion, service);
+    const kSigning = hmac(kService, 'aws4_request');
+    const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+
+    const uploadUrl = `${baseUrl.protocol}//${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+    return { uploadUrl, storageBackend: 's3', expiresInSec, method: 'PUT' };
   }
 
   private resolveLocalPath(storageKey: string): string {

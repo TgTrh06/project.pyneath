@@ -1,17 +1,15 @@
-# Danh mục Tài liệu Kỹ thuật Verune
+# Tài liệu Dự án Verune
 
-Bộ tài liệu chính thức của nền tảng **Verune — Đối chiếu Hóa đơn & Chứng từ B2B Thông minh**, viết bằng tiếng Việt phục vụ đội ngũ phát triển, kiểm toán bảo mật, vận hành DevOps và đánh giá sản phẩm.
+Thư mục này tập trung toàn bộ tài liệu kỹ thuật, theo dõi tiến độ và hồ sơ nộp đồ án cho **Verune** (`project.verune`).
 
-| Tài liệu | Nội dung chính | Đối tượng |
-|---|---|---|
-| [01 — Kiến trúc Monorepo, OCR Hỗn hợp & Lõi Đối chiếu 3 Chiều](01-architecture-and-ocr.md) | Kiến trúc 4 tầng, quy tắc ranh giới module, trình phân tích XML NĐ123/TT78 (`<DSCKS>`), trích xuất PDF/Scan với `PyMuPDF` + `pdfplumber` + `Tesseract vie+eng`, chuỗi Vision-LLM dự phòng, đồ thị LangGraph & thuật toán 3-Way Match / Fraud Shield | Kỹ sư Backend, AI/OCR, Reviewer |
-| [02 — Đa khách thuê, RBAC Maker–Checker, S3 & Nhật ký Băm SHA-256](02-rbac-audit-and-security.md) | Cô lập Multi-Tenant (`organizationId`, `vendorId`), phân quyền `vendor` / `accountant` / `admin`, lưu trữ S3 & giải nén ZIP an toàn, cơ chế phiên Cookie/CSRF/Bearer và chuỗi băm `audit_events` chống giả mạo | Kỹ sư Bảo mật, Kiểm toán nội bộ, Backend |
-| [03 — CI/CD, Vận hành Docker, Railway & Vercel](03-cicd-and-operations.md) | Quy trình 5 cổng trên GitHub Actions (`ci.yml`), triển khai tự động (`cd.yml`), cấu hình `docker-compose.yml` (PG17 + MinIO), cấp phát Railway Storage Bucket, reset/migrate DB, cấu hình Vercel & giám sát chỉ số | DevOps, SRE, Quản trị hệ thống |
-| [04 — Hướng dẫn Trải nghiệm `/#demo` & 6 Kịch bản Mẫu](04-demo-guide.md) | Quy tắc tách biệt `/#demo`, khởi tạo Tổ chức Đánh giá Cô lập 3 vai trò, chi tiết 6 bộ chứng từ mẫu (`S1_CLEAN_MATCH` .. `S6_SEMANTIC_BUNDLED_ZIP`) và kịch bản kiểm thử liên vai trò từ đầu đến cuối | Product Owner, Kế toán trưởng, QA, Khách hàng đánh giá |
+## Danh mục tài liệu
 
-## Tài liệu tham khảo nhanh trong mã nguồn
+- [01-architecture.md](01-architecture.md) — Kiến trúc mô-đun 2 lớp (Lõi OJT độc lập + Lớp nâng cao tùy chọn qua Feature Flags & Hooks).
+- [02-api-and-data-model.md](02-api-and-data-model.md) — Schema cơ sở dữ liệu hợp nhất `0001_verune_init.sql` (29 bảng), ma trận phân quyền RBAC (`Admin ⊃ Accountant` & `Vendor`), đặc tả 8 trường OJT & danh sách endpoint OpenAPI `/api/docs`.
+- [03-setup-and-demo.md](03-setup-and-demo.md) — Hướng dẫn cài đặt Docker Compose (`verune-stack`), cấu hình `.env.example`, chạy kiểm thử và kịch bản demo 7–10 phút trước GVHD.
 
-- Hợp đồng dữ liệu dùng chung (Zod v4): [`packages/contracts/src/`](../packages/contracts/src/)
-- Lược đồ & Migration nền tảng PostgreSQL 17: [`apps/api/drizzle/README.md`](../apps/api/drizzle/README.md)
-- Dịch vụ OCR & LangGraph Python: [`services/agent-service/app/reconciliation/`](../services/agent-service/app/reconciliation/)
-- Quy trình CI/CD GitHub Actions: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) và [`.github/workflows/cd.yml`](../.github/workflows/cd.yml)
+## Sản phẩm quản lý & Báo cáo EPU
+
+- [verune-progress-tracker.xlsx](verune-progress-tracker.xlsx) — File Excel quản lý tiến độ cá nhân (5 sheet công thức tự động, tách Pha 1 trước 30/12 và Pha 2 đến 31/01/2027).
+- [bao-cao/Bao-cao-DATN-Trinh-Thanh-Tung-Verune.docx](bao-cao/Bao-cao-DATN-Trinh-Thanh-Tung-Verune.docx) — Báo cáo Đồ án Tốt nghiệp chuẩn Trường Đại học Điện Lực (60–65 trang A4).
+- [bao-cao/slide-verune-epu.html](bao-cao/slide-verune-epu.html) — Slide thuyết trình HTML tự chứa (12 trang 16:9, chuẩn nhận diện EPU, in PDF đẹp, có Speaker Notes phím `S`).

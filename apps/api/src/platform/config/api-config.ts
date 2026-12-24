@@ -36,7 +36,21 @@ const schema = z.object({
   S3_ACCESS_KEY_ID: emptyToUndefined(z.string().trim().min(1).optional()),
   S3_SECRET_ACCESS_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true'),
-  LOCAL_STORAGE_DIR: emptyToUndefined(z.string().trim().min(1).optional()).default('/tmp/pyneath-storage'),
+  S3_PUBLIC_ENDPOINT: emptyToUndefined(z.string().url().refine(value => {
+    try { return ['http:', 'https:'].includes(new URL(value).protocol); }
+    catch { return false; }
+  }).transform(value => value.replace(/\/+$/, '')).optional()),
+  LOCAL_STORAGE_DIR: emptyToUndefined(z.string().trim().min(1).optional()).default('/tmp/verune-storage'),
+  VERUNE_FEATURES: z.enum(['full', 'core']).default('full'),
+  REDIS_URL: emptyToUndefined(z.string().url().refine(value => {
+    try { return ['redis:', 'rediss:'].includes(new URL(value).protocol); }
+    catch { return false; }
+  }).optional()),
+  SMTP_HOST: emptyToUndefined(z.string().trim().min(1).optional()),
+  SMTP_PORT: integer(1, 65535).default(1025),
+  EMAIL_FROM: emptyToUndefined(z.string().trim().min(3).optional()).default('noreply@verune.local'),
+  RESEND_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
+  SENDGRID_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
   BEEKNOEE_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
   BEEKNOEE_BASE_URL: emptyToUndefined(z.string().url().refine(value => {
     try { return ['http:', 'https:'].includes(new URL(value).protocol); }

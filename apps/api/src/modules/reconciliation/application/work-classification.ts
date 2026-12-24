@@ -1,4 +1,4 @@
-import type { AccountRole, WorkGroup, WorkReason } from '@pyneath/contracts';
+import type { AccountRole, WorkGroup, WorkReason } from '@verune/contracts';
 import type { BundleRecord } from '../domain/reconciliation';
 import type { WorkEvidence } from './reconciliation.ports';
 

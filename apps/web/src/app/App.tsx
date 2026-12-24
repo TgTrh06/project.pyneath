@@ -3,6 +3,7 @@ import { AuthLoading, AuthView } from '../features/auth/public-api';
 import { AccountantWorkbenchView } from '../features/accountant/public-api';
 import { AdminConsoleView } from '../features/admin/public-api';
 import { OnboardingChecklist } from '../features/admin/public-api';
+import { ExpenseDetailPage, ExpensesListPage } from '../features/expenses/public-api';
 import { LandingPage } from '../features/landing/public-api';
 import { CoreSettingsView } from '../features/settings/public-api';
 import { ShowcaseView } from '../features/showcase/public-api';
@@ -67,15 +68,29 @@ export function App() {
       {session.role === 'admin' && activeView === 'admin' && !route.id && ['metrics', 'users', 'master-data', 'audit'].includes(route.section ?? '') && <OnboardingChecklist key={route.section} onNavigate={navigate} />}
       {activeView === 'settings' ? (
         <CoreSettingsView session={session} onNotice={notify} />
+      ) : activeView === 'expenses' ? (
+        route.id ? (
+          <ExpenseDetailPage session={session} expenseId={route.id} onNavigate={navigate} onNotice={notify} />
+        ) : (
+          <ExpensesListPage session={session} onNavigate={navigate} onNotice={notify} />
+        )
       ) : activeView === 'vendor' ? (
-        <VendorPortalView
-          session={session}
-          section={route.section}
-          bundleId={route.id}
-          onBundleLoaded={onBundleLoaded}
-          onNavigate={navigate}
-          onNotice={notify}
-        />
+        route.section === 'expenses' ? (
+          route.id ? (
+            <ExpenseDetailPage session={session} expenseId={route.id} onNavigate={navigate} onNotice={notify} />
+          ) : (
+            <ExpensesListPage session={session} onNavigate={navigate} onNotice={notify} />
+          )
+        ) : (
+          <VendorPortalView
+            session={session}
+            section={route.section}
+            bundleId={route.id}
+            onBundleLoaded={onBundleLoaded}
+            onNavigate={navigate}
+            onNotice={notify}
+          />
+        )
       ) : activeView === 'accountant' ? (
         <AccountantWorkbenchView
           session={session}

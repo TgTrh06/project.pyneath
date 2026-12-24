@@ -1,18 +1,18 @@
 {
-  "name": "@pyneath/api",
+  "name": "@verune/api",
   "version": "0.1.0",
   "private": true,
   "description": "Verune: Multi-tenant B2B Smart Invoice & Document Reconciliation Core API.",
   "scripts": {
     "db:migrate": "node scripts/migrate.cjs",
-    "predev": "pnpm --filter @pyneath/contracts build",
+    "predev": "pnpm --filter @verune/contracts build",
     "dev": "nest start --watch",
-    "prebuild": "pnpm --filter @pyneath/contracts build",
+    "prebuild": "pnpm --filter @verune/contracts build",
     "start": "node dist/main.js",
     "build": "nest build",
-    "prelint": "pnpm --filter @pyneath/contracts build",
+    "prelint": "pnpm --filter @verune/contracts build",
     "lint": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit && tsc -p tsconfig.tooling.json --noEmit && node scripts/check-boundaries.cjs",
-    "pretest": "pnpm --filter @pyneath/contracts build",
+    "pretest": "pnpm --filter @verune/contracts build",
     "test": "node --test scripts/*.test.cjs && node scripts/clean-test-output.cjs && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js"
   },
   "dependencies": {
@@ -20,7 +20,7 @@
     "@nestjs/common": "11.2.8",
     "@nestjs/core": "11.2.8",
     "@nestjs/platform-express": "11.2.8",
-    "@pyneath/contracts": "workspace:*",
+    "@verune/contracts": "workspace:*",
     "adm-zip": "^0.6.1",
     "dotenv": "^17.2.3",
     "drizzle-orm": "0.45.2",

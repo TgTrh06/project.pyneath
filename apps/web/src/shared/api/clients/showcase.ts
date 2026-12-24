@@ -1,7 +1,7 @@
 import type {
   ShowcaseEvaluationOrgResponse,
   ShowcaseScenario,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { apiUrl } from '../config';
 import { mutation, request } from '../transport';
 

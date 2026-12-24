@@ -1,5 +1,5 @@
 import { request, mutation } from '../transport';
-import type { Preferences, UpdatePreferences } from '@pyneath/contracts';
+import type { Preferences, UpdatePreferences } from '@verune/contracts';
 
 export const getPreferences = () => request<{ preferences: Preferences; reviewPolicy?: { ocrRequiredThreshold: number } }>('/me/preferences');
 

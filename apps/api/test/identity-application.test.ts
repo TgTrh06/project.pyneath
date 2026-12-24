@@ -62,7 +62,7 @@ test('rotation failure produces neither a revocation event nor a replacement coo
     clearCookie: (...value: unknown[]) => cookies.push(value),
   } as unknown as Response;
   await assert.rejects(
-    fixture.http.issue({ headers: { cookie: `PYNEATH_SESSION=${oldToken}` } } as Request, response, sampleAccount),
+    fixture.http.issue({ headers: { cookie: `VERUNE_SESSION=${oldToken}` } } as Request, response, sampleAccount),
   );
   assert.deepEqual(notifications, []);
   assert.deepEqual(cookies, []);

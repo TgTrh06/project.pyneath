@@ -1,4 +1,4 @@
-import type { OcrBoundingBox, ReconciliationDocument } from '@pyneath/contracts';
+import type { OcrBoundingBox, ReconciliationDocument } from '@verune/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../ui';
 import { PdfPage } from './PdfPage';

@@ -12,17 +12,17 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
-RUN pnpm --filter @pyneath/contracts build \
-    && pnpm --filter @pyneath/api build \
-    && pnpm --filter @pyneath/api deploy --prod --legacy /api-runtime
+RUN pnpm --filter @verune/contracts build \
+    && pnpm --filter @verune/api build \
+    && pnpm --filter @verune/api deploy --prod --legacy /api-runtime
 
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     API_HOST=0.0.0.0 \
     API_PORT=8081 \
-    LOCAL_STORAGE_DIR=/tmp/pyneath-storage
+    LOCAL_STORAGE_DIR=/tmp/verune-storage
 WORKDIR /app
-RUN mkdir -p /tmp/pyneath-storage && chown node:node /tmp/pyneath-storage
+RUN mkdir -p /tmp/verune-storage && chown node:node /tmp/verune-storage
 COPY --from=build --chown=node:node /api-runtime ./
 COPY --from=build --chown=node:node /workspace/apps/api/drizzle ./drizzle
 COPY --from=build --chown=node:node /workspace/apps/api/scripts/migrate.cjs ./scripts/migrate.cjs

@@ -37,5 +37,44 @@
     ],
     "kind": "foreign_key",
     "reason": "Organization policy acknowledgement and admin-scoped onboarding display state."
+  },
+  {
+    "source": "modules/expenses/infrastructure/expenses.schema.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "organizations",
+      "users"
+    ],
+    "kind": "foreign_key",
+    "reason": "OJT core expenses, expense_invoices, extraction_jobs, and notifications belong to organizations and users."
+  },
+  {
+    "source": "modules/expenses/infrastructure/expenses.schema.ts",
+    "target": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
+    "imports": [
+      "vendors"
+    ],
+    "kind": "foreign_key",
+    "reason": "Expenses reference vendors.id with restrict delete."
+  },
+  {
+    "source": "modules/expenses/infrastructure/expenses.repository.ts",
+    "target": "modules/identity/infrastructure/identity.schema.ts",
+    "imports": [
+      "organizations",
+      "users"
+    ],
+    "kind": "read",
+    "reason": "Read org taxCode/featureFlags and recipient user emails for expense matching and notifications."
+  },
+  {
+    "source": "modules/expenses/infrastructure/expenses.repository.ts",
+    "target": "modules/reconciliation/infrastructure/reconciliation.schema.ts",
+    "imports": [
+      "mstWatchlist",
+      "vendors"
+    ],
+    "kind": "read",
+    "reason": "Read vendor taxCode/name and optional watchlist taxCodes for fraudShield hook."
   }
 ]

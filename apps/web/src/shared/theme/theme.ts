@@ -3,7 +3,7 @@ import { readBrandValue } from '../brandStorage';
 
 export type Theme = 'system' | 'light' | 'dark';
 
-export const themeKey = 'pyneath.theme';
+export const themeKey = 'verune.theme';
 
 export const validTheme = (value: unknown): Theme =>
   value === 'light' || value === 'dark' ? value : 'system';

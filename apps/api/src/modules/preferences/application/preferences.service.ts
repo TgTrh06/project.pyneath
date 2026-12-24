@@ -1,4 +1,4 @@
-import type { Preferences, UpdatePreferences } from '@pyneath/contracts';
+import type { Preferences, UpdatePreferences } from '@verune/contracts';
 import type { Clock } from '../../../shared/kernel/clock';
 import { defaultPreferences, preferencePatch, projectPreferences } from '../domain/preferences';
 import type { PreferencesAccess, PreferencesRepository } from './preferences.ports';

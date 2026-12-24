@@ -30,7 +30,7 @@ export function LandingPage({ signedIn = false, defaultSignedInHash = '#admin' }
    <section id="home" className="overflow-hidden bg-[#102f28] text-[#f9faf5]">
     <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.05fr_1fr]">
      <div>
-    <p className="text-xs font-medium uppercase tracking-[.18em] text-[#bccfc5]">Invoice &amp; Document Reconciliation · by Pyneath</p>
+    <p className="text-xs font-medium uppercase tracking-[.18em] text-[#bccfc5]">Invoice &amp; Document Reconciliation · by Verune</p>
       <h1 id="lp-title" className="mt-6 font-verune-display text-4xl leading-[1.13] tracking-tight sm:text-6xl">Đối chiếu hóa đơn 3 chiều.<br />
     <span className="text-[#d3b77a]">Cùng một tiếng nói.</span>
     </h1>

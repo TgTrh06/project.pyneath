@@ -11,7 +11,7 @@ import type {
   SemanticMatch,
   ThreeWaySummary,
   XmlParsedFields,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 
 export const ALLOWED_UPLOAD_EXTENSIONS = new Set(['.xml', '.pdf', '.png', '.jpg', '.jpeg']);
 export const MAX_UPLOAD_FILES = 10;
@@ -178,7 +178,7 @@ export interface GrnRecord {
 }
 
 export interface BundleRecord {
-  reviewLedger?: import('@pyneath/contracts').ReviewLedger;
+  reviewLedger?: import('@verune/contracts').ReviewLedger;
   id: string;
   organizationId: string;
   vendorId: string;

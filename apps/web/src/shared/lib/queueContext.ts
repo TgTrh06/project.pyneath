@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AccountRole, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { AccountRole, ReconciliationBundleSummary } from '@verune/contracts';
 import { matchesSearch, matchesWork } from './workFilters';
 
 type QueueState = {work?:string;query?:string;selected?:string;index?:number;ids?:string[];scroll?:number};

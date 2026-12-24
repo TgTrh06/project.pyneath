@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Building2, Check, Copy, Download, FileArchive, ShieldCheck } from 'lucide-react';
-import type { ShowcaseEvaluationOrgResponse } from '@pyneath/contracts';
+import type { ShowcaseEvaluationOrgResponse } from '@verune/contracts';
 import {
   createShowcaseEvaluationOrg,
   getShowcaseDownloadUrl,
