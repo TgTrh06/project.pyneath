@@ -6,6 +6,7 @@ export type View =
   | 'vendor'
   | 'accountant'
   | 'admin'
+  | 'expenses'
   | 'settings';
 
 export type AppRoute = {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AuthSession } from '../../shared/auth/auth';
 
 export function useSidebarState(session: AuthSession, detailId?: string) {
-  const key = `pyneath.sidebar:${session.organizationId}:${session.subject}`;
+  const key = `verune.sidebar:${session.organizationId}:${session.subject}`;
   const [preference, setPreference] = useState<boolean | null>(() => {
     try {
       const value = localStorage.getItem(key);

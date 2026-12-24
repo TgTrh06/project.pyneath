@@ -1,4 +1,4 @@
-import { threeWaySummarySchema, fraudFlagSchema, semanticMatchSchema, riskLevelSchema } from '@pyneath/contracts';
+import { threeWaySummarySchema, fraudFlagSchema, semanticMatchSchema, riskLevelSchema } from '@verune/contracts';
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type {
   BundleStatus,
@@ -13,7 +13,7 @@ import type {
   ShowcaseScenario,
   ThreeWaySummary,
   XmlParsedFields,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
 import type {
   AgentClientPort,

@@ -20,7 +20,7 @@ async function smoke({ WEB_URL, API_URL, DEPLOY_ENVIRONMENT, VERCEL_AUTOMATION_B
   catch { throw new Error('Web request failed or redirected. Check the Web URL and Vercel automation bypass configuration.'); }
   if (DEPLOY_ENVIRONMENT === 'staging' && [401, 403].includes(web.status)) throw new Error('Web is protected. Configure the optional staging automation bypass secret.');
   const html = await web.text();
-  if (web.status !== 200 || !/Pyneath/i.test(html)) throw new Error('Web smoke verification failed.');
+  if (web.status !== 200 || !/Verune/i.test(html)) throw new Error('Web smoke verification failed.');
   const script = html.match(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/i)?.[1];
   if (!script) throw new Error('Web application entry script is missing.');
   const assetUrl = new URL(script, WEB_URL);
@@ -54,6 +54,6 @@ if (require.main === module) {
     smoke(candidate ? { ...process.env, WEB_URL: process.env.VERCEL_DEPLOYMENT_URL } : process.env, fetch, { checkCors: !candidate });
   operation.then(() => {
     if (process.argv[2] !== 'ready' && !candidate && process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-      `\n### Pyneath ${process.env.DEPLOY_ENVIRONMENT} smoke passed\n\n- Commit ${process.env.DEPLOY_SHA}\n- Web ${process.env.WEB_URL}\n- API ${process.env.API_URL}\n- Six showcase scenarios and unauthenticated guards verified.\n`);
+      `\n### Verune ${process.env.DEPLOY_ENVIRONMENT} smoke passed\n\n- Commit ${process.env.DEPLOY_SHA}\n- Web ${process.env.WEB_URL}\n- API ${process.env.API_URL}\n- Six showcase scenarios and unauthenticated guards verified.\n`);
   }).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

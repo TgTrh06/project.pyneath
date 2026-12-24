@@ -1,6 +1,6 @@
 import { BadRequestException, Controller, Get, Patch, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import { acknowledgeOnboardingPolicySchema, collapseOnboardingSchema } from '@pyneath/contracts';
+import { acknowledgeOnboardingPolicySchema, collapseOnboardingSchema } from '@verune/contracts';
 import { principal } from '../../../platform/http/request';
 import { OnboardingService } from '../application/onboarding.service';
 

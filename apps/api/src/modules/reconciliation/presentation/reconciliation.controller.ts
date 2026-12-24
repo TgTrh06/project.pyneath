@@ -1,4 +1,4 @@
-import { revokeDecisionSchema, contextualCommandSchema } from '@pyneath/contracts';
+import { revokeDecisionSchema, contextualCommandSchema } from '@verune/contracts';
 import {
   BadRequestException,
   Controller,
@@ -36,7 +36,7 @@ import {
   exceptionEvidenceSchema,
   type ReconciliationSseEvent,
   upsertTolerancePolicySchema,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { body, principal } from '../../../platform/http/request';
 import {
   RECONCILIATION_EVENTS,

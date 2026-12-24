@@ -161,7 +161,7 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
   const anon = await agent.get('/api/v1/auth/session').expect(200);
   assert.equal(anon.body.bearerToken, undefined);
 
-  const register = (email: string, organizationName = 'Pyneath Test Org', taxCode = '0100109106') =>
+  const register = (email: string, organizationName = 'Verune Test Org', taxCode = '0100109106') =>
     agent
       .post('/api/v1/auth/register')
       .set('Origin', origin)
@@ -177,7 +177,7 @@ test('org+admin registration normalizes email, rotates session, emits bearerToke
   assert.equal(result.body.authenticated, true);
   assert.equal(result.body.account.email, 'admin@example.test');
   assert.equal(result.body.account.role, 'admin');
-  assert.equal(result.body.account.organizationName, 'Pyneath Test Org');
+  assert.equal(result.body.account.organizationName, 'Verune Test Org');
   assert.match(result.body.bearerToken, /^[a-f0-9]{64}$/);
   assert.notEqual(result.body.csrfToken, anon.body.csrfToken);
   assert.ok(!JSON.stringify(result.body).includes('password'));
@@ -248,8 +248,8 @@ test('legacy cookie migrates without changing token, CSRF or expiry and logout r
   const { server, register, store } = await setup(t);
   const signed = await register('migration@example.test').expect(201);
   const modern = signed.headers['set-cookie'][0].split(';')[0];
-  assert.match(modern, /^PYNEATH_SESSION=/);
-  const legacy = modern.replace('PYNEATH_SESSION=', 'BTP_SESSION=');
+  assert.match(modern, /^VERUNE_SESSION=/);
+  const legacy = modern.replace('VERUNE_SESSION=', 'BTP_SESSION=');
   const token = modern.split('=')[1];
   const expiry = store.sessions.get(sessionHash(token))!.expiresAt;
   const result = await request(server).get('/api/v1/auth/session').set('Cookie', legacy).expect(200);

@@ -6,3 +6,5 @@ export * from './smart-review';
 export * from './contextual-decision';
 export * from './smart-upload';
 export * from './onboarding';
+export * from './features';
+export * from './expenses';

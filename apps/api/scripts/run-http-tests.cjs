@@ -5,15 +5,15 @@ const { Pool } = require('pg');
 const { assertDisposableDatabaseUrl, assertLocalHttpUrl, verifyDatabaseIdentity } = require('./test-target.cjs');
 
 async function main() {
-  const apiUrl = process.env.PYNEATH_API_URL ?? process.env.PYNEATH_TEST_API_URL;
-  const dbUrl = process.env.PYNEATH_TEST_DATABASE_URL ?? process.env.PYNEATH_DATABASE_URL;
-  const webOrigin = process.env.PYNEATH_WEB_ORIGIN ?? 'http://127.0.0.1:5173';
+  const apiUrl = process.env.VERUNE_API_URL ?? process.env.VERUNE_TEST_API_URL;
+  const dbUrl = process.env.VERUNE_TEST_DATABASE_URL ?? process.env.VERUNE_DATABASE_URL;
+  const webOrigin = process.env.VERUNE_WEB_ORIGIN ?? 'http://127.0.0.1:5173';
   if (!apiUrl || !dbUrl) {
-    throw new Error('Missing PYNEATH_API_URL and/or PYNEATH_TEST_DATABASE_URL; integration tests must not silently skip');
+    throw new Error('Missing VERUNE_API_URL and/or VERUNE_TEST_DATABASE_URL; integration tests must not silently skip');
   }
-  const base = assertLocalHttpUrl(apiUrl, 'PYNEATH_API_URL', '/api/v1');
-  assertLocalHttpUrl(webOrigin, 'PYNEATH_WEB_ORIGIN');
-  const target = assertDisposableDatabaseUrl(dbUrl, 'PYNEATH_TEST_DATABASE_URL');
+  const base = assertLocalHttpUrl(apiUrl, 'VERUNE_API_URL', '/api/v1');
+  assertLocalHttpUrl(webOrigin, 'VERUNE_WEB_ORIGIN');
+  const target = assertDisposableDatabaseUrl(dbUrl, 'VERUNE_TEST_DATABASE_URL');
   const database = new Pool({ connectionString: dbUrl, connectionTimeoutMillis: 3000 });
   try {
     await verifyDatabaseIdentity(database, target.database);
@@ -31,14 +31,14 @@ async function main() {
     .map(name => resolve(testDir, name));
 
   if (files.length === 0) {
-    throw new Error('No compiled Pyneath HTTP/Postgres test suites found in dist-test/test');
+    throw new Error('No compiled Verune HTTP/Postgres test suites found in dist-test/test');
   }
 
   const result = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], {
     stdio: 'inherit',
     env: process.env,
   });
-  if (result.error || result.status !== 0) throw new Error('Pyneath HTTP integration tests failed');
+  if (result.error || result.status !== 0) throw new Error('Verune HTTP integration tests failed');
 }
 
 main().catch(error => {

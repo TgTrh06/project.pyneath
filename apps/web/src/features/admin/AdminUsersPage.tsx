@@ -1,6 +1,6 @@
 import { useState, type FormEventHandler } from 'react';
 import { UserPlus } from 'lucide-react';
-import type { AccountRole } from '@pyneath/contracts';
+import type { AccountRole } from '@verune/contracts';
 import {
   createAdminUser,
   listAdminUsers,

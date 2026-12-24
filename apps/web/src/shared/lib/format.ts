@@ -1,4 +1,4 @@
-import type { BundleStatus, FraudCode, OverallMatchStatus, RiskLevel } from '@pyneath/contracts';
+import type { BundleStatus, FraudCode, OverallMatchStatus, RiskLevel } from '@verune/contracts';
 
 const vndFormatter = new Intl.NumberFormat('vi-VN', {
   style: 'currency',

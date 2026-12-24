@@ -61,7 +61,7 @@ it('keeps a permitted deep link in the URL and redirects a different account bef
   render();
   h.listener?.({ ...admin, subject: 'two' });
   expect(render().checking).toBe(true);
-  expect(h.navigate).toHaveBeenLastCalledWith('admin/metrics', true);
+  expect(h.navigate).toHaveBeenLastCalledWith('expenses', true);
 });
 
 it('renders initialization errors, retries, and follows authentication expiry cleanly', async () => {
@@ -76,7 +76,7 @@ it('renders initialization errors, retries, and follows authentication expiry cl
     fullName: 'Kế toán viên',
     role: 'accountant',
     organizationId: 'org-1',
-    organizationName: 'Pyneath Corp',
+    organizationName: 'Verune Corp',
     vendorId: null,
   };
   h.initialize.mockResolvedValue(account);

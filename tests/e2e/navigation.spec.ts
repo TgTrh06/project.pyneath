@@ -45,6 +45,10 @@ async function mockPortal(page: Page, role = 'admin', authenticated = true) {
     if (path.endsWith('/bundles')) return send({ bundles: [state.bundle] });
     if (path.endsWith('/me/preferences')) return send({ preferences: { ocrConfidenceThreshold: 85 } });
     if (path.endsWith('/users')) return send({ users: [] });
+    if (path.endsWith('/notifications')) return send({ notifications: [], unreadCount: 0 });
+    if (path.endsWith('/features')) return send({ mode: 'full', flags: { fraudShield: true, auditHashChain: true, threeWayAdvanced: true, demoShowcase: true } });
+    if (path.endsWith('/expenses/vendors')) return send({ vendors: [] });
+    if (path.endsWith('/expenses')) return send({ expenses: [] });
     return send({});
   });
   return state;
@@ -56,13 +60,13 @@ async function login(page: Page) {
   await page.getByTestId('auth-submit-btn').click();
 }
 
-for (const [role, hash] of [['vendor', 'vendor/bundles'], ['accountant', 'accountant/queue'], ['admin', 'admin/metrics']]) {
+for (const [role, hash] of [['vendor', 'vendor/expenses'], ['accountant', 'expenses'], ['admin', 'expenses']]) {
   test(role + ' enters its own workspace after login', async ({ page }) => {
     await mockPortal(page, role, false);
     await page.goto('/#login');
     await login(page);
     await expect(page).toHaveURL('/#' + hash);
-    if (role !== 'admin') await expect(page.locator('main tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 }
 
@@ -132,7 +136,7 @@ test('a new account after expiry cannot inherit the previous detail', async ({ p
   state.account.id = '12345678-1234-4234-8234-123456789aac';
   state.requests.length = 0;
   await login(page);
-  await expect(page).toHaveURL('/#admin/metrics');
+  await expect(page).toHaveURL('/#expenses');
   expect(state.requests.some(path => path.endsWith('/bundles/demo-123'))).toBe(false);
   await page.getByTestId('user-menu-trigger').click();
   await page.getByTestId('logout-btn').click();
@@ -142,8 +146,7 @@ test('a new account after expiry cannot inherit the previous detail', async ({ p
 test('denied links do not fetch a protected page', async ({ page }) => {
   const state = await mockPortal(page, 'vendor');
   await page.goto('/#admin/users');
-  await expect(page).toHaveURL('/#vendor/bundles');
-  await expect(page.getByTestId('vendor-bundle-demo-123')).toBeVisible();
+  await expect(page).toHaveURL('/#vendor/expenses');
   expect(state.requests.some(path => path.endsWith('/users'))).toBe(false);
   await expect(page.getByTestId('workspace-management')).toHaveCount(0);
 });
@@ -210,7 +213,7 @@ test('drawer returns focus and vendor shortcuts stay usable at 360px', async ({ 
   await page.getByRole('dialog').getByTestId('nav-tab-vendor-bundles').click();
   await expect(page.locator('main')).toBeFocused();
   const shortcuts = page.getByRole('navigation', { name: 'Tác vụ nhà cung cấp' });
-  await expect(shortcuts.getByRole('button')).toHaveCount(4);
+  await expect(shortcuts.getByRole('button')).toHaveCount(5);
   await shortcuts.getByText('Nộp tệp').click();
   await expect(page).toHaveURL('/#vendor/upload');
   await shortcuts.getByText('Hồ sơ').click();

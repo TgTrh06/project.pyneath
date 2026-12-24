@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Eye, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
-import type { AuditEvent, ChainVerifyResult } from '@pyneath/contracts';
+import type { AuditEvent, ChainVerifyResult } from '@verune/contracts';
 import {
   downloadAuditExport,
   listAuditEvents,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail } from '@verune/contracts';
 import { verifyExceptionEvidence } from '../../api/clients/reconciliation';
 import { Button, Card, CardContent, CardHeader, CardTitle, ErrorMessage, Label, Textarea } from '../ui';
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import type { LocalePreference } from '@pyneath/contracts';
+import type { LocalePreference } from '@verune/contracts';
 import { getPreferences, updatePreferences } from '../../shared/api/clients/preferences';
 import { useResource } from '../../shared/api/useResource';
 import { Button, ErrorMessage, Label } from '../../shared/components/ui';

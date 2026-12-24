@@ -2,7 +2,7 @@ import {
   buildSmartReview, canonicalFieldKey, documentEffectiveFields, evaluateApproval, normalizeReviewValue,
   reviewFieldId, type ExceptionEvidence, type ReviewCommand, type ReviewLedger, type ReviewPolicy,
   type ReconciliationBundleDetail,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import type { AccountIdentity } from '../../identity/public-api';
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { Clock } from '../../../shared/kernel/clock';

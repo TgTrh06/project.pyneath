@@ -4,7 +4,7 @@ import { matchesSearch, matchesWork, workGroup, workOptions } from '../../shared
 import { TruncatedText } from '../../shared/components/TruncatedText';
 import { useMemo } from 'react';
 import { ArrowRight, FilePlus2, RefreshCw } from 'lucide-react';
-import type { ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleSummary } from '@verune/contracts';
 import {
   Badge,
   Button,

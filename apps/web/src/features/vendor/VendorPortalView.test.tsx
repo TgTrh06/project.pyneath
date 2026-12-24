@@ -1,4 +1,4 @@
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail } from '@verune/contracts';
 import { VendorBundleDetailPage } from './VendorBundleDetailPage';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ const vendorSession: AuthSession = {
   fullName: 'Đại diện NCC',
   role: 'vendor',
   organizationId: '22345678-1234-1234-1234-123456789abc',
-  organizationName: 'Công ty Pyneath',
+  organizationName: 'Công ty Verune',
   vendorId: '32345678-1234-1234-1234-123456789abc',
 };
 

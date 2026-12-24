@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type SubmitEventHandler } from 'react';
-import { registerOrgAdminSchema, credentialsSchema } from '@pyneath/contracts';
+import { registerOrgAdminSchema, credentialsSchema } from '@verune/contracts';
 import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { login, register } from '../../shared/auth/auth';
 import { VeruneWordmark } from '../../shared/components/brand/BrandMark';
@@ -117,7 +117,7 @@ export function AuthView({ mode, connectionError, onRetry, onSuccess }: {
     <div>
     <VeruneWordmark className="h-auto w-56"/>
     <p className="mt-5 text-xs tracking-wide text-[#d7e2dc]">Invoice &amp; Document Reconciliation</p>
-    <p className="mt-2 text-xs text-[#bccfc5]">by Pyneath</p>
+    <p className="mt-2 text-xs text-[#bccfc5]">by Verune</p>
     </div>
     <div className="py-12">
     <p className="font-verune-display text-4xl leading-snug">Every document.<br />Into agreement.</p>
@@ -148,6 +148,6 @@ export function AuthView({ mode, connectionError, onRetry, onSuccess }: {
     <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">{creating ? 'Bạn sẽ vào không gian doanh nghiệp thật. Dữ liệu đánh giá không được sao chép sang đây.' : 'Dùng tài khoản được doanh nghiệp cấp cho Admin, kế toán hoặc nhà cung cấp.'}</p>
    </section>
   </main>
-    <footer className="px-5 py-5 text-center text-xs text-muted-foreground">Verune · by Pyneath</footer>
+    <footer className="px-5 py-5 text-center text-xs text-muted-foreground">Verune · by Verune</footer>
  </div>;
 }

@@ -18,13 +18,16 @@ ml/artifacts/
 ml/.venv/
 apps/web/.local-ai-qa/
 __pycache__/
+**/__pycache__/
 *.pyc
 *.egg-info/
-services/inference-service/.venv/
-services/agent-service/.venv/
+services/agent/.venv/
+.pytest_cache/
 **/.pytest_cache/
 .idea/
 .vscode/
 
 .vercel
-.env*
+.env
+.env.*
+!.env.example

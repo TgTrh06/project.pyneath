@@ -112,6 +112,25 @@ export class DrizzleAccountRepository implements AccountAccess, AccountRemoval, 
     return { ...org, hasActiveAccountant: accountant.length > 0 };
   }
 
+  async readFeatureFlags(organizationId: string): Promise<Record<string, boolean>> {
+    const org = (await this.transactions.reader().select({ featureFlags: organizations.featureFlags })
+      .from(organizations).where(eq(organizations.id, organizationId)))[0];
+    return org?.featureFlags ?? {};
+  }
+
+  async updateFeatureFlags(organizationId: string, overrides: Record<string, boolean>): Promise<Record<string, boolean>> {
+    const current = await this.readFeatureFlags(organizationId);
+    const merged: Record<string, boolean> = { ...current };
+    for (const [k, v] of Object.entries(overrides)) {
+      if (typeof v === 'boolean') merged[k] = v;
+    }
+    await this.transactions.reader()
+      .update(organizations)
+      .set({ featureFlags: merged })
+      .where(eq(organizations.id, organizationId));
+    return merged;
+  }
+
   async listAccountsByIds(accountIds: string[]): Promise<AccountIdentity[]> {
     const unique = [...new Set(accountIds)].filter(Boolean);
     if (unique.length === 0) return [];

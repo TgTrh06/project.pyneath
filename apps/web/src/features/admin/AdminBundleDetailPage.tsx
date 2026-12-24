@@ -9,8 +9,8 @@ import type {
   OcrBoundingBox,
   ReconciliationBundleDetail,
   ReconciliationBundleSummary,
-} from '@pyneath/contracts';
-import { getApprovalBlockers, getApprovalMethod } from '@pyneath/contracts';
+} from '@verune/contracts';
+import { getApprovalBlockers, getApprovalMethod } from '@verune/contracts';
 import { proposeApproval, submitCheckerDecision } from '../../shared/api/clients/reconciliation';
 import { BundleDetailHeader } from '../../shared/components/documents/BundleDetailHeader';
 import { XmlPdfPreviewer } from '../../shared/components/documents/XmlPdfPreviewer';

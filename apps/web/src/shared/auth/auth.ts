@@ -4,7 +4,7 @@ import {
   type AccountSessionPayload,
   type CredentialsInput,
   type RegisterOrgAdminInput,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { apiUrl } from '../api/config';
 import { logFrontendError } from '../logging/logger';
 import { discardPrivateDrafts, setDraftOwner } from './privateDrafts';

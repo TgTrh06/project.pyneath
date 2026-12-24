@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { VersionDiff } from '@pyneath/contracts';
+import type { VersionDiff } from '@verune/contracts';
 import { getVersionDiff } from '../../api/clients/smart-upload';
 import { apiUrl } from '../../api/config';
 import { Badge, Button, Dialog, ErrorMessage } from '../ui';

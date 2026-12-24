@@ -3,7 +3,7 @@ import { EvidenceReply } from '../../shared/components/reconciliation/EvidenceRe
 import { vendorStatusLabel } from '../../shared/lib/format';
 import { useState } from 'react';
 import { FileUp } from 'lucide-react';
-import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail, ReconciliationBundleSummary } from '@verune/contracts';
 import { BundleDetailHeader } from '../../shared/components/documents/BundleDetailHeader';
 import { XmlPdfPreviewer } from '../../shared/components/documents/XmlPdfPreviewer';
 import {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { OnboardingView } from '@pyneath/contracts';
+import type { OnboardingView } from '@verune/contracts';
 import type { AccountIdentity, OrganizationSetupAccess } from '../../identity/public-api';
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { ReconciliationRepository } from './reconciliation.ports';

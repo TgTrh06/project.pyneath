@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-export const sessionCookieName = 'PYNEATH_SESSION';
+export const sessionCookieName = 'VERUNE_SESSION';
 export const legacySessionCookieName = 'BTP_SESSION';
 export function cookieValue(cookie: string | undefined, name: string) {
   return cookie?.split(';').map(item => item.trim()).find(item => item.startsWith(`${name}=`))?.slice(name.length + 1);

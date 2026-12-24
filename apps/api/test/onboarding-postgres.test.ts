@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { onboardingViewSchema } from '@pyneath/contracts';
+import { onboardingViewSchema } from '@verune/contracts';
 import { AppModule } from '../src/app.module';
 import { API_CONFIG, readApiConfig } from '../src/platform/config/api-config';
 import { configureHttp } from '../src/platform/http/configure-http';
@@ -17,26 +17,26 @@ import { DatabaseService } from '../src/platform/database/database.service';
 import { SmartUploadWorker } from '../src/modules/reconciliation/infrastructure/smart-upload.worker';
 import { ShowcaseService } from '../src/modules/reconciliation/application/showcase.service';
 
-test('HTTP/PostgreSQL onboarding, registration and additive migration', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async t => {
+test('HTTP/PostgreSQL onboarding, registration and additive migration', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async t => {
   const schema = 'onboarding_test_' + randomUUID().replaceAll('-', '');
-  const setup = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
+  const setup = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1 });
   let pool: Pool | undefined, app: NestExpressApplication | undefined;
   try {
     await setup.query(`CREATE SCHEMA "${schema}"`);
     await setup.query(`SET search_path TO "${schema}"`);
     const migrations = resolve(__dirname, '../../drizzle');
     const files = readdirSync(migrations).filter(name => /^\d+.*\.sql$/.test(name)).sort();
-    for (const name of files.filter(name => !name.startsWith('0005_'))) await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
+    for (const name of files) await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     const preserved = randomUUID();
     await setup.query('INSERT INTO organizations(id,name,tax_code) VALUES($1,$2,$3)', [preserved, 'P06 organization to preserve', '0100109106']);
     const before = (await setup.query('SELECT row_to_json(o) value FROM organizations o WHERE id=$1', [preserved])).rows[0].value;
-    await t.test('migration keeps existing data and adds only onboarding state', async () => {
-      await setup.query(readFileSync(resolve(migrations, '0005_onboarding.sql'), 'utf8').replaceAll('"public"', `"${schema}"`));
+    await t.test('consolidated migration is idempotent and preserves existing data', async () => {
+      for (const name of files) await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
       assert.deepEqual((await setup.query('SELECT row_to_json(o) value FROM organizations o WHERE id=$1', [preserved])).rows[0].value, before);
       assert.equal((await setup.query('SELECT count(*)::int count FROM onboarding_state')).rows[0].count, 0);
-      assert.equal((await setup.query('SELECT count(*)::int count FROM information_schema.tables WHERE table_schema=$1', [schema])).rows[0].count, 25);
+      assert.equal((await setup.query('SELECT count(*)::int count FROM information_schema.tables WHERE table_schema=$1', [schema])).rows[0].count, 29);
     });
-    pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 3, options: `-c search_path=${schema} -c statement_timeout=10000` });
+    pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 3, options: `-c search_path=${schema} -c statement_timeout=10000` });
     const config = readApiConfig({ API_WEB_ORIGIN: 'http://127.0.0.1:4173', API_AGENT_SERVICE_URL: 'http://127.0.0.1:59999', API_AGENT_TIMEOUT_MS: '500' });
     const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(API_CONFIG).useValue(config)
       .overrideProvider(DatabaseService).useValue({ db: drizzle(pool) }).overrideProvider(SmartUploadWorker).useValue({}).compile();

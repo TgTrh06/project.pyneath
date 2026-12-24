@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import type {OcrBoundingBox} from '@pyneath/contracts';
+import type {OcrBoundingBox} from '@verune/contracts';
 import {trustedBox} from './evidence';
 const box:OcrBoundingBox={id:'b',fieldKey:'totalVnd',page:1,text:'100',bbox:[.1,.2,.3,.1],confidence:.99,needsReview:false,source:'measured',coordinateSpace:'normalized-top-left',rotation:0,mapping:'unique'};
 describe('evidence provenance',()=>{

@@ -1,7 +1,7 @@
 import {VersionComparison} from '../../shared/components/reconciliation/VersionComparison';
 import { ContextualDecisionPanel } from '../../shared/components/reconciliation/ContextualDecisionPanel';
 import { SubmissionEligibility } from '../../shared/components/reconciliation/SubmissionEligibility';
-import { getApprovalBlockers } from '@pyneath/contracts';
+import { getApprovalBlockers } from '@verune/contracts';
 import { ReconciliationResults } from '../../shared/components/reconciliation/ReconciliationResults';
 import { HybridWorkspace } from '../../shared/components/reconciliation/HybridWorkspace';
 import { useMemo, useState } from 'react';
@@ -10,7 +10,7 @@ import type {
   OcrBoundingBox,
   ReconciliationBundleDetail,
   ReconciliationBundleSummary,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { proposeApproval } from '../../shared/api/clients/reconciliation';
 import { BundleDetailHeader } from '../../shared/components/documents/BundleDetailHeader';
 import { XmlPdfPreviewer } from '../../shared/components/documents/XmlPdfPreviewer';

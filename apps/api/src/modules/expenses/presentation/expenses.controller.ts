@@ -1,0 +1,148 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
+import { memoryStorage } from 'multer';
+import {
+  confirmExpenseUploadSchema,
+  createExpenseSchema,
+  editExpenseInvoiceFieldsSchema,
+  expenseDecisionSchema,
+  expenseStatusSchema,
+  idSchema,
+  presignExpenseUploadSchema,
+  updateExpenseSchema,
+} from '@verune/contracts';
+import { body, principal } from '../../../platform/http/request';
+import { ExpensesService } from '../application/expenses.service';
+
+function uuid(raw: string): string {
+  const res = idSchema.safeParse(raw);
+  if (!res.success) throw new BadRequestException();
+  return res.data;
+}
+
+@Controller('api/v1/expenses')
+export class ExpensesController {
+  constructor(private readonly expenses: ExpensesService) {}
+
+  @Get('vendors')
+  async listVendors(@Req() req: Request) {
+    const vendors = await this.expenses.listVendors(principal(req));
+    return { vendors };
+  }
+
+  @Get()
+  async list(@Req() req: Request, @Query('status') statusRaw?: string) {
+    const status = statusRaw ? expenseStatusSchema.safeParse(statusRaw).data : undefined;
+    const expenses = await this.expenses.listExpenses(principal(req), status);
+    return { expenses };
+  }
+
+  @Post()
+  async create(@Req() req: Request) {
+    const expense = await this.expenses.createExpense(principal(req), body(createExpenseSchema, req));
+    return { expense };
+  }
+
+  @Get(':id')
+  async detail(@Req() req: Request, @Param('id') id: string) {
+    return this.expenses.getExpenseDetail(principal(req), uuid(id));
+  }
+
+  @Patch(':id')
+  async update(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.updateExpense(principal(req), uuid(id), body(updateExpenseSchema, req));
+    return { expense };
+  }
+
+  @Post(':id/invoices/presign')
+  async presign(@Req() req: Request, @Param('id') id: string) {
+    return this.expenses.presignUpload(principal(req), uuid(id), body(presignExpenseUploadSchema, req));
+  }
+
+  @Post(':id/invoices/confirm')
+  @HttpCode(202)
+  async confirm(@Req() req: Request, @Param('id') id: string) {
+    return this.expenses.confirmPresignedUpload(principal(req), uuid(id), body(confirmExpenseUploadSchema, req));
+  }
+
+  @Post(':id/invoices/upload')
+  @HttpCode(202)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async upload(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException();
+    return this.expenses.uploadMultipartInvoice(principal(req), uuid(id), file);
+  }
+
+  @Get(':id/invoices/:invoiceId/file')
+  async download(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Param('id') id: string,
+    @Param('invoiceId') invoiceId: string,
+  ) {
+    const file = await this.expenses.downloadInvoiceFile(principal(req), uuid(id), uuid(invoiceId));
+    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.filename)}"`);
+    res.send(file.content);
+  }
+
+  @Patch(':id/invoices/:invoiceId/fields')
+  async editFields(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Param('invoiceId') invoiceId: string,
+  ) {
+    return this.expenses.editInvoiceFields(
+      principal(req),
+      uuid(id),
+      uuid(invoiceId),
+      body(editExpenseInvoiceFieldsSchema, req),
+    );
+  }
+
+  @Post(':id/jobs/:jobId/retry')
+  @HttpCode(202)
+  async retryJob(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Param('jobId') jobId: string,
+  ) {
+    const job = await this.expenses.retryJob(principal(req), uuid(id), uuid(jobId));
+    return { job };
+  }
+
+  @Post(':id/propose')
+  async propose(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.proposeExpense(principal(req), uuid(id));
+    return { expense };
+  }
+
+  @Post(':id/decision')
+  async decide(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.decideExpense(principal(req), uuid(id), body(expenseDecisionSchema, req));
+    return { expense };
+  }
+}
