@@ -1,4 +1,4 @@
-CREATE TABLE "organizations" (
+CREATE TABLE IF NOT EXISTS "organizations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" text NOT NULL,
 	"tax_code" text NOT NULL,
@@ -7,14 +7,14 @@ CREATE TABLE "organizations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "sessions" (
+CREATE TABLE IF NOT EXISTS "sessions" (
 	"token_hash" text PRIMARY KEY NOT NULL,
 	"user_id" uuid,
 	"csrf_token" text NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
+CREATE TABLE IF NOT EXISTS "users" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"vendor_id" uuid,
@@ -27,7 +27,7 @@ CREATE TABLE "users" (
 	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
-CREATE TABLE "user_preferences" (
+CREATE TABLE IF NOT EXISTS "user_preferences" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
 	"theme" text DEFAULT 'system' NOT NULL,
 	"palette" text DEFAULT 'pine' NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE "user_preferences" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "audit_events" (
+CREATE TABLE IF NOT EXISTS "audit_events" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"seq" integer NOT NULL,
@@ -53,7 +53,7 @@ CREATE TABLE "audit_events" (
 	CONSTRAINT "audit_events_org_seq_uidx" UNIQUE("organization_id","seq")
 );
 --> statement-breakpoint
-CREATE TABLE "clarification_messages" (
+CREATE TABLE IF NOT EXISTS "clarification_messages" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"thread_id" uuid NOT NULL,
 	"organization_id" uuid NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE "clarification_messages" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "clarification_threads" (
+CREATE TABLE IF NOT EXISTS "clarification_threads" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"bundle_id" uuid NOT NULL,
 	"organization_id" uuid NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE "clarification_threads" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "goods_receipt_notes" (
+CREATE TABLE IF NOT EXISTS "goods_receipt_notes" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"purchase_order_id" uuid NOT NULL,
@@ -88,7 +88,7 @@ CREATE TABLE "goods_receipt_notes" (
 	CONSTRAINT "goods_receipt_notes_org_grn_number_uidx" UNIQUE("organization_id","grn_number")
 );
 --> statement-breakpoint
-CREATE TABLE "grn_line_items" (
+CREATE TABLE IF NOT EXISTS "grn_line_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"grn_id" uuid NOT NULL,
 	"po_line_item_id" uuid,
@@ -98,7 +98,7 @@ CREATE TABLE "grn_line_items" (
 	"unit" text DEFAULT 'cái' NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "invoice_line_items" (
+CREATE TABLE IF NOT EXISTS "invoice_line_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"bundle_id" uuid NOT NULL,
 	"organization_id" uuid NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE "invoice_line_items" (
 	"match_explanation" text
 );
 --> statement-breakpoint
-CREATE TABLE "match_results" (
+CREATE TABLE IF NOT EXISTS "match_results" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"bundle_id" uuid NOT NULL,
 	"organization_id" uuid NOT NULL,
@@ -133,7 +133,7 @@ CREATE TABLE "match_results" (
 	CONSTRAINT "match_results_bundle_id_unique" UNIQUE("bundle_id")
 );
 --> statement-breakpoint
-CREATE TABLE "mst_watchlist" (
+CREATE TABLE IF NOT EXISTS "mst_watchlist" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"tax_code" text NOT NULL,
@@ -145,7 +145,7 @@ CREATE TABLE "mst_watchlist" (
 	CONSTRAINT "mst_watchlist_org_tax_code_uidx" UNIQUE("organization_id","tax_code")
 );
 --> statement-breakpoint
-CREATE TABLE "po_line_items" (
+CREATE TABLE IF NOT EXISTS "po_line_items" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"purchase_order_id" uuid NOT NULL,
 	"line_no" integer NOT NULL,
@@ -158,7 +158,7 @@ CREATE TABLE "po_line_items" (
 	"line_total_vnd" bigint NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "purchase_orders" (
+CREATE TABLE IF NOT EXISTS "purchase_orders" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"vendor_id" uuid NOT NULL,
@@ -173,7 +173,7 @@ CREATE TABLE "purchase_orders" (
 	CONSTRAINT "purchase_orders_org_po_number_uidx" UNIQUE("organization_id","po_number")
 );
 --> statement-breakpoint
-CREATE TABLE "reconciliation_bundles" (
+CREATE TABLE IF NOT EXISTS "reconciliation_bundles" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"vendor_id" uuid NOT NULL,
@@ -201,7 +201,7 @@ CREATE TABLE "reconciliation_bundles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "reconciliation_documents" (
+CREATE TABLE IF NOT EXISTS "reconciliation_documents" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"bundle_id" uuid NOT NULL,
@@ -221,7 +221,7 @@ CREATE TABLE "reconciliation_documents" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "showcase_eval_sessions" (
+CREATE TABLE IF NOT EXISTS "showcase_eval_sessions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"admin_email" text NOT NULL,
@@ -230,7 +230,7 @@ CREATE TABLE "showcase_eval_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "tolerance_policies" (
+CREATE TABLE IF NOT EXISTS "tolerance_policies" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"name" text NOT NULL,
@@ -242,7 +242,7 @@ CREATE TABLE "tolerance_policies" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "vendor_bank_accounts" (
+CREATE TABLE IF NOT EXISTS "vendor_bank_accounts" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"vendor_id" uuid NOT NULL,
@@ -256,7 +256,7 @@ CREATE TABLE "vendor_bank_accounts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "vendors" (
+CREATE TABLE IF NOT EXISTS "vendors" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"code" text NOT NULL,
@@ -268,92 +268,92 @@ CREATE TABLE "vendors" (
 	CONSTRAINT "vendors_org_tax_code_uidx" UNIQUE("organization_id","tax_code")
 );
 --> statement-breakpoint
-ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_thread_id_clarification_threads_id_fk" FOREIGN KEY ("thread_id") REFERENCES "public"."clarification_threads"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_author_id_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_invoice_line_item_id_invoice_line_items_id_fk" FOREIGN KEY ("invoice_line_item_id") REFERENCES "public"."invoice_line_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grn_line_items" ADD CONSTRAINT "grn_line_items_grn_id_goods_receipt_notes_id_fk" FOREIGN KEY ("grn_id") REFERENCES "public"."goods_receipt_notes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "grn_line_items" ADD CONSTRAINT "grn_line_items_po_line_item_id_po_line_items_id_fk" FOREIGN KEY ("po_line_item_id") REFERENCES "public"."po_line_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_matched_po_line_id_po_line_items_id_fk" FOREIGN KEY ("matched_po_line_id") REFERENCES "public"."po_line_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_matched_grn_line_id_grn_line_items_id_fk" FOREIGN KEY ("matched_grn_line_id") REFERENCES "public"."grn_line_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "match_results" ADD CONSTRAINT "match_results_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "match_results" ADD CONSTRAINT "match_results_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "po_line_items" ADD CONSTRAINT "po_line_items_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_grn_id_goods_receipt_notes_id_fk" FOREIGN KEY ("grn_id") REFERENCES "public"."goods_receipt_notes"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_parent_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("parent_bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_submitted_by_users_id_fk" FOREIGN KEY ("submitted_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_proposed_by_users_id_fk" FOREIGN KEY ("proposed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_decided_by_users_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_documents" ADD CONSTRAINT "reconciliation_documents_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "reconciliation_documents" ADD CONSTRAINT "reconciliation_documents_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "showcase_eval_sessions" ADD CONSTRAINT "showcase_eval_sessions_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "tolerance_policies" ADD CONSTRAINT "tolerance_policies_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_verified_by_users_id_fk" FOREIGN KEY ("verified_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "vendors" ADD CONSTRAINT "vendors_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");--> statement-breakpoint
-CREATE INDEX "users_org_idx" ON "users" USING btree ("organization_id");--> statement-breakpoint
-CREATE INDEX "audit_events_bundle_idx" ON "audit_events" USING btree ("bundle_id");--> statement-breakpoint
-CREATE INDEX "clarification_messages_thread_idx" ON "clarification_messages" USING btree ("thread_id");--> statement-breakpoint
-CREATE INDEX "clarification_threads_bundle_idx" ON "clarification_threads" USING btree ("bundle_id");--> statement-breakpoint
-CREATE INDEX "grn_line_items_grn_idx" ON "grn_line_items" USING btree ("grn_id");--> statement-breakpoint
-CREATE INDEX "invoice_line_items_bundle_idx" ON "invoice_line_items" USING btree ("bundle_id");--> statement-breakpoint
-CREATE INDEX "po_line_items_po_idx" ON "po_line_items" USING btree ("purchase_order_id");--> statement-breakpoint
-CREATE INDEX "reconciliation_bundles_org_status_idx" ON "reconciliation_bundles" USING btree ("organization_id","status");--> statement-breakpoint
-CREATE INDEX "reconciliation_bundles_vendor_idx" ON "reconciliation_bundles" USING btree ("organization_id","vendor_id");--> statement-breakpoint
-CREATE INDEX "reconciliation_documents_bundle_idx" ON "reconciliation_documents" USING btree ("bundle_id");--> statement-breakpoint
-CREATE INDEX "reconciliation_documents_org_sha256_idx" ON "reconciliation_documents" USING btree ("organization_id","sha256");--> statement-breakpoint
-CREATE INDEX "vendor_bank_accounts_vendor_idx" ON "vendor_bank_accounts" USING btree ("vendor_id");
+DO $$ BEGIN ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "users" ADD CONSTRAINT "users_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_actor_id_users_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_thread_id_clarification_threads_id_fk" FOREIGN KEY ("thread_id") REFERENCES "public"."clarification_threads"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_messages" ADD CONSTRAINT "clarification_messages_author_id_users_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_invoice_line_item_id_invoice_line_items_id_fk" FOREIGN KEY ("invoice_line_item_id") REFERENCES "public"."invoice_line_items"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "goods_receipt_notes" ADD CONSTRAINT "goods_receipt_notes_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "grn_line_items" ADD CONSTRAINT "grn_line_items_grn_id_goods_receipt_notes_id_fk" FOREIGN KEY ("grn_id") REFERENCES "public"."goods_receipt_notes"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "grn_line_items" ADD CONSTRAINT "grn_line_items_po_line_item_id_po_line_items_id_fk" FOREIGN KEY ("po_line_item_id") REFERENCES "public"."po_line_items"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_matched_po_line_id_po_line_items_id_fk" FOREIGN KEY ("matched_po_line_id") REFERENCES "public"."po_line_items"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "invoice_line_items" ADD CONSTRAINT "invoice_line_items_matched_grn_line_id_grn_line_items_id_fk" FOREIGN KEY ("matched_grn_line_id") REFERENCES "public"."grn_line_items"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "match_results" ADD CONSTRAINT "match_results_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "match_results" ADD CONSTRAINT "match_results_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "po_line_items" ADD CONSTRAINT "po_line_items_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_purchase_order_id_purchase_orders_id_fk" FOREIGN KEY ("purchase_order_id") REFERENCES "public"."purchase_orders"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_grn_id_goods_receipt_notes_id_fk" FOREIGN KEY ("grn_id") REFERENCES "public"."goods_receipt_notes"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_parent_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("parent_bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_submitted_by_users_id_fk" FOREIGN KEY ("submitted_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_proposed_by_users_id_fk" FOREIGN KEY ("proposed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_decided_by_users_id_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_documents" ADD CONSTRAINT "reconciliation_documents_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_documents" ADD CONSTRAINT "reconciliation_documents_bundle_id_reconciliation_bundles_id_fk" FOREIGN KEY ("bundle_id") REFERENCES "public"."reconciliation_bundles"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "showcase_eval_sessions" ADD CONSTRAINT "showcase_eval_sessions_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "tolerance_policies" ADD CONSTRAINT "tolerance_policies_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_vendor_id_vendors_id_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "vendor_bank_accounts" ADD CONSTRAINT "vendor_bank_accounts_verified_by_users_id_fk" FOREIGN KEY ("verified_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "vendors" ADD CONSTRAINT "vendors_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "sessions_expires_at_idx" ON "sessions" USING btree ("expires_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "users_org_idx" ON "users" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "audit_events_bundle_idx" ON "audit_events" USING btree ("bundle_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "clarification_messages_thread_idx" ON "clarification_messages" USING btree ("thread_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "clarification_threads_bundle_idx" ON "clarification_threads" USING btree ("bundle_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "grn_line_items_grn_idx" ON "grn_line_items" USING btree ("grn_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "invoice_line_items_bundle_idx" ON "invoice_line_items" USING btree ("bundle_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "po_line_items_po_idx" ON "po_line_items" USING btree ("purchase_order_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "reconciliation_bundles_org_status_idx" ON "reconciliation_bundles" USING btree ("organization_id","status");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "reconciliation_bundles_vendor_idx" ON "reconciliation_bundles" USING btree ("organization_id","vendor_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "reconciliation_documents_bundle_idx" ON "reconciliation_documents" USING btree ("bundle_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "reconciliation_documents_org_sha256_idx" ON "reconciliation_documents" USING btree ("organization_id","sha256");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "vendor_bank_accounts_vendor_idx" ON "vendor_bank_accounts" USING btree ("vendor_id");
 --> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_vendor_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE set null DEFERRABLE INITIALLY DEFERRED;--> statement-breakpoint
-ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK ("role" IN ('admin','accountant','vendor'));--> statement-breakpoint
-ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_risk_level_check" CHECK ("risk_level" IN ('high','critical'));--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_status_check" CHECK ("status" IN ('uploaded','processing','needs_review','discrepancy','fraud_flagged','proposed_approval','approved','rejected','overridden'));--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_risk_level_check" CHECK ("risk_level" IN ('low','medium','high','critical'));--> statement-breakpoint
-ALTER TABLE "match_results" ADD CONSTRAINT "match_results_overall_status_check" CHECK ("overall_status" IN ('matched','tolerance_pass','mismatch','fraud_blocked'));--> statement-breakpoint
-ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_status_check" CHECK ("status" IN ('open','vendor_replied','resolved'));--> statement-breakpoint
-CREATE UNIQUE INDEX "reconciliation_bundles_root_dedup_uidx" ON "reconciliation_bundles" ("organization_id", "vendor_tax_code", "invoice_series", "invoice_number") WHERE "parent_bundle_id" IS NULL AND "status" NOT IN ('rejected', 'fraud_flagged') AND "vendor_tax_code" IS NOT NULL AND "invoice_series" IS NOT NULL AND "invoice_number" IS NOT NULL;
+DO $$ BEGIN ALTER TABLE "users" ADD CONSTRAINT "users_vendor_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE set null DEFERRABLE INITIALLY DEFERRED; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK ("role" IN ('admin','accountant','vendor')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "mst_watchlist" ADD CONSTRAINT "mst_watchlist_risk_level_check" CHECK ("risk_level" IN ('high','critical')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_status_check" CHECK ("status" IN ('uploaded','processing','needs_review','discrepancy','fraud_flagged','proposed_approval','approved','rejected','overridden')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "reconciliation_bundles_risk_level_check" CHECK ("risk_level" IN ('low','medium','high','critical')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "match_results" ADD CONSTRAINT "match_results_overall_status_check" CHECK ("overall_status" IN ('matched','tolerance_pass','mismatch','fraud_blocked')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "clarification_threads" ADD CONSTRAINT "clarification_threads_status_check" CHECK ("status" IN ('open','vendor_replied','resolved')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "reconciliation_bundles_root_dedup_uidx" ON "reconciliation_bundles" ("organization_id", "vendor_tax_code", "invoice_series", "invoice_number") WHERE "parent_bundle_id" IS NULL AND "status" NOT IN ('rejected', 'fraud_flagged') AND "vendor_tax_code" IS NOT NULL AND "invoice_series" IS NOT NULL AND "invoice_number" IS NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "tolerance_policies" ADD COLUMN "ocr_required_threshold" integer DEFAULT 85 NOT NULL;
+ALTER TABLE "tolerance_policies" ADD COLUMN IF NOT EXISTS "ocr_required_threshold" integer DEFAULT 85 NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "tolerance_policies" ADD COLUMN "exception_codes" jsonb DEFAULT '[]'::jsonb NOT NULL;
+ALTER TABLE "tolerance_policies" ADD COLUMN IF NOT EXISTS "exception_codes" jsonb DEFAULT '[]'::jsonb NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "tolerance_policies" ADD CONSTRAINT "ocr_required_threshold_range" CHECK ("ocr_required_threshold" BETWEEN 50 AND 99);
+DO $$ BEGIN ALTER TABLE "tolerance_policies" ADD CONSTRAINT "ocr_required_threshold_range" CHECK ("ocr_required_threshold" BETWEEN 50 AND 99); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD COLUMN "review_ledger" jsonb DEFAULT '{}'::jsonb NOT NULL;
+ALTER TABLE "reconciliation_bundles" ADD COLUMN IF NOT EXISTS "review_ledger" jsonb DEFAULT '{}'::jsonb NOT NULL;
 --> statement-breakpoint
-CREATE UNIQUE INDEX "reconciliation_bundle_one_successor" ON "reconciliation_bundles" USING btree ("parent_bundle_id") WHERE "reconciliation_bundles"."parent_bundle_id" IS NOT NULL;--> statement-breakpoint
-ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "review_ledger_object" CHECK (jsonb_typeof("reconciliation_bundles"."review_ledger") = 'object');
+CREATE UNIQUE INDEX IF NOT EXISTS "reconciliation_bundle_one_successor" ON "reconciliation_bundles" USING btree ("parent_bundle_id") WHERE "reconciliation_bundles"."parent_bundle_id" IS NOT NULL;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "reconciliation_bundles" ADD CONSTRAINT "review_ledger_object" CHECK (jsonb_typeof("reconciliation_bundles"."review_ledger") = 'object'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-CREATE TABLE "evidence_operations" (
+CREATE TABLE IF NOT EXISTS "evidence_operations" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"data" jsonb NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "upload_drafts" (
+CREATE TABLE IF NOT EXISTS "upload_drafts" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"owner_id" uuid,
@@ -367,7 +367,7 @@ CREATE TABLE "upload_drafts" (
 	"deleted_at" timestamp with time zone
 );
 --> statement-breakpoint
-CREATE TABLE "upload_jobs" (
+CREATE TABLE IF NOT EXISTS "upload_jobs" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"draft_id" uuid NOT NULL,
@@ -378,7 +378,7 @@ CREATE TABLE "upload_jobs" (
 	"data" jsonb NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "upload_objects" (
+CREATE TABLE IF NOT EXISTS "upload_objects" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"draft_id" uuid,
@@ -388,20 +388,20 @@ CREATE TABLE "upload_objects" (
 	"data" jsonb NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "evidence_operations" ADD CONSTRAINT "evidence_operations_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_drafts" ADD CONSTRAINT "upload_drafts_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_drafts" ADD CONSTRAINT "upload_drafts_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_jobs" ADD CONSTRAINT "upload_jobs_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_jobs" ADD CONSTRAINT "upload_jobs_draft_id_upload_drafts_id_fk" FOREIGN KEY ("draft_id") REFERENCES "public"."upload_drafts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_objects" ADD CONSTRAINT "upload_objects_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_objects" ADD CONSTRAINT "upload_objects_draft_id_upload_drafts_id_fk" FOREIGN KEY ("draft_id") REFERENCES "public"."upload_drafts"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "upload_draft_owner_idx" ON "upload_drafts" USING btree ("organization_id","owner_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "upload_group_once_idx" ON "upload_jobs" USING btree ("draft_id","group_id");--> statement-breakpoint
-CREATE INDEX "upload_job_claim_idx" ON "upload_jobs" USING btree ("state","lease_until");--> statement-breakpoint
-CREATE INDEX "upload_object_draft_idx" ON "upload_objects" USING btree ("draft_id");--> statement-breakpoint
-CREATE INDEX "upload_object_expiry_idx" ON "upload_objects" USING btree ("state","expires_at");
+DO $$ BEGIN ALTER TABLE "evidence_operations" ADD CONSTRAINT "evidence_operations_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_drafts" ADD CONSTRAINT "upload_drafts_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_drafts" ADD CONSTRAINT "upload_drafts_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_jobs" ADD CONSTRAINT "upload_jobs_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_jobs" ADD CONSTRAINT "upload_jobs_draft_id_upload_drafts_id_fk" FOREIGN KEY ("draft_id") REFERENCES "public"."upload_drafts"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_objects" ADD CONSTRAINT "upload_objects_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "upload_objects" ADD CONSTRAINT "upload_objects_draft_id_upload_drafts_id_fk" FOREIGN KEY ("draft_id") REFERENCES "public"."upload_drafts"("id") ON DELETE no action ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "upload_draft_owner_idx" ON "upload_drafts" USING btree ("organization_id","owner_id");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "upload_group_once_idx" ON "upload_jobs" USING btree ("draft_id","group_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "upload_job_claim_idx" ON "upload_jobs" USING btree ("state","lease_until");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "upload_object_draft_idx" ON "upload_objects" USING btree ("draft_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "upload_object_expiry_idx" ON "upload_objects" USING btree ("state","expires_at");
 --> statement-breakpoint
-CREATE TABLE "onboarding_state" (
+CREATE TABLE IF NOT EXISTS "onboarding_state" (
 	"organization_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
 	"collapsed" boolean DEFAULT false NOT NULL,
@@ -410,12 +410,12 @@ CREATE TABLE "onboarding_state" (
 	CONSTRAINT "onboarding_state_organization_id_user_id_pk" PRIMARY KEY("organization_id","user_id")
 );
 --> statement-breakpoint
-ALTER TABLE "onboarding_state" ADD CONSTRAINT "onboarding_state_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "onboarding_state" ADD CONSTRAINT "onboarding_state_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "onboarding_state" ADD CONSTRAINT "onboarding_state_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;--> statement-breakpoint
+DO $$ BEGIN ALTER TABLE "onboarding_state" ADD CONSTRAINT "onboarding_state_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "organizations" ADD COLUMN "feature_flags" jsonb DEFAULT '{}'::jsonb NOT NULL;
+ALTER TABLE "organizations" ADD COLUMN IF NOT EXISTS "feature_flags" jsonb DEFAULT '{}'::jsonb NOT NULL;
 --> statement-breakpoint
-CREATE TABLE "expenses" (
+CREATE TABLE IF NOT EXISTS "expenses" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"vendor_id" uuid NOT NULL,
@@ -439,7 +439,7 @@ CREATE TABLE "expenses" (
 	CONSTRAINT "expenses_org_code_uidx" UNIQUE("organization_id","code")
 );
 --> statement-breakpoint
-CREATE TABLE "expense_invoices" (
+CREATE TABLE IF NOT EXISTS "expense_invoices" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"expense_id" uuid NOT NULL,
@@ -463,7 +463,7 @@ CREATE TABLE "expense_invoices" (
 	CONSTRAINT "expense_invoices_expense_version_uidx" UNIQUE("expense_id","version")
 );
 --> statement-breakpoint
-CREATE TABLE "extraction_jobs" (
+CREATE TABLE IF NOT EXISTS "extraction_jobs" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"expense_id" uuid NOT NULL,
@@ -479,7 +479,7 @@ CREATE TABLE "extraction_jobs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "notifications" (
+CREATE TABLE IF NOT EXISTS "notifications" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,
 	"recipient_user_id" uuid NOT NULL,
@@ -494,50 +494,50 @@ CREATE TABLE "notifications" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_vendor_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_vendor_fk" FOREIGN KEY ("vendor_id") REFERENCES "public"."vendors"("id") ON DELETE restrict ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_created_by_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_created_by_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_proposed_by_fk" FOREIGN KEY ("proposed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_proposed_by_fk" FOREIGN KEY ("proposed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_decided_by_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_decided_by_fk" FOREIGN KEY ("decided_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_expense_fk" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_expense_fk" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_submitted_by_fk" FOREIGN KEY ("submitted_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_submitted_by_fk" FOREIGN KEY ("submitted_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_expense_fk" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_expense_fk" FOREIGN KEY ("expense_id") REFERENCES "public"."expenses"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_invoice_fk" FOREIGN KEY ("invoice_id") REFERENCES "public"."expense_invoices"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_invoice_fk" FOREIGN KEY ("invoice_id") REFERENCES "public"."expense_invoices"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "notifications" ADD CONSTRAINT "notifications_org_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_recipient_fk" FOREIGN KEY ("recipient_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+DO $$ BEGIN ALTER TABLE "notifications" ADD CONSTRAINT "notifications_recipient_fk" FOREIGN KEY ("recipient_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD CONSTRAINT "expenses_status_check" CHECK ("status" IN ('assigned','processing','matched','mismatch','proposed','approved','rejected','failed'));
+DO $$ BEGIN ALTER TABLE "expenses" ADD CONSTRAINT "expenses_status_check" CHECK ("status" IN ('assigned','processing','matched','mismatch','proposed','approved','rejected','failed')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_match_status_check" CHECK ("match_status" IN ('pending','matched','mismatch'));
+DO $$ BEGIN ALTER TABLE "expense_invoices" ADD CONSTRAINT "expense_invoices_match_status_check" CHECK ("match_status" IN ('pending','matched','mismatch')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_status_check" CHECK ("status" IN ('queued','processing','retrying','completed','failed'));
+DO $$ BEGIN ALTER TABLE "extraction_jobs" ADD CONSTRAINT "extraction_jobs_status_check" CHECK ("status" IN ('queued','processing','retrying','completed','failed')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_type_check" CHECK ("type" IN ('EXPENSE_ASSIGNED','EXTRACTION_COMPLETED','EXTRACTION_FAILED','EXPENSE_DECIDED'));
+DO $$ BEGIN ALTER TABLE "notifications" ADD CONSTRAINT "notifications_type_check" CHECK ("type" IN ('EXPENSE_ASSIGNED','EXTRACTION_COMPLETED','EXTRACTION_FAILED','EXPENSE_DECIDED')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_email_status_check" CHECK ("email_status" IN ('pending','sent','failed','skipped'));
+DO $$ BEGIN ALTER TABLE "notifications" ADD CONSTRAINT "notifications_email_status_check" CHECK ("email_status" IN ('pending','sent','failed','skipped')); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
-CREATE INDEX "expenses_org_status_idx" ON "expenses" USING btree ("organization_id","status");
+CREATE INDEX IF NOT EXISTS "expenses_org_status_idx" ON "expenses" USING btree ("organization_id","status");
 --> statement-breakpoint
-CREATE INDEX "expenses_org_vendor_idx" ON "expenses" USING btree ("organization_id","vendor_id");
+CREATE INDEX IF NOT EXISTS "expenses_org_vendor_idx" ON "expenses" USING btree ("organization_id","vendor_id");
 --> statement-breakpoint
-CREATE INDEX "expense_invoices_expense_idx" ON "expense_invoices" USING btree ("expense_id");
+CREATE INDEX IF NOT EXISTS "expense_invoices_expense_idx" ON "expense_invoices" USING btree ("expense_id");
 --> statement-breakpoint
-CREATE INDEX "extraction_jobs_invoice_idx" ON "extraction_jobs" USING btree ("invoice_id");
+CREATE INDEX IF NOT EXISTS "extraction_jobs_invoice_idx" ON "extraction_jobs" USING btree ("invoice_id");
 --> statement-breakpoint
-CREATE INDEX "extraction_jobs_status_idx" ON "extraction_jobs" USING btree ("status");
+CREATE INDEX IF NOT EXISTS "extraction_jobs_status_idx" ON "extraction_jobs" USING btree ("status");
 --> statement-breakpoint
-CREATE INDEX "notifications_recipient_idx" ON "notifications" USING btree ("recipient_user_id","created_at");
+CREATE INDEX IF NOT EXISTS "notifications_recipient_idx" ON "notifications" USING btree ("recipient_user_id","created_at");
