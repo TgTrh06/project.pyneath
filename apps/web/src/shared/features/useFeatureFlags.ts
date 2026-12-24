@@ -18,8 +18,8 @@ export function useFeatureFlags(enabled = true) {
     if (!enabled) return;
     try {
       const res = await expensesApi.getFeatures();
-      setMode(res.mode);
-      setFlags(res.flags);
+      if (res?.mode) setMode(res.mode);
+      if (res?.flags && typeof res.flags === 'object') setFlags({ ...DEFAULT_FLAGS, ...res.flags });
     } catch {
       // Keep safe defaults if endpoint is unreachable (e.g., offline unit test).
     } finally {

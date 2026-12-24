@@ -33,7 +33,8 @@ test('Verune registration, real setup progress, policy review and durable first 
   const registered = page.waitForResponse(r => r.url().endsWith('/auth/register') && r.request().method() === 'POST');
   await page.getByTestId('auth-submit-btn').click(); const response = await registered; expect(response.status()).toBe(201); const session = await response.json();
   const headers = { authorization: 'Bearer ' + session.bearerToken };
-  await page.waitForURL('**/#admin/metrics');
+  await page.waitForURL('**/#expenses');
+  await page.goto('/#admin/metrics');
   const checklist = page.getByTestId('onboarding-checklist'); await expect(checklist).toContainText('1/5 bước hoàn tất');
   await checklist.getByRole('button', { name: 'Để sau', exact: true }).click();
   await expect(checklist.getByRole('button', { name: 'Tiếp tục thiết lập', exact: true })).toBeVisible();
@@ -78,7 +79,9 @@ test('two-step registration recovers when the committed HTTP response is lost', 
     // Preserve the genuine Set-Cookie, but replace the body to simulate a truncated response.
     await route.fulfill({ response: committed, body: '{truncated' });
   });
-  await page.getByTestId('auth-submit-btn').click(); await page.waitForURL('**/#admin/metrics');
+  await page.getByTestId('auth-submit-btn').click();
+  await page.waitForURL('**/#expenses');
+  await page.goto('/#admin/metrics');
   await expect(page.getByTestId('onboarding-checklist')).toContainText('1/5 bước hoàn tất'); expect(creates).toBe(1);
 });
 

@@ -51,9 +51,10 @@ export function ExpensesListPage({
         expensesApi.listExpenses(statusFilter || undefined),
         isStaff ? expensesApi.listVendors() : Promise.resolve({ vendors: [] }),
       ]);
-      setExpenses(listRes.expenses);
-      setVendors(vendorRes.vendors);
-      if (!vendorId && vendorRes.vendors.length > 0) setVendorId(vendorRes.vendors[0].id);
+      setExpenses(Array.isArray(listRes?.expenses) ? listRes.expenses : []);
+      const nextVendors = Array.isArray(vendorRes?.vendors) ? vendorRes.vendors : [];
+      setVendors(nextVendors);
+      if (!vendorId && nextVendors.length > 0) setVendorId(nextVendors[0].id);
     } catch (err) {
       onNotice((err as Error).message || 'Không thể tải danh sách chi phí.');
     } finally {

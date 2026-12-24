@@ -12,8 +12,8 @@ export function NotificationBell({ onNavigate }: { onNavigate: (hash: string) =>
   const load = useCallback(async () => {
     try {
       const res = await expensesApi.listNotifications(20);
-      setItems(res.notifications);
-      setUnread(res.unreadCount);
+      if (Array.isArray(res?.notifications)) setItems(res.notifications);
+      if (typeof res?.unreadCount === 'number') setUnread(res.unreadCount);
     } catch {
       // Quietly ignore when backend is unavailable (e.g., isolated unit tests).
     }
