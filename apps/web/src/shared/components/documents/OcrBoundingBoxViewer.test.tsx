@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ReconciliationDocument } from '@pyneath/contracts';
+import type { ReconciliationDocument } from '@verune/contracts';
 import { OcrBoundingBoxViewer } from './OcrBoundingBoxViewer';
 
 const fixtureDoc: ReconciliationDocument = {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import type { BundleStatus, RiskLevel } from '@pyneath/contracts';
+import type { BundleStatus, RiskLevel } from '@verune/contracts';
 import { BUNDLE_STATUS_META, formatPct, RISK_LEVEL_META } from '../../lib/format';
 import { Badge, Button } from '../ui';
 

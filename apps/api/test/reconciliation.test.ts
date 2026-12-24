@@ -14,7 +14,7 @@ import type {
   BundleStatus,
   OverallMatchStatus,
   PipelineMetrics,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { AppModule } from '../src/app.module';
 import { API_CONFIG, readApiConfig } from '../src/platform/config/api-config';
 import { configureHttp } from '../src/platform/http/configure-http';
@@ -224,7 +224,7 @@ class MemoryIdentityAndProvisioning implements IdentityRepository, AccountProvis
 }
 
 class MemoryReconciliationRepository implements ReconciliationRepository {
-  async saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
+  async saveReviewLedger(bundleId: string, ledger: import('@verune/contracts').ReviewLedger, now: Date, _context: unknown, resetProposal = true) {
     const bundle = this.bundles.find(b => b.id === bundleId)!;
     bundle.reviewLedger = structuredClone(ledger); bundle.updatedAt = now;
     if (resetProposal) { bundle.proposedBy = null; bundle.proposedAt = null; }
@@ -681,7 +681,7 @@ test('zip extractor rejects zip-slip traversal, >50 entries, and filters allowed
 });
 
 test('document storage writes/reads local fallback, computes sha256, and detects S3 configuration', async t => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-storage-test-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'verune-storage-test-'));
   t.after(() => rm(tempDir, { recursive: true, force: true }));
 
   const localStorage = new HybridDocumentStorage(readApiConfig({ LOCAL_STORAGE_DIR: tempDir }));
@@ -703,7 +703,7 @@ test('document storage writes/reads local fallback, computes sha256, and detects
   const s3Storage = new HybridDocumentStorage(
     readApiConfig({
       S3_ENDPOINT: 'https://s3.example.internal',
-      S3_BUCKET: 'pyneath',
+      S3_BUCKET: 'verune',
       S3_ACCESS_KEY_ID: 'key',
       S3_SECRET_ACCESS_KEY: 'secret',
     }),
@@ -712,7 +712,7 @@ test('document storage writes/reads local fallback, computes sha256, and detects
 });
 
 test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->v2, hash-chain & showcase', async t => {
-  const tempDir = await mkdtemp(join(tmpdir(), 'pyneath-api-recon-'));
+  const tempDir = await mkdtemp(join(tmpdir(), 'verune-api-recon-'));
   t.after(() => rm(tempDir, { recursive: true, force: true }));
 
   const identityRepo = new MemoryIdentityAndProvisioning();
@@ -809,7 +809,7 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${adminAuth.bearer}`)
     .send({
-      email: 'admin2@eval.pyneath.local',
+      email: 'admin2@eval.verune.local',
       fullName: 'Second Admin',
       password: 'Admin2-Password-2026!',
       role: 'admin',
@@ -827,14 +827,14 @@ test('end-to-end reconciliation API enforces RBAC, Maker-Checker, OCR edit, v1->
     .post('/api/v1/admin/users')
     .set('Authorization', `Bearer ${adminAuth.bearer}`)
     .send({
-      email: 'vendor2@eval.pyneath.local',
+      email: 'vendor2@eval.verune.local',
       fullName: 'Vendor 2',
       password: 'Vendor2-Password-2026!',
       role: 'vendor',
       vendorId: secondVendor.id,
     })
     .expect(201);
-  const vendor2Auth = await loginAs('vendor2@eval.pyneath.local', 'Vendor2-Password-2026!');
+  const vendor2Auth = await loginAs('vendor2@eval.verune.local', 'Vendor2-Password-2026!');
 
   // Vendor cannot access Master Data, Audit, or Metrics (403)
   for (const path of [

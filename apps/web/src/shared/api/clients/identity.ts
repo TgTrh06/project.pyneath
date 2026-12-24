@@ -3,7 +3,7 @@ import type {
   CreateUserInput,
   UpdateUserRoleInput,
   UpdateUserStatusInput,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { mutation, request } from '../transport';
 
 export const listAdminUsers = () =>

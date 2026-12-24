@@ -12,8 +12,8 @@ import { createIdentityStore } from './helpers/module-fixtures';
 import type { DatabaseService } from '../src/platform/database/database.service';
 
 // Opt-in only: never uses API_DATABASE_URL or the user's normal schema.
-test('PostgreSQL migration enforces unique users, org cascade, and session cascade', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async () => {
-  const pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3000 });
+test('PostgreSQL migration enforces unique users, org cascade, and session cascade', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
+  const pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3000 });
   const client = await pool.connect();
   const schema = `identity_test_${randomBytes(8).toString('hex')}`;
   try {

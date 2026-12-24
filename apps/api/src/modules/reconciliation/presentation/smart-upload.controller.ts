@@ -2,7 +2,7 @@ import { Controller, Get, Post, Patch, Delete, HttpCode, Req, Res, Param, Upload
 import type { Request, Response } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import { idSchema, createUploadDraftSchema, updateUploadDraftSchema, confirmUploadSchema, revisionCommandSchema, evidenceMessageSchema } from '@pyneath/contracts';
+import { idSchema, createUploadDraftSchema, updateUploadDraftSchema, confirmUploadSchema, revisionCommandSchema, evidenceMessageSchema } from '@verune/contracts';
 import { principal, body } from '../../../platform/http/request';
 import { SmartUploadService } from '../application/smart-upload.service';
 import { EvidenceService } from '../application/evidence.service';

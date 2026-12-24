@@ -1,4 +1,4 @@
-import type { AccountRole, ReconciliationBundleSummary, WorkGroup } from '@pyneath/contracts';
+import type { AccountRole, ReconciliationBundleSummary, WorkGroup } from '@verune/contracts';
 export type WorkOption = { key: string; label: string; section: string };
 export function workGroup(bundle: ReconciliationBundleSummary, role: AccountRole): WorkGroup {
   if (bundle.workGroup) return bundle.workGroup;

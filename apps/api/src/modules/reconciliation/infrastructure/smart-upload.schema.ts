@@ -1,6 +1,6 @@
 import { pgTable, uuid, text, integer, jsonb, timestamp, index, uniqueIndex } from 'drizzle-orm/pg-core';
 import { organizations, users } from '../../identity/infrastructure/identity.schema';
-import type { UploadGroup } from '@pyneath/contracts';
+import type { UploadGroup } from '@verune/contracts';
 import type { UploadObjectRecord, UploadJobRecord, EvidenceOperation } from '../application/smart-upload.types';
 export const uploadDrafts = pgTable('upload_drafts', {
   id: uuid('id').primaryKey(), organizationId: uuid('organization_id').notNull().references(() => organizations.id), ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }), vendorId: uuid('vendor_id'), mode: text('mode').notNull(), revision: integer('revision').notNull(), groups: jsonb('groups').$type<UploadGroup[]>().notNull(), expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(), updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(), previewExpiresAt: timestamp('preview_expires_at', { withTimezone: true }), deletedAt: timestamp('deleted_at', { withTimezone: true }),

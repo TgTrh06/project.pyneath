@@ -14,7 +14,7 @@ import type {
   UpsertTolerancePolicyInput,
   Vendor,
   VendorBankAccount,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { apiUrl } from '../config';
 import { downloadText, mutation, request } from '../transport';
 

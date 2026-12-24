@@ -1,4 +1,4 @@
-import type { UploadGroup } from '@pyneath/contracts';
+import type { UploadGroup } from '@verune/contracts';
 import type { ExtractDocumentOutput, StoredObject } from './reconciliation.ports';
 export interface UploadDraftRecord {
   id: string;
@@ -23,7 +23,7 @@ export interface UploadObjectRecord {
   messageId: string | null;
   filename: string;
   mimeType: string;
-  docType: import('@pyneath/contracts').DocType;
+  docType: import('@verune/contracts').DocType;
   stored: StoredObject;
   extracted: ExtractDocumentOutput | null;
   error: string | null;

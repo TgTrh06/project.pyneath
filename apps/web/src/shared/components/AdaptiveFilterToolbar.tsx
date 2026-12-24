@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
-import type { AccountRole, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { AccountRole, ReconciliationBundleSummary } from '@verune/contracts';
 import { Popover, PopoverContent, PopoverTrigger } from './ui';
 import { cn } from '../lib/cn';
 import { fitWorkTabs, matchesSearch, matchesWork, workOptions } from '../lib/workFilters';

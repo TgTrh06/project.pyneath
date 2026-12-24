@@ -1,9 +1,9 @@
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
-import { revokeDecisionSchema, type RevokeDecision, contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@pyneath/contracts';
+import { revokeDecisionSchema, type RevokeDecision, contextualCommandSchema, findingKey, riskFingerprint, type ContextualCommand } from '@verune/contracts';
 import { projectBundleSummary, projectBundleDetail } from './reconciliation.projection';
 import { SmartReviewService, projectSmartDetail } from './smart-review.service';
 import { classifyWork } from './work-classification';
-import { getApprovalMethod } from '@pyneath/contracts';
+import { getApprovalMethod } from '@verune/contracts';
 import { randomUUID } from 'node:crypto';
 import type {
   BundleStatus,
@@ -21,7 +21,7 @@ import type {
   ReconciliationBundleDetail,
   ReconciliationBundleSummary,
   UpsertTolerancePolicyInput,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { Clock } from '../../../shared/kernel/clock';
 import type { UnitOfWork } from '../../../shared/kernel/unit-of-work';
@@ -66,7 +66,7 @@ export interface CreateBundlesCommand {
   parentBundleId?: string;
   autoBundle?: boolean;
   files: UploadedFileInput[];
-  preparedSources?: Array<{ filename:string;mimeType:string;content:Buffer;docType:import('@pyneath/contracts').DocType;stored:import('./reconciliation.ports').StoredObject;extracted:ExtractDocumentOutput;sourceDocumentId?:string }>;
+  preparedSources?: Array<{ filename:string;mimeType:string;content:Buffer;docType:import('@verune/contracts').DocType;stored:import('./reconciliation.ports').StoredObject;extracted:ExtractDocumentOutput;sourceDocumentId?:string }>;
   submission?: {bundleId:string;expectedParentUpdatedAt?:string;reason?:string;retainedDocumentIds?:string[];draftId?:string;groupId?:string;operationId?:string;commit:(context:TransactionContext,bundleId:string)=>Promise<void>};
 }
 
@@ -918,7 +918,7 @@ export class ReconciliationService {
       if (actor.role === 'vendor') return { ...projectBundleSummary(row), decisionReason: row.reviewLedger?.publicDecisionReason ?? null, proposedBy: null, decidedBy: null, invoiceTotalVnd: match?.threeWaySummary.invoiceTotalVnd ?? null, currency: null, ...classifyWork(actor.role, row, docs, match, clarifications) };
       const detail: BundleDetailRecord = { bundle: row, vendor: null, documents: docs, lineItems: [], matchResult: match ?? null, clarifications,
         purchaseOrder: evidence.purchaseOrders?.find(p => p.id === row.purchaseOrderId) ?? null, grn: evidence.grns?.find(g => g.id === row.grnId) ?? null };
-      const projected = projectSmartDetail(detail, policy), reasons = new Set<import('@pyneath/contracts').WorkReason>();
+      const projected = projectSmartDetail(detail, policy), reasons = new Set<import('@verune/contracts').WorkReason>();
       for (const blocker of projected.eligibility!.blockers) {
         if (blocker.code === 'ocr' || blocker.code === 'stale_policy' || blocker.code === 'processing') reasons.add('ocr_review');
         if (blocker.code === 'references' || blocker.code === 'invoice') reasons.add('missing_documents');
@@ -973,7 +973,7 @@ export class ReconciliationService {
     const detail = await this.smartReviewService().detail(actor, bundleId);
     const policy = detail.smartReview!.policy;
     const fields = detail.smartReview!.fields.filter(f => f.documentId === input.documentId);
-    const items: import('@pyneath/contracts').ReviewCommand['items'] = [];
+    const items: import('@verune/contracts').ReviewCommand['items'] = [];
     for (const [key, value] of Object.entries(input)) {
       if (['documentId', 'expectedUpdatedAt', 'lineItems'].includes(key) || value === undefined) continue;
       const canonical = key === 'vendorTaxCode' ? 'sellerTaxCode' : key;
@@ -998,10 +998,10 @@ export class ReconciliationService {
   private smartReviewService(): SmartReviewService {
     return new SmartReviewService(this.repository, this.agentClient, this.transactions, this.clock);
   }
-  async reviewOcrFields(actor: AccountIdentity, bundleId: string, input: import('@pyneath/contracts').ReviewCommand) {
+  async reviewOcrFields(actor: AccountIdentity, bundleId: string, input: import('@verune/contracts').ReviewCommand) {
     return this.smartReviewService().review(actor, bundleId, input);
   }
-  async verifyException(actor: AccountIdentity, bundleId: string, input: import('@pyneath/contracts').ExceptionEvidence) {
+  async verifyException(actor: AccountIdentity, bundleId: string, input: import('@verune/contracts').ExceptionEvidence) {
     return this.smartReviewService().verifyException(actor, bundleId, input);
   }
 
@@ -1233,7 +1233,7 @@ export class ReconciliationService {
   async proposeApproval(
     actor: AccountIdentity,
     bundleId: string,
-    options?: string | import('@pyneath/contracts').MakerProposeInput,
+    options?: string | import('@verune/contracts').MakerProposeInput,
   ): Promise<ReconciliationBundleDetail> {
     this.assertAdminOrAccountant(actor);
     const input = typeof options === 'string' ? { note: options } : options ?? {};
@@ -1381,7 +1381,7 @@ export class ReconciliationService {
     if (format === 'json') {
       return {
         contentType: 'application/json; charset=utf-8',
-        filename: `pyneath-audit-${stamp}.json`,
+        filename: `verune-audit-${stamp}.json`,
         content: JSON.stringify(
           {
             organizationId: actor.organizationId,
@@ -1427,7 +1427,7 @@ export class ReconciliationService {
     );
     return {
       contentType: 'text/csv; charset=utf-8',
-      filename: `pyneath-audit-${stamp}.csv`,
+      filename: `verune-audit-${stamp}.csv`,
       content: `\uFEFF${[header, ...rows].join('\n')}`,
     };
   }

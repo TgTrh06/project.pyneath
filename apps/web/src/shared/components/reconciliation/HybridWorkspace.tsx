@@ -9,13 +9,13 @@ export function HybridWorkspace({ children, selection }: {
     const panels = Children.toArray(children), root = useRef<HTMLDivElement>(null);
     const [ratio, setRatio] = useState(55), [tab, setTab] = useState('result'), [expanded, setExpanded] = useState(false);
     useEffect(() => { try {
-        const saved = Number(sessionStorage.getItem('pyneath:p03:ratio'));
+        const saved = Number(sessionStorage.getItem('verune:p03:ratio'));
         if (saved >= 30 && saved <= 70)
             setRatio(saved);
     }
     catch { /* unavailable storage */ } }, []);
     const change = (n: number) => { const value = Math.max(30, Math.min(70, n)); setRatio(value); try {
-        sessionStorage.setItem('pyneath:p03:ratio', String(value));
+        sessionStorage.setItem('verune:p03:ratio', String(value));
     }
     catch { /* unavailable storage */ } };
     return <div ref={root} className={`hybrid-workspace ${expanded ? 'workspace-expanded' : ''}`} style={{ '--document-width': `${ratio}%` } as React.CSSProperties}>

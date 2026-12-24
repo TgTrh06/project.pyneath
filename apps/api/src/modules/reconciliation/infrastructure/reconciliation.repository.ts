@@ -7,7 +7,7 @@ import type {
   OverallMatchStatus,
   PipelineMetrics,
   RiskLevel,
-} from '@pyneath/contracts';
+} from '@verune/contracts';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import type {
@@ -121,7 +121,7 @@ function mapAuditRow(row: typeof auditEvents.$inferSelect): AuditEventRecord {
 
 @Injectable()
 export class DrizzleReconciliationRepository implements ReconciliationRepository {
-  saveReviewLedger(bundleId: string, ledger: import('@pyneath/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal = true): Promise<void> {
+  saveReviewLedger(bundleId: string, ledger: import('@verune/contracts').ReviewLedger, now: Date, context: TransactionContext, resetProposal = true): Promise<void> {
     return this.run(async () => {
       await this.transactions.reader(context).update(reconciliationBundles).set({
         reviewLedger: ledger, updatedAt: now, ...(resetProposal ? { proposedBy: null, proposedAt: null } : {}),

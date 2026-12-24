@@ -6,11 +6,11 @@ import { AccountantWorkbenchView } from './AccountantWorkbenchView';
 
 const accountantSession: AuthSession = {
   subject: '12345678-1234-1234-1234-123456789abc',
-  email: 'maker@pyneath.vn',
+  email: 'maker@verune.vn',
   fullName: 'Trần Kế Toán',
   role: 'accountant',
   organizationId: '22345678-1234-1234-1234-123456789abc',
-  organizationName: 'Công ty Pyneath',
+  organizationName: 'Công ty Verune',
   vendorId: null,
 };
 
@@ -24,7 +24,7 @@ describe('AccountantWorkbenchView', () => {
 
     expect(html).toContain('Hàng đợi đối chiếu (Maker)');
     expect(html).toContain('data-testid="accountant-go-upload-btn"');
-    expect(html).toContain('Công ty Pyneath');
+    expect(html).toContain('Công ty Verune');
     expect(html).toContain('aria-label="Làm mới hàng đợi hồ sơ"');
   });
 

@@ -1,7 +1,7 @@
 import { storeUploadObject } from './upload-object';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import type { UploadGroup, UploadDraftView, UploadJobView, UploadFileView, VersionDiff } from '@pyneath/contracts';
+import type { UploadGroup, UploadDraftView, UploadJobView, UploadFileView, VersionDiff } from '@verune/contracts';
 import type { AccountIdentity, AccountProvisioning } from '../../identity/public-api';
 import type { UnitOfWork, TransactionContext } from '../../../shared/kernel/unit-of-work';
 import type { Clock } from '../../../shared/kernel/clock';

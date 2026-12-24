@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const API = (process.env.PYNEATH_E2E_API_URL ?? 'http://127.0.0.1:8081/api/v1').replace(/\/$/, '');
+const API = (process.env.VERUNE_E2E_API_URL ?? 'http://127.0.0.1:8081/api/v1').replace(/\/$/, '');
 export function registerOnboardingTests() {
 test('Verune registration, real setup progress, policy review and durable first receipt', async ({ page }, info) => {
-  test.skip(process.env.PYNEATH_E2E_LIVE !== '1' || info.project.name !== 'chromium-desktop', 'Requires the real local stack');
+  test.skip(process.env.VERUNE_E2E_LIVE !== '1' || info.project.name !== 'chromium-desktop', 'Requires the real local stack');
   test.setTimeout(150_000);
   // The serial P04–P06 journey immediately before this uses the same real API/IP.
   // Give its 20-request authentication window time to expire; keep production limits unchanged.
@@ -65,7 +65,7 @@ test('Verune registration, real setup progress, policy review and durable first 
 });
 
 test('two-step registration recovers when the committed HTTP response is lost', async ({ page }, info) => {
-  test.skip(process.env.PYNEATH_E2E_LIVE !== '1' || info.project.name !== 'chromium-desktop', 'Requires real registration');
+  test.skip(process.env.VERUNE_E2E_LIVE !== '1' || info.project.name !== 'chromium-desktop', 'Requires real registration');
   await page.goto('/#register');
   await page.getByLabel('Tên doanh nghiệp', { exact: true }).fill('P07 Lost Response ' + randomUUID().slice(0,8));
   await page.getByLabel('Mã số thuế', { exact: false }).fill('0100109106'); await page.getByTestId('auth-submit-btn').click();

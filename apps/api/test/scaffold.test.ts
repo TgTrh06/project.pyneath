@@ -67,7 +67,7 @@ test('application composition, HTTP foundation and fail-closed access', async t 
   await t.test('private routes reject absent or forged credentials', async () => {
     for (const headers of [
       {},
-      { Authorization: 'Bearer fabricated', Cookie: 'PYNEATH_SESSION=fabricated', 'X-User-ID': 'owner' },
+      { Authorization: 'Bearer fabricated', Cookie: 'VERUNE_SESSION=fabricated', 'X-User-ID': 'owner' },
     ]) {
       const response = await request(server).get('/test-only/protected').set(headers).expect(401);
       assert.equal(response.body.code, 'UNAUTHENTICATED');

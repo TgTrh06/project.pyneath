@@ -12,9 +12,9 @@ import { PostgresUnitOfWork } from '../src/platform/database/postgres-unit-of-wo
 import { DrizzlePreferencesRepository } from '../src/modules/preferences/infrastructure/preferences.repository';
 import { DrizzleReconciliationRepository } from '../src/modules/reconciliation/infrastructure/reconciliation.repository';
 
-test('owner repositories roll back together and commit together on the same PostgreSQL transaction', { skip: !process.env.PYNEATH_TEST_DATABASE_URL }, async () => {
+test('owner repositories roll back together and commit together on the same PostgreSQL transaction', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
   const schema = `uow_test_${randomBytes(8).toString('hex')}`;
-  const setup = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 1 });
+  const setup = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1 });
   let pool: Pool | undefined;
   try {
     await setup.query(`CREATE SCHEMA "${schema}"`);
@@ -23,7 +23,7 @@ test('owner repositories roll back together and commit together on the same Post
     for (const name of readdirSync(migrations).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
       await setup.query(readFileSync(resolve(migrations, name), 'utf8').replaceAll('"public"', `"${schema}"`));
     }
-    pool = new Pool({ connectionString: process.env.PYNEATH_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
+    pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 2, options: `-c search_path=${schema}` });
     const db = drizzle(pool);
     const orgId = randomUUID();
     const userId = randomUUID();

@@ -22,7 +22,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
             <VeruneWordmark className="h-auto w-32" />
           </a>
           <p className="m-0 text-sm text-muted-foreground">
-            Invoice &amp; Document Reconciliation · by Pyneath
+            Invoice &amp; Document Reconciliation · by Verune
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export function SiteFooter({ signedIn = false }: { signedIn?: boolean }) {
 
       <div className="border-t border-border/80">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs text-muted-foreground sm:px-6">
-          <p className="m-0">© {new Date().getFullYear()} Verune · by Pyneath. Nền tảng đối chiếu hóa đơn &amp; chứng từ B2B.</p>
+          <p className="m-0">© {new Date().getFullYear()} Verune · by Verune. Nền tảng đối chiếu hóa đơn &amp; chứng từ B2B.</p>
           <div className="flex flex-wrap items-center gap-4">
             <a href="#features" className="hover:text-foreground transition-colors">Năng lực lõi</a>
             <a href="#workflow" className="hover:text-foreground transition-colors">Quy trình</a>

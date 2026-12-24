@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getApprovalBlockers, getApprovalMethod, type ReconciliationBundleDetail } from '@pyneath/contracts';
+import { getApprovalBlockers, getApprovalMethod, type ReconciliationBundleDetail } from '@verune/contracts';
 
 const fixture = () => ({
   status: 'proposed_approval', purchaseOrderId: 'po-123', grnId: 'grn-123', purchaseOrder: {}, grn: {}, proposedBy: null,

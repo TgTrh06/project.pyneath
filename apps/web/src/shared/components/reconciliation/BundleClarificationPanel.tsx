@@ -1,7 +1,7 @@
 import { EvidenceReply } from './EvidenceReply';
 import { useEffect, useState, type FormEventHandler } from 'react';
 import { Send, Sparkles } from 'lucide-react';
-import type { ReconciliationBundleDetail } from '@pyneath/contracts';
+import type { ReconciliationBundleDetail } from '@verune/contracts';
 import {
   createClarificationThread,
 } from '../../api/clients/reconciliation';

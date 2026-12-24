@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BundleStatus, ReconciliationBundleSummary } from '@pyneath/contracts';
+import type { BundleStatus, ReconciliationBundleSummary } from '@verune/contracts';
 import { Badge, Button, Card, CardContent } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { BUNDLE_STATUS_META, formatDateTimeVi } from '../../shared/lib/format';

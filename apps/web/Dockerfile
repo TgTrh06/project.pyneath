@@ -16,8 +16,8 @@ COPY apps/web apps/web
 ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=$VITE_API_URL
 
-RUN pnpm --filter @pyneath/contracts build \
-    && pnpm --filter @pyneath/web build
+RUN pnpm --filter @verune/contracts build \
+    && pnpm --filter @verune/web build
 
 FROM nginx:1.27-alpine AS runtime
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

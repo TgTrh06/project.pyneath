@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const organizations = pgTable('organizations', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -6,11 +6,12 @@ export const organizations = pgTable('organizations', {
   taxCode: text('tax_code').notNull(),
   status: text('status').notNull().default('active'),
   isEvaluation: boolean('is_evaluation').notNull().default(false),
+  featureFlags: jsonb('feature_flags').$type<Record<string, boolean>>().notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Note: vendor_id FK -> vendors(id) is enforced at the SQL layer via a deferred
-// constraint in 0001_pyneath_reconciliation.sql so identity.schema.ts stays acyclic.
+// constraint in 0001_verune_init.sql so identity.schema.ts stays acyclic.
 export const users = pgTable(
   'users',
   {

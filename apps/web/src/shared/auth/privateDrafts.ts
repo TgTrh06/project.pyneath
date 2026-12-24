@@ -2,7 +2,7 @@ import { legacyStorageKey, readBrandValue } from '../brandStorage';
 
 let owner: string | null = null;
 const drafts = new Map<string, unknown>();
-const storagePrefix = "pyneath:private-draft:v1:";
+const storagePrefix = "verune:private-draft:v1:";
 
 function accountPrefix(accountId: string) {
   return `${storagePrefix}${encodeURIComponent(accountId)}:`;

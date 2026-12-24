@@ -1,6 +1,6 @@
-# Pyneath Foundation Database Migration
+# Verune Foundation Database Migration
 
-`0001_pyneath_reconciliation.sql` and `meta/` define the single clean foundation schema for the **Pyneath** Multi-Tenant B2B Smart Invoice & Document Reconciliation Platform (20 PostgreSQL 17 tables):
+`0001_verune_init.sql` and `meta/` define the single clean foundation schema for the **Verune** Multi-Tenant B2B Smart Invoice & Document Reconciliation Platform (20 PostgreSQL 17 tables):
 
 - **Identity & Multi-Tenancy:** `organizations`, `users` (`admin | accountant | vendor`, with deferred `users_vendor_fk -> vendors(id)`), `sessions`
 - **Preferences:** `user_preferences`
@@ -11,5 +11,5 @@
 Apply against a clean or freshly reset PostgreSQL 17 database via:
 
 ```sh
-pnpm --filter @pyneath/api db:migrate
+pnpm --filter @verune/api db:migrate
 ```

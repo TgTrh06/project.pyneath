@@ -1,6 +1,6 @@
 import { Controller, Get, Patch, Req, Inject } from '@nestjs/common';
 import type { Request } from 'express';
-import { updatePreferencesSchema } from '@pyneath/contracts';
+import { updatePreferencesSchema } from '@verune/contracts';
 import { body, principal } from '../../../platform/http/request';
 import { RECONCILIATION_REPOSITORY, type ReconciliationRepository } from '../../reconciliation/public-api';
 import { BusinessError } from '../../../shared/kernel/business-error';

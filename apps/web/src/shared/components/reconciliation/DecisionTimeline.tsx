@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AuditEvent } from '@pyneath/contracts';
+import type { AuditEvent } from '@verune/contracts';
 import { request } from '../../api/transport';
 import { ErrorMessage } from '../ui';
 import { formatDateTimeVi } from '../../lib/format';
