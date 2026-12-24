@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -12,12 +13,21 @@ def _normalize_tax_code(raw: str | None) -> str:
 
 
 def _validate_vn_mst(tax_code: str) -> bool:
-    base = tax_code.split("-")[0]
-    if len(base) != 10 or not base.isdigit():
+    cleaned = re.sub(r"\s+", "", (tax_code or "").strip())
+    if re.fullmatch(r"\d{10}", cleaned):
+        base = cleaned
+    elif re.fullmatch(r"\d{10}-\d{3}", cleaned):
+        base, branch = cleaned.split("-")
+        if branch == "000":
+            return False
+    else:
         return False
     weights = [31, 29, 23, 19, 17, 13, 7, 5, 3]
     total = sum(int(base[i]) * weights[i] for i in range(9))
-    expected = 10 - (total % 11)
+    rem = total % 11
+    if rem == 0:
+        return False
+    expected = 10 - rem
     return int(base[9]) == expected
 
 

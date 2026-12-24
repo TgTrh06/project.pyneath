@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { ExpenseDetailResponse, OjtExtractedFields } from '@verune/contracts';
 import { AlertTriangle, CheckCircle2, FileUp, RefreshCw, ShieldAlert } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
@@ -6,6 +6,7 @@ import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expense
 import { Badge, Button, Input } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { useFeatureFlags } from '../../shared/features/useFeatureFlags';
+import { EXPENSE_STATUS_META } from './expenseStatus';
 
 const FIELD_LABELS: Array<{ key: keyof OjtExtractedFields; label: string; isNumber?: boolean }> = [
   { key: 'invoiceNumber', label: 'Số hóa đơn' },
@@ -39,6 +40,7 @@ export function ExpenseDetailPage({
   const [uploading, setUploading] = useState(false);
   const [savingFields, setSavingFields] = useState(false);
   const [decisionReason, setDecisionReason] = useState('');
+  const draftDirtyRef = useRef(false);
   const [draft, setDraft] = useState<OjtExtractedFields>({
     invoiceNumber: '',
     invoiceSeries: '',
@@ -50,22 +52,29 @@ export function ExpenseDetailPage({
     totalVnd: 0,
   });
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    draftDirtyRef.current = false;
+  }, [expenseId]);
+
+  const load = useCallback(async (forceResetDraft = false) => {
     try {
       const res = await expensesApi.getExpenseDetail(expenseId);
       setDetail(res);
-      const ext = res.activeInvoice?.extractedFields;
-      const edt = res.activeInvoice?.editedFields;
-      setDraft({
-        invoiceNumber: edt?.invoiceNumber ?? ext?.invoiceNumber ?? '',
-        invoiceSeries: edt?.invoiceSeries ?? ext?.invoiceSeries ?? '',
-        issueDate: edt?.issueDate ?? ext?.issueDate ?? '',
-        sellerTaxCode: edt?.sellerTaxCode ?? ext?.sellerTaxCode ?? '',
-        buyerTaxCode: edt?.buyerTaxCode ?? ext?.buyerTaxCode ?? '',
-        subtotalVnd: edt?.subtotalVnd ?? ext?.subtotalVnd ?? 0,
-        vatAmountVnd: edt?.vatAmountVnd ?? ext?.vatAmountVnd ?? 0,
-        totalVnd: edt?.totalVnd ?? ext?.totalVnd ?? 0,
-      });
+      if (forceResetDraft || !draftDirtyRef.current) {
+        const ext = res.activeInvoice?.extractedFields;
+        const edt = res.activeInvoice?.editedFields;
+        setDraft({
+          invoiceNumber: edt?.invoiceNumber ?? ext?.invoiceNumber ?? '',
+          invoiceSeries: edt?.invoiceSeries ?? ext?.invoiceSeries ?? '',
+          issueDate: edt?.issueDate ?? ext?.issueDate ?? '',
+          sellerTaxCode: edt?.sellerTaxCode ?? ext?.sellerTaxCode ?? '',
+          buyerTaxCode: edt?.buyerTaxCode ?? ext?.buyerTaxCode ?? '',
+          subtotalVnd: edt?.subtotalVnd ?? ext?.subtotalVnd ?? 0,
+          vatAmountVnd: edt?.vatAmountVnd ?? ext?.vatAmountVnd ?? 0,
+          totalVnd: edt?.totalVnd ?? ext?.totalVnd ?? 0,
+        });
+        if (forceResetDraft) draftDirtyRef.current = false;
+      }
     } catch (err) {
       onNotice((err as Error).message || 'Không thể tải chi tiết chi phí.');
     } finally {
@@ -74,13 +83,13 @@ export function ExpenseDetailPage({
   }, [expenseId, onNotice]);
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
 
   // Poll while extraction job is active
   useEffect(() => {
     if (!detail || detail.expense.status !== 'processing') return;
-    const t = setInterval(() => void load(), 1500);
+    const t = setInterval(() => void load(false), 1500);
     return () => clearInterval(t);
   }, [detail, load]);
 
@@ -92,7 +101,7 @@ export function ExpenseDetailPage({
     try {
       const res = await uploadExpenseInvoiceSmart(expenseId, file);
       onNotice(`Đã tải hóa đơn v${res.invoice.version}. Job trích xuất đang chạy bất đồng bộ.`);
-      await load();
+      await load(true);
     } catch (err) {
       onNotice((err as Error).message || 'Tải hóa đơn thất bại.');
     } finally {
@@ -110,7 +119,7 @@ export function ExpenseDetailPage({
           ? 'Đã lưu chỉnh sửa và đối chiếu lại: KHỚP 8 trường!'
           : 'Đã lưu chỉnh sửa. Vẫn còn điểm lệch dữ liệu.',
       );
-      await load();
+      await load(true);
     } catch (err) {
       onNotice((err as Error).message || 'Không thể lưu chỉnh sửa.');
     } finally {
@@ -168,6 +177,8 @@ export function ExpenseDetailPage({
 
   const { expense, activeInvoice, invoices, jobs } = detail;
   const locked = expense.status === 'approved';
+  const processing = expense.status === 'processing';
+  const statusMeta = EXPENSE_STATUS_META[expense.status];
   const fileUrl = activeInvoice ? expensesApi.invoiceFileUrl(expense.id, activeInvoice.id) : null;
 
   return (
@@ -175,14 +186,10 @@ export function ExpenseDetailPage({
       <WorkspaceHeader
         icon="receipt"
         title={`${expense.code} · ${expense.title}`}
-        badge={
-          <Badge variant={expense.status === 'approved' || expense.status === 'matched' ? 'default' : expense.status === 'mismatch' || expense.status === 'rejected' || expense.status === 'failed' ? 'destructive' : 'secondary'}>
-            {expense.status.toUpperCase()}
-          </Badge>
-        }
+        badge={<Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()}>
+            <Button variant="outline" size="sm" onClick={() => void load(true)}>
               <RefreshCw size={14} className="mr-1.5" />
               Làm mới
             </Button>
@@ -306,16 +313,17 @@ export function ExpenseDetailPage({
                     <span className="font-medium text-muted-foreground">{field.label}</span>
                     <Input
                       type={field.isNumber ? 'number' : 'text'}
-                      disabled={!isStaff || locked || !activeInvoice}
+                      disabled={!isStaff || locked || processing || !activeInvoice}
                       value={String(value ?? '')}
-                      onChange={e =>
+                      onChange={e => {
+                        draftDirtyRef.current = true;
                         setDraft(prev => ({
                           ...prev,
                           [field.key]: field.isNumber
                             ? Math.max(0, Number.parseInt(e.target.value, 10) || 0)
                             : e.target.value,
-                        }))
-                      }
+                        }));
+                      }}
                     />
                   </label>
                 );
@@ -324,7 +332,7 @@ export function ExpenseDetailPage({
 
             {isStaff && activeInvoice && !locked && (
               <div className="flex justify-end">
-                <Button size="sm" variant="outline" disabled={savingFields} onClick={() => void handleSaveFields()}>
+                <Button size="sm" variant="outline" disabled={savingFields || processing} onClick={() => void handleSaveFields()}>
                   {savingFields ? 'Đang đối chiếu lại...' : 'Lưu chỉnh sửa & Đối chiếu lại'}
                 </Button>
               </div>

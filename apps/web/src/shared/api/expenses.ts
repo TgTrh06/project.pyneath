@@ -93,25 +93,65 @@ export const expensesApi = {
   notificationsStreamUrl: () => `${apiUrl}/notifications/stream`,
 };
 
+const INVOICE_EXT_MIME_MAP: Record<string, string> = {
+  '.xml': 'application/xml',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+
+export function inferInvoiceMimeType(file: { name: string; type?: string }): string {
+  const raw = (file.type ?? '').split(';', 1)[0].trim().toLowerCase();
+  if (raw && raw !== 'application/octet-stream') return raw === 'image/jpg' ? 'image/jpeg' : raw;
+  const lower = file.name.trim().toLowerCase();
+  const dot = lower.lastIndexOf('.');
+  if (dot >= 0) {
+    const ext = lower.slice(dot);
+    if (ext in INVOICE_EXT_MIME_MAP) return INVOICE_EXT_MIME_MAP[ext];
+  }
+  return raw || 'application/octet-stream';
+}
+
+export async function computeFileSha256Hex(file: File): Promise<string> {
+  if (typeof globalThis.crypto?.subtle?.digest !== 'function') return '';
+  try {
+    const buffer = await file.arrayBuffer();
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return '';
+  }
+}
+
 export async function uploadExpenseInvoiceSmart(expenseId: string, file: File) {
-  const presign = await expensesApi.presignUpload(expenseId, {
-    filename: file.name,
-    mimeType: file.type || 'application/octet-stream',
-    byteSize: file.size,
-  });
+  const mimeType = inferInvoiceMimeType(file);
+  let presign: PresignUploadResponse | null = null;
+  try {
+    presign = await expensesApi.presignUpload(expenseId, {
+      filename: file.name,
+      mimeType,
+      byteSize: file.size,
+    });
+  } catch {
+    // Fall back to multipart upload if presign request cannot be completed.
+    return expensesApi.uploadMultipart(expenseId, file);
+  }
   if (presign.mode === 'presigned_put' && presign.uploadUrl) {
     try {
+      const sha256 = await computeFileSha256Hex(file);
       const putRes = await fetch(presign.uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        headers: { 'Content-Type': mimeType },
         body: file,
       });
       if (putRes.ok) {
         return await expensesApi.confirmUpload(expenseId, {
           storageKey: presign.storageKey,
           filename: file.name,
-          mimeType: file.type || 'application/octet-stream',
+          mimeType,
           byteSize: file.size,
+          ...(sha256 ? { sha256 } : {}),
         });
       }
     } catch {

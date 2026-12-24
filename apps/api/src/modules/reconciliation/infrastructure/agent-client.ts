@@ -477,7 +477,7 @@ export class HttpReconciliationAgentClient implements AgentClientPort {
       const scenario = FALLBACK_SCENARIOS.find(item => item.id === scenarioId);
       const file = scenario?.files.find(item => item.filename === filename);
       if (!file) return undefined;
-      const sampleXml = `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TAA</KHHDon><SHDon>INV-2026-0001</SHDon><NLap>2026-12-10</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Văn Phòng Phẩm Thông Xanh</Ten><MST>0312456783</MST><STKNHang>19034567890011</STKNHang></NBan><TToan><TgTCThue>20500000</TgTCThue><TgTThue>2050000</TgTThue><TgTTTBSo>22550000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>DEMO</SignatureValue></Signature></DSCKS></HDon>`;
+      const sampleXml = `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TAA</KHHDon><SHDon>INV-2026-0001</SHDon><NLap>2026-12-10</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Văn Phòng Phẩm Thông Xanh</Ten><MST>0312456782</MST><STKNHang>19034567890011</STKNHang></NBan><TToan><TgTCThue>20500000</TgTCThue><TgTThue>2050000</TgTThue><TgTTTBSo>22550000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>DEMO</SignatureValue></Signature></DSCKS></HDon>`;
       return {
         filename: file.filename,
         mimeType: file.mimeType,

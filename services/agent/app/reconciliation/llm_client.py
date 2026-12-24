@@ -70,7 +70,7 @@ class ReconciliationLlmClient:
             openai_url = (
                 os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
             )
-            openai_model = os.getenv("OPENAI_MODEL", "gpt-6-luna").strip() or "gpt-6-luna"
+            openai_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
             providers.append(
                 ProviderTarget(
                     name="openai",

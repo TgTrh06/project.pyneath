@@ -124,19 +124,5 @@
     "mitigation": "Babel/Vite build runs only on trusted repository code in CI/local.",
     "removeWhen": "@vitejs/plugin-react updates @babel/core semver >=6.3.2.",
     "exploitConditions": "Requires parsing untrusted semver strings during Vite build."
-  },
-  {
-    "id": "GHSA-p4f5-76q4-ffq7",
-    "package": "vite",
-    "version": "7.3.7",
-    "severity": "critical",
-    "path": "apps__web>vite",
-    "scope": "development",
-    "expires": "2027-06-30",
-    "owner": "project maintainers",
-    "reason": "Vite dev server vulnerability only applies when explicitly exposed with --host/server.host; production web uses static Vite build behind nginx/Vercel.",
-    "mitigation": "Never run Vite dev server with --host on untrusted networks; upgrade vite >=7.3.8 in web milestone.",
-    "removeWhen": "apps/web upgrades vite to >=7.3.8.",
-    "exploitConditions": "Requires running Vite dev server bound to a public network interface and accepting untrusted /@id/__vite-browser-external requests."
   }
 ]

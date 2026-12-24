@@ -1,0 +1,132 @@
+name: E2E Live Stack (Manual)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-live-stack:
+    name: Playwright Chromium E2E & Axe WCAG AA
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: verune_ci
+          POSTGRES_USER: verune_ci
+          POSTGRES_PASSWORD: verune_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U verune_ci -d verune_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      API_DATABASE_URL: postgresql://verune_ci:verune_ci@127.0.0.1:5432/verune_ci?application_name=verune-test-suite
+      VERUNE_TEST_DATABASE_URL: postgresql://verune_ci:verune_ci@127.0.0.1:5432/verune_ci?application_name=verune-test-suite
+      AGENT_INTERNAL_SECRET: verune-ci-agent-secret-16c
+      API_AGENT_SERVICE_SECRET: verune-ci-agent-secret-16c
+      API_AGENT_SERVICE_URL: http://127.0.0.1:8090
+      AGENT_LLM_MODE: deterministic
+      API_HOST: 127.0.0.1
+      API_PORT: 8081
+      API_WEB_ORIGIN: http://127.0.0.1:4173
+      API_COOKIE_SAME_SITE: lax
+      API_TRUST_PROXY: 'false'
+      LOCAL_STORAGE_DIR: /tmp/verune-e2e-storage
+      VERUNE_E2E_LIVE: '1'
+      VERUNE_E2E_API_URL: http://127.0.0.1:8081/api/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tesseract OCR (vie + eng)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-vie fonts-dejavu-core
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/agent/requirements*.txt
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace and Python dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pip install -r services/agent/requirements-dev.txt
+
+      - name: Build contracts, API, and Web
+        run: |
+          pnpm --filter @verune/contracts build
+          pnpm --filter @verune/api build
+          VITE_API_URL="$VERUNE_E2E_API_URL" pnpm --filter @verune/web build
+
+      - name: Apply database migrations
+        run: pnpm --filter @verune/api db:migrate
+
+      - name: Start Agent Service and NestJS API against PG17
+        run: |
+          mkdir -p "$LOCAL_STORAGE_DIR" /tmp/verune-ci-logs
+          PYTHONPATH=services/agent nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8090 > /tmp/verune-ci-logs/agent.log 2>&1 &
+          echo $! > /tmp/agent.pid
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8090/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8090/health
+
+          nohup node apps/api/dist/main.js > /tmp/verune-ci-logs/api.log 2>&1 &
+          echo $! > /tmp/api.pid
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8081/health/ready >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8081/health/ready
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright Chromium E2E & Axe WCAG AA
+        run: |
+          pnpm exec playwright test --config=tests/playwright.config.ts tests/e2e/landing.spec.ts tests/e2e/design-system.spec.ts tests/e2e/navigation.spec.ts tests/e2e/toolbar.spec.ts tests/e2e/workspace.spec.ts tests/e2e/reconciliation-live.spec.ts --project=chromium-desktop --workers=2
+
+      - name: Stop live stack processes
+        if: always()
+        run: |
+          if [ -f /tmp/api.pid ]; then kill "$(cat /tmp/api.pid)" || true; fi
+          if [ -f /tmp/agent.pid ]; then kill "$(cat /tmp/agent.pid)" || true; fi
+
+      - name: Upload E2E failure evidence and service logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-live-evidence
+          path: |
+            .openai/playwright-results
+            .openai/playwright-report
+            /tmp/verune-ci-logs
+          retention-days: 7
+          if-no-files-found: ignore

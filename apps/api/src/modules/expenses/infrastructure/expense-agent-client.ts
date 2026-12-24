@@ -18,12 +18,23 @@ function parseIntOr(raw: string | null, fallback = 0): number {
   return Number.isFinite(num) ? num : fallback;
 }
 
-function validateVnMst(taxCode: string): boolean {
-  const base = taxCode.split('-')[0];
-  if (base.length !== 10 || !/^\d{10}$/.test(base)) return false;
+export function validateVnMst(taxCode: string): boolean {
+  const cleaned = taxCode.replace(/\s+/g, '').trim();
+  let base: string;
+  if (/^\d{10}$/.test(cleaned)) {
+    base = cleaned;
+  } else if (/^\d{10}-\d{3}$/.test(cleaned)) {
+    const [head, branch] = cleaned.split('-');
+    if (branch === '000') return false;
+    base = head;
+  } else {
+    return false;
+  }
   const weights = [31, 29, 23, 19, 17, 13, 7, 5, 3];
   const sum = weights.reduce((acc, w, idx) => acc + Number(base[idx]) * w, 0);
-  return Number(base[9]) === 10 - (sum % 11);
+  const rem = sum % 11;
+  if (rem === 0) return false;
+  return Number(base[9]) === 10 - rem;
 }
 
 function withinTolerance(expected: number, actual: number, tolPct: number, tolVnd: number): boolean {
@@ -236,7 +247,9 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
     if (!ext.issueDate.trim()) {
       reasons.push({ code: 'MISSING_ISSUE_DATE', field: 'issueDate', messageVi: 'Thiếu ngày lập hóa đơn.' });
     }
-    if (exp.vendorTaxCode && ext.sellerTaxCode && exp.vendorTaxCode.trim() !== ext.sellerTaxCode.trim()) {
+    if (!ext.sellerTaxCode.trim()) {
+      reasons.push({ code: 'MISSING_SELLER_TAX_CODE', field: 'sellerTaxCode', messageVi: 'Thiếu MST bên bán.' });
+    } else if (exp.vendorTaxCode && exp.vendorTaxCode.trim() !== ext.sellerTaxCode.trim()) {
       reasons.push({
         code: 'SELLER_TAX_CODE_MISMATCH',
         field: 'sellerTaxCode',

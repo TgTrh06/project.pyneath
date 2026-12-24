@@ -24,12 +24,17 @@ import type {
   RecipientInfo,
   VendorSummary,
 } from '../src/modules/expenses/application/expenses.ports';
-import type {
-  ExpenseEntity,
-  ExpenseInvoiceEntity,
-  ExtractionJobEntity,
-  NotificationEntity,
+import {
+  inferAllowedExpenseMimeType,
+  safeDownloadMimeType,
+  type ExpenseEntity,
+  type ExpenseInvoiceEntity,
+  type ExtractionJobEntity,
+  type NotificationEntity,
 } from '../src/modules/expenses/domain/expenses';
+import { HttpExpenseAgentClient, validateVnMst } from '../src/modules/expenses/infrastructure/expense-agent-client';
+import { parseRespResponse } from '../src/modules/expenses/infrastructure/extraction-queue.service';
+import { readApiConfig } from '../src/platform/config/api-config';
 import { buildOpenApiSpec } from '../src/platform/openapi/openapi.spec';
 
 class MemoryExpensesRepo implements ExpensesRepository {
@@ -423,7 +428,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
     assert.equal(rejected.status, 'rejected');
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === vendorA.id));
 
-    // Vendor uploads v2 after rejection
+    // Vendor uploads v2 after rejection, extraction runs, then admin approves
     const up2 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'inv-v2.xml',
       mimetype: 'application/xml',
@@ -431,6 +436,7 @@ describe('OJT Core Expenses & Optional Hooks', () => {
       buffer: Buffer.from('<HDon/>'),
     });
     assert.equal(up2.invoice.version, 2);
+    await h.service.processExtractionJob(h.queuedPayloads[1]);
 
     // Approve locks further edits/uploads
     const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });
@@ -473,8 +479,121 @@ describe('OJT Core Expenses & Optional Hooks', () => {
   it('exposes OpenAPI 3.1.0 spec covering core and optional routes', () => {
     const spec = buildOpenApiSpec('http://localhost:8081');
     assert.equal(spec.openapi, '3.1.0');
+    assert.equal(spec.components.securitySchemes.cookieAuth.name, 'VERUNE_SESSION');
     assert.ok('/api/v1/expenses' in spec.paths);
     assert.ok('/api/v1/notifications/stream' in spec.paths);
     assert.ok('/api/v1/features' in spec.paths);
+  });
+
+  it('rejects unsafe MIME types on upload/confirm and enforces safe download headers', async () => {
+    assert.equal(inferAllowedExpenseMimeType('evil.html', 'text/html'), null);
+    assert.equal(inferAllowedExpenseMimeType('evil.svg', 'image/svg+xml'), null);
+    assert.equal(inferAllowedExpenseMimeType('invoice.xml', ''), 'application/xml');
+    assert.equal(inferAllowedExpenseMimeType('invoice.xml', 'application/octet-stream'), 'application/xml');
+    assert.deepEqual(safeDownloadMimeType('evil.html', 'text/html'), { mimeType: 'application/octet-stream', inline: false });
+    assert.deepEqual(safeDownloadMimeType('invoice.pdf', 'application/pdf'), { mimeType: 'application/pdf', inline: true });
+
+    const h = makeHarness('core');
+    const created = await h.service.createExpense(admin, {
+      vendorId: vendorA.vendorId!,
+      title: 'MIME Guard Test',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 100000,
+      expectedVatVnd: 10000,
+    });
+    await assert.rejects(() => h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'xss.html',
+      mimetype: 'text/html',
+      size: 10,
+      buffer: Buffer.from('<script>alert(1)</script>'),
+    }));
+    await assert.rejects(() => h.service.confirmPresignedUpload(vendorA, created.id, {
+      storageKey: `${ORG}/expense-${created.id}/xss.svg`,
+      filename: 'xss.svg',
+      mimeType: 'image/svg+xml',
+      byteSize: 10,
+    }));
+  });
+
+  it('guards state transitions, stale extraction jobs, and inactive invoice edits', async () => {
+    const h = makeHarness('full');
+    const created = await h.service.createExpense(admin, {
+      vendorId: vendorA.vendorId!,
+      title: 'Versioning Guard',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+    });
+    // Cannot propose or approve while in assigned state
+    await assert.rejects(() => h.service.proposeExpense(accountant, created.id));
+    await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'approved', reason: '' }));
+
+    const up1 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'inv-v1.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    const up2 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'inv-v2.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    // Cannot propose/approve while processing
+    await assert.rejects(() => h.service.proposeExpense(accountant, created.id));
+    await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'approved', reason: '' }));
+    // Cannot edit inactive v1
+    await assert.rejects(() => h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 }));
+
+    // Stale v1 job finishing after v2 upload must NOT overwrite expense status
+    await h.service.processExtractionJob(h.queuedPayloads[0]);
+    const detail = await h.service.getExpenseDetail(admin, created.id);
+    assert.equal(detail.expense.activeInvoiceId, up2.invoice.id);
+    assert.equal(detail.expense.status, 'processing');
+  });
+
+  it('parses RESP2 frames accurately across fragmented TCP chunks and handles MST/fallback parity', async () => {
+    assert.equal(parseRespResponse(Buffer.from('$10\r\nhello')), null);
+    assert.deepEqual(parseRespResponse(Buffer.from('$5\r\nhello\r\n')), { kind: 'ok', value: 'hello', bytesConsumed: 11 });
+    assert.deepEqual(parseRespResponse(Buffer.from('$-1\r\n')), { kind: 'ok', value: null, bytesConsumed: 5 });
+    assert.deepEqual(parseRespResponse(Buffer.from('+OK\r\n')), { kind: 'ok', value: 'OK', bytesConsumed: 5 });
+    assert.deepEqual(parseRespResponse(Buffer.from('-ERR bad\r\n')), { kind: 'error', message: 'ERR bad', bytesConsumed: 10 });
+    const utf8 = 'hóa đơn';
+    const utf8Buf = Buffer.from(`$${Buffer.byteLength(utf8, 'utf8')}\r\n${utf8}\r\n`, 'utf8');
+    assert.deepEqual(parseRespResponse(utf8Buf), { kind: 'ok', value: utf8, bytesConsumed: utf8Buf.length });
+
+    assert.equal(validateVnMst('0312456782'), true);
+    assert.equal(validateVnMst('0312456782-001'), true);
+    assert.equal(validateVnMst('0312456782-000'), false);
+    assert.equal(validateVnMst('0312456782-INVALID'), false);
+
+    const cfg = readApiConfig({ API_AGENT_SERVICE_URL: 'http://127.0.0.1:1', API_AGENT_TIMEOUT_MS: '500' });
+    const client = new HttpExpenseAgentClient(cfg);
+    const res = await client.match({
+      expected: {
+        code: 'EXP-1',
+        expectedSubtotalVnd: 1000,
+        expectedVatVnd: 100,
+        expectedTotalVnd: 1100,
+        vendorTaxCode: '0312456782',
+        buyerTaxCode: '0101234567',
+        currency: 'VND',
+      },
+      extracted: {
+        invoiceNumber: 'INV-1',
+        invoiceSeries: '1C26',
+        issueDate: '2026-12-24',
+        sellerTaxCode: '',
+        buyerTaxCode: '0101234567',
+        subtotalVnd: 1000,
+        vatAmountVnd: 100,
+        totalVnd: 1100,
+      },
+      runFraudShield: true,
+    });
+    assert.ok(res.mismatchReasons.some(r => r.code === 'MISSING_SELLER_TAX_CODE'));
   });
 });

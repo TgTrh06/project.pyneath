@@ -5,17 +5,7 @@ import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi, type ExpenseVendorOption } from '../../shared/api/expenses';
 import { Badge, Button, Input } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-
-const STATUS_META: Record<ExpenseStatus, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
-  assigned: { label: 'Chờ nộp hóa đơn', variant: 'outline' },
-  processing: { label: 'Đang trích xuất', variant: 'secondary' },
-  matched: { label: 'Khớp dữ liệu', variant: 'default' },
-  mismatch: { label: 'Lệch dữ liệu', variant: 'destructive' },
-  proposed: { label: 'Đã đề xuất duyệt', variant: 'secondary' },
-  approved: { label: 'Đã phê duyệt', variant: 'default' },
-  rejected: { label: 'Đã từ chối', variant: 'destructive' },
-  failed: { label: 'Lỗi trích xuất', variant: 'destructive' },
-};
+import { EXPENSE_STATUS_META } from './expenseStatus';
 
 const formatVnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 
@@ -54,13 +44,15 @@ export function ExpensesListPage({
       setExpenses(Array.isArray(listRes?.expenses) ? listRes.expenses : []);
       const nextVendors = Array.isArray(vendorRes?.vendors) ? vendorRes.vendors : [];
       setVendors(nextVendors);
-      if (!vendorId && nextVendors.length > 0) setVendorId(nextVendors[0].id);
+      if (nextVendors.length > 0) {
+        setVendorId(prev => prev || nextVendors[0].id);
+      }
     } catch (err) {
       onNotice((err as Error).message || 'Không thể tải danh sách chi phí.');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, isStaff, onNotice, vendorId]);
+  }, [statusFilter, isStaff, onNotice]);
 
   useEffect(() => {
     void load();
@@ -200,7 +192,7 @@ export function ExpensesListPage({
                   : 'border-border bg-card text-muted-foreground hover:text-foreground'
               }`}
             >
-              {st ? STATUS_META[st].label : 'Tất cả'}
+              {st ? EXPENSE_STATUS_META[st].label : 'Tất cả'}
             </button>
           ))}
         </div>
@@ -238,7 +230,7 @@ export function ExpensesListPage({
                 </tr>
               ) : (
                 expenses.map(item => {
-                  const meta = STATUS_META[item.status];
+                  const meta = EXPENSE_STATUS_META[item.status];
                   return (
                     <tr
                       key={item.id}

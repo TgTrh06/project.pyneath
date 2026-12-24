@@ -117,6 +117,45 @@ export const ALLOWED_EXPENSE_MIME_TYPES = new Set([
   'image/png',
 ]);
 
+const EXTENSION_MIME_MAP: Record<string, string> = {
+  '.xml': 'application/xml',
+  '.pdf': 'application/pdf',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+};
+
+const SAFE_INLINE_DOWNLOAD_MIME_TYPES = new Set([
+  'application/xml',
+  'text/xml',
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+]);
+
+export function inferAllowedExpenseMimeType(filename: string, rawMimeType?: string): string | null {
+  const normalized = (rawMimeType ?? '').split(';', 1)[0].trim().toLowerCase();
+  if (normalized && normalized !== 'application/octet-stream') {
+    if (!ALLOWED_EXPENSE_MIME_TYPES.has(normalized)) return null;
+    return normalized === 'image/jpg' ? 'image/jpeg' : normalized;
+  }
+  const lower = filename.trim().toLowerCase();
+  const dot = lower.lastIndexOf('.');
+  if (dot >= 0) {
+    const ext = lower.slice(dot);
+    if (ext in EXTENSION_MIME_MAP) return EXTENSION_MIME_MAP[ext];
+  }
+  return null;
+}
+
+export function safeDownloadMimeType(filename: string, rawMimeType?: string): { mimeType: string; inline: boolean } {
+  const resolved = inferAllowedExpenseMimeType(filename, rawMimeType);
+  if (resolved && SAFE_INLINE_DOWNLOAD_MIME_TYPES.has(resolved)) {
+    return { mimeType: resolved, inline: true };
+  }
+  return { mimeType: 'application/octet-stream', inline: false };
+}
+
 export function inferExpenseDocType(filename: string, mimeType: string): 'invoice_xml' | 'invoice_pdf' | 'invoice_image' {
   const lower = filename.toLowerCase();
   const mime = mimeType.toLowerCase();

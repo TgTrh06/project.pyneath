@@ -22,9 +22,18 @@ export function createHookHarness() {
     if (old && deps && old.deps && deps.length === old.deps.length && deps.every((value, i) => Object.is(value, old.deps?.[i]))) return;
     pending.push(() => { old?.cleanup?.(); effects.set(key, { deps, cleanup: effect() || undefined }); });
   }
+  function useCallback<T extends (...args: never[]) => unknown>(callback: T, deps?: readonly unknown[]): T {
+    const key = index++;
+    const prev = slots[key] as { callback: T; deps?: readonly unknown[] } | undefined;
+    if (prev && deps && prev.deps && deps.length === prev.deps.length && deps.every((value, i) => Object.is(value, prev.deps?.[i]))) {
+      return prev.callback;
+    }
+    slots[key] = { callback, deps };
+    return callback;
+  }
   const cleanup = () => { for (const effect of effects.values()) effect.cleanup?.(); effects.clear(); };
   return {
-    react: { useState, useRef, useReducer, useEffect },
+    react: { useState, useRef, useReducer, useEffect, useCallback },
     render<T>(hook: () => T): T { index = 0; const result = hook(); const tasks = pending; pending = []; tasks.forEach(task => task()); return result; },
     cleanup,
     reset() { cleanup(); slots = []; index = 0; pending = []; },

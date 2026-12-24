@@ -13,7 +13,7 @@ import type { AppRoute } from '../shared/types/domain';
 import { AppSidebar } from './navigation/AppSidebar';
 import { useSidebarState } from './navigation/useSidebarState';
 import { NotificationBell } from './NotificationBell';
-import { getNavigationItemsForRole, isNavItemActive, vendorNavigationItems } from './router';
+import { getNavigationItemsForRole, isNavItemActive } from './router';
 import { UserMenuPopover } from './UserMenuPopover';
 
 export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, children }: {
@@ -31,7 +31,8 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
   if (session.role === 'admin' && route.view === 'settings') {
     try {
       const key = 'verune.workspace:' + JSON.stringify([session.organizationId, session.subject, session.role]);
-      navigationRoute = { view: 'admin', section: localStorage.getItem(key) === 'approval' ? 'approvals' : 'metrics' };
+      const savedApproval = localStorage.getItem(key) === 'approval' && flags.threeWayAdvanced;
+      navigationRoute = { view: 'admin', section: savedApproval ? 'approvals' : 'metrics' };
     } catch { navigationRoute = { view: 'admin', section: 'metrics' }; }
   }
   const items = getNavigationItemsForRole(session.role, navigationRoute, flags);
@@ -40,7 +41,7 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
     ? 'Quản trị' : route.view === 'accountant' ? 'Đối chiếu' : current.group ?? 'Tài khoản';
   const title = route.id ? detailLabel ?? 'Chi tiết hồ sơ' : current.label;
   const vendor = session.role === 'vendor';
-  const navigation = { route, session, items, navigate: onNavigate };
+  const navigation = { route, session, items, navigate: onNavigate, showApprovalWorkspace: flags.threeWayAdvanced };
   const leavingMenu = useRef(false);
 
   useEffect(() => {
@@ -121,15 +122,26 @@ export function AppLayout({ route, session, detailLabel, onNavigate, onLogout, c
         </main>
       </div>
       {vendor && (
-        <nav aria-label="Tác vụ nhà cung cấp" className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-          {vendorNavigationItems.map((item, i) => {
+        <nav
+          aria-label="Tác vụ nhà cung cấp"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}
+          className="no-print fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          {items.map(item => {
             const Icon = item.view === 'settings' ? UserRound : item.icon;
+            const shortLabel: Record<string, string> = {
+              'vendor-expenses': 'Chi phí',
+              'vendor-bundles': 'Hồ sơ',
+              'vendor-upload': 'Nộp tệp',
+              'vendor-clarifications': 'Trao đổi',
+              settings: 'Tôi',
+            };
             return (
               <button key={item.key} type="button" onClick={() => onNavigate(item.hash)}
                 aria-current={isNavItemActive(item, route) ? 'page' : undefined}
                 className="flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary">
                 <Icon size={19} aria-hidden="true" />
-                {['Chi phí', 'Hồ sơ', 'Nộp tệp', 'Trao đổi', 'Tôi'][i]}
+                {shortLabel[item.key] ?? item.label}
               </button>
             );
           })}

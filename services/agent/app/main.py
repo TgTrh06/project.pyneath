@@ -57,6 +57,14 @@ def post_extract_document(req: ExtractDocumentRequest) -> ExtractDocumentRespons
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={"code": "DOCUMENT_EXTRACTION_ERROR", "message": str(err)},
         ) from err
+    except Exception as err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "DOCUMENT_EXTRACTION_ERROR",
+                "message": f"Failed to parse document '{req.filename}': {err}",
+            },
+        ) from err
 
 
 @app.post(

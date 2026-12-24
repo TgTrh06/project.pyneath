@@ -61,7 +61,7 @@ const schema = z.object({
   OPENROUTER_API_KEY: emptyToUndefined(z.string().trim().min(1).optional()),
   OPENROUTER_MODEL: z.literal('deepseek/deepseek-v4-flash-0731').default('deepseek/deepseek-v4-flash-0731'),
   OPENAI_API_KEY: emptyToUndefined(z.string().optional()),
-  OPENAI_MODEL: z.string().min(1).default('gpt-6-luna'),
+  OPENAI_MODEL: z.string().min(1).default('gpt-4o-mini'),
 });
 
 export class ConfigError extends Error {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   initializeAuth,
   logout,
@@ -55,7 +55,7 @@ export function useAppSession() {
       let destination = getDefaultHashForRole(session.role);
       if (session.role === 'admin') {
         try {
-          if (localStorage.getItem('verune.workspace:' + owner) === 'approval') destination = 'admin/approvals';
+          if (localStorage.getItem('verune.workspace:' + owner) === 'approval') destination = 'expenses';
         } catch { /* Use the default workspace if storage is unavailable. */ }
       }
       navigate(destination, true);
@@ -85,9 +85,9 @@ export function useAppSession() {
 
   const authenticated = () => setNotice('');
 
-  const notify = (text: string) => {
+  const notify = useCallback((text: string) => {
     if (text) pushToast(text);
-  };
+  }, []);
 
   return { route, navigate, session, checking: checking || redirect, notice, setNotice, notify, signOut, retryConnection, authenticated };
 }

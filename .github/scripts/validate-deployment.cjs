@@ -1,8 +1,15 @@
 const required = ['RAILWAY_TOKEN', 'RAILWAY_PROJECT_ID', 'RAILWAY_ENVIRONMENT', 'VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID', 'WEB_URL', 'API_URL'];
+
 function validateDeploymentConfig(env) {
-  if (!['staging', 'production'].includes(env.DEPLOY_ENVIRONMENT)) throw new Error('Invalid deployment environment.');
-  for (const name of required) if (!env[name]?.trim()) throw new Error(`Missing deployment setting ${name}.`);
-  if (env.RAILWAY_ENVIRONMENT !== env.DEPLOY_ENVIRONMENT) throw new Error('Railway environment does not match the selected GitHub environment.');
+  if (env.DEPLOY_ENVIRONMENT !== 'production') {
+    throw new Error('Only production deployments are supported.');
+  }
+  for (const name of required) {
+    if (!env[name]?.trim()) throw new Error(`Missing deployment setting ${name}.`);
+  }
+  if (env.RAILWAY_ENVIRONMENT !== 'production') {
+    throw new Error('Railway environment must be production.');
+  }
   for (const name of ['WEB_URL', 'API_URL']) {
     const url = new URL(env[name]);
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/' || env[name].endsWith('/')) {
@@ -10,5 +17,6 @@ function validateDeploymentConfig(env) {
     }
   }
 }
+
 module.exports = { validateDeploymentConfig };
 if (require.main === module) validateDeploymentConfig(process.env);

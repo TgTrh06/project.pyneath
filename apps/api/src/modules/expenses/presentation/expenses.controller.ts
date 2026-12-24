@@ -27,6 +27,7 @@ import {
 } from '@verune/contracts';
 import { body, principal } from '../../../platform/http/request';
 import { ExpensesService } from '../application/expenses.service';
+import { safeDownloadMimeType } from '../domain/expenses';
 
 function uuid(raw: string): string {
   const res = idSchema.safeParse(raw);
@@ -104,8 +105,11 @@ export class ExpensesController {
     @Param('invoiceId') invoiceId: string,
   ) {
     const file = await this.expenses.downloadInvoiceFile(principal(req), uuid(id), uuid(invoiceId));
-    res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.filename)}"`);
+    const safeName = file.filename.replace(/["\r\n]/g, '_');
+    const { mimeType, inline } = safeDownloadMimeType(file.filename, file.mimeType);
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(file.content);
   }
 

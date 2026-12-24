@@ -440,8 +440,6 @@ CREATE TABLE IF NOT EXISTS "expenses" (
 	CONSTRAINT "expenses_org_code_uidx" UNIQUE("organization_id","code")
 );
 --> statement-breakpoint
-ALTER TABLE "expenses" ADD COLUMN IF NOT EXISTS "currency" text DEFAULT 'VND' NOT NULL;
---> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "expense_invoices" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organization_id" uuid NOT NULL,

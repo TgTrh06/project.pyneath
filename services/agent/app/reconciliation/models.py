@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 DocType = Literal[
     "invoice_xml",
@@ -69,26 +69,33 @@ class LineItem(BaseModel):
 
 
 class XmlParsedFields(BaseModel):
-    invoiceNumber: str
-    invoiceSeries: str
+    invoiceNumber: str = ""
+    invoiceSeries: str = ""
     templateCode: str = ""
-    issueDate: str
-    sellerName: str
-    sellerTaxCode: str
+    issueDate: str = ""
+    sellerName: str = ""
+    sellerTaxCode: str = ""
     buyerName: str = ""
     buyerTaxCode: str = ""
     sellerBankAccount: str = ""
     sellerBankName: str = ""
     currency: str = "VND"
-    subtotalVnd: int
+    subtotalVnd: int = 0
     vatRate: float = 10.0
-    vatAmountVnd: int
-    totalVnd: int
+    vatAmountVnd: int = 0
+    totalVnd: int = 0
     hasDigitalSignature: bool = False
     signatureValid: bool = False
     signatureSubject: str = ""
     vatFormulaValid: bool = True
     lineItems: list[LineItem] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_none_fields(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if v is not None}
+        return value
 
 
 class ExtractDocumentRequest(BaseModel):

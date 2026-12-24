@@ -15,6 +15,7 @@ type Props = {
   toggle: () => void;
   navigate: (hash: string) => void;
   mobile?: boolean;
+  showApprovalWorkspace?: boolean;
 };
 
 const spaces = [
@@ -52,7 +53,7 @@ function WorkspaceSwitcher({ items, compact, navigate }: Pick<Props, 'items' | '
   );
 }
 
-export function AppSidebar({ session, items, route, compact, toggle, navigate, mobile }: Props) {
+export function AppSidebar({ session, items, route, compact, toggle, navigate, mobile, showApprovalWorkspace = true }: Props) {
   const role = { admin: 'Quản trị viên', accountant: 'Kế toán', vendor: 'Nhà cung cấp' }[session.role];
   const Toggle = mobile ? X : compact ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = mobile ? 'Đóng menu' : compact ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng';
@@ -102,7 +103,7 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, m
           </div>
         </div>
       )}
-      {session.role === 'admin' && <WorkspaceSwitcher items={items} compact={compact} navigate={navigate} />}
+      {session.role === 'admin' && showApprovalWorkspace && <WorkspaceSwitcher items={items} compact={compact} navigate={navigate} />}
       <nav aria-label="Điều hướng chính" className={cn('flex flex-1 flex-col gap-1 p-3', compact && 'px-2')}>
         {items.map((item, i) => (
           <div key={item.key} className={cn(!item.group && 'mt-auto border-t border-sidebar-border pt-3')}>

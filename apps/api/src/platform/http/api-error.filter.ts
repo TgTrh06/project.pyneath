@@ -24,13 +24,25 @@ export function safeError(status: number, requestId: unknown) {
   return { code, message, requestId, details: [] };
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const rec = error as { code?: unknown; cause?: { code?: unknown } };
+  return rec.code === '23505' || rec.cause?.code === '23505';
+}
+
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger(ApiErrorFilter.name);
 
   catch(error: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const status = error instanceof BusinessError ? businessStatuses[error.code] : error instanceof HttpException ? error.getStatus() : 500;
+    const status = error instanceof BusinessError
+      ? businessStatuses[error.code]
+      : error instanceof HttpException
+        ? error.getStatus()
+        : isUniqueViolation(error)
+          ? 409
+          : 500;
     const requestId = response.getHeader('X-Request-ID');
 
     if (status >= 500) this.logger.error({ event: 'request_failed', requestId, status });

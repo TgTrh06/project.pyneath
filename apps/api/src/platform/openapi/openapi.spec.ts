@@ -18,7 +18,7 @@ export function buildOpenApiSpec(serverUrl = '') {
     ],
     components: {
       securitySchemes: {
-        cookieAuth: { type: 'apiKey', in: 'cookie', name: 'verune_session' },
+        cookieAuth: { type: 'apiKey', in: 'cookie', name: 'VERUNE_SESSION' },
       },
       schemas: {
         OjtExtractedFields: {
@@ -27,7 +27,7 @@ export function buildOpenApiSpec(serverUrl = '') {
             invoiceNumber: { type: 'string', example: '00000088' },
             invoiceSeries: { type: 'string', example: '1C26TVR' },
             issueDate: { type: 'string', example: '2026-12-24' },
-            sellerTaxCode: { type: 'string', example: '0312456783' },
+            sellerTaxCode: { type: 'string', example: '0312456782' },
             buyerTaxCode: { type: 'string', example: '0101234567' },
             subtotalVnd: { type: 'integer', example: 20000000 },
             vatAmountVnd: { type: 'integer', example: 2000000 },

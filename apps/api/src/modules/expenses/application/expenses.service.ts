@@ -11,7 +11,7 @@ import {
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { DocumentStoragePort } from '../../reconciliation/public-api';
 import {
-  ALLOWED_EXPENSE_MIME_TYPES,
+  inferAllowedExpenseMimeType,
   inferExpenseDocType,
   mergeExtractedFields,
   toExpenseRecord,
@@ -182,20 +182,39 @@ export class ExpensesService {
     const vendor = await this.repo.getVendor(actor.organizationId, input.vendorId);
     if (!vendor) throw new BusinessError('NOT_FOUND');
     const expectedTotalVnd = input.expectedTotalVnd ?? input.expectedSubtotalVnd + input.expectedVatVnd;
-    const code = input.code?.trim() || `EXP-${new Date().getUTCFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const expense = await this.repo.createExpense({
-      organizationId: actor.organizationId,
-      vendorId: input.vendorId,
-      code,
-      title: input.title,
-      description: input.description ?? '',
-      currency: input.currency ?? 'VND',
-      expectedSubtotalVnd: input.expectedSubtotalVnd,
-      expectedVatVnd: input.expectedVatVnd,
-      expectedTotalVnd,
-      dueDate: input.dueDate ?? null,
-      createdBy: actor.id,
-    });
+    const explicitCode = input.code?.trim();
+    const isUniqueError = (err: unknown): boolean => {
+      if (!err || typeof err !== 'object') return false;
+      const rec = err as { code?: unknown; cause?: { code?: unknown } };
+      return rec.code === '23505' || rec.cause?.code === '23505';
+    };
+    let expense: ExpenseEntity | undefined;
+    const maxAttempts = explicitCode ? 1 : 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const code = explicitCode || `EXP-${new Date().getUTCFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      try {
+        expense = await this.repo.createExpense({
+          organizationId: actor.organizationId,
+          vendorId: input.vendorId,
+          code,
+          title: input.title,
+          description: input.description ?? '',
+          currency: input.currency ?? 'VND',
+          expectedSubtotalVnd: input.expectedSubtotalVnd,
+          expectedVatVnd: input.expectedVatVnd,
+          expectedTotalVnd,
+          dueDate: input.dueDate ?? null,
+          createdBy: actor.id,
+        });
+        break;
+      } catch (err) {
+        if (!isUniqueError(err)) throw err;
+        if (explicitCode || attempt === maxAttempts) {
+          throw new BusinessError('STATE_CONFLICT');
+        }
+      }
+    }
+    if (!expense) throw new BusinessError('STATE_CONFLICT');
 
     await this.maybeAudit(actor, 'expense.created', expense.id, {
       code: expense.code,
@@ -252,12 +271,13 @@ export class ExpensesService {
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
     if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
-    if (!ALLOWED_EXPENSE_MIME_TYPES.has(input.mimeType.toLowerCase())) {
+    const mimeType = inferAllowedExpenseMimeType(input.filename, input.mimeType);
+    if (!mimeType) {
       throw new BusinessError('VALIDATION_FAILED');
     }
     const cleanName = input.filename.replace(/[^A-Za-z0-9._-]/g, '_') || 'invoice.bin';
     const storageKey = `${actor.organizationId}/expense-${expenseId}/${Date.now()}-${cleanName}`;
-    const presigned = this.presigner.presignPut({ storageKey, mimeType: input.mimeType, expiresSec: 600 });
+    const presigned = this.presigner.presignPut({ storageKey, mimeType, expiresSec: 600 });
     if (!presigned) {
       return {
         mode: 'multipart_fallback' as const,
@@ -288,14 +308,22 @@ export class ExpensesService {
     if (!input.storageKey.startsWith(`${actor.organizationId}/expense-${expenseId}/`)) {
       throw new BusinessError('FORBIDDEN');
     }
+    const mimeType = inferAllowedExpenseMimeType(input.filename, input.mimeType);
+    if (!mimeType) {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
+    const normalizedSha256 = (input.sha256 ?? '').trim().toLowerCase();
+    if (normalizedSha256 && !/^[a-f0-9]{64}$/.test(normalizedSha256)) {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
 
     const invoice = await this.repo.createInvoiceVersion({
       organizationId: actor.organizationId,
       expenseId,
       filename: input.filename,
-      mimeType: input.mimeType,
+      mimeType,
       byteSize: input.byteSize,
-      sha256: input.sha256 ?? '',
+      sha256: normalizedSha256,
       storageKey: input.storageKey,
       storageBackend: 's3',
       submittedBy: actor.id,
@@ -317,12 +345,16 @@ export class ExpensesService {
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
     if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    const mimeType = inferAllowedExpenseMimeType(file.originalname, file.mimetype);
+    if (!mimeType) {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
 
     const stored = await this.storage.putObject({
       organizationId: actor.organizationId,
       bundleId: `expense-${expenseId}`,
       filename: file.originalname,
-      mimeType: file.mimetype || 'application/octet-stream',
+      mimeType,
       content: file.buffer,
     });
 
@@ -330,7 +362,7 @@ export class ExpensesService {
       organizationId: actor.organizationId,
       expenseId,
       filename: file.originalname,
-      mimeType: file.mimetype || 'application/octet-stream',
+      mimeType,
       byteSize: stored.byteSize,
       sha256: stored.sha256,
       storageKey: stored.storageKey,
@@ -443,9 +475,12 @@ export class ExpensesService {
           mismatchReasons: match.mismatchReasons,
           fraudFindings: match.fraudFindings,
         });
-        await this.repo.updateExpense(organizationId, expense.id, {
-          status: match.matchStatus === 'matched' ? 'matched' : 'mismatch',
-        });
+        const latestExpense = await this.repo.getExpense(organizationId, expense.id);
+        if (latestExpense && latestExpense.activeInvoiceId === invoice.id && latestExpense.status !== 'approved') {
+          await this.repo.updateExpense(organizationId, expense.id, {
+            status: match.matchStatus === 'matched' ? 'matched' : 'mismatch',
+          });
+        }
         await this.repo.updateJob(organizationId, jobId, {
           status: 'completed',
           lastError: null,
@@ -485,7 +520,10 @@ export class ExpensesService {
       lastError,
       finishedAt: new Date(),
     });
-    await this.repo.updateExpense(organizationId, expense.id, { status: 'failed' });
+    const latestExpense = await this.repo.getExpense(organizationId, expense.id);
+    if (latestExpense && latestExpense.activeInvoiceId === invoice.id && latestExpense.status !== 'approved') {
+      await this.repo.updateExpense(organizationId, expense.id, { status: 'failed' });
+    }
 
     const staff = await this.repo.listStaffRecipients(organizationId);
     for (const member of staff) {
@@ -535,6 +573,9 @@ export class ExpensesService {
     const invoice = await this.repo.getInvoice(actor.organizationId, expenseId, invoiceId);
     if (!expense || !invoice) throw new BusinessError('NOT_FOUND');
     if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    if (!invoice.isActive || (expense.activeInvoiceId && expense.activeInvoiceId !== invoice.id)) {
+      throw new BusinessError('STATE_CONFLICT');
+    }
 
     const mergedEdited: Partial<OjtExtractedFields> = {
       ...(invoice.editedFields ?? {}),
@@ -549,6 +590,10 @@ export class ExpensesService {
         ? this.repo.listExistingHashesAndKeys(actor.organizationId, invoice.id)
         : Promise.resolve({ hashes: [], invoiceKeys: [] }),
     ]);
+
+    const docType = inferExpenseDocType(invoice.filename, invoice.mimeType);
+    const hasMissingSigFinding = invoice.fraudFindings.some(f => f.code === 'MISSING_DIGITAL_SIGNATURE');
+    const hasDigitalSignature = hasMissingSigFinding ? false : docType === 'invoice_xml' ? true : null;
 
     const match = await this.agent.match({
       expected: {
@@ -565,6 +610,7 @@ export class ExpensesService {
       sha256: invoice.sha256,
       existingDocHashes: existing.hashes,
       existingInvoiceKeys: existing.invoiceKeys,
+      hasDigitalSignature,
       watchlistTaxCodes: watchlist,
     });
 
@@ -594,7 +640,9 @@ export class ExpensesService {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    if (!['matched', 'mismatch', 'rejected'].includes(expense.status)) {
+      throw new BusinessError('STATE_CONFLICT');
+    }
 
     const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       status: 'proposed',
@@ -610,7 +658,13 @@ export class ExpensesService {
     if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    const allowedStatuses =
+      input.decision === 'approved'
+        ? ['matched', 'mismatch', 'proposed']
+        : ['matched', 'mismatch', 'proposed', 'failed'];
+    if (!allowedStatuses.includes(expense.status)) {
+      throw new BusinessError('STATE_CONFLICT');
+    }
 
     const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       status: input.decision,
