@@ -74,7 +74,7 @@ export function SiteHeader({
             href="#home"
             aria-label="Verune, trang giới thiệu"
           >
-            <VeruneWordmark className="h-auto w-28" />
+            <VeruneWordmark className="h-auto w-32" />
           </a>
 
           <nav
@@ -151,7 +151,7 @@ export function SiteHeader({
               onClick={() => closeMenu('#home')}
               className="inline-flex items-center gap-2.5 text-[16px] font-bold text-foreground"
             >
-              <VeruneWordmark className="h-auto w-28" />
+              <VeruneWordmark className="h-auto w-32" />
             </a>
             <Button type="button" variant="outline" size="icon" aria-label="Đóng menu" onClick={() => closeMenu()}>
               <X className="h-4 w-4" aria-hidden="true" />

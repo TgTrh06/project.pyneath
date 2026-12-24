@@ -104,7 +104,7 @@ export function AuthView({ mode, connectionError, onRetry, onSuccess }: {
   <header className="border-b border-border bg-card">
     <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
     <a href="#home" aria-label="Verune, về trang chủ">
-    <VeruneWordmark className="h-auto w-28"/>
+    <VeruneWordmark className="h-auto w-32"/>
     </a>
     <div className="flex items-center gap-3">
     <a href="#home" className="rounded text-xs underline underline-offset-4">Trang chủ</a>

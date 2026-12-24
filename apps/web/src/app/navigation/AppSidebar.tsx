@@ -83,7 +83,7 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, m
       <div className={cn('flex shrink-0 items-center justify-between border-b border-sidebar-border px-4', compact ? 'flex-col gap-2 px-2 py-3' : 'h-14')}>
         <button type="button" className="flex cursor-pointer items-center gap-2.5 rounded-lg text-lg font-semibold tracking-tight text-sidebar-foreground"
           aria-label="Verune, về trang làm việc chính" onClick={() => navigate(getDefaultHashForRole(session.role))}>
-          {compact ? <VeruneInitial className="size-7" /> : <VeruneWordmark className="h-auto w-28" />}
+          {compact ? <VeruneInitial className="size-7" /> : <VeruneWordmark className="h-auto w-32" />}
         </button>
         <button type="button" aria-label={toggleLabel} title={toggleLabel} onClick={toggle}
           aria-expanded={mobile ? undefined : !compact}
