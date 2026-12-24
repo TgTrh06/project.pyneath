@@ -25,6 +25,7 @@ function toAccountIdentity(record: AccountIdentity): AccountIdentity {
     organizationId: record.organizationId,
     organizationName: record.organizationName,
     vendorId: record.vendorId,
+    ...(record.isEvaluation !== undefined ? { isEvaluation: record.isEvaluation } : {}),
   };
 }
 

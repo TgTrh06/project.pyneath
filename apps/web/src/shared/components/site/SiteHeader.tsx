@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Menu, X } from 'lucide-react';
-import { PyneathLogo } from '../brand/BrandMark';
+import { VeruneWordmark } from '../brand/BrandMark';
 import { Button, buttonVariants } from '../ui';
 import { cn } from '../../lib/cn';
 import { ThemeToggle } from '../../theme/ThemeSelect';
@@ -72,10 +72,9 @@ export function SiteHeader({
           <a
             className="inline-flex w-fit items-center gap-2.5 justify-self-start rounded-md py-1 text-[16px] font-bold tracking-tight text-foreground"
             href="#home"
-            aria-label="Pyneath, trang giới thiệu"
+            aria-label="Verune, trang giới thiệu"
           >
-            <PyneathLogo className="h-6 w-6 text-primary" />
-            <span>Pyneath</span>
+            <VeruneWordmark className="h-auto w-32" />
           </a>
 
           <nav
@@ -152,8 +151,7 @@ export function SiteHeader({
               onClick={() => closeMenu('#home')}
               className="inline-flex items-center gap-2.5 text-[16px] font-bold text-foreground"
             >
-              <PyneathLogo className="h-6 w-6 text-primary" />
-              <span>Pyneath</span>
+              <VeruneWordmark className="h-auto w-32" />
             </a>
             <Button type="button" variant="outline" size="icon" aria-label="Đóng menu" onClick={() => closeMenu()}>
               <X className="h-4 w-4" aria-hidden="true" />

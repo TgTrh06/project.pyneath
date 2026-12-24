@@ -34,3 +34,7 @@ export interface AccountProvisioning {
 export const ACCOUNT_ACCESS = Symbol('ACCOUNT_ACCESS');
 export const ACCOUNT_REMOVAL = Symbol('ACCOUNT_REMOVAL');
 export const ACCOUNT_PROVISIONING = Symbol('ACCOUNT_PROVISIONING');
+export interface OrganizationSetupAccess {
+  setupFacts(organizationId: string): Promise<{ isEvaluation: boolean; hasActiveAccountant: boolean } | undefined>;
+}
+export const ORGANIZATION_SETUP_ACCESS = Symbol('ORGANIZATION_SETUP_ACCESS');

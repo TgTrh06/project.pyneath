@@ -186,7 +186,7 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
   page.on('pageerror', err => pageErrors.push(err.message));
 
   await page.goto('/#home');
-  await expect(page).toHaveTitle('Pyneath — Đối chiếu Hóa đơn & Chứng từ B2B');
+  await expect(page).toHaveTitle('Verune — Invoice & Document Reconciliation');
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
   await expect(page.getByRole('heading', { level: 1, name: /Đối chiếu hóa đơn 3 chiều/ })).toBeVisible();
 
@@ -246,7 +246,7 @@ test('landing verifies Pyneath B2B reconciliation #home, skip-link, zero demo/le
 
   // Navigate to #login and verify zero demo/guest buttons
   await ctaLogin.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập Pyneath' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập Verune' })).toBeVisible();
   await expect(page.getByTestId('auth-submit-btn')).toBeVisible();
   for (const forbidden of ['demo-student-btn', 'demo-instructor-btn', 'quick-demo-details', 'open-guest-mode-btn', 'init-eval-org-btn']) {
     await expect(page.getByTestId(forbidden)).toHaveCount(0);
@@ -298,7 +298,7 @@ test('public routes (#home, #login, #register, #demo) have zero overflow, zero b
 
   const routes = [
     { slug: 'home', hash: '/#home', readySelector: 'h1#lp-title' },
-    { slug: 'login', hash: '/#login', readySelector: 'h1:has-text("Đăng nhập Pyneath")' },
+    { slug: 'login', hash: '/#login', readySelector: 'h1:has-text("Đăng nhập Verune")' },
     { slug: 'register', hash: '/#register', readySelector: 'h1:has-text("Đăng ký doanh nghiệp")' },
     { slug: 'demo', hash: '/#demo', readySelector: '[data-testid="scenario-card-S6_SEMANTIC_BUNDLED_ZIP"]' },
   ] as const;

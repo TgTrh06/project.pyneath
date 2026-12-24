@@ -156,7 +156,7 @@ test('admin retains accountant links, opens shared settings and returns home fro
   await page.getByRole('dialog').getByRole('button', { name: 'Cài đặt cá nhân' }).click();
   await expect(page).toHaveURL('/#settings');
   await page.getByTestId('user-menu-trigger').click();
-  await page.getByRole('link', { name: 'Trang chủ Pyneath' }).click();
+  await page.getByRole('link', { name: 'Trang chủ Verune' }).click();
   await expect(page).toHaveURL('/#home');
 });
 

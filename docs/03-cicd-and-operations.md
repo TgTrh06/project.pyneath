@@ -58,7 +58,7 @@ Dùng URL theo nhánh ổn định cho staging, dạng `https://pyneath-git-deve
 
 `vercel.json` đặt `git.deploymentEnabled: false`: GitHub Actions là nguồn điều phối deploy. Staging CLI trả URL candidate, được smoke trước; `alias set` chuyển URL `pyneath-git-develop-…vercel.app` sang candidate đó. Helper chỉ cho phép alias dạng develop của đúng tiền tố project, không cho dùng thao tác này trên production/domain production. Production giữ `deploy --prod` và kiểm chứng URL production hiện có. Không thay chính sách bảo vệ Vercel.
 
-Preview có thể được bảo vệ bằng Vercel Authentication. Smoke test hỗ trợ tùy chọn GitHub Environment secret `VERCEL_AUTOMATION_BYPASS_SECRET` ở staging. Khi có secret, chỉ request Web staging nhận header `x-vercel-protection-bypass`, không gửi tới Railway API, không theo redirect và không dùng ở production. Không tạo hoặc xoay secret bảo vệ project bằng workflow này. Nếu chưa có secret và Web trả 401/403, smoke báo lỗi hướng dẫn cấu hình. Bypass cho automation không tự đăng nhập người dùng trong trình duyệt và không vượt qua đăng nhập nghiệp vụ của Pyneath.
+Preview có thể được bảo vệ bằng Vercel Authentication. Smoke test hỗ trợ tùy chọn GitHub Environment secret `VERCEL_AUTOMATION_BYPASS_SECRET` ở staging. Khi có secret, chỉ request Web staging nhận header `x-vercel-protection-bypass`, không gửi tới Railway API, không theo redirect và không dùng ở production. Không tạo hoặc xoay secret bảo vệ project bằng workflow này. Nếu chưa có secret và Web trả 401/403, smoke báo lỗi hướng dẫn cấu hình. Bypass cho automation không tự đăng nhập người dùng trong trình duyệt và không vượt qua đăng nhập nghiệp vụ của Verune.
 
 Tên service Railway được ánh xạ cố định theo environment, không cần thêm GitHub secrets cho tên service.
 

@@ -1,322 +1,153 @@
 import { useEffect, useId, useRef, useState, type SubmitEventHandler } from 'react';
-import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react';
+import { registerOrgAdminSchema, credentialsSchema } from '@pyneath/contracts';
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { login, register } from '../../shared/auth/auth';
-import { PyneathLogo } from '../../shared/components/brand/BrandMark';
+import { VeruneWordmark } from '../../shared/components/brand/BrandMark';
 import { Button, Input, Label } from '../../shared/components/ui';
-import { cn } from '../../shared/lib/cn';
 import { ThemeToggle } from '../../shared/theme/ThemeSelect';
-
-export function AuthView({
-  mode,
-  connectionError,
-  onRetry,
-  onSuccess,
-}: {
-  mode: 'login' | 'register';
-  connectionError: string;
-  onRetry: () => void;
-  onSuccess: () => void;
+import { cn } from '../../shared/lib/cn';
+const empty = { organizationName: '', taxCode: '', fullName: '', email: '', password: '', confirm: '' };
+type Field = keyof typeof empty;
+export function AuthView({ mode, connectionError, onRetry, onSuccess }: {
+    mode: 'login' | 'register';
+    connectionError: string;
+    onRetry: () => void;
+    onSuccess: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<'login' | 'register'>(mode);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
-  const submissionGeneration = useRef(0);
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-
-  const orgNameId = useId();
-  const taxCodeId = useId();
-  const fullNameId = useId();
-  const emailId = useId();
-
-  useEffect(() => {
-    setActiveTab(mode);
-  }, [mode]);
-
-  const creating = activeTab === 'register';
-
-  useEffect(() => {
-    submissionGeneration.current++;
-    setBusy(false);
-    setMessage('');
-    setShowPassword(false);
-    formRef.current?.reset();
-    document.title = `${creating ? 'Đăng ký doanh nghiệp' : 'Đăng nhập'} — Pyneath`;
-    heading.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }, [activeTab, creating]);
-
-  const submitForm: SubmitEventHandler<HTMLFormElement> = async event => {
-    event.preventDefault();
-    if (busy) return;
-    const generation = submissionGeneration.current;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const email = String(data.get('email') ?? '').trim();
-    const password = String(data.get('password') ?? '');
-
-    if (creating) {
-      if (password !== String(data.get('confirm') ?? '')) {
-        setMessage('Mật khẩu xác nhận chưa khớp.');
-        (form.elements.namedItem('confirm') as HTMLInputElement | null)?.focus();
-        return;
-      }
-      const taxCode = String(data.get('taxCode') ?? '').trim();
-      if (!/^\d{10}(?:-\d{3})?$/.test(taxCode)) {
-        setMessage('Mã số thuế phải gồm 10 chữ số hoặc dạng 10-3 chữ số.');
-        (form.elements.namedItem('taxCode') as HTMLInputElement | null)?.focus();
-        return;
-      }
-    }
-
-    setBusy(true);
-    setMessage('');
-    try {
-      if (creating) {
-        await register({
-          organizationName: String(data.get('organizationName') ?? '').trim(),
-          taxCode: String(data.get('taxCode') ?? '').trim(),
-          fullName: String(data.get('fullName') ?? '').trim(),
-          email,
-          password,
-        });
-      } else {
-        await login({ email, password });
-      }
-
-      if (generation === submissionGeneration.current) {
-        form.reset();
-        onSuccess();
-      }
-    } catch (error) {
-      if (generation === submissionGeneration.current) {
-        setMessage(error instanceof Error ? error.message : 'Chưa thể kết nối dịch vụ tài khoản.');
-      }
-    } finally {
-      if (generation === submissionGeneration.current) setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fintech-grid-bg flex min-h-dvh flex-col bg-background text-foreground">
-      <a
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3.5 focus:py-1.5 focus:text-xs focus:font-medium focus:text-primary-foreground"
-        href="#auth-main"
-        onClick={event => {
-          event.preventDefault();
-          document.getElementById('auth-main')?.focus();
-        }}
-      >
-        Đến nội dung chính
-      </a>
-
-      <header className="w-full border-b border-border bg-card/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-          <a
-            href="#home"
-            className="inline-flex items-center gap-2 text-[15px] font-bold tracking-tight text-foreground"
-            aria-label="Pyneath, về trang chủ"
-          >
-            <PyneathLogo className="h-6 w-6 text-primary" />
-            <span>Pyneath</span>
-          </a>
-          <div className="flex items-center gap-2">
-            <a
-              href="#home"
-              className="inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Trang chủ</span>
-            </a>
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
-
-      <main
-        id="auth-main"
-        tabIndex={-1}
-        className="flex flex-1 items-center justify-center px-4 py-10 focus:outline-none"
-      >
-        <div className="w-full max-w-[440px] rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-          <div className="mb-5 grid gap-1.5">
-            <h1
-              ref={heading}
-              tabIndex={-1}
-              className="m-0 text-xl font-bold tracking-tight text-foreground focus:outline-none"
-            >
-              {creating ? 'Đăng ký doanh nghiệp' : 'Đăng nhập Pyneath'}
-            </h1>
-            <p className="m-0 text-xs text-muted-foreground">
-              {creating
-                ? 'Khởi tạo không gian đối chiếu hóa đơn B2B và tài khoản Quản trị (Checker).'
-                : 'Sử dụng tài khoản doanh nghiệp (Admin, Kế toán hoặc Nhà cung cấp) để tiếp tục.'}
-            </p>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Chọn đăng nhập hoặc đăng ký"
-            className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/60 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!creating}
-              onClick={() => {
-                setActiveTab('login');
-                window.location.hash = 'login';
-              }}
-              className={cn(
-                'h-8 cursor-pointer rounded-md text-xs font-semibold transition-colors',
-                !creating ? 'bg-card text-foreground shadow-xs border border-border/70' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Đăng nhập
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={creating}
-              onClick={() => {
-                setActiveTab('register');
-                window.location.hash = 'register';
-              }}
-              className={cn(
-                'h-8 cursor-pointer rounded-md text-xs font-semibold transition-colors',
-                creating ? 'bg-card text-foreground shadow-xs border border-border/70' : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              Đăng ký doanh nghiệp
-            </button>
-          </div>
-
-          {connectionError && (
-            <div role="alert" className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-xs text-destructive">
-              <span>{connectionError}</span>
-              <Button type="button" variant="outline" size="sm" onClick={onRetry} className="h-7 text-[11px]">
-                Thử lại
-              </Button>
-            </div>
-          )}
-
-          {message && (
-            <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-xs font-medium text-destructive">
-              {message}
-            </div>
-          )}
-
-          <form ref={formRef} onSubmit={submitForm} className="grid gap-3.5" noValidate={false}>
-            {creating && (
-              <>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={orgNameId}>Tên doanh nghiệp</Label>
-                  <Input
-                    id={orgNameId}
-                    name="organizationName"
-                    placeholder="VD: Công ty TNHH Thương Mại Minh Phát"
-                    required
-                    minLength={2}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={taxCodeId}>Mã số thuế (10 hoặc 10-3 số)</Label>
-                  <Input
-                    id={taxCodeId}
-                    name="taxCode"
-                    placeholder="0100109106"
-                    className="font-mono tabular-nums"
-                    required
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor={fullNameId}>Họ và tên Quản trị viên (Checker)</Label>
-                  <Input
-                    id={fullNameId}
-                    name="fullName"
-                    placeholder="Nguyễn Minh Quân"
-                    required
-                    minLength={2}
-                  />
-                </div>
-              </>
-            )}
-
-            <div className="grid gap-1.5">
-              <Label htmlFor={emailId}>Email công việc</Label>
-              <Input
-                id={emailId}
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="name@company.vn"
-                required
-              />
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor="auth-password">Mật khẩu</Label>
-              <div className="relative flex items-center">
-                <Input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={creating ? 'new-password' : 'current-password'}
-                  placeholder="••••••••"
-                  minLength={creating ? 8 : 1}
-                  required
-                  className="pr-10"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(prev => !prev)}
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            {creating && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="auth-confirm">Xác nhận mật khẩu</Label>
-                <Input
-                  id="auth-confirm"
-                  name="confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  placeholder="••••••••"
-                  minLength={8}
-                  required
-                />
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              size="lg"
-              disabled={busy}
-              data-testid="auth-submit-btn"
-              className="mt-1 h-10 w-full font-semibold"
-            >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {busy
-                  ? 'Đang xử lý…'
-                  : creating
-                    ? 'Tạo không gian doanh nghiệp'
-                    : 'Đăng nhập'}
-              </span>
-            </Button>
-          </form>
-
-          <p className="mt-5 mb-0 border-t border-border pt-4 text-center text-[11px] text-muted-foreground">
-            Hệ thống bảo mật bằng phiên HTTP-only, CSRF token và phân quyền RBAC tách biệt.
-          </p>
-        </div>
-      </main>
+    const [activeTab, setActiveTab] = useState(mode);
+    const [step, setStep] = useState(1);
+    const [values, setValues] = useState(empty);
+    const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+    const [message, setMessage] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+    const form = useRef<HTMLFormElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const generation = useRef(0);
+    const sending = useRef(false);
+    const prefix = useId();
+    const creating = activeTab === 'register';
+    useEffect(() => setActiveTab(mode), [mode]);
+    useEffect(() => { generation.current++; sending.current = false; setBusy(false); setStep(1); setValues(empty); setErrors({}); setMessage(''); setShowPassword(false); document.title = (creating ? 'Đăng ký doanh nghiệp' : 'Đăng nhập') + ' — Verune'; heading.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [activeTab, creating]);
+    useEffect(() => () => { generation.current++; }, []);
+    const focusError = (next: Partial<Record<Field, string>>) => { setErrors(next); requestAnimationFrame(() => { const first = Object.keys(next)[0]; (form.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus(); }); };
+    const submit: SubmitEventHandler<HTMLFormElement> = async (event) => {
+        event.preventDefault();
+        if (sending.current)
+            return;
+        setMessage('');
+        if (creating && step === 1) {
+            const parsed = registerOrgAdminSchema.pick({ organizationName: true, taxCode: true }).safeParse({ organizationName: values.organizationName, taxCode: values.taxCode });
+            if (!parsed.success) {
+                const next: Partial<Record<Field, string>> = {};
+                for (const issue of parsed.error.issues) {
+                    const key = issue.path[0] as Field;
+                    next[key] = key === 'taxCode' ? 'Mã số thuế phải gồm 10 chữ số hoặc dạng 10-3 chữ số.' : 'Tên doanh nghiệp cần từ 2 đến 200 ký tự.';
+                }
+                focusError(next);
+                return;
+            }
+            setErrors({});
+            setStep(2);
+            requestAnimationFrame(() => { (form.current?.elements.namedItem('fullName') as HTMLInputElement | null)?.focus(); });
+            return;
+        }
+        const input = { organizationName: values.organizationName, taxCode: values.taxCode, fullName: values.fullName, email: values.email, password: values.password };
+        const parsed = creating ? registerOrgAdminSchema.safeParse(input) : credentialsSchema.safeParse({ email: values.email, password: values.password });
+        const next: Partial<Record<Field, string>> = {};
+        if (!parsed.success)
+            for (const issue of parsed.error.issues) {
+                const key = issue.path[0] as Field;
+                next[key] = key === 'email' ? 'Nhập địa chỉ email hợp lệ.' : key === 'password' ? 'Mật khẩu cần từ 12 đến 64 ký tự.' : 'Họ tên cần từ 2 đến 160 ký tự.';
+            }
+        if (creating && values.password !== values.confirm)
+            next.confirm = 'Mật khẩu xác nhận chưa khớp.';
+        if (Object.keys(next).length) {
+            focusError(next);
+            return;
+        }
+        setErrors({});
+        sending.current = true;
+        setBusy(true);
+        const current = generation.current;
+        try {
+            if (creating)
+                await register(input);
+            else
+                await login({ email: values.email, password: values.password });
+            if (current === generation.current) {
+                setValues(empty);
+                onSuccess();
+            }
+        }
+        catch (error) {
+            if (current === generation.current)
+                setMessage(error instanceof Error ? error.message : 'Chưa thể kết nối. Vui lòng thử lại.');
+        }
+        finally {
+            if (current === generation.current) {
+                sending.current = false;
+                setBusy(false);
+            }
+        }
+    };
+    const field = (name: Field, label: string, type = 'text', autoComplete?: string) => {
+        const error = errors[name];
+        const id = prefix + '-' + name;
+        return <div className="grid gap-1.5" key={name}>
+        <Label htmlFor={id}>{label}</Label>
+        <div className="relative">
+        <Input id={id} name={name} type={(name === 'password' || name === 'confirm') && showPassword ? 'text' : type} autoComplete={autoComplete} value={values[name]} onChange={event => { setValues(v => ({ ...v, [name]: event.target.value })); setErrors(e => ({ ...e, [name]: undefined })); }} aria-invalid={!!error} aria-describedby={error ? id + '-error' : name === 'password' ? id + '-hint' : undefined} maxLength={name === 'password' || name === 'confirm' ? 64 : name === 'organizationName' ? 200 : name === 'fullName' ? 160 : 320} className={name === 'password' ? 'pr-11' : ''} disabled={busy}/>{name === 'password' && <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} className="absolute right-1 top-0 grid size-10 cursor-pointer place-items-center rounded text-muted-foreground">{showPassword ? <EyeOff className="size-4" aria-hidden="true"/> : <Eye className="size-4" aria-hidden="true"/>}</button>}</div>{name === 'password' && !error && <p id={id + '-hint'} className="text-xs text-muted-foreground">Từ 12 đến 64 ký tự.</p>}{error && <p id={id + '-error'} className="text-xs text-destructive">{error}</p>}</div>;
+    };
+    return <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <a href="#auth-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card focus:p-3" onClick={e => { e.preventDefault(); document.getElementById('auth-main')?.focus(); }}>Đến nội dung chính</a>
+  <header className="border-b border-border bg-card">
+    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
+    <a href="#home" aria-label="Verune, về trang chủ">
+    <VeruneWordmark className="h-auto w-32"/>
+    </a>
+    <div className="flex items-center gap-3">
+    <a href="#home" className="rounded text-xs underline underline-offset-4">Trang chủ</a>
+    <ThemeToggle />
     </div>
-  );
+    </div>
+    </header>
+  <main id="auth-main" tabIndex={-1} className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-10 focus:outline-none sm:px-6 lg:grid-cols-2 lg:py-16">
+   <aside className="hidden self-stretch rounded-2xl bg-[#102f28] p-12 text-[#f9faf5] lg:flex lg:flex-col lg:justify-between">
+    <div>
+    <VeruneWordmark className="h-auto w-56"/>
+    <p className="mt-5 text-xs tracking-wide text-[#d7e2dc]">Invoice &amp; Document Reconciliation</p>
+    <p className="mt-2 text-xs text-[#bccfc5]">by Pyneath</p>
+    </div>
+    <div className="py-12">
+    <p className="font-verune-display text-4xl leading-snug">Every document.<br />Into agreement.</p>
+    <p className="mt-6 text-sm leading-relaxed text-[#d7e2dc]">Cùng một hồ sơ để rà soát, trao đổi bằng chứng và quyết định. Bắt đầu từng bước, theo tiến độ của doanh nghiệp.</p>
+    </div>
+    <p className="text-xs text-[#bccfc5]">Tiếp nhận · Rà soát · Trao đổi · Quyết định</p>
+    </aside>
+   <section className="mx-auto w-full max-w-md">
+    <div role="tablist" aria-label="Chọn đăng nhập hoặc đăng ký" className="mb-8 flex gap-5 border-b border-border">{(['login', 'register'] as const).map(tab => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} onClick={() => { setActiveTab(tab); window.location.hash = tab; }} className={cn('min-h-11 cursor-pointer border-b-2 px-1 text-sm', activeTab === tab ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground')}>{tab === 'login' ? 'Đăng nhập' : 'Đăng ký doanh nghiệp'}</button>)}</div>
+    <h1 ref={heading} tabIndex={-1} className="font-verune-display text-3xl focus:outline-none">{creating ? 'Đăng ký doanh nghiệp' : 'Đăng nhập Verune'}</h1>
+    <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{creating ? 'Tạo doanh nghiệp và tài khoản Admin. Các bước thiết lập còn lại có thể hoàn tất sau.' : 'Tiếp tục công việc của bạn trong không gian doanh nghiệp.'}</p>
+    {creating && <ol aria-label="Tiến độ đăng ký" className="my-6 grid grid-cols-2 gap-4 text-xs">
+        <li aria-current={step === 1 ? 'step' : undefined} className={step === 1 ? 'font-semibold' : 'text-muted-foreground'}>01 · Doanh nghiệp</li>
+        <li aria-current={step === 2 ? 'step' : undefined} className={step === 2 ? 'font-semibold' : 'text-muted-foreground'}>02 · Người quản trị</li>
+        </ol>}
+    {connectionError && <div role="alert" className="my-4 rounded-lg border border-destructive p-3 text-sm">
+        <p>{connectionError}</p>
+        <Button type="button" size="sm" variant="outline" onClick={onRetry} className="mt-2">Thử lại</Button>
+        </div>}
+    {message && <div role="alert" className="my-4 rounded-lg border border-destructive p-3 text-sm text-destructive">{message}{creating && <p className="mt-2 text-xs">Nếu đã hoàn tất trước khi mất kết nối, hãy đăng nhập bằng tài khoản vừa tạo.</p>}</div>}
+    <form ref={form} onSubmit={submit} noValidate className="mt-6 grid gap-4" aria-busy={busy}>
+     {creating && step === 1 ? <>{field('organizationName', 'Tên doanh nghiệp', 'text', 'organization')}{field('taxCode', 'Mã số thuế (10 hoặc 10-3 số)')}</> : <>{creating && field('fullName', 'Họ và tên Quản trị viên', 'text', 'name')}{field('email', 'Email công việc', 'email', 'email')}{field('password', 'Mật khẩu', 'password', creating ? 'new-password' : 'current-password')}{creating && field('confirm', 'Xác nhận mật khẩu', 'password', 'new-password')}</>}
+     {creating && step === 2 && <Button type="button" variant="outline" disabled={busy} onClick={() => { setStep(1); setErrors({}); setMessage(''); requestAnimationFrame(() => { (form.current?.elements.namedItem('organizationName') as HTMLInputElement | null)?.focus(); }); }}>
+        <ArrowLeft className="size-4" aria-hidden="true"/>Quay lại thông tin doanh nghiệp</Button>}
+     <Button type="submit" disabled={busy} data-testid="auth-submit-btn" className="mt-2 min-h-11">{busy ? 'Đang xử lý…' : creating ? step === 1 ? 'Tiếp tục' : 'Tạo không gian doanh nghiệp' : 'Đăng nhập'}<ArrowRight className="size-4" aria-hidden="true"/>
+    </Button>
+    </form>
+    <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-muted-foreground">{creating ? 'Bạn sẽ vào không gian doanh nghiệp thật. Dữ liệu đánh giá không được sao chép sang đây.' : 'Dùng tài khoản được doanh nghiệp cấp cho Admin, kế toán hoặc nhà cung cấp.'}</p>
+   </section>
+  </main>
+    <footer className="px-5 py-5 text-center text-xs text-muted-foreground">Verune · by Pyneath</footer>
+ </div>;
 }

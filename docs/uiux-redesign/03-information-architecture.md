@@ -25,7 +25,7 @@ Giữ cơ chế địa chỉ theo hash trong [routePaths.ts](../../apps/web/src/
 
 Giữ `#vendor`, `#accountant`, `#admin` và các liên kết chi tiết rút gọn mà ứng dụng đang nhận. Khi vào từ thông báo hoặc liên kết trực tiếp, ưu tiên đích hợp lệ sau đăng nhập. P02 giữ nguyên địa chỉ trong lúc yêu cầu đăng nhập lại. Khi phiên hết hạn, cùng tài khoản có thể tiếp tục tại đích cũ. Trong cùng phiên trang, nếu danh tính, tổ chức hoặc vai trò thay đổi, ứng dụng chuyển về điểm vào mặc định. Liên kết ngoài quyền cũng quay về điểm vào mà không tải màn hình bị chặn.
 
-**Điểm vào P02.** Nhà cung cấp vào Hồ sơ đã nộp, kế toán vào Hàng đợi đối chiếu, Admin vào Hồ sơ phê duyệt. Admin vẫn mở được liên kết kế toán hiện có. Nút chuyển không gian dẫn tới `#admin/approvals` hoặc `#admin/metrics`. Menu tài khoản chứa Trang chủ Pyneath, giao diện, cài đặt và đăng xuất. Khi mở hồ sơ, đường dẫn hiển thị mã và phiên bản sau khi tải thành công.
+**Điểm vào P02.** Nhà cung cấp vào Hồ sơ đã nộp, kế toán vào Hàng đợi đối chiếu, Admin vào Hồ sơ phê duyệt. Admin vẫn mở được liên kết kế toán hiện có. Nút chuyển không gian dẫn tới `#admin/approvals` hoặc `#admin/metrics`. Menu tài khoản chứa Trang chủ Verune, giao diện, cài đặt và đăng xuất. Khi mở hồ sơ, đường dẫn hiển thị mã và phiên bản sau khi tải thành công.
 
 ## Hai không gian của Admin
 

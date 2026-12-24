@@ -103,6 +103,15 @@ export class DrizzleAccountRepository implements AccountAccess, AccountRemoval, 
     return rows.length?(await this.listAccountsByIds([id]))[0]:undefined;
   }
 
+  async setupFacts(organizationId: string) {
+    const org = (await this.transactions.reader().select({ isEvaluation: organizations.isEvaluation })
+      .from(organizations).where(and(eq(organizations.id, organizationId), eq(organizations.status, 'active'))))[0];
+    if (!org) return undefined;
+    const accountant = await this.transactions.reader().select({ id: users.id }).from(users)
+      .where(and(eq(users.organizationId, organizationId), eq(users.role, 'accountant'), eq(users.status, 'active'))).limit(1);
+    return { ...org, hasActiveAccountant: accountant.length > 0 };
+  }
+
   async listAccountsByIds(accountIds: string[]): Promise<AccountIdentity[]> {
     const unique = [...new Set(accountIds)].filter(Boolean);
     if (unique.length === 0) return [];

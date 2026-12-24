@@ -55,7 +55,7 @@ export class ShowcaseService {
     return this.transactions.run(async context => {
       const org = await this.accountProvisioning.createOrganization(
         {
-          organizationName: `Pyneath Demo B2B (${suffix.toUpperCase()})`,
+          organizationName: `Verune Demo B2B (${suffix.toUpperCase()})`,
           taxCode: '0101245486',
           isEvaluation: true,
         },

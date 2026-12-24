@@ -12,7 +12,7 @@ Mọi thực thể nghiệp vụ trong PostgreSQL 17 (`0001_pyneath_reconciliati
 
 ## 2. Phân quyền RBAC & Quy trình Maker–Checker
 
-Pyneath áp dụng kiểm soát truy cập 3 vai trò (`admin`, `accountant`, `vendor`). Mọi yêu cầu chưa đăng nhập trả `401 Unauthorized`; mọi truy cập trái vai trò, chéo tổ chức (`organizationId`) hoặc chéo nhà cung cấp (`vendorId`) trả `403 Forbidden`.
+Verune áp dụng kiểm soát truy cập 3 vai trò (`admin`, `accountant`, `vendor`). Mọi yêu cầu chưa đăng nhập trả `401 Unauthorized`; mọi truy cập trái vai trò, chéo tổ chức (`organizationId`) hoặc chéo nhà cung cấp (`vendorId`) trả `403 Forbidden`.
 
 | Nhóm chức năng / Endpoint | `vendor` | `accountant` (Maker) | `admin` (Checker) |
 |---|---|---|---|
@@ -28,16 +28,16 @@ Pyneath áp dụng kiểm soát truy cập 3 vai trò (`admin`, `accountant`, `v
 | Quản lý Người dùng tổ chức (`/api/v1/admin/users`) | `403 Forbidden` | `403 Forbidden` | Toàn quyền trong org |
 | Audit Trail, Verify Chain, Export CSV/JSON & Metrics (`/audit-events*`, `/metrics`) | `403 Forbidden` | `403 Forbidden` | Toàn quyền trong org |
 
-### Cơ chế Tách biệt Maker–Checker & Đo lường Sửa OCR
+### Trách nhiệm rà soát, quyết định và đo lường sửa OCR
 
 1. **Maker (`accountant`):**
-   - Xem các trường mờ trên **OCR Bounding-Box Viewer** (các ô `< 85%` tin cậy được tô vàng).
+   - Xem các trường mờ trên **OCR Bounding-Box Viewer** (trường bắt buộc theo ngưỡng doanh nghiệp, gợi ý theo ngưỡng cá nhân).
    - Chỉnh sửa nội tuyến (`invoiceNumber`, `invoiceSeries`, `issueDate`, `vendorTaxCode`, `sellerBankAccount`, `subtotalVnd`, `vatAmountVnd`, `totalVnd`, và `lineItems[]`).
-   - Hệ thống lưu tập khóa đã sửa không trùng lặp vào `reconciliation_bundles.edited_field_keys`, cập nhật `ocr_edited_fields_count`, và tính **`Field Correction Rate = ocr_edited_fields_count / max(1, ocr_total_fields_count)`**, đồng thời kích hoạt chạy lại `agent-service` ngay lập tức.
+   - Hệ thống lưu tập khóa đã sửa không trùng lặp vào `reconciliation_bundles.edited_field_keys`, cập nhật `ocr_edited_fields_count`, và tính **`Field Correction Rate = ocr_edited_fields_count / max(1, ocr_total_fields_count)`**, đánh giá lại bằng bước riêng sau khi lưu.
    - Khi đạt điều kiện, kế toán bấm **Đề xuất phê duyệt** (`proposed_approval`, ghi `proposed_by`).
 2. **Checker (`admin`):**
    - Kiểm tra đối chiếu, cảnh báo Fraud Shield và đề xuất từ Maker.
-   - Thực hiện quyết định cuối (`approved` | `rejected` | `overridden`). Với `rejected` hoặc `overridden`, API bắt buộc `reason` tối thiểu `5` ký tự. Trong tổ chức nhiều người dùng, hệ thống kiểm tra tách biệt `decided_by !== proposed_by`.
+   - Thực hiện quyết định cuối (`approved` | `rejected` | `overridden`). Với `rejected` hoặc `overridden`, API bắt buộc `reason` tối thiểu `5` ký tự. Admin có toàn quyền phía công ty, kể cả trình, tự duyệt và duyệt trực tiếp khi đủ điều kiện. Xác minh căn cứ và quyết định là hai thao tác riêng; kế toán không có quyền quyết định.
 
 ---
 

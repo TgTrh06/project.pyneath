@@ -1,3 +1,4 @@
+import { registerOnboardingTests } from './onboarding-live';
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -82,7 +83,7 @@ function trackPrivateReads(page:Page){
 async function uiLogin(page: Page, email: string, password: string, expectedHash: string) {
   trackPrivateReads(page);
   await page.goto('/#login');
-  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập Pyneath' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đăng nhập Verune' })).toBeVisible();
   await page.locator('input[name="email"]').fill(email);
   await page.locator('input[name="password"]').fill(password);
   await page.getByTestId('auth-submit-btn').click();
@@ -893,5 +894,8 @@ test.describe('Pyneath Live Stack Reconciliation E2E', () => {
       await runAxeWcagAA(page,'P06 vendor shared evidence');
     }finally{await va.ctx.dispose();await aa.ctx.dispose();await anon.dispose();}
   });
+
+  // Share the serial live suite so identity-heavy cases do not consume the same IP rate budget in parallel.
+  registerOnboardingTests();
 
 });
