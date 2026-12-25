@@ -48,10 +48,10 @@
   --accent-foreground: #252827;
   --border: #e2e5de;
   --input: #c6cec9;
-  --primary: #0f7655;
-  --primary-hover: #0b5d43;
+  --primary: #0c6b78;
+  --primary-hover: #095560;
   --primary-foreground: #ffffff;
-  --ring: #0f7655;
+  --ring: #0c6b78;
   --brass: #a58b58;
   --destructive: #ac303c;
   --destructive-foreground: #ffffff;
@@ -69,19 +69,19 @@
   --rose-soft: #fce8e7;
   --panel-shadow: 0 1px 3px rgb(16 47 40 / 6%);
 
-  --sidebar-bg: #102f28;
-  --sidebar-fg: #f9faf5;
-  --sidebar-muted: #b7ccc1;
-  --sidebar-border: #254a40;
-  --sidebar-hover: #1a4036;
-  --sidebar-active-bg: #265446;
+  --sidebar-bg: #0c2b30;
+  --sidebar-fg: #f7fbfc;
+  --sidebar-muted: #a9c7cc;
+  --sidebar-border: #1d444b;
+  --sidebar-hover: #11383f;
+  --sidebar-active-bg: #16464f;
   --sidebar-active-fg: #ffffff;
 
-  --heat-0: #e8ebe4;
-  --heat-1: #c5e6d4;
-  --heat-2: #6fc29a;
-  --heat-3: #24825a;
-  --heat-4: #102f28;
+  --heat-0: #e7ecee;
+  --heat-1: #bfe6ec;
+  --heat-2: #64c4d4;
+  --heat-3: #1a8999;
+  --heat-4: #0c2b30;
 
   --skeleton-base: #e7eae3;
   --skeleton-highlight: rgb(255 255 255 / 58%);
@@ -103,10 +103,10 @@
   --accent-foreground: #eeeae2;
   --border: #334139;
   --input: #4f6358;
-  --primary: #34c38f;
-  --primary-hover: #4cd4a3;
-  --primary-foreground: #072219;
-  --ring: #34c38f;
+  --primary: #2ec4d6;
+  --primary-hover: #4dd2e2;
+  --primary-foreground: #052026;
+  --ring: #2ec4d6;
   --brass: #d3b77a;
   --destructive: #ff9da1;
   --destructive-foreground: #271517;
@@ -124,19 +124,19 @@
   --rose-soft: #49282c;
   --panel-shadow: 0 1px 3px rgb(0 0 0 / 24%);
 
-  --sidebar-bg: #0b211b;
-  --sidebar-fg: #f4f7f5;
-  --sidebar-muted: #9eb7ab;
-  --sidebar-border: #233a32;
-  --sidebar-hover: #15362b;
-  --sidebar-active-bg: #204b3d;
+  --sidebar-bg: #081e22;
+  --sidebar-fg: #f2f8f9;
+  --sidebar-muted: #93b5bc;
+  --sidebar-border: #19353b;
+  --sidebar-hover: #0e2e34;
+  --sidebar-active-bg: #133c44;
   --sidebar-active-fg: #ffffff;
 
-  --heat-0: #222c28;
-  --heat-1: #163d2f;
-  --heat-2: #1f5f47;
-  --heat-3: #36936c;
-  --heat-4: #89ddb4;
+  --heat-0: #1f2b2e;
+  --heat-1: #113840;
+  --heat-2: #185c68;
+  --heat-3: #2595a6;
+  --heat-4: #6cd6e4;
 
   --skeleton-base: #232d29;
   --skeleton-highlight: rgb(255 255 255 / 7%);
@@ -224,7 +224,7 @@
   }
 
   ::selection {
-    background-color: color-mix(in srgb, var(--emerald) 18%, transparent);
+    background-color: color-mix(in srgb, var(--primary) 20%, transparent);
     color: var(--foreground);
   }
 }
@@ -314,15 +314,6 @@
   }
 }
 
-@keyframes verune-crt-scan {
-  from {
-    transform: translate3d(0, -110%, 0);
-  }
-  to {
-    transform: translate3d(0, 110%, 0);
-  }
-}
-
 @keyframes verune-otp-caret {
   0%, 49% {
     opacity: 1;
@@ -374,11 +365,6 @@
 .ws-stagger {
   animation: verune-block-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--stagger-delay, 0ms);
-}
-
-.crt-scan-beam {
-  animation: verune-crt-scan 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
 }
 
 .no-scrollbar {

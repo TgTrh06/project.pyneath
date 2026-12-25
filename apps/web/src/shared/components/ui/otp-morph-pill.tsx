@@ -230,9 +230,9 @@ export function OtpMorphPill({
     : 'border-border bg-card shadow-panel';
 
   const compactInnerClass = isVerified
-    ? 'bg-[#196343] text-[#f8f7f2] ring-1 ring-[#89ddb4]/50 shadow-[0_0_24px_rgba(25,99,67,0.45)]'
+    ? 'bg-[#157a4c] text-[#f7fbfc] ring-1 ring-[#6ee7b7]/50 shadow-[0_0_24px_rgba(21,122,76,0.42)]'
     : isForest
-      ? 'bg-[#142621]/95 text-[#f2f7f4] hover:bg-[#19302a]'
+      ? 'bg-[#0f2429]/95 text-[#f0f7f8] hover:bg-[#143037]'
       : 'bg-muted text-foreground hover:bg-secondary';
 
   return (
@@ -271,7 +271,7 @@ export function OtpMorphPill({
                 compactInnerClass,
               )}
             >
-              <Lock className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
+              <Lock className="size-3.5 text-[#7ce4ee]" aria-hidden="true" />
               <span>Nhập mã 6 số</span>
             </motion.button>
           )}
@@ -319,7 +319,7 @@ export function OtpMorphPill({
                             ? 'bg-[#49252a]/90 text-[#ffadb4]'
                             : 'bg-rose-soft text-rose'
                           : isForest
-                            ? 'bg-[#152822]/95 text-[#f4faf6] hover:bg-[#1a312a]'
+                            ? 'bg-[#10262b]/95 text-[#f2f9fa] hover:bg-[#153138]'
                             : 'bg-muted text-foreground hover:bg-secondary',
                       )}
                     />
@@ -330,7 +330,7 @@ export function OtpMorphPill({
                         aria-hidden="true"
                         className={cn(
                           'otp-caret-blink pointer-events-none absolute z-20 h-4 w-[1.8px] rounded-full',
-                          isForest ? 'bg-[#89ddb4]' : 'bg-foreground',
+                          isForest ? 'bg-[#7ce4ee]' : 'bg-primary',
                         )}
                       />
                     )}
@@ -345,8 +345,8 @@ export function OtpMorphPill({
                         className={cn(
                           'pointer-events-none absolute inset-0 z-20 border-[1.75px]',
                           isForest
-                            ? 'border-[#89ddb4] shadow-[0_0_0_3px_rgba(137,221,180,0.16)]'
-                            : 'border-foreground shadow-[0_0_0_2px_rgba(37,40,39,0.12)]',
+                            ? 'border-[#2ec4d6] shadow-[0_0_0_3px_rgba(46,196,214,0.2)]'
+                            : 'border-primary shadow-[0_0_0_2px_rgba(12,107,120,0.16)]',
                         )}
                       />
                     )}
@@ -373,7 +373,7 @@ export function OtpMorphPill({
             >
               <span
                 aria-hidden="true"
-                className="size-4 animate-spin rounded-full border-[2px] border-current/25 border-t-[#89ddb4]"
+                className="size-4 animate-spin rounded-full border-[2px] border-current/25 border-t-[#2ec4d6]"
               />
               <span>Đang xác thực…</span>
             </motion.div>

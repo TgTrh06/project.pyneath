@@ -209,6 +209,7 @@ describe('shadcn/ui shared primitives', () => {
     const html = renderToStaticMarkup(
       <div>
         <Badge variant="chestnut">Lệch dữ liệu</Badge>
+        <Badge variant="success">Đã phê duyệt</Badge>
         <DueDateIndicator dueDate="2026-12-23" now={refNow} />
         <DueDateIndicator dueDate="2026-12-28" now={refNow} />
         <DueDateIndicator dueDate="2027-01-05" now={refNow} />
@@ -216,6 +217,8 @@ describe('shadcn/ui shared primitives', () => {
       </div>,
     );
     expect(html).toContain('whitespace-nowrap');
+    expect(html).toContain('bg-emerald-soft text-emerald');
+    expect(html).not.toContain('bg-success text-success-foreground');
     expect(html).toContain('data-due-level="overdue"');
     expect(html).toContain('text-rose');
     expect(html).toContain('data-due-level="soon"');

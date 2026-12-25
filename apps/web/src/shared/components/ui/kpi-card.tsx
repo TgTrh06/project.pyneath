@@ -15,12 +15,12 @@ const TONE_STYLES: Record<
   }
 > = {
   primary: {
-    card: 'border-[#1d4c40] bg-[#102f28] text-[#f8f7f2] shadow-sm hover:border-[#89ddb4]/55 dark:border-[#286353] dark:bg-[#163c32] dark:hover:border-[#89ddb4]/55',
-    overlay: 'group-hover:bg-[#89ddb4]/[0.11]',
-    label: 'text-[#c9dfd4]',
-    value: 'text-[#f8f7f2]',
-    subtext: 'text-[#b8d2c5]',
-    iconBox: 'bg-white/10 text-[#89ddb4] ring-1 ring-[#89ddb4]/25',
+    card: 'border-[#194750] bg-[#0c2b30] text-[#f7fbfc] shadow-sm hover:border-[#2ec4d6]/60 dark:border-[#1f5661] dark:bg-[#11353c] dark:hover:border-[#2ec4d6]/60',
+    overlay: 'group-hover:bg-[#2ec4d6]/[0.11]',
+    label: 'text-[#bdd9de]',
+    value: 'text-[#f7fbfc]',
+    subtext: 'text-[#a8cbd2]',
+    iconBox: 'bg-white/10 text-[#7ce4ee] ring-1 ring-[#2ec4d6]/30',
   },
   indigo: {
     card: 'border-border bg-card text-foreground shadow-xs hover:border-[#4361ee]/45 dark:hover:border-[#8fa8ff]/45',

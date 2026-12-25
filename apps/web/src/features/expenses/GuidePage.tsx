@@ -326,7 +326,7 @@ export function GuidePage({
                   key={item.step}
                   className="flex items-start gap-3 rounded-xl border border-border/75 bg-muted/20 px-3.5 py-2.5"
                 >
-                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#102f28] font-mono text-[11px] font-semibold text-[#89ddb4]">
+                  <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0c2b30] font-mono text-[11px] font-semibold text-[#7ce4ee]">
                     {item.step}
                   </span>
                   <div className="min-w-0">

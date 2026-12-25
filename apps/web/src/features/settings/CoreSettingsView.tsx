@@ -243,7 +243,7 @@ export function CoreSettingsView({
                   <div className="p-6 sm:p-8 xl:col-span-5">
                     <div className="flex items-start gap-3.5 border-b border-border pb-5">
                       <span
-                        className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#102f28] text-[17px] font-bold text-[#f8f7f2] ring-1 ring-[#89ddb4]/30 dark:bg-[#174035]"
+                        className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#0c2b30] text-[17px] font-bold text-[#f7fbfc] ring-1 ring-[#2ec4d6]/35 dark:bg-[#133c44]"
                         aria-hidden="true"
                       >
                         {initial}

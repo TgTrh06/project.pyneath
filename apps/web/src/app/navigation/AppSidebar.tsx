@@ -89,10 +89,22 @@ export function AppSidebar({
             layoutId={prefersReducedMotion ? undefined : layoutId}
             transition={NAV_PILL_SPRING}
             aria-hidden="true"
-            className="absolute inset-0 rounded-lg bg-sidebar-active shadow-xs ring-1 ring-white/10"
-          />
+            data-sidebar-active-pill="true"
+            className="absolute inset-0 overflow-hidden rounded-lg bg-sidebar-active shadow-xs ring-1 ring-[#2ec4d6]/25"
+          >
+            {/* Left vertical Aqua Teal accent bar mirroring the Folder-Tab top accent rim */}
+            <span
+              data-sidebar-accent-bar="true"
+              className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-[#2ec4d6]"
+            />
+          </motion.span>
         )}
-        <Icon size={17} strokeWidth={1.85} className="relative z-10 shrink-0" aria-hidden="true" />
+        <Icon
+          size={17}
+          strokeWidth={1.85}
+          className={cn('relative z-10 shrink-0 transition-colors duration-150', active && 'text-[#7ce4ee]')}
+          aria-hidden="true"
+        />
         {!compact && <span className="relative z-10 min-w-0 flex-1 truncate">{label}</span>}
         {!compact && badgeCount > 0 && (
           <span
@@ -102,8 +114,8 @@ export function AppSidebar({
               isDangerBadge
                 ? 'bg-[#c93b47] text-white'
                 : active
-                  ? 'bg-[#89ddb4] text-[#0b211b]'
-                  : 'bg-white/14 text-[#e9f4ee]',
+                  ? 'bg-[#2ec4d6] text-[#052026]'
+                  : 'bg-white/14 text-[#e7f4f6]',
             )}
           >
             {badgeCount > 99 ? '99+' : badgeCount}
@@ -114,7 +126,7 @@ export function AppSidebar({
             aria-hidden="true"
             className={cn(
               'absolute top-1.5 right-1.5 z-10 size-2 rounded-full',
-              isDangerBadge ? 'bg-[#ff8d96]' : 'bg-[#89ddb4]',
+              isDangerBadge ? 'bg-[#ff8d96]' : 'bg-[#2ec4d6]',
             )}
           />
         )}
@@ -201,9 +213,18 @@ export function AppSidebar({
                 compact ? (
                   i > 0 && <div className="mx-1.5 my-2 border-t border-sidebar-border" />
                 ) : (
-                  <p className="mt-3 mb-1 px-3 text-[11.5px] font-semibold tracking-wide text-sidebar-muted/80 uppercase">
-                    {groupLabel}
-                  </p>
+                  <div
+                    data-sidebar-group-heading="true"
+                    className={cn('mb-1.5 flex items-center gap-2 px-3', i > 0 ? 'mt-4' : 'mt-2')}
+                  >
+                    <span className="shrink-0 text-[11px] font-bold tracking-[0.08em] text-[#6fd6e2] uppercase">
+                      {groupLabel}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="h-px flex-1 bg-gradient-to-r from-[#2ec4d6]/40 to-transparent"
+                    />
+                  </div>
                 )
               )}
               {renderLink(item)}

@@ -46,14 +46,14 @@ const STAGE_CHIPS = [
     labelVi: 'Fraud Shield 7 luật',
     labelEn: '7-Rule Fraud Shield',
     delay: 340,
-    tierClass: 'border-white/12 bg-[#0a1915]/58 px-3 py-1 text-[11px] font-medium text-[#cfe2d8]',
+    tierClass: 'border-white/12 bg-[#08191e]/64 px-3 py-1 text-[11px] font-medium text-[#c5dfe4]',
   },
   {
     icon: KeyRound,
     labelVi: 'Audit Chain SHA-256',
     labelEn: 'SHA-256 Audit Chain',
     delay: 395,
-    tierClass: 'border-white/15 bg-[#0a1915]/68 px-3.5 py-1.5 text-[11.5px] font-medium text-[#e1efe8]',
+    tierClass: 'border-white/15 bg-[#08191e]/74 px-3.5 py-1.5 text-[11.5px] font-medium text-[#dbeff2]',
   },
   {
     icon: FileScan,
@@ -61,7 +61,7 @@ const STAGE_CHIPS = [
     labelEn: '8-Field Decree 123 OCR',
     delay: 450,
     tierClass:
-      'border-[#89ddb4]/28 bg-[#0a1915]/82 px-4 py-1.5 text-[12px] font-semibold text-[#f4faf6] shadow-[0_8px_22px_rgba(0,0,0,0.34)]',
+      'border-[#2ec4d6]/34 bg-[#08191e]/86 px-4 py-1.5 text-[12px] font-semibold text-[#f3fafb] shadow-[0_8px_22px_rgba(0,0,0,0.34)]',
   },
 ] as const;
 
@@ -95,10 +95,10 @@ function validateNewPassword(raw: string): string {
 }
 
 const DARK_INPUT_BASE =
-  'h-12 w-full rounded-xl border bg-white/[0.045] text-[14.5px] text-[#f5faf7] placeholder:text-[#7f978c] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:bg-white/[0.065] disabled:cursor-not-allowed disabled:opacity-55';
+  'h-12 w-full rounded-xl border bg-white/[0.045] text-[14.5px] text-[#f4fafb] placeholder:text-[#7c9ca4] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-55';
 
 const DARK_INPUT_VALID =
-  'border-white/14 hover:border-white/24 focus-visible:border-[#89ddb4] focus-visible:ring-2 focus-visible:ring-[#89ddb4]/25';
+  'border-white/14 hover:border-white/24 focus-visible:border-[#2ec4d6] focus-visible:ring-2 focus-visible:ring-[#2ec4d6]/25';
 
 const DARK_INPUT_ERROR =
   'border-[#ff9da1]/70 bg-[#49252a]/35 focus-visible:border-[#ff9da1] focus-visible:ring-2 focus-visible:ring-[#ff9da1]/25';
@@ -109,12 +109,14 @@ export function AuthView({
   onRetry,
   onNavigate,
   onPrefetch,
+  sharedStage = false,
 }: {
   onSuccess: () => void;
   connectionError?: string;
   onRetry?: () => void;
   onNavigate?: (hash: string) => void;
   onPrefetch?: (hash: string) => void;
+  sharedStage?: boolean;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const { locale, bi } = useI18n();
@@ -411,47 +413,53 @@ export function AuthView({
   return (
     <div
       ref={stageRef}
-      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#071511] px-4 py-6 text-[#f5faf7] sm:px-6 lg:px-10"
+      className={cn(
+        'relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-4 py-6 text-[#f4fafb] sm:px-6 lg:px-10',
+        !sharedStage && 'bg-[#061417]',
+      )}
     >
-      {/* Single Continuous Crisp Forest & Ink Stage Artwork — Locked Dead-Center Inside Right Glass Window */}
-      <img
-        src="/login-stage-vero.webp"
-        alt=""
-        aria-hidden="true"
-        fetchPriority="high"
-        style={
-          backdropRect
-            ? {
-                position: 'absolute',
-                left: `${backdropRect.left}px`,
-                top: `${backdropRect.top}px`,
-                width: `${backdropRect.width}px`,
-                height: `${backdropRect.height}px`,
-                maxWidth: 'none',
-              }
-            : undefined
-        }
-        className={cn(
-          'pointer-events-none select-none',
-          !backdropRect && 'absolute inset-0 h-full w-full object-cover object-[68%_48%]',
-        )}
-      />
-      {/* Subtle outer cinema vignette leaving the centered Vero CRT TV crisp and bright */}
-      <div
-        aria-hidden="true"
-        style={
-          backdropRect
-            ? {
-                background: `radial-gradient(ellipse at ${backdropRect.tvX}px ${backdropRect.tvY}px, rgba(16,47,40,0.03) 0%, rgba(6,17,14,0.44) 68%, rgba(4,12,10,0.74) 100%)`,
-              }
-            : undefined
-        }
-        className={cn(
-          'pointer-events-none absolute inset-0',
-          !backdropRect &&
-            'bg-[radial-gradient(ellipse_at_68%_48%,rgba(16,47,40,0.05)_0%,rgba(6,17,14,0.48)_70%,rgba(4,12,10,0.76)_100%)]',
-        )}
-      />
+      {/* Single Continuous Crisp Ocean Teal Stage Artwork (rendered standalone when not inside PublicStageShell) */}
+      {!sharedStage && (
+        <>
+          <img
+            src="/login-stage-vero.webp"
+            alt=""
+            aria-hidden="true"
+            fetchPriority="high"
+            style={
+              backdropRect
+                ? {
+                    position: 'absolute',
+                    left: `${backdropRect.left}px`,
+                    top: `${backdropRect.top}px`,
+                    width: `${backdropRect.width}px`,
+                    height: `${backdropRect.height}px`,
+                    maxWidth: 'none',
+                  }
+                : undefined
+            }
+            className={cn(
+              'pointer-events-none select-none',
+              !backdropRect && 'absolute inset-0 h-full w-full object-cover object-[68%_48%]',
+            )}
+          />
+          <div
+            aria-hidden="true"
+            style={
+              backdropRect
+                ? {
+                    background: `radial-gradient(ellipse at ${backdropRect.tvX}px ${backdropRect.tvY}px, rgba(12,43,48,0.03) 0%, rgba(6,20,23,0.44) 68%, rgba(4,13,16,0.74) 100%)`,
+                  }
+                : undefined
+            }
+            className={cn(
+              'pointer-events-none absolute inset-0',
+              !backdropRect &&
+                'bg-[radial-gradient(ellipse_at_68%_48%,rgba(12,43,48,0.05)_0%,rgba(6,20,23,0.48)_70%,rgba(4,13,16,0.76)_100%)]',
+            )}
+          />
+        </>
+      )}
 
       {/* Spacious Centered Floating Split Glass Card (45/55 split — 1260x720 desktop frame) */}
       <main className="relative z-10 grid w-full max-w-[1260px] overflow-hidden rounded-[28px] border border-white/16 shadow-[0_36px_100px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.12)] lg:min-h-[720px] lg:grid-cols-[45%_55%]">
@@ -462,20 +470,20 @@ export function AuthView({
             alt="Verune & Vero"
             className="h-full w-full object-cover object-[68%_46%]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1714]/92 via-[#0b1714]/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09181c]/92 via-[#09181c]/35 to-transparent" />
           <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b1714]/75 px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#d3b77a] backdrop-blur-md">
-              <ShieldCheck className="size-3 text-[#89ddb4]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#09181c]/75 px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#d3b77a] backdrop-blur-md">
+              <ShieldCheck className="size-3 text-[#7ce4ee]" aria-hidden="true" />
               <span>NĐ123 · Fraud Shield · SHA-256</span>
             </span>
           </div>
         </div>
 
-        {/* Left Column: Frosted Dark Forest Auth Surface (static backdrop layer isolated for 60fps child motion) */}
+        {/* Left Column: Frosted Deep Ocean Teal Auth Surface (static backdrop layer isolated for 60fps child motion) */}
         <section className="relative flex flex-col justify-between px-7 py-8 sm:px-11 sm:py-10">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#0b1714]/88 backdrop-blur-xl"
+            className="pointer-events-none absolute inset-0 bg-[#09181c]/88 backdrop-blur-xl"
           />
 
           {/* Clean Top Brand Bar: Logo Left + VI/EN Switcher Right */}
@@ -490,11 +498,11 @@ export function AuthView({
                 if (mode === 'forgot') returnToLogin();
                 else onNavigate?.('login');
               }}
-              className="inline-flex items-center text-[#f8f7f2] no-underline transition-opacity hover:opacity-90"
+              className="inline-flex items-center text-[#f6fafb] no-underline transition-opacity hover:opacity-90"
             >
               <VeruneLogo
                 iconClassName="size-7.5 rounded-lg ring-1 ring-white/15"
-                wordmarkClassName="h-[19px] w-auto text-[#f8f7f2]"
+                wordmarkClassName="h-[19px] w-auto text-[#f6fafb]"
               />
             </a>
             <LanguageControl variant="glass" />
@@ -514,10 +522,10 @@ export function AuthView({
                 >
                   {/* Heading & Concise Subtitle */}
                   <div className="auth-stagger space-y-2" style={staggerStyle(50)}>
-                    <h1 className="m-0 text-[28px] leading-[1.18] font-semibold tracking-tight text-balance text-[#f8f7f2]">
+                    <h1 className="m-0 text-[28px] leading-[1.18] font-semibold tracking-tight text-balance text-[#f6fafb]">
                       {bi('Đăng nhập Verune', 'Sign in to Verune')}
                     </h1>
-                    <p className="m-0 max-w-[40ch] text-[14px] leading-relaxed text-[#a8beb3]">
+                    <p className="m-0 max-w-[40ch] text-[14px] leading-relaxed text-[#9cbac1]">
                       {bi(
                         'Đối chiếu hóa đơn tự động, Fraud Shield và sổ kiểm toán SHA-256 trong không gian doanh nghiệp.',
                         'Automated invoice verification, Fraud Shield, and SHA-256 audit ledger for your enterprise.',
@@ -660,7 +668,7 @@ export function AuthView({
                           type="button"
                           onClick={openForgotMode}
                           data-testid="forgot-password-btn"
-                          className="cursor-pointer rounded px-1 py-0.5 text-[13px] font-medium text-[#89ddb4] transition-colors hover:text-[#bdf0d5] hover:underline underline-offset-4"
+                          className="cursor-pointer rounded px-1 py-0.5 text-[13px] font-medium text-[#7ce4ee] transition-colors hover:text-[#b4f2f8] hover:underline underline-offset-4"
                         >
                           {bi('Quên mật khẩu?', 'Forgot password?')}
                         </button>
@@ -719,12 +727,12 @@ export function AuthView({
                         type="submit"
                         disabled={!isAuthConfigured || submitting}
                         data-testid="auth-submit-btn"
-                        className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-5 text-[14.5px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                        className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f6fafb] px-5 text-[14.5px] font-semibold text-[#0c2b30] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#dff6f9] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         {submitting && (
                           <span
                             aria-hidden="true"
-                            className="size-4 animate-spin rounded-full border-2 border-[#102f28]/25 border-t-[#102f28]"
+                            className="size-4 animate-spin rounded-full border-2 border-[#0c2b30]/25 border-t-[#0c2b30]"
                           />
                         )}
                         <span>{submitting ? bi('Đang xác thực…', 'Signing in…') : bi('Đăng nhập', 'Sign in')}</span>
@@ -737,7 +745,7 @@ export function AuthView({
                   <div className="auth-stagger space-y-3.5 pt-1" style={staggerStyle(290)}>
                     <div className="flex items-center gap-3.5">
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                      <span className="text-[11.5px] font-medium text-[#8ba398]">
+                      <span className="text-[11.5px] font-medium text-[#84a6ae]">
                         {bi('hoặc trải nghiệm nhanh', 'or try instantly')}
                       </span>
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
@@ -749,9 +757,9 @@ export function AuthView({
                       onMouseEnter={prefetchDemo}
                       onFocus={prefetchDemo}
                       data-testid="landing-demo-cta"
-                      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-white/14 bg-white/[0.045] px-5 text-[13.5px] font-medium text-[#e9f4ee] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.09] active:scale-[0.985]"
+                      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-white/14 bg-white/[0.045] px-5 text-[13.5px] font-medium text-[#e7f5f7] transition-[background-color,border-color,transform] duration-150 hover:border-[#2ec4d6]/55 hover:bg-white/[0.09] active:scale-[0.985]"
                     >
-                      <FlaskConical className="size-4 text-[#89ddb4]" aria-hidden="true" />
+                      <FlaskConical className="size-4 text-[#7ce4ee]" aria-hidden="true" />
                       <span>
                         {bi('Tạo tài khoản & Trải nghiệm Sandbox Demo', 'Create Sandbox & Try Live Demo')}
                       </span>
@@ -870,12 +878,12 @@ export function AuthView({
                           type="submit"
                           disabled={!isAuthConfigured || sendingCode}
                           data-testid="forgot-send-code-btn"
-                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-4 text-[14px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                          className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f6fafb] px-4 text-[14px] font-semibold text-[#0c2b30] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform] duration-150 hover:bg-[#dff6f9] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
                         >
                           {sendingCode && (
                             <span
                               aria-hidden="true"
-                              className="size-4 animate-spin rounded-full border-2 border-[#102f28]/25 border-t-[#102f28]"
+                              className="size-4 animate-spin rounded-full border-2 border-[#0c2b30]/25 border-t-[#0c2b30]"
                             />
                           )}
                           <span>{sendingCode ? 'Đang gửi mã…' : 'Gửi mã xác nhận 6 số'}</span>
@@ -904,7 +912,7 @@ export function AuthView({
                               setOtpError('');
                               setForgotError('');
                             }}
-                            className="shrink-0 cursor-pointer font-medium text-[#89ddb4] hover:underline underline-offset-4"
+                            className="shrink-0 cursor-pointer font-medium text-[#7ce4ee] hover:underline underline-offset-4"
                           >
                             Đổi email
                           </button>
@@ -945,7 +953,7 @@ export function AuthView({
                                 type="button"
                                 disabled={sendingCode}
                                 onClick={() => void sendOtpCode(forgotEmail.trim().toLowerCase(), true)}
-                                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#89ddb4] hover:underline underline-offset-4 disabled:opacity-50"
+                                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#7ce4ee] hover:underline underline-offset-4 disabled:opacity-50"
                               >
                                 <RotateCcw className="size-3" aria-hidden="true" />
                                 <span>Gửi lại mã</span>
@@ -991,7 +999,7 @@ export function AuthView({
                                 <span
                                   className={cn(
                                     'font-mono text-[11px] tabular-nums',
-                                    newPassword.length >= 12 ? 'text-[#89ddb4]' : 'text-[#8ea59a]',
+                                    newPassword.length >= 12 ? 'text-[#7ce4ee]' : 'text-[#84a6ae]',
                                   )}
                                 >
                                   {newPassword.length}/12+ ký tự
@@ -1087,12 +1095,12 @@ export function AuthView({
                               type="submit"
                               disabled={resettingPassword}
                               data-testid="reset-password-submit-btn"
-                              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#89ddb4] px-4 text-[14px] font-semibold text-[#0b211b] shadow-[0_8px_24px_rgba(137,221,180,0.22)] transition-[background-color,transform] duration-150 hover:bg-[#9ee7c3] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                              className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2ec4d6] px-4 text-[14px] font-semibold text-[#052026] shadow-[0_8px_24px_rgba(46,196,214,0.24)] transition-[background-color,transform] duration-150 hover:bg-[#4dd2e2] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
                             >
                               {resettingPassword && (
                                 <span
                                   aria-hidden="true"
-                                  className="size-4 animate-spin rounded-full border-2 border-[#0b211b]/25 border-t-[#0b211b]"
+                                  className="size-4 animate-spin rounded-full border-2 border-[#052026]/25 border-t-[#052026]"
                                 />
                               )}
                               <span>{resettingPassword ? 'Đang cập nhật…' : 'Cập nhật mật khẩu mới'}</span>
@@ -1126,8 +1134,8 @@ export function AuthView({
         >
           {/* Subtle top-right badge keeping the central monitor 100% unobstructed */}
           <div className="auth-stagger flex justify-end" style={staggerStyle(120)}>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/16 bg-[#0b1b17]/55 px-3 py-1 font-mono text-[11px] text-[#d3b77a] backdrop-blur-md">
-              <ShieldCheck className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/16 bg-[#081a1f]/60 px-3 py-1 font-mono text-[11px] text-[#d3b77a] backdrop-blur-md">
+              <ShieldCheck className="size-3.5 text-[#7ce4ee]" aria-hidden="true" />
               <span>Verune · Enterprise Control</span>
             </span>
           </div>
@@ -1142,11 +1150,11 @@ export function AuthView({
                   key={chip.labelVi}
                   style={staggerStyle(chip.delay)}
                   className={cn(
-                    'auth-stagger inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:-translate-x-0.5 hover:border-[#89ddb4]/45 hover:bg-[#0d221c]/88',
+                    'auth-stagger inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:-translate-x-0.5 hover:border-[#2ec4d6]/55 hover:bg-[#0a2127]/90',
                     chip.tierClass,
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0 text-[#89ddb4]" aria-hidden="true" />
+                  <Icon className="size-3.5 shrink-0 text-[#7ce4ee]" aria-hidden="true" />
                   <span>{label}</span>
                 </span>
               );
