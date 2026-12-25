@@ -16,12 +16,11 @@ import {
   ActionMorphPill,
   Badge,
   Button,
-  Card,
   DueDateIndicator,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   KpiCard,
-  SlidingTabs,
   SlowLoadingNotice,
   Table,
   TableBody,
@@ -189,33 +188,28 @@ export function ReviewQueuePage({
           />
         </div>
 
-        {/* Sliding Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SlidingTabs<QueueTab>
-            ariaLabel={bi('Phân nhóm hàng đợi rà soát', 'Filter review queue')}
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: 'all', label: bi('Tất cả', 'All'), count: buckets.all.length },
-              { value: 'attention', label: bi('Lệch & Lỗi OCR', 'Mismatch & Error'), count: buckets.attention.length },
-              { value: 'ready', label: bi('Sẵn sàng đề xuất', 'Ready to Propose'), count: buckets.ready.length },
-              { value: 'proposed', label: bi('Chờ phê duyệt', 'Pending Approval'), count: buckets.proposed.length },
-            ]}
-          />
-          <span className="text-[13px] text-muted-foreground">
-            {bi('Hiển thị', 'Showing')}{' '}
-            <strong className="text-foreground tabular-nums">{visible.length}</strong>{' '}
-            {bi('hồ sơ ưu tiên', 'priority records')}
-          </span>
-        </div>
-
-        {/* Actionable Queue Table */}
-        {loading ? (
-          <Card className="overflow-hidden">
+        {/* Connected Folder-Tabs + Actionable Queue Table */}
+        <FolderTabsCard<QueueTab>
+          ariaLabel={bi('Phân nhóm hàng đợi rà soát', 'Filter review queue')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'all', label: bi('Tất cả', 'All'), count: buckets.all.length },
+            { value: 'attention', label: bi('Lệch & Lỗi OCR', 'Mismatch & Error'), count: buckets.attention.length },
+            { value: 'ready', label: bi('Sẵn sàng đề xuất', 'Ready to Propose'), count: buckets.ready.length },
+            { value: 'proposed', label: bi('Chờ phê duyệt', 'Pending Approval'), count: buckets.proposed.length },
+          ]}
+          toolbar={
+            <span className="text-[13px] text-muted-foreground">
+              {bi('Hiển thị', 'Showing')}{' '}
+              <strong className="font-semibold text-foreground tabular-nums">{visible.length}</strong>{' '}
+              {bi('hồ sơ ưu tiên', 'priority records')}
+            </span>
+          }
+        >
+          {loading ? (
             <TableRowsSkeleton rows={5} columns={5} />
-          </Card>
-        ) : visible.length === 0 ? (
-          <Card>
+          ) : visible.length === 0 ? (
             <EmptyState
               title="Hàng đợi rà soát đang sạch sẽ"
               description="Không còn hồ sơ nào ở nhóm này cần xử lý. Mọi hóa đơn khớp hoặc mới tải lên sẽ tự động xuất hiện tại đây."
@@ -226,9 +220,8 @@ export function ReviewQueuePage({
                 </Button>
               }
             />
-          </Card>
-        ) : (
-          <Table>
+          ) : (
+            <Table embedded>
             <TableHeader>
               <TableRow>
                 <TableHead>{bi('Hồ sơ chi phí', 'Expense')}</TableHead>
@@ -314,7 +307,8 @@ export function ReviewQueuePage({
               })}
             </TableBody>
           </Table>
-        )}
+          )}
+        </FolderTabsCard>
       </div>
     </section>
   );

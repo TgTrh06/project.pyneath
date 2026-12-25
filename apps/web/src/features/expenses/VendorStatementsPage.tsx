@@ -7,12 +7,11 @@ import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   Input,
   KpiCard,
-  SlidingTabs,
   SlowLoadingNotice,
   Table,
   TableBody,
@@ -160,41 +159,44 @@ export function VendorStatementsPage({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SlidingTabs<StatementTab>
-            ariaLabel={bi('Lọc trạng thái đối soát', 'Filter statement status')}
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: 'all', label: bi('Tất cả', 'All') },
-              { value: 'approved', label: bi('Đã duyệt', 'Approved') },
-              { value: 'pending', label: bi('Đang xử lý', 'Pending') },
-              { value: 'rejected', label: bi('Từ chối / Lỗi', 'Rejected / Failed') },
-            ]}
-          />
-          <div className="w-full sm:w-72">
-            <Input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder={bi('Tìm mã chi phí, tệp hóa đơn…', 'Search expense code, invoice file…')}
-              startIcon={<Search className="size-4" aria-hidden="true" />}
-            />
-          </div>
-        </div>
-
-        {loading ? (
-          <Card className="overflow-hidden">
+        <FolderTabsCard<StatementTab>
+          ariaLabel={bi('Lọc trạng thái đối soát', 'Filter statement status')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'all', label: bi('Tất cả', 'All') },
+            { value: 'approved', label: bi('Đã duyệt', 'Approved') },
+            { value: 'pending', label: bi('Đang xử lý', 'Pending') },
+            { value: 'rejected', label: bi('Từ chối / Lỗi', 'Rejected / Failed') },
+          ]}
+          toolbar={
+            <>
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">{rows.length}</strong>{' '}
+                {bi('bản hóa đơn', 'invoice records')}
+              </span>
+              <div className="w-full sm:w-80">
+                <Input
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder={bi('Tìm mã chi phí, tệp hóa đơn…', 'Search expense code, invoice file…')}
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </>
+          }
+        >
+          {loading ? (
             <TableRowsSkeleton rows={5} columns={6} />
-          </Card>
-        ) : rows.length === 0 ? (
-          <Card>
+          ) : rows.length === 0 ? (
             <EmptyState
               title="Chưa có dữ liệu hóa đơn phù hợp"
               description="Khi bạn nộp hóa đơn cho doanh nghiệp, toàn bộ lịch sử phiên bản và giá trị đối soát sẽ lưu tại đây."
             />
-          </Card>
-        ) : (
-          <Table>
+          ) : (
+            <Table embedded>
             <TableHeader>
               <TableRow>
                 <TableHead>{bi('Hồ sơ & Phiên bản', 'Expense & Version')}</TableHead>
@@ -256,7 +258,8 @@ export function VendorStatementsPage({
               })}
             </TableBody>
           </Table>
-        )}
+          )}
+        </FolderTabsCard>
       </div>
     </section>
   );

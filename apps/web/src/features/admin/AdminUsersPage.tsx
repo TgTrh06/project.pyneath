@@ -19,9 +19,9 @@ import {
   EmptyState,
   ErrorMessage,
   FieldError,
+  FolderTabsCard,
   Input,
   Label,
-  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -238,31 +238,37 @@ export function AdminUsersPage({
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SlidingTabs<'all' | 'admin' | 'accountant' | 'vendor'>
-            ariaLabel={bi('Lọc theo vai trò', 'Filter by role')}
-            value={roleFilter}
-            onChange={setRoleFilter}
-            items={[
-              { value: 'all', label: bi('Tất cả', 'All') },
-              { value: 'admin', label: getRoleLabel('admin', locale) },
-              { value: 'accountant', label: getRoleLabel('accountant', locale) },
-              { value: 'vendor', label: getRoleLabel('vendor', locale) },
-            ]}
-          />
-
-          <div className="w-full sm:w-72">
-            <Input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={bi('Tìm họ tên, email…', 'Search name, email…')}
-              startIcon={<Search className="size-4" aria-hidden="true" />}
-              className="h-10 text-sm"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+        <FolderTabsCard<'all' | 'admin' | 'accountant' | 'vendor'>
+          ariaLabel={bi('Lọc theo vai trò', 'Filter by role')}
+          value={roleFilter}
+          onChange={setRoleFilter}
+          items={[
+            { value: 'all', label: bi('Tất cả', 'All') },
+            { value: 'admin', label: getRoleLabel('admin', locale) },
+            { value: 'accountant', label: getRoleLabel('accountant', locale) },
+            { value: 'vendor', label: getRoleLabel('vendor', locale) },
+          ]}
+          toolbar={
+            <>
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">
+                  {loading ? '…' : filtered.length}
+                </strong>{' '}
+                {bi('thành viên', 'members')}
+              </span>
+              <div className="w-full sm:w-80">
+                <Input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder={bi('Tìm họ tên, email…', 'Search name, email…')}
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </>
+          }
+        >
           {loading ? (
             <TableRowsSkeleton rows={5} columns={5} />
           ) : filtered.length === 0 ? (
@@ -397,7 +403,7 @@ export function AdminUsersPage({
               </table>
             </div>
           )}
-        </div>
+        </FolderTabsCard>
       </div>
 
       {/* Create User Modal */}

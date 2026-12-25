@@ -21,10 +21,10 @@ import {
   Card,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   Input,
   KpiCard,
   Label,
-  SlidingTabs,
   SlowLoadingNotice,
   Table,
   TableBody,
@@ -245,7 +245,7 @@ export function ReportsPage({
           />
         </div>
 
-        <SlidingTabs<ReportTab>
+        <FolderTabsCard<ReportTab>
           ariaLabel={bi('Chế độ xem báo cáo', 'Report view')}
           value={tab}
           onChange={setTab}
@@ -263,156 +263,151 @@ export function ReportsPage({
               icon: <Building2 className="size-3.5" aria-hidden="true" />,
             },
           ]}
-        />
-
-        <AnimatePresence mode="wait" initial={false}>
-          {loading ? (
-            <Card key="rep-loading" className="overflow-hidden">
-              <TableRowsSkeleton rows={5} columns={6} />
-            </Card>
-          ) : tab === 'vat' ? (
-            <motion.div
-              key="rep-vat"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={VIEW_TRANSITION}
-            >
-              {!summary || summary.vatRegister.length === 0 ? (
-                <Card>
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {loading ? (
+              <div key="rep-loading">
+                <TableRowsSkeleton rows={5} columns={6} />
+              </div>
+            ) : tab === 'vat' ? (
+              <motion.div
+                key="rep-vat"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={VIEW_TRANSITION}
+              >
+                {!summary || summary.vatRegister.length === 0 ? (
                   <EmptyState
                     title="Chưa có hóa đơn trong kỳ báo cáo"
                     description="Hãy mở rộng khoảng ngày hoặc tạo khoản chi phí mới để hệ thống tự tổng hợp bảng kê GTGT."
                   />
-                </Card>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{bi('Mã chi phí / Số HĐ', 'Expense / Invoice No.')}</TableHead>
-                      <TableHead>{bi('Nhà cung cấp & MST', 'Vendor & Tax ID')}</TableHead>
-                      <TableHead>{bi('Ngày lập', 'Issue Date')}</TableHead>
-                      <TableHead className="text-right">{bi('Trước thuế', 'Subtotal')}</TableHead>
-                      <TableHead className="text-right">{bi('Thuế GTGT', 'VAT')}</TableHead>
-                      <TableHead className="text-right">{bi('Tổng cộng', 'Total')}</TableHead>
-                      <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {summary.vatRegister.map(row => {
-                      const meta = getExpenseStatusMeta(row.expenseStatus, locale);
-                      return (
-                        <TableRow
-                          key={row.expenseId}
-                          onClick={() => onNavigate(`expenses/${row.expenseId}`)}
-                          className="cursor-pointer"
-                        >
-                          <TableCell>
-                            <div className="whitespace-nowrap font-mono text-[12.5px] font-semibold text-foreground">
-                              {row.expenseCode}
-                            </div>
-                            <div
-                              className="max-w-[240px] truncate text-[12.5px] text-muted-foreground xl:max-w-[300px]"
-                              title={row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
-                            >
-                              {row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div
-                              className="max-w-[220px] truncate font-medium text-foreground xl:max-w-[280px]"
-                              title={row.vendorName}
-                            >
-                              {row.vendorName}
-                            </div>
-                            <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
-                              {row.vendorTaxCode || '—'}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap font-mono text-[13px] text-muted-foreground tabular-nums">
-                            {row.issueDate}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
-                            {formatVnd(row.subtotalVnd)}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
-                            {formatVnd(row.vatAmountVnd)}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
-                            {formatVnd(row.totalVnd)}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              <Badge variant={meta.variant}>{meta.label}</Badge>
-                              {row.fraudCount > 0 && (
-                                <Badge variant="destructive">{row.fraudCount} Fraud</Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </motion.div>
-          ) : (
-            <motion.div
-              key="rep-vendor"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={VIEW_TRANSITION}
-              className="space-y-3"
-            >
-              {!summary || summary.byVendor.length === 0 ? (
-                <Card>
+                ) : (
+                  <Table embedded>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{bi('Mã chi phí / Số HĐ', 'Expense / Invoice No.')}</TableHead>
+                        <TableHead>{bi('Nhà cung cấp & MST', 'Vendor & Tax ID')}</TableHead>
+                        <TableHead>{bi('Ngày lập', 'Issue Date')}</TableHead>
+                        <TableHead className="text-right">{bi('Trước thuế', 'Subtotal')}</TableHead>
+                        <TableHead className="text-right">{bi('Thuế GTGT', 'VAT')}</TableHead>
+                        <TableHead className="text-right">{bi('Tổng cộng', 'Total')}</TableHead>
+                        <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {summary.vatRegister.map(row => {
+                        const meta = getExpenseStatusMeta(row.expenseStatus, locale);
+                        return (
+                          <TableRow
+                            key={row.expenseId}
+                            onClick={() => onNavigate(`expenses/${row.expenseId}`)}
+                            className="cursor-pointer"
+                          >
+                            <TableCell>
+                              <div className="whitespace-nowrap font-mono text-[12.5px] font-semibold text-foreground">
+                                {row.expenseCode}
+                              </div>
+                              <div
+                                className="max-w-[240px] truncate text-[12.5px] text-muted-foreground xl:max-w-[300px]"
+                                title={row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
+                              >
+                                {row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div
+                                className="max-w-[220px] truncate font-medium text-foreground xl:max-w-[280px]"
+                                title={row.vendorName}
+                              >
+                                {row.vendorName}
+                              </div>
+                              <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
+                                {row.vendorTaxCode || '—'}
+                              </div>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap font-mono text-[13px] text-muted-foreground tabular-nums">
+                              {row.issueDate}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+                              {formatVnd(row.subtotalVnd)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+                              {formatVnd(row.vatAmountVnd)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
+                              {formatVnd(row.totalVnd)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <Badge variant={meta.variant}>{meta.label}</Badge>
+                                {row.fraudCount > 0 && (
+                                  <Badge variant="destructive">{row.fraudCount} Fraud</Badge>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="rep-vendor"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={VIEW_TRANSITION}
+              >
+                {!summary || summary.byVendor.length === 0 ? (
                   <EmptyState
                     title="Chưa có dữ liệu nhà cung cấp trong kỳ"
                     description="Khi có chi phí phát sinh, biểu đồ tỷ trọng chi tiêu theo từng nhà cung cấp sẽ hiển thị tại đây."
                   />
-                </Card>
-              ) : (
-                <Card className="divide-y divide-border p-5">
-                  <div className="mb-4 flex items-center gap-2 text-[15px] font-semibold text-foreground">
-                    <BarChart3 className="size-4 text-emerald" aria-hidden="true" />
-                    <span>Tỷ trọng giá trị hóa đơn theo Nhà cung cấp</span>
+                ) : (
+                  <div className="divide-y divide-border p-5">
+                    <div className="mb-4 flex items-center gap-2 text-[15px] font-semibold text-foreground">
+                      <BarChart3 className="size-4 text-primary" aria-hidden="true" />
+                      <span>Tỷ trọng giá trị hóa đơn theo Nhà cung cấp</span>
+                    </div>
+                    {summary.byVendor.map(v => {
+                      const pct = Math.max(4, Math.round((v.totalVnd / maxVendorSpend) * 100));
+                      return (
+                        <div key={v.vendorId} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <div className="text-[14.5px] font-semibold text-foreground">{v.vendorName}</div>
+                              <div className="font-mono text-[12.5px] text-muted-foreground">
+                                MST {v.vendorTaxCode || '—'} · {v.approvedCount}/{v.expenseCount} khoản đã duyệt
+                                {v.fraudCount > 0 ? ` · ${v.fraudCount} cảnh báo Fraud` : ''}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="font-mono text-[15px] font-bold tabular-nums text-foreground">
+                                {formatVnd(v.totalVnd)}
+                              </div>
+                              <div className="font-mono text-[12px] text-muted-foreground tabular-nums">
+                                Thuế GTGT: {formatVnd(v.totalVatVnd)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-primary transition-[width] duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  {summary.byVendor.map(v => {
-                    const pct = Math.max(4, Math.round((v.totalVnd / maxVendorSpend) * 100));
-                    return (
-                      <div key={v.vendorId} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div className="text-[14.5px] font-semibold text-foreground">{v.vendorName}</div>
-                            <div className="font-mono text-[12.5px] text-muted-foreground">
-                              MST {v.vendorTaxCode || '—'} · {v.approvedCount}/{v.expenseCount} khoản đã duyệt
-                              {v.fraudCount > 0 ? ` · ${v.fraudCount} cảnh báo Fraud` : ''}
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <div className="font-mono text-[15px] font-bold tabular-nums text-foreground">
-                              {formatVnd(v.totalVnd)}
-                            </div>
-                            <div className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                              Thuế GTGT: {formatVnd(v.totalVatVnd)}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-emerald transition-[width] duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </Card>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </FolderTabsCard>
       </div>
     </section>
   );

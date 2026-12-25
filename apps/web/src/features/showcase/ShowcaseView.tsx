@@ -37,6 +37,7 @@ import {
 import { LanguageControl, useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatVnd, getRoleLabel } from '../../shared/lib/format';
+import { SOFT_EASE } from '../../shared/lib/motion';
 
 const CATEGORY_META: Record<
   DemoSampleDescriptor['category'],
@@ -57,10 +58,8 @@ const CATEGORY_META: Record<
 };
 
 const LAB_SPRING = {
-  type: 'spring' as const,
-  stiffness: 430,
-  damping: 32,
-  mass: 0.72,
+  duration: 0.24,
+  ease: SOFT_EASE,
 };
 
 function staggerStyle(ms: number): CSSProperties {
@@ -212,7 +211,7 @@ export function ShowcaseView({
       />
 
       {/* Frosted Glass Topbar */}
-      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/78 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/88 backdrop-blur-md">
         <div className="mx-auto flex h-15 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <a
             href="#login"
@@ -254,11 +253,13 @@ export function ShowcaseView({
       </header>
 
       <main className="relative z-10 mx-auto max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        {/* Bento Section 1: Hero + 1-Click Isolated 3-Role Sandbox Generator */}
+      {/* Bento Section 1: Hero + 1-Click Isolated 3-Role Sandbox Generator (isolated static blur for 60fps) */}
         <section
-          className="auth-stagger rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-8"
-          style={staggerStyle(40)}
+          className="auth-stagger relative overflow-hidden rounded-[24px] border border-white/14 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)]"
+          style={staggerStyle(30)}
         >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0b1815]/88 backdrop-blur-lg" />
+          <div className="relative z-10 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-2xl space-y-2.5">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#89ddb4]/28 bg-[#123026]/80 px-3 py-1 font-mono text-[11.5px] font-medium text-[#89ddb4]">
@@ -411,6 +412,7 @@ export function ShowcaseView({
               </div>
             </div>
           )}
+          </div>
         </section>
 
         {/* Bento Section 2: Interactive 2-Column OCR & Fraud Shield Lab */}
@@ -421,7 +423,7 @@ export function ShowcaseView({
           {/* Left Column: 4 Sample Invoices Selector with Sliding Active Highlight */}
           <div
             data-testid="demo-samples-grid"
-            className="flex flex-col gap-3 rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-6"
+            className="flex flex-col gap-3 rounded-[24px] border border-white/14 bg-[#0b1815]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -537,7 +539,7 @@ export function ShowcaseView({
           </div>
 
           {/* Right Column: Live OCR 8-Field & Fraud Shield Result Panel */}
-          <div className="flex flex-col rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-6">
+          <div className="flex flex-col rounded-[24px] border border-white/14 bg-[#0b1815]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4.5 text-[#89ddb4]" aria-hidden="true" />

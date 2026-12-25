@@ -14,11 +14,10 @@ import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   KpiCard,
-  SlidingTabs,
   SlowLoadingNotice,
   Table,
   TableBody,
@@ -179,7 +178,7 @@ export function FraudCenterPage({
           />
         </div>
 
-        <SlidingTabs<FraudTab>
+        <FolderTabsCard<FraudTab>
           ariaLabel={bi('Lọc mức độ cảnh báo Fraud Shield', 'Filter Fraud Shield alerts')}
           value={tab}
           onChange={setTab}
@@ -190,81 +189,74 @@ export function FraudCenterPage({
             { value: 'medium', label: bi('Trung bình', 'Medium'), count: alerts.counts.medium },
             { value: 'watchlist', label: bi('Watchlist MST', 'Tax Watchlist'), count: watchlist.length },
           ]}
-        />
-
-        <AnimatePresence mode="wait" initial={false}>
-          {tab === 'watchlist' ? (
-            <motion.div
-              key="fraud-watchlist-panel"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={VIEW_TRANSITION}
-            >
-              {watchlist.length === 0 ? (
-                <Card>
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            {tab === 'watchlist' ? (
+              <motion.div
+                key="fraud-watchlist-panel"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={VIEW_TRANSITION}
+              >
+                {watchlist.length === 0 ? (
                   <EmptyState
                     title="Danh sách Watchlist MST đang trống"
                     description="Khi Quản trị viên thêm MST rủi ro vào Watchlist, mọi hóa đơn có MST trùng khớp sẽ bị gắn cờ ngay lập tức."
                   />
-                </Card>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Mã số thuế</TableHead>
-                      <TableHead>Đơn vị</TableHead>
-                      <TableHead>Mức rủi ro</TableHead>
-                      <TableHead>Lý do cảnh báo</TableHead>
-                      <TableHead>Ngày cập nhật</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {watchlist.map(entry => {
-                      const sev = getFraudSeverityMeta(entry.riskLevel, locale);
-                      return (
-                        <TableRow key={entry.id}>
-                          <TableCell className="whitespace-nowrap font-mono font-semibold">{entry.taxCode}</TableCell>
-                          <TableCell>
-                            <div className="max-w-[240px] truncate font-medium" title={entry.companyName || undefined}>
-                              {entry.companyName || '—'}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            <Badge variant="outline" className={sev.className}>
-                              {sev.label}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            <div className="max-w-[320px] truncate" title={entry.reason}>
-                              {entry.reason}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap font-mono text-[12.5px] text-muted-foreground">
-                            {formatDateTimeVi(entry.createdAt)}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </motion.div>
-          ) : (
-            <motion.div
-              key={`fraud-alerts-${tab}`}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-              transition={VIEW_TRANSITION}
-              className="space-y-3"
-            >
-              {loading ? (
-                <Card className="overflow-hidden">
+                ) : (
+                  <Table embedded>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Mã số thuế</TableHead>
+                        <TableHead>Đơn vị</TableHead>
+                        <TableHead>Mức rủi ro</TableHead>
+                        <TableHead>Lý do cảnh báo</TableHead>
+                        <TableHead>Ngày cập nhật</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {watchlist.map(entry => {
+                        const sev = getFraudSeverityMeta(entry.riskLevel, locale);
+                        return (
+                          <TableRow key={entry.id}>
+                            <TableCell className="whitespace-nowrap font-mono font-semibold">{entry.taxCode}</TableCell>
+                            <TableCell>
+                              <div className="max-w-[240px] truncate font-medium" title={entry.companyName || undefined}>
+                                {entry.companyName || '—'}
+                              </div>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              <Badge variant="outline" className={sev.className}>
+                                {sev.label}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              <div className="max-w-[320px] truncate" title={entry.reason}>
+                                {entry.reason}
+                              </div>
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap font-mono text-[12.5px] text-muted-foreground">
+                              {formatDateTimeVi(entry.createdAt)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`fraud-alerts-${tab}`}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={VIEW_TRANSITION}
+              >
+                {loading ? (
                   <TableRowsSkeleton rows={4} columns={4} />
-                </Card>
-              ) : filteredAlerts.length === 0 ? (
-                <Card>
+                ) : filteredAlerts.length === 0 ? (
                   <EmptyState
                     title="Không có cảnh báo Fraud Shield ở mục này"
                     description="Toàn bộ hóa đơn hiện tại đều vượt qua các quy tắc kiểm tra rủi ro gian lận của Verune."
@@ -275,77 +267,79 @@ export function FraudCenterPage({
                       </Button>
                     }
                   />
-                </Card>
-              ) : (
-                filteredAlerts.map(item => {
-                  const sev = getFraudSeverityMeta(item.highestSeverity, locale);
-                  return (
-                    <Card
-                      key={item.invoiceId}
-                      onClick={() => onNavigate(`expenses/${item.expenseId}`)}
-                      className="card-interactive group cursor-pointer p-4 sm:p-5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline" className={sev.className}>
-                              {sev.label}
-                            </Badge>
-                            <span className="font-mono text-[13px] font-semibold text-foreground">
-                              {item.expenseCode}
-                            </span>
-                            <span className="text-[14px] font-semibold text-foreground">
-                              {item.expenseTitle}
-                            </span>
-                          </div>
-                          <div className="text-[13px] text-muted-foreground">
-                            {item.vendorName} {item.vendorTaxCode ? `· MST ${item.vendorTaxCode}` : ''} · Tệp{' '}
-                            <span className="font-mono text-foreground">{item.filename}</span> (v{item.version}) ·{' '}
-                            <span className="font-mono font-semibold text-foreground">
-                              {formatVnd(item.expectedTotalVnd)}
-                            </span>
-                          </div>
-                        </div>
-                        <Button variant="outline" size="sm" className="gap-1">
-                          <span>Kiểm tra hồ sơ</span>
-                          <ArrowRight
-                            className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </div>
-
-                      <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
-                        {item.findings.map((flag, idx) => {
-                          const fMeta = getFraudSeverityMeta(flag.severity, locale);
-                          return (
-                            <div
-                              key={`${flag.code}-${idx}`}
-                              className="flex items-start gap-2.5 rounded-xl border border-rose/25 bg-rose-soft/35 px-3.5 py-2.5 text-[13px]"
-                            >
-                              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden="true" />
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
-                                  <span>{flag.titleVi}</span>
-                                  <Badge variant="outline" className={`text-[11px] ${fMeta.className}`}>
-                                    {flag.code}
-                                  </Badge>
-                                </div>
-                                <p className="m-0 mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                                  {flag.detailVi}
-                                </p>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {filteredAlerts.map(item => {
+                      const sev = getFraudSeverityMeta(item.highestSeverity, locale);
+                      return (
+                        <div
+                          key={item.invoiceId}
+                          onClick={() => onNavigate(`expenses/${item.expenseId}`)}
+                          className="group cursor-pointer p-4 transition-colors hover:bg-muted/35 sm:p-5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant="outline" className={sev.className}>
+                                  {sev.label}
+                                </Badge>
+                                <span className="font-mono text-[13px] font-semibold text-foreground">
+                                  {item.expenseCode}
+                                </span>
+                                <span className="text-[14px] font-semibold text-foreground">
+                                  {item.expenseTitle}
+                                </span>
+                              </div>
+                              <div className="text-[13px] text-muted-foreground">
+                                {item.vendorName} {item.vendorTaxCode ? `· MST ${item.vendorTaxCode}` : ''} · Tệp{' '}
+                                <span className="font-mono text-foreground">{item.filename}</span> (v{item.version}) ·{' '}
+                                <span className="font-mono font-semibold text-foreground">
+                                  {formatVnd(item.expectedTotalVnd)}
+                                </span>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    </Card>
-                  );
-                })
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+                            <Button variant="outline" size="sm" className="gap-1">
+                              <span>Kiểm tra hồ sơ</span>
+                              <ArrowRight
+                                className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
+                            </Button>
+                          </div>
+
+                          <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+                            {item.findings.map((flag, idx) => {
+                              const fMeta = getFraudSeverityMeta(flag.severity, locale);
+                              return (
+                                <div
+                                  key={`${flag.code}-${idx}`}
+                                  className="flex items-start gap-2.5 rounded-xl border border-rose/25 bg-rose-soft/35 px-3.5 py-2.5 text-[13px]"
+                                >
+                                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden="true" />
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
+                                      <span>{flag.titleVi}</span>
+                                      <Badge variant="outline" className={`text-[11px] ${fMeta.className}`}>
+                                        {flag.code}
+                                      </Badge>
+                                    </div>
+                                    <p className="m-0 mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                                      {flag.detailVi}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </FolderTabsCard>
       </div>
     </section>
   );

@@ -12,9 +12,9 @@ import {
   EmptyState,
   ErrorMessage,
   FieldError,
+  FolderTabsCard,
   Input,
   Label,
-  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -263,44 +263,51 @@ export function VendorsWatchlistPage({
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SlidingTabs<'vendors' | 'watchlist'>
-            ariaLabel={bi('Danh mục quản lý đối tác', 'Partner management tabs')}
-            value={tab}
-            onChange={setTab}
-            items={[
-              {
-                value: 'vendors',
-                label: bi('Nhà cung cấp', 'Vendors'),
-                count: loading ? undefined : vendors.length,
-                icon: <Building2 className="size-3.5" aria-hidden="true" />,
-              },
-              {
-                value: 'watchlist',
-                label: bi('Watchlist MST rủi ro', 'Risk Tax Watchlist'),
-                count: loading ? undefined : watchlist.length,
-                icon: <ShieldAlert className="size-3.5" aria-hidden="true" />,
-              },
-            ]}
-          />
-
-          <div className="w-full sm:w-72">
-            <Input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={
-                tab === 'vendors'
-                  ? bi('Tìm mã, tên NCC, MST, email…', 'Search code, vendor, tax ID, email…')
-                  : bi('Tìm MST, đơn vị hoặc lý do…', 'Search tax ID, entity or reason…')
-              }
-              startIcon={<Search className="size-4" aria-hidden="true" />}
-              className="h-10 text-sm"
-            />
-          </div>
-        </div>
-
-        {tab === 'vendors' ? (
-          <div key="vendors" className="page-enter overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+        <FolderTabsCard<'vendors' | 'watchlist'>
+          ariaLabel={bi('Danh mục quản lý đối tác', 'Partner management tabs')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            {
+              value: 'vendors',
+              label: bi('Nhà cung cấp', 'Vendors'),
+              count: loading ? undefined : vendors.length,
+              icon: <Building2 className="size-3.5" aria-hidden="true" />,
+            },
+            {
+              value: 'watchlist',
+              label: bi('Watchlist MST rủi ro', 'Risk Tax Watchlist'),
+              count: loading ? undefined : watchlist.length,
+              icon: <ShieldAlert className="size-3.5" aria-hidden="true" />,
+            },
+          ]}
+          toolbar={
+            <>
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">
+                  {loading ? '…' : tab === 'vendors' ? filteredVendors.length : filteredWatchlist.length}
+                </strong>{' '}
+                {tab === 'vendors' ? bi('nhà cung cấp', 'vendors') : bi('mã số thuế cảnh báo', 'watchlist entries')}
+              </span>
+              <div className="w-full sm:w-80">
+                <Input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder={
+                    tab === 'vendors'
+                      ? bi('Tìm mã, tên NCC, MST, email…', 'Search code, vendor, tax ID, email…')
+                      : bi('Tìm MST, đơn vị hoặc lý do…', 'Search tax ID, entity or reason…')
+                  }
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </>
+          }
+        >
+          {tab === 'vendors' ? (
+            <div key="vendors" className="page-enter">
             {loading ? (
               <TableRowsSkeleton rows={5} columns={isAdmin ? 6 : 5} />
             ) : filteredVendors.length === 0 ? (
@@ -376,7 +383,7 @@ export function VendorsWatchlistPage({
             )}
           </div>
         ) : (
-          <div key="watchlist" className="page-enter overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+          <div key="watchlist" className="page-enter">
             {loading ? (
               <TableRowsSkeleton rows={4} columns={isAdmin ? 6 : 5} />
             ) : filteredWatchlist.length === 0 ? (
@@ -467,6 +474,7 @@ export function VendorsWatchlistPage({
             )}
           </div>
         )}
+        </FolderTabsCard>
       </div>
 
       {vendorModalOpen && (

@@ -72,7 +72,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
           step={1}
           value={threshold}
           onChange={e => setThreshold(Number(e.target.value))}
-          className="w-full cursor-pointer accent-[var(--emerald)]"
+          className="w-full cursor-pointer accent-[var(--primary)]"
         />
         <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
           <span>
