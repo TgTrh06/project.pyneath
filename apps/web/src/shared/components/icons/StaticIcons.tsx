@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  BookOpen,
   Bot,
   Building2,
   CalendarDays,
@@ -66,6 +67,7 @@ export type StaticIconName =
   | 'habits'
   | 'assistant'
   | 'dashboard'
+  | 'guide'
   | 'settings'
   | 'menu'
   | 'account'
@@ -122,6 +124,7 @@ const ICON_MAP: Record<StaticIconName, ComponentType<LucideProps>> = {
   habits: CheckCircle2,
   assistant: Bot,
   dashboard: BarChart3,
+  guide: BookOpen,
   settings: SlidersHorizontal,
   menu: Menu,
   account: User,

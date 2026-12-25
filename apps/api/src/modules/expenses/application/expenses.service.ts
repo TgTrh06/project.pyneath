@@ -3,7 +3,9 @@ import type {
   CreateExpenseInput,
   CreateVendorInput,
   CreateWatchlistInput,
+  DashboardPipelineStage,
   DashboardSummary,
+  DashboardTopVendor,
   ExpenseDecisionInput,
   FraudAlertItem,
   FraudAlertsResponse,
@@ -191,12 +193,52 @@ export class ExpensesService {
     };
 
     let totalExpectedVnd = 0;
+    let approvedTotalVnd = 0;
+    let pendingTotalVnd = 0;
     const dayCounts = new Map<string, number>();
+    const stageMap: Record<DashboardPipelineStage['key'], { count: number; totalVnd: number }> = {
+      assigned: { count: 0, totalVnd: 0 },
+      processing: { count: 0, totalVnd: 0 },
+      attention: { count: 0, totalVnd: 0 },
+      review: { count: 0, totalVnd: 0 },
+      approved: { count: 0, totalVnd: 0 },
+    };
+    const vendorTotals = new Map<string, DashboardTopVendor>();
+
     for (const exp of allExpenses) {
       statusCounts[exp.status] = (statusCounts[exp.status] ?? 0) + 1;
       totalExpectedVnd += exp.expectedTotalVnd;
+      if (exp.status === 'approved') approvedTotalVnd += exp.expectedTotalVnd;
+      else if (exp.status !== 'rejected') pendingTotalVnd += exp.expectedTotalVnd;
+
       const dayKey = exp.updatedAt.toISOString().slice(0, 10);
       dayCounts.set(dayKey, (dayCounts.get(dayKey) ?? 0) + 1);
+
+      const stageKey: DashboardPipelineStage['key'] =
+        exp.status === 'assigned'
+          ? 'assigned'
+          : exp.status === 'processing'
+            ? 'processing'
+            : exp.status === 'mismatch' || exp.status === 'failed' || exp.status === 'rejected'
+              ? 'attention'
+              : exp.status === 'approved'
+                ? 'approved'
+                : 'review';
+      stageMap[stageKey].count += 1;
+      stageMap[stageKey].totalVnd += exp.expectedTotalVnd;
+
+      const existingVendor = vendorTotals.get(exp.vendorId) ?? {
+        vendorId: exp.vendorId,
+        vendorName: exp.vendorName ?? 'Nhà cung cấp',
+        vendorTaxCode: exp.vendorTaxCode ?? '',
+        expenseCount: 0,
+        approvedCount: 0,
+        totalVnd: 0,
+      };
+      existingVendor.expenseCount += 1;
+      if (exp.status === 'approved') existingVendor.approvedCount += 1;
+      existingVendor.totalVnd += exp.expectedTotalVnd;
+      vendorTotals.set(exp.vendorId, existingVendor);
     }
 
     const totalExpenses = allExpenses.length;
@@ -206,7 +248,7 @@ export class ExpensesService {
     const cleanCount = (statusCounts.matched ?? 0) + (statusCounts.proposed ?? 0) + approvedCount;
     const matchedRatePct = evaluatedCount > 0 ? Math.round((cleanCount / evaluatedCount) * 100) : 0;
 
-    // 84-day (12-week) activity calendar for Mainline overview heatmap
+    // 84-day activity array retained for contract backwards-compatibility
     const today = new Date();
     const activityDays: Array<{ date: string; count: number }> = [];
     for (let i = 83; i >= 0; i -= 1) {
@@ -214,6 +256,18 @@ export class ExpensesService {
       const key = d.toISOString().slice(0, 10);
       activityDays.push({ date: key, count: dayCounts.get(key) ?? 0 });
     }
+
+    const pipelineStages: DashboardPipelineStage[] = [
+      { key: 'assigned', label: 'Chờ nhà cung cấp nộp', filterStatus: 'assigned', ...stageMap.assigned },
+      { key: 'processing', label: 'Đang trích xuất OCR', filterStatus: 'processing', ...stageMap.processing },
+      { key: 'attention', label: 'Lệch dữ liệu / Từ chối', filterStatus: 'mismatch', ...stageMap.attention },
+      { key: 'review', label: 'Khớp & Chờ phê duyệt', filterStatus: 'proposed', ...stageMap.review },
+      { key: 'approved', label: 'Đã phê duyệt thanh toán', filterStatus: 'approved', ...stageMap.approved },
+    ];
+
+    const topVendors = [...vendorTotals.values()]
+      .sort((a, b) => b.totalVnd - a.totalVnd)
+      .slice(0, 5);
 
     const actionableStatuses = new Set(['proposed', 'mismatch', 'matched', 'failed']);
     const actionableExpenses = allExpenses
@@ -228,8 +282,12 @@ export class ExpensesService {
       matchedRatePct,
       fraudAlertCount: fraudInvoices.length,
       totalExpectedVnd,
+      approvedTotalVnd,
+      pendingTotalVnd,
       statusCounts,
       activityDays,
+      pipelineStages,
+      topVendors,
       actionableExpenses,
     };
   }

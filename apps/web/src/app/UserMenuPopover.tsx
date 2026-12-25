@@ -1,20 +1,16 @@
 import { useState } from 'react';
-import { ChevronDown, LogOut, Settings } from 'lucide-react';
+import { ChevronDown, KeyRound, LogOut } from 'lucide-react';
 import { getAccountDisplayName, type AuthSession } from '../shared/auth/auth';
 import { Popover, PopoverContent, PopoverTrigger } from '../shared/components/ui';
-import { cn } from '../shared/lib/cn';
 import { ThemeSettingsSection } from '../shared/theme/ThemeSelect';
-import type { View } from '../shared/types/domain';
 
 export function UserMenuPopover({
   session,
-  activeView,
   onNavigate,
   onLogout,
 }: {
   session: AuthSession | null;
-  activeView: View;
-  onNavigate: (view: View) => void;
+  onNavigate: (hash: string) => void;
   onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,12 +51,12 @@ export function UserMenuPopover({
         aria-label="Menu tài khoản"
       >
         <div className="border-b border-border pb-2.5">
-          <p className="m-0 truncate text-xs font-semibold text-foreground">{displayName}</p>
-          <p className="m-0 mt-0.5 truncate text-[11px] text-muted-foreground">
+          <p className="m-0 truncate text-[13.5px] font-semibold text-foreground">{displayName}</p>
+          <p className="m-0 mt-0.5 truncate text-[12px] text-muted-foreground">
             {role} · {session?.email}
           </p>
           {session?.organizationName && (
-            <p className="m-0 mt-1 truncate text-[11px] font-medium text-foreground">
+            <p className="m-0 mt-1 truncate text-[12px] font-medium text-foreground">
               {session.organizationName}
             </p>
           )}
@@ -71,18 +67,14 @@ export function UserMenuPopover({
         <div className="grid gap-0.5 border-t border-border pt-2">
           <button
             type="button"
-            aria-current={activeView === 'settings' ? 'page' : undefined}
             onClick={() => {
               setOpen(false);
-              onNavigate('settings');
+              onNavigate('settings/security');
             }}
-            className={cn(
-              'flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium transition-colors',
-              activeView === 'settings' ? 'bg-muted text-foreground' : 'text-foreground hover:bg-muted',
-            )}
+            className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <Settings size={14} className="text-muted-foreground" />
-            <span>Cài đặt tài khoản</span>
+            <KeyRound size={14} className="text-muted-foreground" aria-hidden="true" />
+            <span>Đổi mật khẩu &amp; Bảo mật</span>
           </button>
           <button
             type="button"
@@ -91,9 +83,9 @@ export function UserMenuPopover({
               setOpen(false);
               onLogout();
             }}
-            className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+            className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] font-medium text-destructive transition-colors hover:bg-destructive/10"
           >
-            <LogOut size={14} />
+            <LogOut size={14} aria-hidden="true" />
             <span>Đăng xuất</span>
           </button>
         </div>

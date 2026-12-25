@@ -17,6 +17,7 @@ import {
   Card,
   EmptyState,
   ErrorMessage,
+  KpiCard,
   SlidingTabs,
   SlowLoadingNotice,
   Table,
@@ -123,33 +124,52 @@ export function FraudCenterPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {/* 4 Severity KPI Cards */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: 'Nghiêm trọng (Critical)', count: alerts.counts.critical, tab: 'critical' as FraudTab, tone: 'text-rose' },
-            { label: 'Mức cao (High)', count: alerts.counts.high, tab: 'high' as FraudTab, tone: 'text-amber' },
-            { label: 'Trung bình / Thấp', count: alerts.counts.medium + alerts.counts.low, tab: 'medium' as FraudTab, tone: 'text-pending' },
-            { label: 'MST trong Watchlist', count: watchlist.length, tab: 'watchlist' as FraudTab, tone: 'text-emerald' },
-          ].map((tile, idx) => (
-            <Card
-              key={tile.label}
-              style={wsStagger(idx * 40)}
-              onClick={() => setTab(tile.tab)}
-              className="ws-stagger card-interactive cursor-pointer p-4"
-            >
-              <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-                <span>{tile.label}</span>
-                <ShieldAlert className={`size-4 ${tile.tone}`} aria-hidden="true" />
-              </div>
-              <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-                {tile.count}
-              </div>
-            </Card>
-          ))}
+          <KpiCard
+            tone="primary"
+            style={wsStagger(0)}
+            className="ws-stagger"
+            label="MST trong Watchlist"
+            value={watchlist.length}
+            subtext="Danh sách MST giám sát tự động"
+            icon={<ShieldAlert className="size-4" />}
+            onClick={() => setTab('watchlist')}
+          />
+          <KpiCard
+            tone="indigo"
+            style={wsStagger(40)}
+            className="ws-stagger"
+            label="Trung bình / Thấp"
+            value={alerts.counts.medium + alerts.counts.low}
+            subtext="Cần kiểm tra bổ sung từ Kế toán"
+            icon={<ShieldAlert className="size-4" />}
+            onClick={() => setTab('medium')}
+          />
+          <KpiCard
+            tone="amber"
+            style={wsStagger(80)}
+            className="ws-stagger"
+            label="Mức cao (High)"
+            value={alerts.counts.high}
+            subtext="Sai lệch lớn hoặc bất thường chứng từ"
+            icon={<ShieldAlert className="size-4" />}
+            onClick={() => setTab('high')}
+          />
+          <KpiCard
+            tone="rose"
+            style={wsStagger(120)}
+            className="ws-stagger"
+            label="Nghiêm trọng (Critical)"
+            value={alerts.counts.critical}
+            subtext="Trùng hóa đơn / Watchlist / Sai MST"
+            icon={<ShieldAlert className="size-4" />}
+            onClick={() => setTab('critical')}
+          />
         </div>
 
         <SlidingTabs<FraudTab>

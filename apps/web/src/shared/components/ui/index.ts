@@ -9,6 +9,7 @@ export * from './empty-state';
 export * from './error-message';
 export * from './field-error';
 export * from './input';
+export * from './kpi-card';
 export * from './label';
 export * from './loading-feedback';
 export * from './otp-morph-pill';

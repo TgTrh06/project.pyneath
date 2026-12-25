@@ -1,4 +1,4 @@
-import { Building2, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from 'lucide-react';
+import { Building2, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { VeroIcon, VeruneLogo } from '../../shared/components/brand/BrandMark';
@@ -149,7 +149,7 @@ export function AppSidebar({
           ) : (
             <VeruneLogo
               iconClassName="size-6 rounded-md ring-1 ring-white/15"
-              wordmarkClassName="h-3.5 w-auto text-sidebar-foreground"
+              wordmarkClassName="h-[17px] w-auto text-sidebar-foreground"
             />
           )}
         </button>
@@ -198,13 +198,6 @@ export function AppSidebar({
           </div>
         ))}
       </nav>
-
-      {!compact && (
-        <div className="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-sidebar-border/80 bg-sidebar-hover/45 px-3 py-2 text-[11.5px] text-sidebar-muted">
-          <ShieldCheck className="size-4 shrink-0 text-[#89ddb4]" aria-hidden="true" />
-          <span className="truncate">Fraud Shield &amp; NĐ123 sẵn sàng</span>
-        </div>
-      )}
     </div>
   );
 }

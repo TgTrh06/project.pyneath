@@ -41,14 +41,33 @@ const MST_REGEX = /^\d{10}(?:-\d{3})?$/;
 
 export function CoreSettingsView({
   session,
+  initialSection,
   onNotice,
 }: {
   session: AuthSession;
+  initialSection?: string;
   onNotice: (text: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const isAdmin = session.role === 'admin';
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>('profile');
+  const resolveSection = useCallback(
+    (section?: string): SettingsSectionId => {
+      const valid: SettingsSectionId[] = ['profile', 'enterprise', 'appearance', 'ocr', 'security', 'api'];
+      if (section && valid.includes(section as SettingsSectionId)) {
+        if (section === 'api' && !isAdmin) return 'profile';
+        return section as SettingsSectionId;
+      }
+      return 'profile';
+    },
+    [isAdmin],
+  );
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(() => resolveSection(initialSection));
+
+  useEffect(() => {
+    if (initialSection) {
+      setActiveSection(resolveSection(initialSection));
+    }
+  }, [initialSection, resolveSection]);
   const [showPasswords, setShowPasswords] = useState(false);
 
   // Enterprise profile state
@@ -151,7 +170,7 @@ export function CoreSettingsView({
         subtitle="Quản lý tài khoản, thông tin doanh nghiệp, giao diện và cấu hình đối chiếu"
       />
 
-      <div className="page-block-enter mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[228px_minmax(0,1fr)]">
+      <div className="page-block-enter mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[228px_minmax(0,1fr)]">
         {/* Mainline Sticky Left Sub-nav with Sliding Spring Indicator */}
         <nav aria-label="Danh mục cài đặt" className="lg:sticky lg:top-6 lg:self-start">
           <ul className="m-0 flex list-none flex-wrap gap-1 p-0 lg:flex-col">

@@ -411,7 +411,7 @@ export function AuthView({
             >
               <VeruneLogo
                 iconClassName="size-7 rounded-lg ring-1 ring-white/15"
-                wordmarkClassName="h-3.5 w-auto text-[#f8f7f2]"
+                wordmarkClassName="h-[18px] w-auto text-[#f8f7f2]"
               />
             </a>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#b7ccc1]">

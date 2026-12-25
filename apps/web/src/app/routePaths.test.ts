@@ -15,6 +15,7 @@ describe('routePaths single-enterprise routing', () => {
     expect(resolveHashView('#vendor-submit')).toBe('vendor-submit');
     expect(resolveHashView('#vendor-statements')).toBe('vendor-statements');
     expect(resolveHashView('#notifications')).toBe('notifications');
+    expect(resolveHashView('#guide')).toBe('guide');
     expect(resolveHashView('#vendors')).toBe('vendors');
     expect(resolveHashView('#audit')).toBe('audit');
     expect(resolveHashView('#users')).toBe('users');
@@ -23,6 +24,8 @@ describe('routePaths single-enterprise routing', () => {
 
   it('resolves detail routes, watchlist tab, and rejects unknown/malformed paths to login', () => {
     expect(resolveHashRoute('#expenses/exp-1234')).toEqual({ view: 'expenses', id: 'exp-1234' });
+    expect(resolveHashRoute('#expenses?new=1')).toEqual({ view: 'expenses', section: 'new' });
+    expect(resolveHashRoute('#expenses?status=mismatch')).toEqual({ view: 'expenses', section: 'status:mismatch' });
     expect(resolveHashRoute('#vendors/watchlist')).toEqual({ view: 'vendors', section: 'watchlist' });
     expect(resolveHashRoute('#settings/security')).toEqual({ view: 'settings', section: 'security' });
     expect(resolveHashRoute('#register')).toEqual({ view: 'login' });

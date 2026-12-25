@@ -3,6 +3,7 @@ import type { AccountRole } from '@verune/contracts';
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Building2,
   ClipboardCheck,
   FileSpreadsheet,
@@ -159,6 +160,14 @@ const NOTIFICATIONS_ITEM: NavItem = {
   badgeKey: 'notifications',
 };
 
+const GUIDE_ITEM: NavItem = {
+  key: 'guide',
+  hash: 'guide',
+  view: 'guide',
+  label: 'Hướng dẫn & NĐ123',
+  icon: BookOpen,
+};
+
 const SETTINGS_ITEM: NavItem = {
   key: 'settings',
   hash: 'settings',
@@ -177,6 +186,7 @@ export const adminNavigationItems: NavItem[] = [
   AUDIT_ITEM,
   USERS_ITEM,
   NOTIFICATIONS_ITEM,
+  GUIDE_ITEM,
   SETTINGS_ITEM,
 ];
 
@@ -188,6 +198,7 @@ export const accountantNavigationItems: NavItem[] = [
   FRAUD_CENTER_STAFF_ITEM,
   REPORTS_ITEM,
   NOTIFICATIONS_ITEM,
+  GUIDE_ITEM,
   SETTINGS_ITEM,
 ];
 
@@ -197,6 +208,7 @@ export const vendorNavigationItems: NavItem[] = [
   VENDOR_SUBMIT_ITEM,
   VENDOR_STATEMENTS_ITEM,
   NOTIFICATIONS_ITEM,
+  GUIDE_ITEM,
   SETTINGS_ITEM,
 ];
 
@@ -211,7 +223,8 @@ export function canOpenRoute(role: AccountRole, route: AppRoute): boolean {
     route.view === 'settings' ||
     route.view === 'expenses' ||
     route.view === 'overview' ||
-    route.view === 'notifications'
+    route.view === 'notifications' ||
+    route.view === 'guide'
   ) {
     return true;
   }

@@ -8,4 +8,5 @@ export { VendorPortalPage } from './VendorPortalPage';
 export { VendorQuickSubmitPage } from './VendorQuickSubmitPage';
 export { VendorStatementsPage } from './VendorStatementsPage';
 export { NotificationsInboxPage } from './NotificationsInboxPage';
+export { GuidePage } from './GuidePage';
 export { EXPENSE_STATUS_META } from './expenseStatus';

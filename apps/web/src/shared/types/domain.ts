@@ -9,6 +9,7 @@ export type View =
   | 'vendor-submit'
   | 'vendor-statements'
   | 'notifications'
+  | 'guide'
   | 'vendors'
   | 'audit'
   | 'users'
