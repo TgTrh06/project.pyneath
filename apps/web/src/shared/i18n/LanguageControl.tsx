@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Globe } from 'lucide-react';
+import { m, useReducedMotion } from 'motion/react';
 import { updatePreferences } from '../api/clients/preferences';
 import { cn } from '../lib/cn';
+import { FOLDER_TAB_SPRING } from '../lib/motion';
 import { useI18n, type AppLocale } from './i18n';
 
 export function LanguageControl({
@@ -16,6 +18,8 @@ export function LanguageControl({
   className?: string;
 }) {
   const { locale, setLocale, bi } = useI18n();
+  const prefersReducedMotion = useReducedMotion();
+  const pillId = useId();
   const [saving, setSaving] = useState(false);
 
   const handleSelect = (next: AppLocale) => {
@@ -50,13 +54,19 @@ export function LanguageControl({
               aria-pressed={active}
               onClick={() => handleSelect(code)}
               className={cn(
-                'h-7 cursor-pointer rounded-full px-2.5 font-mono text-[11px] font-semibold uppercase transition-colors',
-                active
-                  ? 'bg-[#f6fafb] text-[#0c2b30] shadow-xs'
-                  : 'text-[#a9c7cc] hover:text-[#f6fafb]',
+                'relative h-7 cursor-pointer rounded-full px-2.5 font-mono text-[11px] font-semibold uppercase transition-colors',
+                active ? 'text-[#0c2b30]' : 'text-[#a9c7cc] hover:text-[#f6fafb]',
               )}
             >
-              {code}
+              {active && (
+                <m.span
+                  layoutId={prefersReducedMotion ? undefined : pillId}
+                  transition={FOLDER_TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-[#f6fafb] shadow-xs"
+                />
+              )}
+              <span className="relative z-10">{code}</span>
             </button>
           );
         })}
@@ -76,7 +86,7 @@ export function LanguageControl({
         ];
 
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('flex min-w-0 w-full flex-col gap-1.5', className)}>
       {variant === 'compact' && (
         <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           <Globe className="size-3" aria-hidden="true" />
@@ -87,7 +97,7 @@ export function LanguageControl({
         role="group"
         aria-label={bi('Chọn ngôn ngữ hiển thị', 'Select display language')}
         data-testid="language-switcher"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted/65 p-1"
+        className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl border border-border bg-muted/65 p-1"
       >
         {options.map(opt => {
           const active = locale === opt.value;
@@ -99,14 +109,22 @@ export function LanguageControl({
               disabled={saving}
               onClick={() => handleSelect(opt.value)}
               className={cn(
-                'inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium transition-colors active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'relative inline-flex min-w-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 variant === 'compact' ? 'h-8' : 'h-9 text-[13px]',
                 active
-                  ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
+                  ? 'font-semibold text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {opt.label}
+              {active && (
+                <m.span
+                  layoutId={prefersReducedMotion ? undefined : pillId}
+                  transition={FOLDER_TAB_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-lg bg-primary shadow-sm"
+                />
+              )}
+              <span className="relative z-10 truncate">{opt.label}</span>
             </button>
           );
         })}

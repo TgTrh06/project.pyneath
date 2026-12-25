@@ -531,6 +531,7 @@ function makeHarness(failExtractTimes = 0) {
     },
     {
       repo,
+      storage,
       uow: { run: async work => work({} as never) },
       sandboxRateLimitMax: 2,
       accounts: {
@@ -559,7 +560,7 @@ function makeHarness(failExtractTimes = 0) {
     },
   );
 
-  return { repo, service, demo, queuedPayloads, mails, published, createdOrgs, createdUsers, getLastFraudFlag: () => lastFraudFlag };
+  return { repo, storage, service, demo, queuedPayloads, mails, published, createdOrgs, createdUsers, getLastFraudFlag: () => lastFraudFlag };
 }
 
 describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo Sandbox', () => {
@@ -805,7 +806,18 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.ok(seededExpenses.some(e => e.status === 'proposed'));
     assert.ok(seededExpenses.some(e => e.status === 'mismatch'));
     assert.ok(seededExpenses.some(e => e.status === 'assigned'));
-    assert.equal((await h.repo.listAllOrgInvoices(sandbox.organizationId)).length, 4);
+    const seededInvoices = await h.repo.listAllOrgInvoices(sandbox.organizationId);
+    assert.equal(seededInvoices.length, 4);
+    for (const inv of seededInvoices) {
+      const stored = await h.storage.getObject(inv.storageKey, inv.storageBackend);
+      assert.ok(stored.byteLength > 0);
+      if (inv.mimeType === 'application/pdf') {
+        assert.ok(stored.toString('utf8').startsWith('%PDF-1.4'));
+        assert.ok(stored.toString('utf8').includes('%%EOF'));
+      } else {
+        assert.ok(stored.toString('utf8').includes('<HDon>'));
+      }
+    }
     assert.equal((await h.repo.listWatchlist(sandbox.organizationId)).length, 1);
     assert.equal((await h.repo.listAuditEvents(sandbox.organizationId)).length, 1);
     await h.demo.createSandboxOrganization('198.51.100.10');

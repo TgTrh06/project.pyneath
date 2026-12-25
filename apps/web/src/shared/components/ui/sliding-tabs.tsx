@@ -19,11 +19,17 @@ export interface SlidingTabOption<T extends string> {
   count?: number;
   icon?: ReactNode;
   description?: string;
+  group?: string;
 }
 
 interface TabGeometry {
   left: number;
   width: number;
+}
+
+interface VerticalTabGeometry {
+  top: number;
+  height: number;
 }
 
 /**
@@ -46,6 +52,39 @@ function ConcaveFillet({ side }: { side: 'left' | 'right' }) {
     >
       <path
         d="M11.5 0 L12 0 L12 13 L0 13 L0 11.5 L0.5 11.5 A11 11 0 0 0 11.5 0.5 Z"
+        fill="var(--card)"
+      />
+      <path
+        d="M11.5 0 L11.5 0.5 A11 11 0 0 1 0.5 11.5 L0 11.5"
+        stroke="var(--border)"
+        strokeWidth="1"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Exact 13x12 inverted concave fillet SVG for Vertical Connected Folder-Tabs.
+ * Bridges the active folder ear's horizontal top/bottom border smoothly into
+ * the right-hand card's 1px vertical left border, with a 1px right apron inside
+ * the card fill to prevent subpixel gaps on 125%/150% DPI displays.
+ */
+function VerticalConcaveFillet({ side }: { side: 'top' | 'bottom' }) {
+  return (
+    <svg
+      width="13"
+      height="12"
+      viewBox="0 0 13 12"
+      fill="none"
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none absolute right-0 select-none',
+        side === 'top' ? '-top-[12px]' : '-bottom-[12px] -scale-y-100',
+      )}
+    >
+      <path
+        d="M0 11.5 L0 12 L13 12 L13 0 L11.5 0 L11.5 0.5 A11 11 0 0 1 0.5 11.5 Z"
         fill="var(--card)"
       />
       <path
@@ -365,6 +404,329 @@ export function FolderTabsCard<T extends string>({
             {toolbar}
           </div>
         )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Vertical Connected Folder-Tab rail for Settings & multi-section workspaces:
+ * - Active folder ear glides smoothly vertically (FOLDER_TAB_SPRING) and fuses seamlessly
+ *   into the right-hand card's left border using 13x12 concave fillets
+ * - Crisp Vero Aqua (--primary) vertical accent bar along the outer left rim
+ * - Independent soft hover pill slides smoothly behind inactive tabs
+ * - Supports optional subtle section group headers ("Cá nhân" / "Doanh nghiệp")
+ * - Full keyboard navigation (ArrowUp / ArrowDown / Home / End) & prefers-reduced-motion
+ */
+export function VerticalFolderTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel = 'Danh mục',
+  tabTestIdPrefix,
+  className,
+}: {
+  items: ReadonlyArray<SlidingTabOption<T>>;
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel?: string;
+  tabTestIdPrefix?: string;
+  className?: string;
+}) {
+  const prefersReducedMotion = useReducedMotion();
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [activeRect, setActiveRect] = useState<VerticalTabGeometry | null>(null);
+  const [hoverRect, setHoverRect] = useState<VerticalTabGeometry | null>(null);
+  const [hoveredValue, setHoveredValue] = useState<T | null>(null);
+
+  const activeIndex = Math.max(
+    0,
+    items.findIndex(item => item.value === value),
+  );
+  const hasTopGroupHeader = Boolean(items[0]?.group);
+  const isFlushTop = activeIndex === 0 && !hasTopGroupHeader;
+
+  const measureTab = useCallback((index: number): VerticalTabGeometry | null => {
+    const el = buttonRefs.current[index];
+    if (!el) return null;
+    return {
+      top: el.offsetTop,
+      height: el.offsetHeight,
+    };
+  }, []);
+
+  const syncMeasurements = useCallback(() => {
+    const nextActive = measureTab(activeIndex);
+    if (nextActive) setActiveRect(nextActive);
+    if (hoveredValue !== null) {
+      const hIdx = items.findIndex(item => item.value === hoveredValue);
+      if (hIdx >= 0 && hIdx !== activeIndex) {
+        setHoverRect(measureTab(hIdx));
+      } else {
+        setHoverRect(null);
+      }
+    }
+  }, [activeIndex, hoveredValue, items, measureTab]);
+
+  useLayoutEffect(() => {
+    syncMeasurements();
+  }, [syncMeasurements]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncMeasurements());
+    ro.observe(track);
+    buttonRefs.current.forEach(btn => {
+      if (btn) ro.observe(btn);
+    });
+    return () => ro.disconnect();
+  }, [items.length, syncMeasurements]);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (items.length <= 1) return;
+    let nextIdx = idx;
+    if (e.key === 'ArrowDown') nextIdx = (idx + 1) % items.length;
+    else if (e.key === 'ArrowUp') nextIdx = (idx - 1 + items.length) % items.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = items.length - 1;
+    else return;
+
+    e.preventDefault();
+    const target = items[nextIdx];
+    if (target) {
+      onChange(target.value);
+      buttonRefs.current[nextIdx]?.focus();
+    }
+  };
+
+  const showHoverPill = Boolean(hoverRect && hoveredValue !== null && hoveredValue !== value);
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-orientation="vertical"
+      aria-label={ariaLabel}
+      onMouseLeave={() => {
+        setHoveredValue(null);
+        setHoverRect(null);
+      }}
+      className={cn(
+        'relative z-20 -mr-[1px] flex w-[252px] shrink-0 flex-col pb-4',
+        hasTopGroupHeader && 'pt-3',
+        className,
+      )}
+    >
+      {/* Independent gliding hover pill peeking behind inactive items */}
+      {hoverRect && (
+        <m.span
+          aria-hidden="true"
+          initial={false}
+          animate={{
+            y: hoverRect.top + 3,
+            height: Math.max(0, hoverRect.height - 6),
+            opacity: showHoverPill ? 1 : 0,
+          }}
+          transition={prefersReducedMotion ? { duration: 0.01 } : FOLDER_TAB_SPRING}
+          className="pointer-events-none absolute top-0 right-2 left-1 z-10 rounded-[10px] bg-foreground/[0.065] dark:bg-white/[0.08]"
+        />
+      )}
+
+      {/* Spring-gliding vertical connected folder ear with crisp 13x12 concave fillets */}
+      {activeRect && (
+        <m.span
+          aria-hidden="true"
+          data-vertical-folder-ear="true"
+          initial={false}
+          animate={{
+            y: activeRect.top,
+            height: activeRect.height,
+          }}
+          transition={prefersReducedMotion ? { duration: 0.01 } : FOLDER_TAB_SPRING}
+          className="pointer-events-none absolute top-0 right-0 left-0 z-20 rounded-l-[13px] border-t border-b border-l border-border bg-card"
+        >
+          {/* Left Vero Aqua accent highlight bar */}
+          <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-primary" />
+
+          {/* Top concave fillet: hidden only when ear 0 runs flush with card top-left */}
+          <m.span
+            initial={false}
+            animate={{ opacity: isFlushTop ? 0 : 1 }}
+            transition={{ duration: prefersReducedMotion ? 0.01 : 0.16 }}
+            className="pointer-events-none absolute inset-x-0 top-0"
+          >
+            <VerticalConcaveFillet side="top" />
+          </m.span>
+
+          {/* Bottom concave fillet: bridges smoothly into the card's left vertical border */}
+          <VerticalConcaveFillet side="bottom" />
+        </m.span>
+      )}
+
+      {items.map((item, idx) => {
+        const active = item.value === value;
+        const isStaticFallback = active && !activeRect;
+        const prevGroup = idx > 0 ? items[idx - 1]?.group : undefined;
+        const showGroupHeader = Boolean(item.group && item.group !== prevGroup);
+
+        return (
+          <div key={item.value} className="flex flex-col">
+            {showGroupHeader && (
+              <div
+                className={cn(
+                  'px-3.5 pb-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground/85 uppercase select-none',
+                  idx > 0 ? 'mt-4 border-t border-border/60 pt-3.5 mr-3' : 'pt-0.5',
+                )}
+              >
+                {item.group}
+              </div>
+            )}
+            <button
+              ref={el => {
+                buttonRefs.current[idx] = el;
+              }}
+              type="button"
+              role="tab"
+              tabIndex={active ? 0 : -1}
+              aria-selected={active}
+              data-testid={tabTestIdPrefix ? `${tabTestIdPrefix}-${item.value}` : undefined}
+              onClick={() => onChange(item.value)}
+              onKeyDown={e => handleKeyDown(e, idx)}
+              onMouseEnter={() => {
+                setHoveredValue(item.value);
+                if (!active) setHoverRect(measureTab(idx));
+                else setHoverRect(null);
+              }}
+              onFocus={() => {
+                if (!active) {
+                  setHoveredValue(item.value);
+                  setHoverRect(measureTab(idx));
+                }
+              }}
+              onBlur={() => {
+                setHoveredValue(null);
+                setHoverRect(null);
+              }}
+              className={cn(
+                'relative z-30 flex h-[44px] w-full cursor-pointer items-center gap-2.5 px-4 text-left text-[13.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                active
+                  ? 'font-semibold text-primary'
+                  : 'font-medium text-muted-foreground hover:text-foreground',
+                isStaticFallback &&
+                  'rounded-l-[13px] border-t border-b border-l border-border bg-card',
+              )}
+            >
+              {isStaticFallback && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-primary"
+                  />
+                  {!isFlushTop && <VerticalConcaveFillet side="top" />}
+                  <VerticalConcaveFillet side="bottom" />
+                </>
+              )}
+              {item.icon && (
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center transition-colors duration-150',
+                    active ? 'text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {item.icon}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {typeof item.count === 'number' && (
+                <span
+                  className={cn(
+                    'inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold tabular-nums transition-colors duration-150',
+                    active
+                      ? 'bg-primary/14 text-primary'
+                      : 'bg-foreground/[0.06] text-muted-foreground dark:bg-white/[0.08]',
+                  )}
+                >
+                  {item.count}
+                </span>
+              )}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Responsive Vertical Connected Folder-Tabs + Card layout:
+ * - Desktop (>= lg): vertical connected folder tabs seamlessly fused to the card's left edge
+ * - Compact (< lg): automatically collapses into horizontal scrollable FolderTabs on top
+ */
+export function VerticalFolderTabsCard<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel = 'Danh mục',
+  className,
+  cardClassName,
+  style,
+  tabTestIdPrefix,
+  children,
+}: {
+  items: ReadonlyArray<SlidingTabOption<T>>;
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel?: string;
+  className?: string;
+  cardClassName?: string;
+  style?: CSSProperties;
+  tabTestIdPrefix?: string;
+  children: ReactNode;
+}) {
+  const activeIdx = items.findIndex(item => item.value === value);
+  const hasTopGroupHeader = Boolean(items[0]?.group);
+  const isFirstDesktopFlush = activeIdx <= 0 && !hasTopGroupHeader;
+  const isFirstMobileFlush = activeIdx <= 0;
+
+  return (
+    <div
+      style={style}
+      className={cn('flex min-w-0 flex-col lg:flex-row lg:items-start', className)}
+      data-vertical-folder-tabs-card="true"
+    >
+      {/* Mobile / Tablet (< lg): horizontal connected folder tabs */}
+      <div className="lg:hidden">
+        <FolderTabs
+          items={items}
+          value={value}
+          onChange={onChange}
+          ariaLabel={ariaLabel}
+          tabTestIdPrefix={tabTestIdPrefix ? `${tabTestIdPrefix}-mobile` : undefined}
+        />
+      </div>
+
+      {/* Desktop (>= lg): vertical connected folder tabs */}
+      <div className="hidden lg:block">
+        <VerticalFolderTabs
+          items={items}
+          value={value}
+          onChange={onChange}
+          ariaLabel={ariaLabel}
+          tabTestIdPrefix={tabTestIdPrefix}
+        />
+      </div>
+
+      <div
+        className={cn(
+          'relative z-10 min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-panel transition-[border-top-left-radius] duration-200',
+          isFirstMobileFlush && 'rounded-tl-none',
+          isFirstDesktopFlush ? 'lg:rounded-tl-none' : 'lg:rounded-tl-xl',
+          cardClassName,
+        )}
+      >
         {children}
       </div>
     </div>

@@ -13,7 +13,79 @@ import {
   inferExpenseDocType,
   validateMagicBytes,
 } from '../domain/expenses';
-import type { ExpenseAgentPort, ExpensesRepository } from './expenses.ports';
+import type {
+  DocumentStoragePort,
+  ExpenseAgentPort,
+  ExpensesRepository,
+} from './expenses.ports';
+
+function buildMinimalInvoicePdf(lines: string[]): Buffer {
+  const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const textOps = lines
+    .map((line, idx) => `BT /F1 ${idx === 0 ? 15 : 11} Tf 50 ${760 - idx * 24} Td (${esc(line)}) Tj ET`)
+    .join('\n');
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${Buffer.byteLength(textOps, 'utf8')} >>\nstream\n${textOps}\nendstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += obj;
+  }
+  const xrefPos = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) {
+    pdf += `${String(off).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, 'utf8');
+}
+
+function buildSeedDecree123Xml(opts: {
+  series: string;
+  number: string;
+  issueDate: string;
+  sellerName: string;
+  sellerTaxCode: string;
+  sellerBankAccount?: string;
+  sellerBankName?: string;
+  buyerName: string;
+  buyerTaxCode: string;
+  mccqt?: string;
+  signed: boolean;
+  lines: Array<{
+    no: number;
+    sku: string;
+    name: string;
+    unit: string;
+    qty: number;
+    unitPrice: number;
+    vatRate: number;
+    total: number;
+  }>;
+  subtotal: number;
+  vat: number;
+  total: number;
+}): Buffer {
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const itemsXml = opts.lines
+    .map(
+      l =>
+        `<HHDVu><STT>${l.no}</STT><MHHDVu>${esc(l.sku)}</MHHDVu><THHDVu>${esc(l.name)}</THHDVu><DVTinh>${esc(l.unit)}</DVTinh><SLuong>${l.qty}</SLuong><DGia>${l.unitPrice}</DGia><ThTien>${l.total}</ThTien><TSuat>${l.vatRate}%</TSuat></HHDVu>`,
+    )
+    .join('');
+  const sigXml = opts.signed
+    ? `<DSCKS><NBan><Signature><SignatureValue>VERUNE_DEMO_XMLDSIG_VALID</SignatureValue><KeyInfo><X509Data><X509SubjectName>CN=${esc(opts.sellerName)}, MST=${opts.sellerTaxCode}</X509SubjectName><X509Certificate>VERUNE_DEMO_CERT</X509Certificate></X509Data></KeyInfo></Signature></NBan><CQT><Signature><SignatureValue>CQT_DEMO_SIG</SignatureValue></Signature></CQT></DSCKS>`
+    : '';
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>${esc(opts.series)}</KHHDon><SHDon>${esc(opts.number)}</SHDon><NLap>${esc(opts.issueDate)}</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>${esc(opts.sellerName)}</Ten><MST>${esc(opts.sellerTaxCode)}</MST>${opts.sellerBankAccount ? `<STKNHang>${esc(opts.sellerBankAccount)}</STKNHang>` : ''}${opts.sellerBankName ? `<TNHang>${esc(opts.sellerBankName)}</TNHang>` : ''}</NBan><NMua><Ten>${esc(opts.buyerName)}</Ten><MST>${esc(opts.buyerTaxCode)}</MST></NMua><DSHHDVu>${itemsXml}</DSHHDVu><TToan><TgTCThue>${opts.subtotal}</TgTCThue><TgTThue>${opts.vat}</TgTThue><TgTTTBSo>${opts.total}</TgTTTBSo></TToan></NDHDon></DLHDon>${opts.mccqt ? `<MCCQT>${esc(opts.mccqt)}</MCCQT>` : ''}${sigXml}</HDon>`;
+  return Buffer.from(xml, 'utf8');
+}
 
 export interface DemoConfigOptions {
   demoMode: boolean;
@@ -25,6 +97,7 @@ export interface DemoSandboxDeps {
   accounts: AccountProvisioning;
   repo: ExpensesRepository;
   uow: UnitOfWork;
+  storage?: DocumentStoragePort;
   sandboxRateLimitMax?: number;
   sandboxRateLimitWindowMs?: number;
 }
@@ -82,7 +155,7 @@ export class DemoService {
     }
     this.enforceSandboxRateLimit(clientIp);
 
-    const { accounts, repo, uow } = this.sandboxDeps;
+    const { accounts, repo, uow, storage } = this.sandboxDeps;
     const tag = randomBytes(3).toString('hex');
     const code = tag.toUpperCase();
     const orgName = `Verune Demo Corp #${code}`;
@@ -242,6 +315,41 @@ export class DemoService {
       },
     ];
 
+    const storeSeedFile = async (
+      expenseId: string,
+      filename: string,
+      mimeType: string,
+      content: Buffer,
+      fallbackSeedTag: string,
+    ): Promise<{
+      byteSize: number;
+      sha256: string;
+      storageKey: string;
+      storageBackend: 's3' | 'local';
+    }> => {
+      if (storage) {
+        const stored = await storage.putObject({
+          organizationId: org.organizationId,
+          scope: `expense-${expenseId}`,
+          filename,
+          mimeType,
+          content,
+        });
+        return {
+          byteSize: stored.byteSize,
+          sha256: stored.sha256,
+          storageKey: stored.storageKey,
+          storageBackend: stored.storageBackend,
+        };
+      }
+      return {
+        byteSize: content.byteLength,
+        sha256: createHash('sha256').update(content).digest('hex'),
+        storageKey: `${org.organizationId}/seed/${fallbackSeedTag}`,
+        storageBackend: 'local',
+      };
+    };
+
     for (const item of seedExpenses) {
       const exp = await repo.createExpense({
         organizationId: org.organizationId,
@@ -259,15 +367,57 @@ export class DemoService {
       });
 
       if (item.kind === 'approved_clean') {
+        const xmlBuf = buildSeedDecree123Xml({
+          series: '1C26TMA',
+          number: '00001001',
+          issueDate: todayIso,
+          sellerName: primaryVendor.name,
+          sellerTaxCode: primaryVendor.taxCode,
+          sellerBankAccount: '19036812345001',
+          sellerBankName: 'Techcombank CN Hoàn Kiếm',
+          buyerName: org.organizationName,
+          buyerTaxCode: taxCode,
+          mccqt: 'M1-26-VRUNE-00001001',
+          signed: true,
+          lines: [
+            {
+              no: 1,
+              sku: 'PRN-HP404',
+              name: 'Máy in laser đa năng HP LaserJet Pro',
+              unit: 'Chiếc',
+              qty: 2,
+              unitPrice: 8000000,
+              vatRate: 10,
+              total: 16000000,
+            },
+            {
+              no: 2,
+              sku: 'TON-CF276',
+              name: 'Hộp mực in laser chính hãng',
+              unit: 'Hộp',
+              qty: 4,
+              unitPrice: 1000000,
+              vatRate: 10,
+              total: 4000000,
+            },
+          ],
+          subtotal: 20000000,
+          vat: 2000000,
+          total: 22000000,
+        });
+        const stored = await storeSeedFile(
+          exp.id,
+          'HD-1C26TMA-00001001.xml',
+          'application/xml',
+          xmlBuf,
+          '1001.xml',
+        );
         const inv = await repo.createInvoiceVersion({
           organizationId: org.organizationId,
           expenseId: exp.id,
           filename: 'HD-1C26TMA-00001001.xml',
           mimeType: 'application/xml',
-          byteSize: 4210,
-          sha256: createHash('sha256').update(`${org.organizationId}:1001`).digest('hex'),
-          storageKey: `${org.organizationId}/seed/1001.xml`,
-          storageBackend: 'local',
+          ...stored,
           submittedBy: vendorUser.id,
         });
         await repo.updateInvoice(org.organizationId, inv.id, {
@@ -345,15 +495,45 @@ export class DemoService {
           decidedAt: new Date(Date.now() - 2 * 3600_000),
         });
       } else if (item.kind === 'proposed_clean') {
+        const xmlBuf = buildSeedDecree123Xml({
+          series: '1C26TMA',
+          number: '00001002',
+          issueDate: todayIso,
+          sellerName: primaryVendor.name,
+          sellerTaxCode: primaryVendor.taxCode,
+          buyerName: org.organizationName,
+          buyerTaxCode: taxCode,
+          mccqt: 'M1-26-VRUNE-00001002',
+          signed: true,
+          lines: [
+            {
+              no: 1,
+              sku: 'SUP-INK12',
+              name: 'Bộ vật tư tiêu hao & mực in tháng 12 (VAT 8%)',
+              unit: 'Gói',
+              qty: 1,
+              unitPrice: 15000000,
+              vatRate: 8,
+              total: 15000000,
+            },
+          ],
+          subtotal: 15000000,
+          vat: 1200000,
+          total: 16200000,
+        });
+        const stored = await storeSeedFile(
+          exp.id,
+          'HD-1C26TMA-00001002.xml',
+          'application/xml',
+          xmlBuf,
+          '1002.xml',
+        );
         const inv = await repo.createInvoiceVersion({
           organizationId: org.organizationId,
           expenseId: exp.id,
           filename: 'HD-1C26TMA-00001002.xml',
           mimeType: 'application/xml',
-          byteSize: 3890,
-          sha256: createHash('sha256').update(`${org.organizationId}:1002`).digest('hex'),
-          storageKey: `${org.organizationId}/seed/1002.xml`,
-          storageBackend: 'local',
+          ...stored,
           submittedBy: vendorUser.id,
         });
         await repo.updateInvoice(org.organizationId, inv.id, {
@@ -404,15 +584,31 @@ export class DemoService {
           proposalNote: 'Khớp sạch 8/8 trường NĐ123 (thuế suất 8%). Đề xuất Quản trị viên duyệt chi.',
         });
       } else if (item.kind === 'mismatch_amount') {
+        const pdfBuf = buildMinimalInvoicePdf([
+          'HOA DON GIA TRI GIA TANG (BAN HIEN THI PDF MAU)',
+          `Ky hieu: 1C26TSV  |  So hoa don: 00004819  |  Ngay lap: ${todayIso}`,
+          `Ben ban: Cong ty Co phan Ha Tang So Sao Viet  |  MST: ${secondaryVendor.taxCode}`,
+          `Ben mua: ${org.organizationName}  |  MST: ${taxCode}`,
+          '---------------------------------------------------------------------',
+          '1. Dich vu ha tang may chu & sao luu Cloud (thang 12) : 12,500,000 VND',
+          'Thue suat GTGT: 10%  |  Tien thue GTGT               :  1,250,000 VND',
+          'TONG TIEN THANH TOAN                                  : 13,750,000 VND',
+          '---------------------------------------------------------------------',
+          'Luu y: Chenh +550,000 VND so voi du kien 13,200,000 VND (Verune Demo).',
+        ]);
+        const stored = await storeSeedFile(
+          exp.id,
+          'HD-SaoViet-Cloud-1003.pdf',
+          'application/pdf',
+          pdfBuf,
+          '1003.pdf',
+        );
         const inv = await repo.createInvoiceVersion({
           organizationId: org.organizationId,
           expenseId: exp.id,
           filename: 'HD-SaoViet-Cloud-1003.pdf',
           mimeType: 'application/pdf',
-          byteSize: 94210,
-          sha256: createHash('sha256').update(`${org.organizationId}:1003`).digest('hex'),
-          storageKey: `${org.organizationId}/seed/1003.pdf`,
-          storageBackend: 'local',
+          ...stored,
           submittedBy: accountantUser.id,
         });
         await repo.updateInvoice(org.organizationId, inv.id, {
@@ -473,15 +669,44 @@ export class DemoService {
           });
         }
       } else if (item.kind === 'fraud_watchlist') {
+        const xmlBuf = buildSeedDecree123Xml({
+          series: '1C26TRR',
+          number: '00009901',
+          issueDate: todayIso,
+          sellerName: 'Công ty TNHH Thương Mại Rủi Ro Mẫu',
+          sellerTaxCode: DEMO_ACCOUNTS_DEFAULTS.riskyWatchlistMst,
+          buyerName: org.organizationName,
+          buyerTaxCode: taxCode,
+          signed: false,
+          lines: [
+            {
+              no: 1,
+              sku: 'ADV-DX01',
+              name: 'Gói tư vấn chuyển đổi số (Mẫu cảnh báo Fraud Shield)',
+              unit: 'Gói',
+              qty: 1,
+              unitPrice: 18000000,
+              vatRate: 10,
+              total: 18000000,
+            },
+          ],
+          subtotal: 18000000,
+          vat: 1800000,
+          total: 19800000,
+        });
+        const stored = await storeSeedFile(
+          exp.id,
+          'HD-RuiRo-Watchlist-1004.xml',
+          'application/xml',
+          xmlBuf,
+          '1004.xml',
+        );
         const inv = await repo.createInvoiceVersion({
           organizationId: org.organizationId,
           expenseId: exp.id,
           filename: 'HD-RuiRo-Watchlist-1004.xml',
           mimeType: 'application/xml',
-          byteSize: 2850,
-          sha256: createHash('sha256').update(`${org.organizationId}:1004`).digest('hex'),
-          storageKey: `${org.organizationId}/seed/1004.xml`,
-          storageBackend: 'local',
+          ...stored,
           submittedBy: accountantUser.id,
         });
         await repo.updateInvoice(org.organizationId, inv.id, {

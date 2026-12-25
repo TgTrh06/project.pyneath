@@ -416,6 +416,10 @@ export async function resetPasswordWithToken(input: {
   }
 }
 
+export function clearCsrfToken(): void {
+  csrfToken = null;
+}
+
 export async function getCsrfToken(): Promise<string> {
   if (!csrfToken) await loadSession().then(publishSession);
   if (!csrfToken) throw new Error(msg('Không thể tạo mã bảo vệ yêu cầu.', 'Unable to initialize CSRF token.'));

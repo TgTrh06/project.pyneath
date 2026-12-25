@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { OrganizationRecord } from '@verune/contracts';
 import {
   Building2,
@@ -27,10 +27,11 @@ import {
   Button,
   CopyButton,
   FieldError,
-  FolderTabsCard,
   Input,
   Label,
   Skeleton,
+  VerticalFolderTabsCard,
+  type SlidingTabOption,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { LanguageControl, useI18n } from '../../shared/i18n';
@@ -40,7 +41,7 @@ import { VIEW_TRANSITION } from '../../shared/lib/motion';
 import { ThemeSettingsSection } from '../../shared/theme/ThemeSelect';
 import { PreferencesSettings } from './PreferencesSettings';
 
-type SettingsTabId = 'account' | 'appearance' | 'workspace';
+type SettingsTabId = 'account' | 'appearance' | 'enterprise' | 'ocr' | 'api';
 const MST_REGEX = /^\d{10}(?:-\d{3})?$/;
 
 export function CoreSettingsView({
@@ -57,26 +58,105 @@ export function CoreSettingsView({
   const isAdmin = session.role === 'admin';
   const isStaff = session.role === 'admin' || session.role === 'accountant';
 
+  const navItems = useMemo<SlidingTabOption<SettingsTabId>[]>(() => {
+    const personalGroup = isStaff ? bi('Cá nhân', 'Personal') : undefined;
+    const enterpriseGroup = isStaff ? bi('Doanh nghiệp', 'Enterprise') : undefined;
+    return [
+      {
+        value: 'account',
+        label: bi('Tài khoản & Bảo mật', 'Account & Security'),
+        icon: <UserCheck className="size-4" aria-hidden="true" />,
+        group: personalGroup,
+      },
+      {
+        value: 'appearance',
+        label: bi('Giao diện & Ngôn ngữ', 'Appearance & Language'),
+        icon: <Palette className="size-4" aria-hidden="true" />,
+        group: personalGroup,
+      },
+      ...(isStaff
+        ? [
+            {
+              value: 'enterprise' as SettingsTabId,
+              label: bi('Thông tin doanh nghiệp', 'Enterprise Profile'),
+              icon: <Building2 className="size-4" aria-hidden="true" />,
+              group: enterpriseGroup,
+            },
+            {
+              value: 'ocr' as SettingsTabId,
+              label: bi('OCR & Chính sách duyệt', 'OCR & Approval Policy'),
+              icon: <SlidersHorizontal className="size-4" aria-hidden="true" />,
+              group: enterpriseGroup,
+            },
+          ]
+        : []),
+      ...(isAdmin
+        ? [
+            {
+              value: 'api' as SettingsTabId,
+              label: bi('Tích hợp API', 'API Integration'),
+              icon: <Terminal className="size-4" aria-hidden="true" />,
+              group: enterpriseGroup,
+            },
+          ]
+        : []),
+    ];
+  }, [bi, isAdmin, isStaff]);
+
   const resolveTab = useCallback(
     (section?: string): SettingsTabId => {
       if (!section) return 'account';
       if (section === 'appearance') return 'appearance';
-      if (section === 'workspace' || section === 'enterprise' || section === 'ocr' || section === 'api') {
-        return isStaff ? 'workspace' : 'account';
+      if (section === 'enterprise' || section === 'workspace') {
+        return isStaff ? 'enterprise' : 'account';
+      }
+      if (section === 'ocr') {
+        return isStaff ? 'ocr' : 'account';
+      }
+      if (section === 'api') {
+        return isAdmin ? 'api' : isStaff ? 'enterprise' : 'account';
       }
       return 'account';
     },
-    [isStaff],
+    [isAdmin, isStaff],
   );
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>(() => resolveTab(initialSection));
+  const [tabDirection, setTabDirection] = useState<1 | -1>(1);
   const [showPasswords, setShowPasswords] = useState(false);
+
+  const handleSelectTab = useCallback(
+    (next: SettingsTabId) => {
+      const currentIdx = navItems.findIndex(item => item.value === activeTab);
+      const nextIdx = navItems.findIndex(item => item.value === next);
+      if (currentIdx >= 0 && nextIdx >= 0 && nextIdx !== currentIdx) {
+        setTabDirection(nextIdx > currentIdx ? 1 : -1);
+      }
+      setActiveTab(next);
+      if (typeof window !== 'undefined' && window.location.hash.startsWith('#settings')) {
+        const nextHash = `#settings/${next}`;
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(null, '', nextHash);
+        }
+      }
+    },
+    [activeTab, navItems],
+  );
 
   useEffect(() => {
     if (initialSection) {
-      setActiveTab(resolveTab(initialSection));
+      const resolved = resolveTab(initialSection);
+      setActiveTab(prev => {
+        if (prev === resolved) return prev;
+        const currentIdx = navItems.findIndex(item => item.value === prev);
+        const nextIdx = navItems.findIndex(item => item.value === resolved);
+        if (currentIdx >= 0 && nextIdx >= 0) {
+          setTabDirection(nextIdx > currentIdx ? 1 : -1);
+        }
+        return resolved;
+      });
     }
-  }, [initialSection, resolveTab]);
+  }, [initialSection, navItems, resolveTab]);
 
   // Enterprise profile state (loaded only for staff)
   const [org, setOrg] = useState<OrganizationRecord | null>(null);
@@ -222,28 +302,6 @@ export function CoreSettingsView({
     }
   };
 
-  const navItems = [
-    {
-      value: 'account' as SettingsTabId,
-      label: bi('Tài khoản & Bảo mật', 'Account & Security'),
-      icon: <UserCheck className="size-4" aria-hidden="true" />,
-    },
-    {
-      value: 'appearance' as SettingsTabId,
-      label: bi('Giao diện & Ngôn ngữ', 'Appearance & Language'),
-      icon: <Palette className="size-4" aria-hidden="true" />,
-    },
-    ...(isStaff
-      ? [
-          {
-            value: 'workspace' as SettingsTabId,
-            label: bi('Doanh nghiệp & Hệ thống', 'Enterprise & System'),
-            icon: <Building2 className="size-4" aria-hidden="true" />,
-          },
-        ]
-      : []),
-  ];
-
   const initial = session.fullName.trim().charAt(0).toUpperCase() || 'V';
   const roleLabel = getRoleLabel(session.role, locale);
   const pwLongEnough = newPassword.length >= 12;
@@ -261,19 +319,19 @@ export function CoreSettingsView({
       />
 
       <div className="page-block-enter mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
-        <FolderTabsCard<SettingsTabId>
+        <VerticalFolderTabsCard<SettingsTabId>
           ariaLabel={bi('Danh mục cài đặt', 'Settings categories')}
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={handleSelectTab}
           items={navItems}
           tabTestIdPrefix="settings-tab"
         >
           <AnimatePresence mode="wait" initial={false}>
             <m.div
               key={activeTab}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: tabDirection * 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, y: tabDirection * -10 }}
               transition={VIEW_TRANSITION}
               className="min-w-0"
             >
@@ -354,7 +412,9 @@ export function CoreSettingsView({
                         ) : (
                           <Eye className="size-3.5" aria-hidden="true" />
                         )}
-                        <span>{showPasswords ? bi('Ẩn mật khẩu', 'Hide passwords') : bi('Hiện mật khẩu', 'Show passwords')}</span>
+                        <span>
+                          {showPasswords ? bi('Ẩn mật khẩu', 'Hide passwords') : bi('Hiện mật khẩu', 'Show passwords')}
+                        </span>
                       </button>
                     </div>
 
@@ -435,11 +495,21 @@ export function CoreSettingsView({
 
                       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                         <div className="flex flex-wrap items-center gap-3 text-[12px]">
-                          <span className={cn('inline-flex items-center gap-1', pwLongEnough ? 'text-primary' : 'text-muted-foreground')}>
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1',
+                              pwLongEnough ? 'text-primary' : 'text-muted-foreground',
+                            )}
+                          >
                             <CheckCircle2 className="size-3.5" aria-hidden="true" />
                             <span>{bi('Tối thiểu 12 ký tự', '12+ characters')}</span>
                           </span>
-                          <span className={cn('inline-flex items-center gap-1', pwMatches ? 'text-primary' : 'text-muted-foreground')}>
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1',
+                              pwMatches ? 'text-primary' : 'text-muted-foreground',
+                            )}
+                          >
                             <CheckCircle2 className="size-3.5" aria-hidden="true" />
                             <span>{bi('Khớp mật khẩu xác nhận', 'Confirmation matches')}</span>
                           </span>
@@ -462,8 +532,8 @@ export function CoreSettingsView({
                       </h2>
                       <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                         {bi(
-                          'Chọn bảng màu Forest & Ink (Sáng), Forest Graphite (Tối) hoặc tự động đồng bộ theo thiết bị.',
-                          'Choose Forest & Ink (Light), Forest Graphite (Dark), or sync automatically with your OS.',
+                          'Chọn bảng màu sáng, tối hoặc tự động đồng bộ theo hệ điều hành.',
+                          'Choose light, dark, or sync automatically with your operating system.',
                         )}
                       </p>
                     </div>
@@ -504,120 +574,121 @@ export function CoreSettingsView({
                 </div>
               )}
 
-              {activeTab === 'workspace' && isStaff && (
-                <div className="divide-y divide-border">
-                  <div className="grid divide-y divide-border xl:grid-cols-12 xl:divide-x xl:divide-y-0">
-                    {/* Enterprise Legal Profile */}
-                    <div className="p-6 sm:p-8 xl:col-span-6">
-                      <div className="mb-5 flex items-start gap-2.5">
-                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
-                          <Building2 className="size-4" aria-hidden="true" />
-                        </span>
-                        <div>
-                          <h2 className="m-0 text-[16px] font-semibold text-foreground">
-                            {bi('Thông tin doanh nghiệp', 'Enterprise Profile')}
-                          </h2>
-                          <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
-                            {bi(
-                              'Tên pháp lý và MST bên mua dùng để tự động đối chiếu hóa đơn đầu vào.',
-                              'Legal name and buyer Tax ID used automatically for incoming invoice matching.',
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      {loadingOrg ? (
-                        <div className="space-y-4">
-                          <div className="space-y-1.5">
-                            <Skeleton className="h-3.5 w-28" />
-                            <Skeleton className="h-11 w-full rounded-lg" />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Skeleton className="h-3.5 w-40" />
-                            <Skeleton className="h-11 w-full rounded-lg" />
-                          </div>
-                        </div>
-                      ) : (
-                        <form onSubmit={handleSaveOrg} className="space-y-4" noValidate>
-                          <div className="space-y-1.5">
-                            <Label htmlFor="org-name" className="text-[13px]">
-                              {bi('Tên doanh nghiệp', 'Company name')}
-                            </Label>
-                            <Input
-                              id="org-name"
-                              value={orgName}
-                              onChange={e => {
-                                setOrgName(e.target.value);
-                                if (orgErrors.name) setOrgErrors(p => ({ ...p, name: undefined }));
-                              }}
-                              aria-invalid={Boolean(orgErrors.name) || undefined}
-                              aria-describedby={orgErrors.name ? 'org-name-err' : undefined}
-                              disabled={!isAdmin || savingOrg}
-                              required
-                            />
-                            <FieldError id="org-name-err" message={orgErrors.name} />
-                          </div>
-                          <div className="space-y-1.5">
-                            <Label htmlFor="org-tax" className="text-[13px]">
-                              {bi('Mã số thuế doanh nghiệp (MST bên mua)', 'Enterprise Tax ID (Buyer MST)')}
-                            </Label>
-                            <Input
-                              id="org-tax"
-                              value={orgTaxCode}
-                              onChange={e => {
-                                setOrgTaxCode(e.target.value);
-                                if (orgErrors.taxCode) setOrgErrors(p => ({ ...p, taxCode: undefined }));
-                              }}
-                              placeholder="0109998888"
-                              className="font-mono"
-                              aria-invalid={Boolean(orgErrors.taxCode) || undefined}
-                              aria-describedby={orgErrors.taxCode ? 'org-tax-err' : undefined}
-                              disabled={!isAdmin || savingOrg}
-                              required
-                            />
-                            <FieldError id="org-tax-err" message={orgErrors.taxCode} />
-                          </div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            {org && (
-                              <p className="m-0 font-mono text-[12px] text-muted-foreground">
-                                {bi('Mã tổ chức:', 'Org ID:')} {org.id.slice(0, 8)}
-                              </p>
-                            )}
-                            {isAdmin ? (
-                              <Button type="submit" size="sm" loading={savingOrg}>
-                                {savingOrg ? bi('Đang lưu…', 'Saving…') : bi('Lưu thông tin', 'Save changes')}
-                              </Button>
-                            ) : (
-                              <p className="m-0 text-[12.5px] text-muted-foreground">
-                                {bi(
-                                  'Chỉ Quản trị viên mới có quyền chỉnh sửa.',
-                                  'Only Admins can edit enterprise details.',
-                                )}
-                              </p>
-                            )}
-                          </div>
-                        </form>
-                      )}
+              {activeTab === 'enterprise' && isStaff && (
+                <div className="p-6 sm:p-8">
+                  <div className="mb-5 flex items-start gap-2.5">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                      <Building2 className="size-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                        {bi('Thông tin doanh nghiệp', 'Enterprise Profile')}
+                      </h2>
+                      <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                        {bi(
+                          'Tên pháp lý và MST bên mua dùng để tự động đối chiếu hóa đơn đầu vào chuẩn NĐ123.',
+                          'Legal name and buyer Tax ID used automatically for Decree 123 incoming invoice verification.',
+                        )}
+                      </p>
                     </div>
+                  </div>
 
-                    {/* OCR Threshold Section */}
-                    <div className="p-6 sm:p-8 xl:col-span-6">
-                      <div className="mb-5 flex items-start gap-2.5">
-                        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
-                          <SlidersHorizontal className="size-4" aria-hidden="true" />
-                        </span>
-                        <div>
-                          <h2 className="m-0 text-[16px] font-semibold text-foreground">
-                            {bi('Ngưỡng đối chiếu OCR', 'OCR Verification Threshold')}
-                          </h2>
-                          <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                  {loadingOrg ? (
+                    <div className="max-w-xl space-y-4">
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-3.5 w-28" />
+                        <Skeleton className="h-11 w-full rounded-lg" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Skeleton className="h-3.5 w-40" />
+                        <Skeleton className="h-11 w-full rounded-lg" />
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSaveOrg} className="max-w-xl space-y-4" noValidate>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="org-name" className="text-[13px]">
+                          {bi('Tên doanh nghiệp', 'Company name')}
+                        </Label>
+                        <Input
+                          id="org-name"
+                          value={orgName}
+                          onChange={e => {
+                            setOrgName(e.target.value);
+                            if (orgErrors.name) setOrgErrors(p => ({ ...p, name: undefined }));
+                          }}
+                          aria-invalid={Boolean(orgErrors.name) || undefined}
+                          aria-describedby={orgErrors.name ? 'org-name-err' : undefined}
+                          disabled={!isAdmin || savingOrg}
+                          required
+                        />
+                        <FieldError id="org-name-err" message={orgErrors.name} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="org-tax" className="text-[13px]">
+                          {bi('Mã số thuế doanh nghiệp (MST bên mua)', 'Enterprise Tax ID (Buyer MST)')}
+                        </Label>
+                        <Input
+                          id="org-tax"
+                          value={orgTaxCode}
+                          onChange={e => {
+                            setOrgTaxCode(e.target.value);
+                            if (orgErrors.taxCode) setOrgErrors(p => ({ ...p, taxCode: undefined }));
+                          }}
+                          placeholder="0101245486"
+                          className="font-mono"
+                          aria-invalid={Boolean(orgErrors.taxCode) || undefined}
+                          aria-describedby={orgErrors.taxCode ? 'org-tax-err' : undefined}
+                          disabled={!isAdmin || savingOrg}
+                          required
+                        />
+                        <FieldError id="org-tax-err" message={orgErrors.taxCode} />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+                        {org && (
+                          <p className="m-0 font-mono text-[12px] text-muted-foreground">
+                            {bi('Mã tổ chức:', 'Org ID:')} {org.id.slice(0, 8)}
+                          </p>
+                        )}
+                        {isAdmin ? (
+                          <Button type="submit" size="sm" loading={savingOrg}>
+                            {savingOrg ? bi('Đang lưu…', 'Saving…') : bi('Lưu thông tin', 'Save changes')}
+                          </Button>
+                        ) : (
+                          <p className="m-0 text-[12.5px] text-muted-foreground">
                             {bi(
-                              'Kiểm soát độ nhạy đánh dấu cảnh báo cho các trường trích xuất tự động.',
-                              'Control warning sensitivity for automatically extracted invoice fields.',
+                              'Chỉ Quản trị viên mới có quyền chỉnh sửa thông tin pháp lý.',
+                              'Only Admins can edit legal enterprise details.',
                             )}
                           </p>
-                        </div>
+                        )}
                       </div>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'ocr' && isStaff && (
+                <div className="divide-y divide-border">
+                  {/* OCR Confidence Threshold */}
+                  <div className="p-6 sm:p-8">
+                    <div className="mb-5 flex items-start gap-2.5">
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                        <SlidersHorizontal className="size-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                          {bi('Ngưỡng đối chiếu OCR', 'OCR Verification Threshold')}
+                        </h2>
+                        <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                          {bi(
+                            'Kiểm soát độ nhạy đánh dấu cảnh báo cho các trường trích xuất tự động trên từng hóa đơn.',
+                            'Control warning sensitivity for automatically extracted invoice fields.',
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="max-w-2xl">
                       <PreferencesSettings onNotice={onNotice} />
                     </div>
                   </div>
@@ -722,43 +793,63 @@ export function CoreSettingsView({
                       </div>
                     </form>
                   </div>
+                </div>
+              )}
 
-                  {/* Admin-only OpenAPI Integration Footer Row */}
-                  {isAdmin && (
-                    <div className="bg-background/40 p-6 sm:px-8">
-                      <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-start gap-2.5">
-                          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
-                            <Terminal className="size-4" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0">
-                            <h2 className="m-0 text-[15.5px] font-semibold text-foreground">
-                              {bi('Tài liệu OpenAPI 3.1 & Tích hợp ERP', 'OpenAPI 3.1 & ERP Integration')}
-                            </h2>
-                            <div className="mt-1 flex items-center gap-1.5 font-mono text-[12.5px] text-muted-foreground">
-                              <span className="truncate">{openApiDocsUrl}</span>
-                              <CopyButton
-                                value={openApiDocsUrl}
-                                label={bi('Sao chép đường dẫn OpenAPI', 'Copy OpenAPI URL')}
-                                compact
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        <Button asChild size="sm" variant="outline">
-                          <a href={openApiDocsUrl} target="_blank" rel="noreferrer">
-                            <span>{bi('Mở tài liệu API', 'Open API Docs')}</span>
-                            <ExternalLink className="size-3.5" aria-hidden="true" />
-                          </a>
-                        </Button>
+              {activeTab === 'api' && isAdmin && (
+                <div className="p-6 sm:p-8">
+                  <div className="mb-5 flex items-start gap-2.5">
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                      <Terminal className="size-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                        {bi('Tài liệu OpenAPI 3.1 & Tích hợp ERP', 'OpenAPI 3.1 & ERP Integration')}
+                      </h2>
+                      <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                        {bi(
+                          'Kết nối hệ thống kế toán nội bộ (MISA AMIS, FAST, ERP) với REST API chuẩn OpenAPI 3.1 và bảo mật CSRF + phiên doanh nghiệp.',
+                          'Connect internal accounting / ERP systems via our OpenAPI 3.1 REST endpoints.',
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="max-w-2xl space-y-4 rounded-xl border border-border bg-background/60 p-5">
+                    <div className="space-y-1">
+                      <div className="text-[12px] font-medium text-muted-foreground">
+                        {bi('Đường dẫn tài liệu OpenAPI (Swagger UI / JSON)', 'OpenAPI Documentation Endpoint')}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 font-mono text-[12.5px] text-foreground">
+                        <span className="min-w-0 truncate">{openApiDocsUrl}</span>
+                        <CopyButton
+                          value={openApiDocsUrl}
+                          label={bi('Sao chép đường dẫn OpenAPI', 'Copy OpenAPI URL')}
+                          compact
+                        />
                       </div>
                     </div>
-                  )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                      <span className="text-[12.5px] text-muted-foreground">
+                        {bi(
+                          'Hỗ trợ xuất Excel (.xlsx TT80 & MISA), presigned S3 upload và webhook kiểm toán SHA-256.',
+                          'Supports TT80 & MISA .xlsx exports, S3 presigned uploads, and SHA-256 audit verification.',
+                        )}
+                      </span>
+                      <Button asChild size="sm">
+                        <a href={openApiDocsUrl} target="_blank" rel="noreferrer">
+                          <span>{bi('Mở tài liệu API', 'Open API Docs')}</span>
+                          <ExternalLink className="size-3.5" aria-hidden="true" />
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               )}
             </m.div>
           </AnimatePresence>
-        </FolderTabsCard>
+        </VerticalFolderTabsCard>
       </div>
     </section>
   );
