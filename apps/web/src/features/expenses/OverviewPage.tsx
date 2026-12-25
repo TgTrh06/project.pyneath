@@ -25,6 +25,12 @@ import {
   KpiCard,
   Skeleton,
   SlowLoadingNotice,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   TableRowsSkeleton,
   useSlowLoading,
 } from '../../shared/components/ui';
@@ -658,78 +664,83 @@ export function OverviewPage({
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã', 'Code')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Khoản chi phí', 'Expense')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Nhà cung cấp', 'Vendor')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Hạn thanh toán', 'Due Date')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">
-                      {bi('Nghĩa vụ chi (VND)', 'Payable (VND)')}
-                    </th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Cập nhật', 'Updated')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {activeRows.map(exp => {
-                    const meta = getExpenseStatusMeta(exp.status, locale);
-                    return (
-                      <tr
-                        key={exp.id}
-                        onClick={() => onNavigate(`expenses/${exp.id}`)}
-                        className="group cursor-pointer transition-colors hover:bg-muted/50"
-                      >
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] font-semibold text-foreground">
-                          {exp.code}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div
-                            className="max-w-[300px] truncate font-medium text-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
-                            title={exp.title}
-                          >
-                            {exp.title}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          <span
-                            className="block max-w-[240px] truncate xl:max-w-[340px]"
-                            title={exp.vendorName || exp.vendorId}
-                          >
-                            {exp.vendorName || exp.vendorId}
+            <Table embedded>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{bi('Mã', 'Code')}</TableHead>
+                  <TableHead>{bi('Khoản chi phí', 'Expense')}</TableHead>
+                  <TableHead>{bi('Nhà cung cấp', 'Vendor')}</TableHead>
+                  <TableHead>{bi('Hạn thanh toán', 'Due Date')}</TableHead>
+                  <TableHead className="text-right">
+                    {bi('Nghĩa vụ chi (VND)', 'Payable (VND)')}
+                  </TableHead>
+                  <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                  <TableHead className="text-right">{bi('Cập nhật', 'Updated')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {activeRows.map(exp => {
+                  const meta = getExpenseStatusMeta(exp.status, locale);
+                  return (
+                    <TableRow
+                      key={exp.id}
+                      tabIndex={0}
+                      onClick={() => onNavigate(`expenses/${exp.id}`)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onNavigate(`expenses/${exp.id}`);
+                        }
+                      }}
+                      className="group cursor-pointer"
+                    >
+                      <TableCell className="whitespace-nowrap font-mono text-[13px] font-semibold text-foreground">
+                        {exp.code}
+                      </TableCell>
+                      <TableCell>
+                        <div
+                          className="max-w-[300px] truncate font-medium text-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
+                          title={exp.title}
+                        >
+                          {exp.title}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <span
+                          className="block max-w-[240px] truncate xl:max-w-[340px]"
+                          title={exp.vendorName || exp.vendorId}
+                        >
+                          {exp.vendorName || exp.vendorId}
+                        </span>
+                        {exp.vendorTaxCode && (
+                          <span className="block whitespace-nowrap font-mono text-[11.5px] text-muted-foreground/80">
+                            {bi('MST', 'Tax ID')} {exp.vendorTaxCode}
                           </span>
-                          {exp.vendorTaxCode && (
-                            <span className="block whitespace-nowrap font-mono text-[11.5px] text-muted-foreground/80">
-                              {bi('MST', 'Tax ID')} {exp.vendorTaxCode}
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                          {formatVnd(exp.expectedTotalVnd, locale)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Badge variant={meta.variant}>{meta.label}</Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span>{formatDateVi(exp.updatedAt, locale)}</span>
-                            <ArrowRight
-                              className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
-                              aria-hidden="true"
-                            />
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums text-foreground">
+                        {formatVnd(exp.expectedTotalVnd, locale)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono text-[13px] text-muted-foreground tabular-nums">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{formatDateVi(exp.updatedAt, locale)}</span>
+                          <ArrowRight
+                            className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </FolderTabsCard>
       </div>

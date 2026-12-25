@@ -10,8 +10,9 @@ import {
   updateAdminUserStatus,
 } from '../../shared/api/clients/identity';
 import { expensesApi } from '../../shared/api/expenses';
-import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
+import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
+  AppSelect,
   Badge,
   Button,
   CopyButton,
@@ -23,6 +24,12 @@ import {
   Input,
   Label,
   SlowLoadingNotice,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   TableRowsSkeleton,
   useSlowLoading,
 } from '../../shared/components/ui';
@@ -129,6 +136,7 @@ export function AdminUsersPage({
         role,
         vendorId: role === 'vendor' ? vendorId : null,
       });
+      invalidateViewCache(cacheOwner);
       setCreateOpen(false);
       setFullName('');
       setEmail('');
@@ -149,6 +157,7 @@ export function AdminUsersPage({
     setBusyUserId(user.id);
     try {
       await updateAdminUserStatus(user.id, { status: nextStatus });
+      invalidateViewCache(cacheOwner);
       onNotice(nextStatus === 'disabled' ? `Đã khóa tài khoản ${user.email}.` : `Đã mở khóa ${user.email}.`);
       await load();
     } catch (err) {
@@ -164,6 +173,7 @@ export function AdminUsersPage({
     setBusyUserId(user.id);
     try {
       await updateAdminUserRole(user.id, { role: nextRole });
+      invalidateViewCache(cacheOwner);
       onNotice(
         bi(
           `Đã chuyển quyền ${user.email} thành ${getRoleLabel(nextRole, locale)}.`,
@@ -296,112 +306,116 @@ export function AdminUsersPage({
               }
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Thành viên', 'Member')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Vai trò', 'Role')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Ngày tạo', 'Created')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Thao tác', 'Actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filtered.map(user => {
-                    const isSelf = user.id === session.subject;
-                    const busy = busyUserId === user.id;
-                    const linkedVendor = user.vendorId
-                      ? vendors.find(v => v.id === user.vendorId)?.name
-                      : null;
-                    return (
-                      <tr key={user.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 font-medium text-foreground">
-                            <span className="max-w-[240px] truncate" title={user.fullName}>
-                              {user.fullName}
+            <Table embedded>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{bi('Thành viên', 'Member')}</TableHead>
+                  <TableHead>{bi('Vai trò', 'Role')}</TableHead>
+                  <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                  <TableHead>{bi('Ngày tạo', 'Created')}</TableHead>
+                  <TableHead className="text-right">{bi('Thao tác', 'Actions')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map(user => {
+                  const isSelf = user.id === session.subject;
+                  const busy = busyUserId === user.id;
+                  const linkedVendor = user.vendorId
+                    ? vendors.find(v => v.id === user.vendorId)?.name
+                    : null;
+                  return (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 font-medium text-foreground">
+                          <span className="max-w-[240px] truncate" title={user.fullName}>
+                            {user.fullName}
+                          </span>
+                          {isSelf && (
+                            <span className="shrink-0 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              {bi('Bạn', 'You')}
                             </span>
-                            {isSelf && (
-                              <span className="shrink-0 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                Bạn
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
-                            <span>{user.email}</span>
-                            <CopyButton value={user.email} label={`Sao chép email ${user.email}`} compact />
-                          </div>
-                          {linkedVendor && (
-                            <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted-foreground" title={linkedVendor}>
-                              NCC: {linkedVendor}
-                            </div>
                           )}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
-                            {getRoleLabel(user.role, locale)}
-                          </Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Badge variant={user.status === 'active' ? 'success' : 'destructive'}>
-                            {getUserStatusLabel(user.status, locale)}
-                          </Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
-                          {formatDateVi(user.createdAt, locale)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
-                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
-                            {!isSelf && user.role !== 'vendor' && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={busy}
-                                onClick={() => void handleToggleRole(user)}
-                                title="Chuyển đổi quyền Admin ↔ Kế toán"
-                              >
-                                <Shield className="size-3.5" aria-hidden="true" />
-                                <span>{user.role === 'admin' ? 'Chuyển Kế toán' : 'Cấp Admin'}</span>
-                              </Button>
-                            )}
+                        </div>
+                        <div className="mt-0.5 inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                          <span>{user.email}</span>
+                          <CopyButton value={user.email} label={`${bi('Sao chép email', 'Copy email')} ${user.email}`} compact />
+                        </div>
+                        {linkedVendor && (
+                          <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted-foreground" title={linkedVendor}>
+                            {bi('NCC', 'Vendor')}: {linkedVendor}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
+                          {getRoleLabel(user.role, locale)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={user.status === 'active' ? 'success' : 'destructive'}>
+                          {getUserStatusLabel(user.status, locale)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+                        {formatDateVi(user.createdAt, locale)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                          {!isSelf && user.role !== 'vendor' && (
                             <Button
                               size="sm"
                               variant="ghost"
                               disabled={busy}
-                              onClick={() => {
-                                setResetTarget(user);
-                                setNewPassword('');
-                                setResetError('');
-                              }}
-                              title="Đặt lại mật khẩu"
+                              onClick={() => void handleToggleRole(user)}
+                              title={bi('Chuyển đổi quyền Admin ↔ Kế toán', 'Switch Admin ↔ Accountant role')}
                             >
-                              <KeyRound className="size-3.5" aria-hidden="true" />
-                              <span>Đổi MK</span>
+                              <Shield className="size-3.5" aria-hidden="true" />
+                              <span>
+                                {user.role === 'admin'
+                                  ? bi('Chuyển Kế toán', 'Make Accountant')
+                                  : bi('Cấp Admin', 'Grant Admin')}
+                              </span>
                             </Button>
-                            {!isSelf && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                loading={busy}
-                                onClick={() => void handleToggleStatus(user)}
-                              >
-                                {!busy &&
-                                  (user.status === 'active' ? (
-                                    <Lock className="size-3.5 text-rose" aria-hidden="true" />
-                                  ) : (
-                                    <Unlock className="size-3.5" aria-hidden="true" />
-                                  ))}
-                                <span>{user.status === 'active' ? 'Khóa' : 'Mở khóa'}</span>
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              setResetTarget(user);
+                              setNewPassword('');
+                              setResetError('');
+                            }}
+                            title={bi('Đặt lại mật khẩu', 'Reset password')}
+                          >
+                            <KeyRound className="size-3.5" aria-hidden="true" />
+                            <span>{bi('Đổi MK', 'Reset PW')}</span>
+                          </Button>
+                          {!isSelf && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              loading={busy}
+                              onClick={() => void handleToggleStatus(user)}
+                            >
+                              {!busy &&
+                                (user.status === 'active' ? (
+                                  <Lock className="size-3.5 text-rose" aria-hidden="true" />
+                                ) : (
+                                  <Unlock className="size-3.5" aria-hidden="true" />
+                                ))}
+                              <span>
+                                {user.status === 'active' ? bi('Khóa', 'Lock') : bi('Mở khóa', 'Unlock')}
+                              </span>
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </FolderTabsCard>
       </div>
@@ -474,41 +488,52 @@ export function AdminUsersPage({
               <Label htmlFor="u-role" className="text-xs">
                 Vai trò
               </Label>
-              <select
+              <AppSelect
                 id="u-role"
                 value={role}
-                onChange={e => setRole(e.target.value as AccountRole)}
-                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-              >
-                <option value="accountant">Kế toán (Đối chiếu &amp; đề xuất phê duyệt)</option>
-                <option value="admin">Quản trị viên (Phê duyệt, quản trị thành viên &amp; audit)</option>
-                <option value="vendor">Nhà cung cấp (Chỉ nộp hóa đơn cho khoản chi được giao)</option>
-              </select>
+                onValueChange={val => setRole(val as AccountRole)}
+                ariaLabel={bi('Vai trò thành viên', 'Member role')}
+                options={[
+                  {
+                    value: 'accountant',
+                    label: bi('Kế toán (Đối chiếu & đề xuất phê duyệt)', 'Accountant (Reconcile & propose)'),
+                  },
+                  {
+                    value: 'admin',
+                    label: bi(
+                      'Quản trị viên (Phê duyệt, quản trị thành viên & audit)',
+                      'Admin (Approve, manage members & audit)',
+                    ),
+                  },
+                  {
+                    value: 'vendor',
+                    label: bi(
+                      'Nhà cung cấp (Chỉ nộp hóa đơn cho khoản chi được giao)',
+                      'Vendor (Upload invoices for assigned expenses)',
+                    ),
+                  },
+                ]}
+              />
             </div>
             {role === 'vendor' && (
               <div className="space-y-1">
                 <Label htmlFor="u-vendor" className="text-xs">
-                  Gắn với nhà cung cấp
+                  {bi('Gắn với nhà cung cấp', 'Link to Vendor')}
                 </Label>
-                <select
+                <AppSelect
                   id="u-vendor"
                   value={vendorId}
-                  onChange={e => {
-                    setVendorId(e.target.value);
+                  onValueChange={val => {
+                    setVendorId(val);
                     if (createErrors.vendorId) setCreateErrors(p => ({ ...p, vendorId: undefined }));
                   }}
-                  aria-invalid={Boolean(createErrors.vendorId) || undefined}
-                  aria-describedby={createErrors.vendorId ? 'u-vendor-err' : undefined}
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                  required
-                >
-                  <option value="">— Chọn nhà cung cấp —</option>
-                  {vendors.map(v => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} (MST: {v.taxCode})
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel={bi('Chọn nhà cung cấp', 'Select vendor')}
+                  placeholder={bi('— Chọn nhà cung cấp —', '— Select vendor —')}
+                  options={[
+                    { value: '', label: bi('— Chọn nhà cung cấp —', '— Select vendor —') },
+                    ...vendors.map(v => ({ value: v.id, label: `${v.name} (MST: ${v.taxCode})` })),
+                  ]}
+                />
                 <FieldError id="u-vendor-err" message={createErrors.vendorId} />
               </div>
             )}

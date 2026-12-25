@@ -1,5 +1,7 @@
 import type {
   AuditEventRecord,
+  BatchExpenseActionInput,
+  BatchExpenseActionResult,
   CancelExpenseInput,
   ChainVerifyResult,
   ConfirmExpenseUploadInput,
@@ -60,7 +62,10 @@ export const expensesApi = {
     const qs = params.toString();
     return request<ReportsSummaryResponse>(qs ? `/expenses/reports/summary?${qs}` : '/expenses/reports/summary');
   },
-  reportsExportUrl: (format: 'vat_csv' | 'vendor_csv', range?: { from?: string; to?: string }) => {
+  reportsExportUrl: (
+    format: 'xlsx' | 'vat_csv' | 'vendor_csv' | 'misa_csv',
+    range?: { from?: string; to?: string },
+  ) => {
     const params = new URLSearchParams({ format });
     if (range?.from) params.set('from', range.from);
     if (range?.to) params.set('to', range.to);
@@ -97,8 +102,10 @@ export const expensesApi = {
   deleteWatchlist: (id: string) =>
     mutation<{ ok: boolean }>(`/watchlist/${encodeURIComponent(id)}`, 'DELETE'),
 
-  listAuditEvents: (limit = 100) =>
-    request<{ events: AuditEventRecord[] }>(`/audit-events?limit=${limit}`),
+  listAuditEvents: (limit = 100, offset = 0) =>
+    request<{ events: AuditEventRecord[]; total?: number; hasMore?: boolean }>(
+      `/audit-events?limit=${limit}&offset=${offset}`,
+    ),
   verifyAuditChain: () => mutation<ChainVerifyResult>('/audit-events/verify', 'POST'),
   auditExportUrl: (format: 'csv' | 'json') => `${apiUrl}/audit-events/export?format=${format}`,
 
@@ -147,6 +154,10 @@ export const expensesApi = {
     ),
   propose: (expenseId: string, input?: ProposeExpenseInput) =>
     mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/propose`, 'POST', input),
+  batchPropose: (input: BatchExpenseActionInput) =>
+    mutation<BatchExpenseActionResult>('/expenses/batch-propose', 'POST', input),
+  batchApprove: (input: BatchExpenseActionInput) =>
+    mutation<BatchExpenseActionResult>('/expenses/batch-approve', 'POST', input),
   requestReupload: (expenseId: string, input: RequestReuploadInput) =>
     mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/request-reupload`, 'POST', input),
   decide: (expenseId: string, input: ExpenseDecisionInput) =>

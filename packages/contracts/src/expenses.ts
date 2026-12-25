@@ -76,6 +76,8 @@ export const auditEventSchema = z.object({
   seq: z.number().int().positive(),
   actorId: idSchema.nullable(),
   actorRole: z.string(),
+  actorName: z.string().nullable().optional(),
+  actorEmail: z.string().nullable().optional(),
   action: z.string(),
   targetType: z.string(),
   targetId: z.string(),
@@ -541,23 +543,46 @@ export const reportVendorBreakdownSchema = z.object({
 });
 export type ReportVendorBreakdown = z.infer<typeof reportVendorBreakdownSchema>;
 
+export const vatEligibilitySchema = z.enum(['deductible', 'pending', 'ineligible']);
+export type VatEligibility = z.infer<typeof vatEligibilitySchema>;
+
 export const reportVatEntrySchema = z.object({
   expenseId: idSchema,
   expenseCode: z.string(),
   expenseTitle: z.string(),
   expenseStatus: expenseStatusSchema,
+  vendorCode: z.string().optional(),
   vendorName: z.string(),
   vendorTaxCode: z.string(),
   invoiceNumber: z.string(),
   invoiceSeries: z.string(),
   issueDate: z.string(),
+  dueDate: z.string().nullable().optional(),
+  vatRatePct: z.number().min(0).max(100).nullable().optional(),
   subtotalVnd: vndAmountSchema,
   vatAmountVnd: vndAmountSchema,
   totalVnd: vndAmountSchema,
   matchStatus: expenseMatchStatusSchema,
   fraudCount: z.number().int().nonnegative(),
+  vatEligibility: vatEligibilitySchema.default('pending'),
 });
 export type ReportVatEntry = z.infer<typeof reportVatEntrySchema>;
+
+export const reportAgingBucketSchema = z.object({
+  key: z.enum(['current', 'overdue_1_30', 'overdue_31_60', 'overdue_60_plus']),
+  count: z.number().int().nonnegative(),
+  totalVnd: vndAmountSchema,
+});
+export type ReportAgingBucket = z.infer<typeof reportAgingBucketSchema>;
+
+export const reportCashflowBucketSchema = z.object({
+  key: z.enum(['overdue', 'next_7d', 'next_14d', 'next_30d', 'later', 'no_due_date']),
+  labelVi: z.string(),
+  labelEn: z.string(),
+  count: z.number().int().nonnegative(),
+  totalVnd: vndAmountSchema,
+});
+export type ReportCashflowBucket = z.infer<typeof reportCashflowBucketSchema>;
 
 export const reportsSummaryResponseSchema = z.object({
   period: z.object({
@@ -573,11 +598,38 @@ export const reportsSummaryResponseSchema = z.object({
     subtotalVnd: vndAmountSchema,
     vatVnd: vndAmountSchema,
     totalVnd: vndAmountSchema,
+    deductibleCount: z.number().int().nonnegative().default(0),
+    deductibleSubtotalVnd: vndAmountSchema.default(0),
+    deductibleVatVnd: vndAmountSchema.default(0),
+    deductibleTotalVnd: vndAmountSchema.default(0),
+    pendingVatVnd: vndAmountSchema.default(0),
+    ineligibleVatVnd: vndAmountSchema.default(0),
   }),
   byVendor: z.array(reportVendorBreakdownSchema),
   vatRegister: z.array(reportVatEntrySchema),
+  apAging: z.array(reportAgingBucketSchema).default([]),
+  cashflowForecast: z.array(reportCashflowBucketSchema).default([]),
 });
 export type ReportsSummaryResponse = z.infer<typeof reportsSummaryResponseSchema>;
+
+export const batchExpenseActionSchema = z.object({
+  expenseIds: z.array(idSchema).min(1).max(50),
+  note: z.string().trim().max(500).optional(),
+  reason: z.string().trim().max(500).optional(),
+});
+export type BatchExpenseActionInput = z.infer<typeof batchExpenseActionSchema>;
+
+export const batchExpenseActionResultSchema = z.object({
+  succeededIds: z.array(idSchema),
+  failed: z.array(
+    z.object({
+      expenseId: idSchema,
+      code: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+export type BatchExpenseActionResult = z.infer<typeof batchExpenseActionResultSchema>;
 
 export const vendorInvoiceHistoryItemSchema = z.object({
   invoiceId: idSchema,

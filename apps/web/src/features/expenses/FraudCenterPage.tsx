@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import {
   EmptyState,
   ErrorMessage,
   FolderTabsCard,
+  Input,
   KpiCard,
   SlowLoadingNotice,
   Table,
@@ -63,6 +65,7 @@ export function FraudCenterPage({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<FraudTab>('all');
+  const [search, setSearch] = useState('');
   const slow = useSlowLoading(loading, 4000);
 
   const load = useCallback(
@@ -95,9 +98,34 @@ export function FraudCenterPage({
   }, [cacheOwner, load]);
 
   const filteredAlerts = useMemo(() => {
-    if (tab === 'all' || tab === 'watchlist') return alerts.items;
-    return alerts.items.filter(item => item.highestSeverity === tab);
-  }, [alerts.items, tab]);
+    const q = search.trim().toLowerCase();
+    return alerts.items.filter(item => {
+      if (tab === 'medium') {
+        if (item.highestSeverity !== 'medium' && item.highestSeverity !== 'low') return false;
+      } else if (tab !== 'all' && tab !== 'watchlist' && item.highestSeverity !== tab) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.expenseCode.toLowerCase().includes(q) ||
+        item.expenseTitle.toLowerCase().includes(q) ||
+        item.vendorName.toLowerCase().includes(q) ||
+        item.vendorTaxCode.toLowerCase().includes(q) ||
+        item.filename.toLowerCase().includes(q)
+      );
+    });
+  }, [alerts.items, search, tab]);
+
+  const filteredWatchlist = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return watchlist;
+    return watchlist.filter(
+      w =>
+        w.taxCode.toLowerCase().includes(q) ||
+        w.companyName.toLowerCase().includes(q) ||
+        w.reason.toLowerCase().includes(q),
+    );
+  }, [search, watchlist]);
 
   return (
     <section className="flex min-w-0 flex-1 flex-col">
@@ -186,9 +214,33 @@ export function FraudCenterPage({
             { value: 'all', label: bi('Tất cả cảnh báo', 'All Alerts'), count: alerts.counts.total },
             { value: 'critical', label: bi('Nghiêm trọng', 'Critical'), count: alerts.counts.critical },
             { value: 'high', label: bi('Mức cao', 'High'), count: alerts.counts.high },
-            { value: 'medium', label: bi('Trung bình', 'Medium'), count: alerts.counts.medium },
+            {
+              value: 'medium',
+              label: bi('Trung bình / Thấp', 'Medium / Low'),
+              count: alerts.counts.medium + alerts.counts.low,
+            },
             { value: 'watchlist', label: bi('Watchlist MST', 'Tax Watchlist'), count: watchlist.length },
           ]}
+          toolbar={
+            <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">
+                  {tab === 'watchlist' ? filteredWatchlist.length : filteredAlerts.length}
+                </strong>{' '}
+                {tab === 'watchlist' ? bi('MST cảnh báo', 'watchlist entries') : bi('hồ sơ rủi ro', 'flagged alerts')}
+              </span>
+              <div className="w-full sm:w-72">
+                <Input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder={bi('Tìm mã chi phí, NCC, MST…', 'Search code, vendor, tax ID…')}
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+          }
         >
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'watchlist' ? (
@@ -199,7 +251,7 @@ export function FraudCenterPage({
                 exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                 transition={VIEW_TRANSITION}
               >
-                {watchlist.length === 0 ? (
+                {filteredWatchlist.length === 0 ? (
                   <EmptyState
                     title="Danh sách Watchlist MST đang trống"
                     description="Khi Quản trị viên thêm MST rủi ro vào Watchlist, mọi hóa đơn có MST trùng khớp sẽ bị gắn cờ ngay lập tức."
@@ -216,7 +268,7 @@ export function FraudCenterPage({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {watchlist.map(entry => {
+                      {filteredWatchlist.map(entry => {
                         const sev = getFraudSeverityMeta(entry.riskLevel, locale);
                         return (
                           <TableRow key={entry.id}>
@@ -274,8 +326,7 @@ export function FraudCenterPage({
                       return (
                         <div
                           key={item.invoiceId}
-                          onClick={() => onNavigate(`expenses/${item.expenseId}`)}
-                          className="group cursor-pointer p-4 transition-colors hover:bg-muted/35 sm:p-5"
+                          className="group p-4 transition-colors hover:bg-muted/35 sm:p-5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-1">
@@ -291,15 +342,21 @@ export function FraudCenterPage({
                                 </span>
                               </div>
                               <div className="text-[13px] text-muted-foreground">
-                                {item.vendorName} {item.vendorTaxCode ? `· MST ${item.vendorTaxCode}` : ''} · Tệp{' '}
+                                {item.vendorName} {item.vendorTaxCode ? `· ${bi('MST', 'Tax ID')} ${item.vendorTaxCode}` : ''} ·{' '}
+                                {bi('Tệp', 'File')}{' '}
                                 <span className="font-mono text-foreground">{item.filename}</span> (v{item.version}) ·{' '}
                                 <span className="font-mono font-semibold text-foreground">
-                                  {formatVnd(item.expectedTotalVnd)}
+                                  {formatVnd(item.expectedTotalVnd, locale)}
                                 </span>
                               </div>
                             </div>
-                            <Button variant="outline" size="sm" className="gap-1">
-                              <span>Kiểm tra hồ sơ</span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1"
+                              onClick={() => onNavigate(`expenses/${item.expenseId}`)}
+                            >
+                              <span>{bi('Kiểm tra hồ sơ', 'Inspect record')}</span>
                               <ArrowRight
                                 className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                                 aria-hidden="true"

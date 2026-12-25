@@ -71,13 +71,18 @@ function mapWatchlist(row: typeof mstWatchlist.$inferSelect): WatchlistEntryEnti
   };
 }
 
-function mapAudit(row: typeof auditEvents.$inferSelect): AuditEventEntity {
+function mapAudit(
+  row: typeof auditEvents.$inferSelect,
+  actor?: { fullName?: string | null; email?: string | null },
+): AuditEventEntity {
   return {
     id: row.id,
     organizationId: row.organizationId,
     seq: row.seq,
     actorId: row.actorId ?? null,
     actorRole: row.actorRole,
+    actorName: actor?.fullName ?? null,
+    actorEmail: actor?.email ?? null,
     action: row.action,
     targetType: row.targetType,
     targetId: row.targetId,
@@ -418,15 +423,32 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     });
   }
 
-  async listAuditEvents(organizationId: string, limit = 100): Promise<AuditEventEntity[]> {
+  async listAuditEvents(organizationId: string, limit = 100, offset = 0): Promise<AuditEventEntity[]> {
+    const safeLimit = Math.max(1, Math.min(500, limit));
+    const safeOffset = Math.max(0, offset);
     const rows = await this.uow
       .reader()
-      .select()
+      .select({
+        event: auditEvents,
+        actorName: users.fullName,
+        actorEmail: users.email,
+      })
       .from(auditEvents)
+      .leftJoin(users, eq(auditEvents.actorId, users.id))
       .where(eq(auditEvents.organizationId, organizationId))
       .orderBy(desc(auditEvents.seq))
-      .limit(Math.max(1, Math.min(500, limit)));
-    return rows.map(mapAudit);
+      .limit(safeLimit)
+      .offset(safeOffset);
+    return rows.map(r => mapAudit(r.event, { fullName: r.actorName, email: r.actorEmail }));
+  }
+
+  async countAuditEvents(organizationId: string): Promise<number> {
+    const [row] = await this.uow
+      .reader()
+      .select({ count: sql<number>`count(*)::int` })
+      .from(auditEvents)
+      .where(eq(auditEvents.organizationId, organizationId));
+    return Number(row?.count ?? 0);
   }
 
   async listAllAuditEventsAsc(organizationId: string): Promise<AuditEventEntity[]> {
@@ -436,7 +458,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .from(auditEvents)
       .where(eq(auditEvents.organizationId, organizationId))
       .orderBy(asc(auditEvents.seq));
-    return rows.map(mapAudit);
+    return rows.map(r => mapAudit(r));
   }
 
   async listExistingHashesAndKeys(

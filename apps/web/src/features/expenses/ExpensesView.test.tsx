@@ -93,6 +93,10 @@ describe('ExpensesListPage & OverviewPage', () => {
       <ReportsPage session={adminSession} onNavigate={vi.fn()} onNotice={vi.fn()} />,
     );
     expect(reportsHtml).toContain('Báo cáo &amp; Bảng kê hóa đơn GTGT');
+    expect(reportsHtml).toContain('data-testid="export-xlsx-btn"');
+    expect(reportsHtml).toContain('Tuổi nợ AP Aging');
+    expect(reportsHtml).toContain('Dự báo dòng tiền');
+    expect(reportsHtml).toContain('Thuế GTGT đủ ĐK khấu trừ (TT80)');
 
     const vendorPortalHtml = renderToStaticMarkup(
       <VendorPortalPage session={vendorSession} onNavigate={vi.fn()} onNotice={vi.fn()} />,

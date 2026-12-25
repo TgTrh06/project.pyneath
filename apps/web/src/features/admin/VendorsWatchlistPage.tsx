@@ -6,6 +6,7 @@ import { createAdminUser } from '../../shared/api/clients/identity';
 import { expensesApi } from '../../shared/api/expenses';
 import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
+  AppSelect,
   Badge,
   Button,
   CopyButton,
@@ -17,6 +18,12 @@ import {
   Input,
   Label,
   SlowLoadingNotice,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   TableRowsSkeleton,
   useSlowLoading,
 } from '../../shared/components/ui';
@@ -234,6 +241,7 @@ export function VendorsWatchlistPage({
         reason: wReason.trim(),
         riskLevel: wRisk,
       });
+      invalidateViewCache(cacheOwner);
       setWatchModalOpen(false);
       setWTaxCode('');
       setWCompanyName('');
@@ -253,6 +261,7 @@ export function VendorsWatchlistPage({
     setDeletingWatchId(entry.id);
     try {
       await expensesApi.deleteWatchlist(entry.id);
+      invalidateViewCache(cacheOwner);
       onNotice(`Đã gỡ MST ${entry.taxCode} khỏi Watchlist.`);
       await load();
     } catch (err) {
@@ -366,54 +375,52 @@ export function VendorsWatchlistPage({
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã NCC', 'Vendor Code')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Nhà cung cấp', 'Vendor')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã số thuế', 'Tax ID')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Email liên hệ', 'Contact Email')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
+              <Table embedded>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{bi('Mã NCC', 'Vendor Code')}</TableHead>
+                    <TableHead>{bi('Nhà cung cấp', 'Vendor')}</TableHead>
+                    <TableHead>{bi('Mã số thuế', 'Tax ID')}</TableHead>
+                    <TableHead>{bi('Email liên hệ', 'Contact Email')}</TableHead>
+                    <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                    {isAdmin && (
+                      <TableHead className="text-right">{bi('Thao tác', 'Actions')}</TableHead>
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredVendors.map(v => (
+                    <TableRow key={v.id}>
+                      <TableCell className="whitespace-nowrap font-mono text-muted-foreground">{v.code}</TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        <div className="max-w-[340px] truncate" title={v.name}>
+                          {v.name}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="font-mono text-foreground">{v.taxCode}</span>
+                          <CopyButton value={v.taxCode} label={`${bi('Sao chép MST', 'Copy Tax ID')} ${v.taxCode}`} compact />
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{v.email}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={v.status === 'active' ? 'success' : 'outline'}>
+                          {v.status === 'active' ? bi('Hoạt động', 'Active') : bi('Tạm ngưng', 'Inactive')}
+                        </Badge>
+                      </TableCell>
                       {isAdmin && (
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Thao tác', 'Actions')}</th>
+                        <TableCell className="whitespace-nowrap text-right">
+                          <Button size="sm" variant="ghost" onClick={() => openEditVendor(v)}>
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                            <span>{bi('Sửa', 'Edit')}</span>
+                          </Button>
+                        </TableCell>
                       )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredVendors.map(v => (
-                      <tr key={v.id} className="hover:bg-muted/40">
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground">{v.code}</td>
-                        <td className="px-4 py-3 font-medium text-foreground">
-                          <div className="max-w-[340px] truncate" title={v.name}>
-                            {v.name}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <div className="inline-flex items-center gap-1.5">
-                            <span className="font-mono text-foreground">{v.taxCode}</span>
-                            <CopyButton value={v.taxCode} label={`${bi('Sao chép MST', 'Copy Tax ID')} ${v.taxCode}`} compact />
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{v.email}</td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Badge variant={v.status === 'active' ? 'success' : 'outline'}>
-                            {v.status === 'active' ? bi('Hoạt động', 'Active') : bi('Tạm ngưng', 'Inactive')}
-                          </Badge>
-                        </td>
-                        {isAdmin && (
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <Button size="sm" variant="ghost" onClick={() => openEditVendor(v)}>
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                              <span>Sửa</span>
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </div>
         ) : (
@@ -442,69 +449,67 @@ export function VendorsWatchlistPage({
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã số thuế', 'Tax ID')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Tên đơn vị', 'Entity Name')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mức rủi ro', 'Risk Level')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Lý do cảnh báo', 'Reason')}</th>
-                      <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Ngày thêm', 'Added Date')}</th>
+              <Table embedded>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{bi('Mã số thuế', 'Tax ID')}</TableHead>
+                    <TableHead>{bi('Tên đơn vị', 'Entity Name')}</TableHead>
+                    <TableHead>{bi('Mức rủi ro', 'Risk Level')}</TableHead>
+                    <TableHead>{bi('Lý do cảnh báo', 'Reason')}</TableHead>
+                    <TableHead>{bi('Ngày thêm', 'Added Date')}</TableHead>
+                    {isAdmin && (
+                      <TableHead className="text-right">{bi('Thao tác', 'Actions')}</TableHead>
+                    )}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredWatchlist.map(w => (
+                    <TableRow key={w.id}>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span className="font-mono font-semibold text-foreground">{w.taxCode}</span>
+                          <CopyButton value={w.taxCode} label={`${bi('Sao chép MST', 'Copy Tax ID')} ${w.taxCode}`} compact />
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-foreground">
+                        <div className="max-w-[280px] truncate" title={w.companyName || undefined}>
+                          {w.companyName || '—'}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={w.riskLevel === 'medium' ? 'chestnut' : 'destructive'}>
+                          {w.riskLevel === 'critical'
+                            ? bi('Nghiêm trọng', 'Critical')
+                            : w.riskLevel === 'high'
+                              ? bi('Rủi ro cao', 'High Risk')
+                              : bi('Trung bình', 'Medium')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <div className="max-w-[360px] truncate" title={w.reason}>
+                          {w.reason}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+                        {formatDateVi(w.createdAt, locale)}
+                      </TableCell>
                       {isAdmin && (
-                        <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Thao tác', 'Actions')}</th>
+                        <TableCell className="whitespace-nowrap text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={deletingWatchId === w.id}
+                            onClick={() => void handleDeleteWatchlist(w)}
+                          >
+                            {deletingWatchId !== w.id && <Trash2 className="size-3.5 text-rose" aria-hidden="true" />}
+                            <span>{bi('Gỡ', 'Remove')}</span>
+                          </Button>
+                        </TableCell>
                       )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredWatchlist.map(w => (
-                      <tr key={w.id} className="hover:bg-muted/40">
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <div className="inline-flex items-center gap-1.5">
-                            <span className="font-mono font-semibold text-foreground">{w.taxCode}</span>
-                            <CopyButton value={w.taxCode} label={`${bi('Sao chép MST', 'Copy Tax ID')} ${w.taxCode}`} compact />
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-foreground">
-                          <div className="max-w-[280px] truncate" title={w.companyName || undefined}>
-                            {w.companyName || '—'}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Badge variant={w.riskLevel === 'medium' ? 'chestnut' : 'destructive'}>
-                            {w.riskLevel === 'critical'
-                              ? bi('Nghiêm trọng', 'Critical')
-                              : w.riskLevel === 'high'
-                                ? bi('Rủi ro cao', 'High Risk')
-                                : bi('Trung bình', 'Medium')}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          <div className="max-w-[360px] truncate" title={w.reason}>
-                            {w.reason}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
-                          {formatDateVi(w.createdAt, locale)}
-                        </td>
-                        {isAdmin && (
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              loading={deletingWatchId === w.id}
-                              onClick={() => void handleDeleteWatchlist(w)}
-                            >
-                              {deletingWatchId !== w.id && <Trash2 className="size-3.5 text-rose" aria-hidden="true" />}
-                              <span>Gỡ</span>
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             )}
           </div>
         )}
@@ -592,15 +597,16 @@ export function VendorsWatchlistPage({
                 <Label htmlFor="v-status" className="text-xs">
                   Trạng thái
                 </Label>
-                <select
+                <AppSelect
                   id="v-status"
                   value={vStatus}
-                  onChange={e => setVStatus(e.target.value as 'active' | 'inactive')}
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-                >
-                  <option value="active">Hoạt động</option>
-                  <option value="inactive">Tạm ngưng</option>
-                </select>
+                  onValueChange={val => setVStatus(val as 'active' | 'inactive')}
+                  ariaLabel={bi('Trạng thái nhà cung cấp', 'Vendor status')}
+                  options={[
+                    { value: 'active', label: bi('Hoạt động', 'Active') },
+                    { value: 'inactive', label: bi('Tạm ngưng', 'Inactive') },
+                  ]}
+                />
               </div>
             ) : (
               <div className="space-y-2.5 rounded-xl border border-border bg-muted/30 p-3">
@@ -715,16 +721,17 @@ export function VendorsWatchlistPage({
               <Label htmlFor="w-risk" className="text-xs">
                 Mức độ rủi ro
               </Label>
-              <select
+              <AppSelect
                 id="w-risk"
                 value={wRisk}
-                onChange={e => setWRisk(e.target.value as 'medium' | 'high' | 'critical')}
-                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
-              >
-                <option value="medium">Trung bình</option>
-                <option value="high">Rủi ro cao</option>
-                <option value="critical">Nghiêm trọng</option>
-              </select>
+                onValueChange={val => setWRisk(val as 'medium' | 'high' | 'critical')}
+                ariaLabel={bi('Mức độ rủi ro', 'Risk level')}
+                options={[
+                  { value: 'medium', label: bi('Trung bình', 'Medium') },
+                  { value: 'high', label: bi('Rủi ro cao', 'High Risk') },
+                  { value: 'critical', label: bi('Nghiêm trọng', 'Critical') },
+                ]}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="w-reason" className="text-xs">

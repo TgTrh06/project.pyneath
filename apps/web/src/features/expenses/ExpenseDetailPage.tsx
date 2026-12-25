@@ -39,6 +39,12 @@ import {
   Label,
   Skeleton,
   SlowLoadingNotice,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Textarea,
   useSlowLoading,
 } from '../../shared/components/ui';
@@ -1290,63 +1296,63 @@ export function ExpenseDetailPage({
                 {bi('Lịch sử tác vụ trích xuất OCR', 'OCR Extraction Job History')}
               </h3>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã Job', 'Job ID')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Lần thử', 'Attempts')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Cập nhật', 'Updated')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Lỗi gần nhất', 'Last Error')}</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Thao tác', 'Action')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {jobs.map(job => (
-                    <tr key={job.id}>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-foreground">{job.id.slice(0, 8)}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5">
-                        <Badge
-                          variant={
-                            job.status === 'failed'
-                              ? 'destructive'
-                              : job.status === 'completed'
-                                ? 'success'
-                                : 'secondary'
-                          }
+            <Table embedded>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{bi('Mã Job', 'Job ID')}</TableHead>
+                  <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                  <TableHead>{bi('Lần thử', 'Attempts')}</TableHead>
+                  <TableHead>{bi('Cập nhật', 'Updated')}</TableHead>
+                  <TableHead>{bi('Lỗi gần nhất', 'Last Error')}</TableHead>
+                  <TableHead className="text-right">{bi('Thao tác', 'Action')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {jobs.map(job => (
+                  <TableRow key={job.id}>
+                    <TableCell className="whitespace-nowrap font-mono text-foreground">
+                      {job.id.slice(0, 8)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <Badge
+                        variant={
+                          job.status === 'failed'
+                            ? 'destructive'
+                            : job.status === 'completed'
+                              ? 'success'
+                              : 'secondary'
+                        }
+                      >
+                        {job.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-mono tabular-nums">
+                      {job.attempts}/{job.maxAttempts}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap font-mono text-muted-foreground tabular-nums">
+                      {formatDateTimeVi(job.updatedAt, locale)}
+                    </TableCell>
+                    <TableCell className="text-rose">
+                      <div className="max-w-[280px] truncate" title={job.lastError || undefined}>
+                        {job.lastError || '—'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
+                      {isStaff && job.status === 'failed' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          loading={retryingJobId === job.id}
+                          onClick={() => void handleRetry(job.id)}
                         >
-                          {job.status}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono tabular-nums">
-                        {job.attempts}/{job.maxAttempts}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-muted-foreground tabular-nums">
-                        {formatDateTimeVi(job.updatedAt, locale)}
-                      </td>
-                      <td className="px-4 py-2.5 text-rose">
-                        <div className="max-w-[280px] truncate" title={job.lastError || undefined}>
-                          {job.lastError || '—'}
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right">
-                        {isStaff && job.status === 'failed' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            loading={retryingJobId === job.id}
-                            onClick={() => void handleRetry(job.id)}
-                          >
-                            {bi('Thử lại', 'Retry')}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          {bi('Thử lại', 'Retry')}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </Card>
         )}
       </div>

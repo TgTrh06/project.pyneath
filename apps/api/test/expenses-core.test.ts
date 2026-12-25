@@ -171,8 +171,18 @@ class MemoryExpensesRepo implements ExpensesRepository {
     this.audits.push(row);
     return row;
   }
-  async listAuditEvents(orgId: string, limit = 100) {
-    return this.audits.filter(a => a.organizationId === orgId).sort((a, b) => b.seq - a.seq).slice(0, limit);
+  async listAuditEvents(orgId: string, limit = 100, offset = 0) {
+    return this.audits
+      .filter(a => a.organizationId === orgId)
+      .sort((a, b) => b.seq - a.seq)
+      .slice(offset, offset + limit)
+      .map(ev => {
+        const user = ev.actorId ? this.users.find(u => u.id === ev.actorId) : undefined;
+        return { ...ev, actorName: user?.fullName ?? null, actorEmail: user?.email ?? null };
+      });
+  }
+  async countAuditEvents(orgId: string) {
+    return this.audits.filter(a => a.organizationId === orgId).length;
   }
   async listAllAuditEventsAsc(orgId: string) {
     return this.audits.filter(a => a.organizationId === orgId).sort((a, b) => a.seq - b.seq);
@@ -1153,5 +1163,127 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     await assert.rejects(() =>
       h.service.decideExpense(admin, sodExp.id, { decision: 'approved', reason: 'Self approve blocked by SoD' }),
     );
+  });
+
+  it('computes accurate TT80 deductible VAT, AP Aging, Cashflow Forecast, OOXML XLSX export, batch actions, and audit pagination', async () => {
+    const h = makeHarness();
+
+    // Create 3 expenses: 1 approved clean (deductible), 1 overdue matched (pending), 1 cancelled (ineligible)
+    const expApproved = await h.service.createExpense(accountant, {
+      vendorId: vendorA.vendorId!,
+      title: 'Dịch vụ máy chủ đã duyệt',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+      expectedTotalVnd: 11000000,
+      vatRatePct: 10,
+      dueDate: '2026-12-30',
+    });
+    const invApproved = await h.service.uploadMultipartInvoice(vendorA, expApproved.id, {
+      originalname: 'approved.xml',
+      mimetype: 'application/xml',
+      size: 20,
+      buffer: Buffer.from('<HDon><SHDon>0001</SHDon></HDon>'),
+    });
+    await h.repo.updateInvoice(ORG, invApproved.invoice.id, {
+      extractedFields: {
+        invoiceNumber: '00000101',
+        invoiceSeries: '1C26TMA',
+        issueDate: '2026-12-10',
+        sellerTaxCode: '0312456783',
+        buyerTaxCode: '0101234567',
+        subtotalVnd: 10000000,
+        vatAmountVnd: 1000000,
+        totalVnd: 11000000,
+      },
+      matchStatus: 'matched',
+      mismatchReasons: [],
+      fraudFindings: [],
+    });
+    await h.repo.updateExpense(ORG, expApproved.id, { status: 'matched' });
+    await h.service.proposeExpense(accountant, expApproved.id);
+    await h.service.decideExpense(admin, expApproved.id, { decision: 'approved', reason: 'Hợp lệ TT80' });
+
+    const expOverdue = await h.service.createExpense(accountant, {
+      vendorId: vendorB.vendorId!,
+      title: 'Vật tư quá hạn 10 ngày',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 5000000,
+      expectedVatVnd: 400000,
+      expectedTotalVnd: 5400000,
+      vatRatePct: 8,
+      dueDate: '2020-01-01',
+    });
+    await h.repo.updateExpense(ORG, expOverdue.id, { status: 'matched' });
+
+    const expCancelled = await h.service.createExpense(accountant, {
+      vendorId: vendorA.vendorId!,
+      title: '=SUM(A1:A5) Formula Attack',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 2000000,
+      expectedVatVnd: 200000,
+      expectedTotalVnd: 2200000,
+    });
+    await h.service.cancelExpense(admin, expCancelled.id, { reason: 'Hủy giao dịch trùng lặp' });
+
+    const summary = await h.service.getReportsSummary(admin);
+    assert.equal(summary.totals.deductibleCount, 1);
+    assert.equal(summary.totals.deductibleVatVnd, 1000000);
+    assert.equal(summary.totals.pendingVatVnd, 400000);
+    assert.equal(summary.totals.expenseCount, 2); // cancelled excluded from active totals
+    const overdue60 = summary.apAging.find(b => b.key === 'overdue_60_plus');
+    assert.equal(overdue60?.count, 1);
+    assert.equal(overdue60?.totalVnd, 5400000);
+    const cfOverdue = summary.cashflowForecast.find(b => b.key === 'overdue');
+    assert.equal(cfOverdue?.count, 1);
+
+    // Filter by invoice NLap issueDate (2026-12-10)
+    const filtered = await h.service.getReportsSummary(admin, { from: '2026-12-01', to: '2026-12-15' });
+    assert.equal(filtered.vatRegister.length, 1);
+    assert.equal(filtered.vatRegister[0].expenseId, expApproved.id);
+
+    // Zero-CVE Pure-Node OOXML .xlsx binary check (PK\x03\x04 ZIP header & 3 worksheet entries)
+    const xlsx = await h.service.exportReportsXlsx(admin);
+    assert.equal(xlsx[0], 0x50); // 'P'
+    assert.equal(xlsx[1], 0x4b); // 'K'
+    assert.equal(xlsx[2], 0x03);
+    assert.equal(xlsx[3], 0x04);
+    assert.ok(xlsx.includes(Buffer.from('xl/worksheets/sheet1.xml')));
+    assert.ok(xlsx.includes(Buffer.from('xl/worksheets/sheet2.xml')));
+    assert.ok(xlsx.includes(Buffer.from('xl/worksheets/sheet3.xml')));
+
+    // MISA CSV export check
+    const misaCsv = await h.service.exportReportsCsv(admin, 'misa_csv');
+    assert.ok(misaCsv.startsWith('\uFEFF'));
+    assert.ok(misaCsv.includes('TK Nợ chi phí'));
+    assert.ok(misaCsv.includes(',642,1331,331,'));
+
+    // Batch propose & batch approve with per-item result
+    const batchPropose = await h.service.batchProposeExpenses(accountant, {
+      expenseIds: [expOverdue.id, expApproved.id],
+      note: 'Đợt đề xuất tuần 4',
+    });
+    assert.deepEqual(batchPropose.succeededIds, [expOverdue.id]);
+    assert.equal(batchPropose.failed.length, 1); // already approved fails cleanly
+
+    const batchApprove = await h.service.batchApproveExpenses(admin, {
+      expenseIds: [expOverdue.id, expCancelled.id],
+      reason: 'Phê duyệt hàng loạt',
+    });
+    assert.deepEqual(batchApprove.succeededIds, [expOverdue.id]);
+    assert.equal(batchApprove.failed.length, 1);
+
+    // Audit Ledger pagination & actor resolution
+    const page1 = await h.service.listAuditEventsPage(admin, 2, 0);
+    assert.equal(page1.events.length, 2);
+    assert.equal(page1.hasMore, true);
+    assert.ok(page1.total > 2);
+    assert.ok(page1.events[0].actorName);
+    const page2 = await h.service.listAuditEventsPage(admin, 2, 2);
+    assert.equal(page2.events.length, 2);
+    assert.notEqual(page1.events[0].id, page2.events[0].id);
   });
 });

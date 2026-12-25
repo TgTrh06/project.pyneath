@@ -299,7 +299,7 @@ export function App() {
               onNotice={notify}
             />
           ) : activeView === 'audit' ? (
-            <AdminAuditPage session={session} onNotice={notify} />
+            <AdminAuditPage session={session} onNavigate={navigate} onNotice={notify} />
           ) : activeView === 'users' ? (
             <AdminUsersPage session={session} onNotice={notify} />
           ) : (
