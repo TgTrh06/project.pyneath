@@ -1,23 +1,79 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NotificationRecord } from '@verune/contracts';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Sparkles } from 'lucide-react';
 import { expensesApi } from '../shared/api/expenses';
+import { invalidateViewCache } from '../shared/api/viewCache';
+import {
+  IMPORTANT_TOAST_DURATION_MS,
+  pushImportantToast,
+} from '../shared/components/toast/toastStore';
 import { Popover, PopoverContent, PopoverTrigger } from '../shared/components/ui';
+import { cn } from '../shared/lib/cn';
+import { formatDateTimeVi } from '../shared/lib/format';
 
-export function NotificationBell({ onNavigate }: { onNavigate: (hash: string) => void }) {
+export function isImportantNotification(item: NotificationRecord): boolean {
+  if (item.metadata?.priority === 'important' || item.metadata?.important === true) {
+    return true;
+  }
+  return (
+    item.type === 'INVOICE_UPLOADED' ||
+    item.type === 'EXPENSE_ASSIGNED' ||
+    item.type === 'EXTRACTION_COMPLETED' ||
+    item.type === 'EXTRACTION_FAILED' ||
+    item.type === 'EXPENSE_DECIDED'
+  );
+}
+
+export function NotificationBell({
+  onNavigate,
+  onImportantCountChange,
+}: {
+  onNavigate: (hash: string) => void;
+  onImportantCountChange?: (count: number) => void;
+}) {
   const [items, setItems] = useState<NotificationRecord[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const [popKey, setPopKey] = useState(0);
+  const handleOpenItemRef = useRef<(item: NotificationRecord) => Promise<void>>(async () => undefined);
 
   const load = useCallback(async () => {
     try {
-      const res = await expensesApi.listNotifications(20);
+      const res = await expensesApi.listNotifications(25);
       if (Array.isArray(res?.notifications)) setItems(res.notifications);
       if (typeof res?.unreadCount === 'number') setUnread(res.unreadCount);
     } catch {
       // Quietly ignore when backend is unavailable (e.g., isolated unit tests).
     }
   }, []);
+
+  const handleOpenItem = useCallback(
+    async (item: NotificationRecord) => {
+      if (!item.readAt) {
+        try {
+          await expensesApi.markNotificationRead(item.id);
+          setItems(prev => prev.map(n => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
+          setUnread(prev => Math.max(0, prev - 1));
+        } catch {
+          // Ignore transient read-mark failure and still navigate.
+        }
+      }
+      setOpen(false);
+      if (item.linkPath) {
+        onNavigate(item.linkPath.replace(/^#/, ''));
+      }
+    },
+    [onNavigate],
+  );
+
+  useEffect(() => {
+    handleOpenItemRef.current = handleOpenItem;
+  }, [handleOpenItem]);
+
+  useEffect(() => {
+    const unreadImportant = items.filter(item => !item.readAt && isImportantNotification(item)).length;
+    onImportantCountChange?.(unreadImportant);
+  }, [items, onImportantCountChange]);
 
   useEffect(() => {
     void load();
@@ -27,8 +83,28 @@ export function NotificationBell({ onNavigate }: { onNavigate: (hash: string) =>
       source.addEventListener('notification', event => {
         try {
           const payload = JSON.parse((event as MessageEvent).data) as NotificationRecord;
-          setItems(prev => [payload, ...prev.filter(i => i.id !== payload.id)].slice(0, 20));
+          setItems(prev => [payload, ...prev.filter(i => i.id !== payload.id)].slice(0, 25));
           setUnread(prev => prev + 1);
+          setPopKey(k => k + 1);
+
+          // Invalidate cached lists/dashboard so opening the notification shows fresh state immediately.
+          invalidateViewCache();
+
+          if (isImportantNotification(payload)) {
+            const fraudCount =
+              typeof payload.metadata?.fraudCount === 'number' ? payload.metadata.fraudCount : 0;
+            pushImportantToast({
+              id: `notif-${payload.id}`,
+              title: payload.title,
+              body: payload.body,
+              badgeLabel: fraudCount > 0 ? 'Quan trọng · Fraud Shield' : 'Quan trọng',
+              actionLabel: 'Xem ngay',
+              durationMs: IMPORTANT_TOAST_DURATION_MS,
+              onAction: () => {
+                void handleOpenItemRef.current(payload);
+              },
+            });
+          }
         } catch {
           // Ignore malformed SSE event.
         }
@@ -40,20 +116,6 @@ export function NotificationBell({ onNavigate }: { onNavigate: (hash: string) =>
       source?.close();
     };
   }, [load]);
-
-  const handleOpenItem = async (item: NotificationRecord) => {
-    if (!item.readAt) {
-      try {
-        await expensesApi.markNotificationRead(item.id);
-        setItems(prev => prev.map(n => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
-        setUnread(prev => Math.max(0, prev - 1));
-      } catch {
-        // Ignore
-      }
-    }
-    setOpen(false);
-    if (item.linkPath) onNavigate(item.linkPath);
-  };
 
   const handleReadAll = async () => {
     try {
@@ -70,48 +132,84 @@ export function NotificationBell({ onNavigate }: { onNavigate: (hash: string) =>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Thông báo"
+          aria-label={unread > 0 ? `Thông báo (${unread} chưa đọc)` : 'Thông báo'}
           data-testid="notification-bell"
-          className="relative grid size-10 cursor-pointer place-items-center rounded-lg text-foreground hover:bg-muted"
+          className="relative grid size-9 cursor-pointer place-items-center rounded-lg text-foreground transition-colors hover:bg-muted active:scale-[0.96]"
         >
-          <Bell size={18} />
+          <span key={popKey} className={cn('inline-flex', popKey > 0 && 'bell-pop')}>
+            <Bell size={18} />
+          </span>
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+            <span
+              data-testid="notification-unread-badge"
+              className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-rose px-1 text-[10px] font-bold text-white shadow-xs"
+            >
               {unread > 99 ? '99+' : unread}
             </span>
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between border-b border-border px-3 py-2.5">
-          <span className="text-xs font-semibold">Thông báo ({unread} chưa đọc)</span>
+      <PopoverContent align="end" className="w-[340px] p-0">
+        <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+          <span className="text-xs font-semibold text-foreground">Thông báo ({unread} chưa đọc)</span>
           {unread > 0 && (
             <button
               type="button"
               onClick={() => void handleReadAll()}
-              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-emerald hover:underline"
             >
               <CheckCheck size={13} /> Đọc tất cả
             </button>
           )}
         </div>
-        <div className="max-h-80 overflow-y-auto divide-y divide-border">
+        <div className="max-h-96 divide-y divide-border overflow-y-auto">
           {items.length === 0 ? (
-            <p className="m-0 px-3 py-6 text-center text-xs text-muted-foreground">Chưa có thông báo mới.</p>
+            <p className="m-0 px-4 py-8 text-center text-xs text-muted-foreground">
+              Chưa có thông báo mới.
+            </p>
           ) : (
-            items.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => void handleOpenItem(item)}
-                className={`block w-full cursor-pointer px-3 py-2.5 text-left text-xs transition-colors hover:bg-muted/60 ${
-                  item.readAt ? 'opacity-70' : 'bg-primary/5'
-                }`}
-              >
-                <div className="font-semibold text-foreground">{item.title}</div>
-                <div className="mt-0.5 line-clamp-2 text-muted-foreground">{item.body}</div>
-              </button>
-            ))
+            items.map(item => {
+              const important = isImportantNotification(item);
+              const fraudCount =
+                typeof item.metadata?.fraudCount === 'number' ? item.metadata.fraudCount : 0;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => void handleOpenItem(item)}
+                  className={cn(
+                    'block w-full cursor-pointer px-3.5 py-3 text-left text-xs transition-colors hover:bg-muted/60',
+                    item.readAt ? 'opacity-70' : important ? 'bg-amber-soft/35' : 'bg-muted/30',
+                  )}
+                >
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5">
+                      {!item.readAt && (
+                        <span className="size-1.5 shrink-0 rounded-full bg-amber" aria-hidden="true" />
+                      )}
+                      {important && (
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold',
+                            fraudCount > 0 || item.type === 'EXTRACTION_FAILED'
+                              ? 'border-rose/30 bg-rose-soft text-rose'
+                              : 'border-amber/30 bg-amber-soft text-amber',
+                          )}
+                        >
+                          <Sparkles className="size-2.5" aria-hidden="true" />
+                          <span>{fraudCount > 0 ? 'Quan trọng · Fraud' : 'Quan trọng'}</span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                      {formatDateTimeVi(item.createdAt)}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-foreground">{item.title}</div>
+                  <div className="mt-0.5 line-clamp-2 text-muted-foreground">{item.body}</div>
+                </button>
+              );
+            })
           )}
         </div>
       </PopoverContent>

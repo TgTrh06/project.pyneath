@@ -10,6 +10,7 @@ import {
   updateAdminUserStatus,
 } from '../../shared/api/clients/identity';
 import { expensesApi } from '../../shared/api/expenses';
+import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -35,9 +36,12 @@ export function AdminUsersPage({
   session: AuthSession;
   onNotice: (text: string) => void;
 }) {
-  const [users, setUsers] = useState<AdminUserSummary[]>([]);
-  const [vendors, setVendors] = useState<VendorRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cached = readViewCache<{ users: AdminUserSummary[]; vendors: VendorRecord[] }>(cacheOwner, 'admin-users');
+  const [users, setUsers] = useState<AdminUserSummary[]>(cached?.users ?? []);
+  const [vendors, setVendors] = useState<VendorRecord[]>(cached?.vendors ?? []);
+  const [loading, setLoading] = useState(!cached);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [roleFilter, setRoleFilter] = useState<AccountRole | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -62,8 +66,9 @@ export function AdminUsersPage({
   // Inline action busy state
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const [uRes, vRes] = await Promise.all([
@@ -72,6 +77,10 @@ export function AdminUsersPage({
       ]);
       setUsers(uRes.users);
       setVendors(vRes.vendors);
+      writeViewCache(cacheOwner, 'admin-users', {
+        users: uRes.users,
+        vendors: vRes.vendors,
+      });
       if (vRes.vendors.length > 0 && !vendorId) {
         setVendorId(vRes.vendors[0].id);
       }
@@ -81,12 +90,13 @@ export function AdminUsersPage({
       onNotice(msg);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [onNotice, vendorId]);
+  }, [cacheOwner, onNotice, vendorId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(Boolean(readViewCache(cacheOwner, 'admin-users')));
+  }, [cacheOwner, load]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -194,8 +204,8 @@ export function AdminUsersPage({
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
-              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={() => void load(users.length > 0)} loading={loading || refreshing}>
+              {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             <Button
@@ -213,7 +223,7 @@ export function AdminUsersPage({
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

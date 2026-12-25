@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuditEventRecord, ChainVerifyResult } from '@verune/contracts';
 import { CheckCircle2, Download, RefreshCw, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { expensesApi } from '../../shared/api/expenses';
+import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -18,31 +19,36 @@ import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { formatDateTimeVi } from '../../shared/lib/format';
 
 export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void }) {
-  const [events, setEvents] = useState<AuditEventRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = readViewCache<AuditEventRecord[]>('admin-audit', 'events');
+  const [events, setEvents] = useState<AuditEventRecord[]>(cached ?? []);
+  const [loading, setLoading] = useState(!cached);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<ChainVerifyResult | null>(null);
   const [query, setQuery] = useState('');
   const slow = useSlowLoading(loading, 4000);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const res = await expensesApi.listAuditEvents(150);
       setEvents(res.events);
+      writeViewCache('admin-audit', 'events', res.events);
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải sổ nhật ký kiểm toán.';
       setError(msg);
       onNotice(msg);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [onNotice]);
 
   useEffect(() => {
-    void load();
+    void load(Boolean(readViewCache('admin-audit', 'events')));
   }, [load]);
 
   const handleVerify = async () => {
@@ -88,8 +94,8 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
-              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={() => void load(events.length > 0)} loading={loading || refreshing}>
+              {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -112,7 +118,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

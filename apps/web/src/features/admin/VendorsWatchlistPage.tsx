@@ -3,6 +3,7 @@ import type { VendorRecord, WatchlistEntry } from '@verune/contracts';
 import { Building2, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
+import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -33,10 +34,13 @@ export function VendorsWatchlistPage({
   onNotice: (text: string) => void;
 }) {
   const isAdmin = session.role === 'admin';
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cached = readViewCache<{ vendors: VendorRecord[]; watchlist: WatchlistEntry[] }>(cacheOwner, 'vendors-watchlist');
   const [tab, setTab] = useState<'vendors' | 'watchlist'>(initialTab);
-  const [vendors, setVendors] = useState<VendorRecord[]>([]);
-  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [vendors, setVendors] = useState<VendorRecord[]>(cached?.vendors ?? []);
+  const [watchlist, setWatchlist] = useState<WatchlistEntry[]>(cached?.watchlist ?? []);
+  const [loading, setLoading] = useState(!cached);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const slow = useSlowLoading(loading, 4000);
@@ -66,8 +70,9 @@ export function VendorsWatchlistPage({
     setTab(initialTab);
   }, [initialTab]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const [vRes, wRes] = await Promise.all([
@@ -76,18 +81,23 @@ export function VendorsWatchlistPage({
       ]);
       setVendors(vRes.vendors);
       setWatchlist(wRes.entries);
+      writeViewCache(cacheOwner, 'vendors-watchlist', {
+        vendors: vRes.vendors,
+        watchlist: wRes.entries,
+      });
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải danh sách nhà cung cấp & watchlist.';
       setError(msg);
       onNotice(msg);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [onNotice]);
+  }, [cacheOwner, onNotice]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(Boolean(readViewCache(cacheOwner, 'vendors-watchlist')));
+  }, [cacheOwner, load]);
 
   const filteredVendors = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -223,8 +233,8 @@ export function VendorsWatchlistPage({
         subtitle="Danh mục đối tác đã xác minh và danh sách cảnh báo mã số thuế rủi ro cho Fraud Shield"
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
-              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={() => void load(vendors.length > 0 || watchlist.length > 0)} loading={loading || refreshing}>
+              {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             {isAdmin &&
@@ -243,7 +253,7 @@ export function VendorsWatchlistPage({
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -297,7 +307,7 @@ export function VendorsWatchlistPage({
         </div>
 
         {tab === 'vendors' ? (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+          <div key="vendors" className="page-enter overflow-hidden rounded-xl border border-border bg-card shadow-panel">
             {loading ? (
               <TableRowsSkeleton rows={5} columns={isAdmin ? 6 : 5} />
             ) : filteredVendors.length === 0 ? (
@@ -367,7 +377,7 @@ export function VendorsWatchlistPage({
             )}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+          <div key="watchlist" className="page-enter overflow-hidden rounded-xl border border-border bg-card shadow-panel">
             {loading ? (
               <TableRowsSkeleton rows={4} columns={isAdmin ? 6 : 5} />
             ) : filteredWatchlist.length === 0 ? (

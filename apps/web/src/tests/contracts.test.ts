@@ -10,6 +10,7 @@ import {
   fraudFlagSchema,
   idSchema,
   invoiceExtractedFieldsSchema,
+  notificationTypeSchema,
   organizationSchema,
   preferencesSchema,
   resetUserPasswordSchema,
@@ -94,6 +95,17 @@ describe('Verune Single-Enterprise Expense & Invoice OCR contracts', () => {
 
     expect(expenseDecisionSchema.safeParse({ decision: 'approved', reason: '' }).success).toBe(true);
     expect(expenseDecisionSchema.safeParse({ decision: 'rejected', reason: 'Thiếu chữ ký số' }).success).toBe(true);
+
+    for (const nType of [
+      'EXPENSE_ASSIGNED',
+      'INVOICE_UPLOADED',
+      'EXTRACTION_COMPLETED',
+      'EXTRACTION_FAILED',
+      'EXPENSE_DECIDED',
+    ]) {
+      expect(notificationTypeSchema.safeParse(nType).success).toBe(true);
+    }
+    expect(notificationTypeSchema.safeParse('UNKNOWN_EVENT').success).toBe(false);
 
     expect(
       dashboardSummarySchema.safeParse({

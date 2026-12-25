@@ -5,6 +5,7 @@ import {
   subscribeToAuth,
   type AuthSession,
 } from '../shared/auth/auth';
+import { invalidateViewCache } from '../shared/api/viewCache';
 import { clearToasts, pushToast } from '../shared/components/toast/toastStore';
 import { canOpenRoute, getDefaultHashForRole, useHashRouter } from './router';
 
@@ -47,7 +48,10 @@ export function useAppSession() {
 
   useEffect(() => {
     if (checking) return;
-    if (!session || switched) clearToasts();
+    if (!session || switched) {
+      clearToasts();
+      invalidateViewCache();
+    }
     if (!session) return;
     previousOwner.current = owner;
     if (redirect) {
@@ -63,6 +67,7 @@ export function useAppSession() {
     void logout()
       .then(() => {
         previousOwner.current = null;
+        invalidateViewCache();
         navigate('login');
       })
       .catch(() => {

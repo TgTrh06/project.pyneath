@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import type { AuthSession } from '../shared/auth/auth';
@@ -30,6 +30,7 @@ export function AppLayout({
   children: ReactNode;
 }) {
   const main = useRef<HTMLElement>(null);
+  const [importantUnread, setImportantUnread] = useState(0);
   const { compact, toggle, mobileOpen, setMobileOpen } = useSidebarState(session, route.id);
   const items = getNavigationItemsForRole(session.role);
   const current = items.find(item => isNavItemActive(item, route)) ?? items[0];
@@ -46,8 +47,8 @@ export function AppLayout({
   }, [route.view, route.section, route.id, setMobileOpen]);
 
   useEffect(() => {
-    document.title = `${title} · Verune`;
-  }, [title]);
+    document.title = importantUnread > 0 ? `(${importantUnread}) ${title} · Verune` : `${title} · Verune`;
+  }, [title, importantUnread]);
 
   return (
     <div className="shell-enter flex h-svh w-full overflow-hidden bg-sidebar text-foreground">
@@ -82,7 +83,7 @@ export function AppLayout({
         />
       </aside>
 
-      {/* Square UI Mainline Inset Canvas Wrapper on Forest & Ink shell */}
+      {/* Square UI Mainline Inset Canvas Wrapper — Outer frame & borders remain 100% locked */}
       <div className="flex h-svh min-w-0 flex-1 overflow-hidden lg:p-2">
         <div
           className={cn(
@@ -156,7 +157,10 @@ export function AppLayout({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              <NotificationBell onNavigate={onNavigate} />
+              <NotificationBell
+                onNavigate={onNavigate}
+                onImportantCountChange={setImportantUnread}
+              />
               <ThemeToggle />
               <UserMenuPopover session={session} activeView={route.view} onNavigate={onNavigate} onLogout={onLogout} />
             </div>
@@ -168,12 +172,7 @@ export function AppLayout({
             tabIndex={-1}
             className="relative flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none"
           >
-            <div
-              key={`${route.view}-${route.section ?? ''}-${route.id ?? ''}`}
-              className="page-enter flex min-w-0 flex-1 flex-col"
-            >
-              {children}
-            </div>
+            {children}
           </main>
         </div>
       </div>

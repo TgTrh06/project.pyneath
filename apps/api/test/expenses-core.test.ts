@@ -528,7 +528,7 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
 
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_ASSIGNED' && n.recipientUserId === vendorA.id));
 
-    // Upload v1 -> queued job
+    // Upload v1 by Vendor -> queued job + immediate INVOICE_UPLOADED priority notification to Admin & Accountant
     const up1 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'inv-v1.xml',
       mimetype: 'application/xml',
@@ -537,6 +537,22 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     });
     assert.equal(up1.invoice.version, 1);
     assert.equal(h.queuedPayloads.length, 1);
+    assert.ok(
+      h.repo.notifications.some(
+        n =>
+          n.type === 'INVOICE_UPLOADED' &&
+          n.recipientUserId === admin.id &&
+          n.metadata?.priority === 'important',
+      ),
+    );
+    assert.ok(
+      h.repo.notifications.some(
+        n =>
+          n.type === 'INVOICE_UPLOADED' &&
+          n.recipientUserId === accountant.id &&
+          n.metadata?.priority === 'important',
+      ),
+    );
 
     // Process async job -> mismatch + Fraud Shield ALWAYS ON
     await h.service.processExtractionJob(h.queuedPayloads[0]);
@@ -567,14 +583,22 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.equal(rejected.status, 'rejected');
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === vendorA.id));
 
-    // Vendor uploads v2, extraction runs, Admin approves -> locks further edits/uploads
-    const up2 = await h.service.uploadMultipartInvoice(vendorA, created.id, {
+    // Admin uploads v2 document on behalf of expense -> Vendor A gets immediate INVOICE_UPLOADED priority notification
+    const up2 = await h.service.uploadMultipartInvoice(admin, created.id, {
       originalname: 'inv-v2.xml',
       mimetype: 'application/xml',
       size: 10,
       buffer: Buffer.from('<HDon/>'),
     });
     assert.equal(up2.invoice.version, 2);
+    assert.ok(
+      h.repo.notifications.some(
+        n =>
+          n.type === 'INVOICE_UPLOADED' &&
+          n.recipientUserId === vendorA.id &&
+          n.metadata?.priority === 'important',
+      ),
+    );
     await h.service.processExtractionJob(h.queuedPayloads[1]);
 
     const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });

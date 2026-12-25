@@ -2,6 +2,11 @@ import type { ReactNode } from 'react';
 import { StaticIcon, type StaticIconName } from './icons/StaticIcons';
 import { cn } from '../lib/cn';
 
+/**
+ * Persistent page header bar: keeps a steady height and crisp border-b across routes
+ * so navigation never causes horizontal dividers to jump or flicker, while title and
+ * actions cross-fade smoothly inside.
+ */
 export function WorkspaceHeader({
   icon,
   title,
@@ -22,11 +27,11 @@ export function WorkspaceHeader({
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-3.5 sm:px-6',
+        'flex min-h-[68px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 sm:px-6',
         className,
       )}
     >
-      <div className="min-w-0">
+      <div className="header-content-enter min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           {icon && <StaticIcon name={icon} size={16} className="shrink-0 text-muted-foreground" />}
           <h1 id={headingId} className="m-0 text-base font-semibold tracking-tight text-foreground">
@@ -37,7 +42,7 @@ export function WorkspaceHeader({
         {subtitle && <p className="m-0 mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
       </div>
 
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="header-content-enter flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

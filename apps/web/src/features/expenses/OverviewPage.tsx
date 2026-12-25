@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
+import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -51,29 +52,35 @@ export function OverviewPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cachedSummary = readViewCache<DashboardSummary>(cacheOwner, 'overview');
+  const [summary, setSummary] = useState<DashboardSummary | null>(cachedSummary ?? null);
+  const [loading, setLoading] = useState(!cachedSummary);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const slow = useSlowLoading(loading, 4000);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const data = await expensesApi.getDashboard();
       setSummary(data);
+      writeViewCache(cacheOwner, 'overview', data);
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải dữ liệu tổng quan.';
       setError(msg);
       onNotice(msg);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [onNotice]);
+  }, [cacheOwner, onNotice]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(Boolean(readViewCache(cacheOwner, 'overview')));
+  }, [cacheOwner, load]);
 
   const statusCounts = summary?.statusCounts ?? {};
   const proposedCount = statusCounts.proposed ?? 0;
@@ -94,8 +101,8 @@ export function OverviewPage({
         subtitle={`${session.organizationName} · Kiểm soát hóa đơn, đối chiếu OCR & Fraud Shield`}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
-              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={() => void load(Boolean(summary))} loading={loading || refreshing}>
+              {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             <Button size="sm" onClick={() => onNavigate('expenses')}>
@@ -106,7 +113,7 @@ export function OverviewPage({
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

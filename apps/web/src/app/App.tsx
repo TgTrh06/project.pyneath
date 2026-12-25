@@ -35,14 +35,14 @@ export function prefetchRoute(hash: string): void {
 function WorkspaceRouteSkeleton() {
   return (
     <section className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className="flex items-center justify-between border-b border-border bg-background px-4 py-3.5 sm:px-6">
+      <div className="flex min-h-[68px] shrink-0 items-center justify-between border-b border-border bg-background px-4 py-3 sm:px-6">
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-3 w-72 max-w-[65vw]" />
         </div>
         <Skeleton className="h-8 w-28 rounded-lg" />
       </div>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-border bg-card p-4">

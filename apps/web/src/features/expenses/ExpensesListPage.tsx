@@ -3,6 +3,7 @@ import type { ExpenseRecord, ExpenseStatus, VendorRecord } from '@verune/contrac
 import { Plus, RefreshCw, Search } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
+import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -43,9 +44,12 @@ export function ExpensesListPage({
   onNotice: (text: string) => void;
 }) {
   const isStaff = session.role === 'admin' || session.role === 'accountant';
-  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
-  const [vendors, setVendors] = useState<VendorRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cached = readViewCache<{ expenses: ExpenseRecord[]; vendors: VendorRecord[] }>(cacheOwner, 'expenses-list');
+  const [expenses, setExpenses] = useState<ExpenseRecord[]>(cached?.expenses ?? []);
+  const [vendors, setVendors] = useState<VendorRecord[]>(cached?.vendors ?? []);
+  const [loading, setLoading] = useState(!cached);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -56,14 +60,15 @@ export function ExpensesListPage({
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [vendorId, setVendorId] = useState('');
+  const [vendorId, setVendorId] = useState(cached?.vendors[0]?.id ?? '');
   const [expectedSubtotal, setExpectedSubtotal] = useState('10000000');
   const [expectedVat, setExpectedVat] = useState('1000000');
   const [expectedTotal, setExpectedTotal] = useState('11000000');
   const [formErrors, setFormErrors] = useState<{ title?: string; vendorId?: string; total?: string }>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
     setError('');
     try {
       const [expRes, vendorRes] = await Promise.all([
@@ -72,6 +77,10 @@ export function ExpensesListPage({
       ]);
       setExpenses(expRes.expenses);
       setVendors(vendorRes.vendors);
+      writeViewCache(cacheOwner, 'expenses-list', {
+        expenses: expRes.expenses,
+        vendors: vendorRes.vendors,
+      });
       if (vendorRes.vendors.length > 0 && !vendorId) {
         setVendorId(vendorRes.vendors[0].id);
       }
@@ -81,12 +90,13 @@ export function ExpensesListPage({
       onNotice(msg);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [isStaff, onNotice, vendorId]);
+  }, [cacheOwner, isStaff, onNotice, vendorId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(Boolean(readViewCache(cacheOwner, 'expenses-list')));
+  }, [cacheOwner, load]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -135,6 +145,7 @@ export function ExpensesListPage({
       setTitle('');
       setDescription('');
       setFormErrors({});
+      invalidateViewCache(cacheOwner);
       onNotice(`Đã tạo khoản chi phí ${res.expense.code}.`);
       onNavigate(`expenses/${res.expense.id}`);
     } catch (err) {
@@ -163,8 +174,8 @@ export function ExpensesListPage({
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
-              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
+            <Button variant="outline" size="sm" onClick={() => void load(expenses.length > 0)} loading={loading || refreshing}>
+              {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             {isStaff && (
@@ -177,7 +188,7 @@ export function ExpensesListPage({
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

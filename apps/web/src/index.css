@@ -233,24 +233,75 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Zero-JS GPU-composited page & shell transitions */
+/* Zero-JS GPU-composited spring & cohesive block transitions */
 @keyframes verune-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(0, 8px, 0) scale(0.994);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes verune-block-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes verune-header-fade {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes verune-toast-spring {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes verune-bell-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  25% {
+    transform: scale(1.16) rotate(-10deg);
+  }
+  55% {
+    transform: scale(1.1) rotate(8deg);
+  }
+  80% {
+    transform: scale(0.98) rotate(-3deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
   }
 }
 
 @keyframes verune-shell-enter {
   from {
     opacity: 0;
+    transform: scale(0.995);
   }
   to {
     opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -264,11 +315,30 @@
 }
 
 .page-enter {
-  animation: verune-page-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 18%;
+  animation: verune-page-enter 230ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+}
+
+.page-block-enter {
+  transform-origin: 50% 12%;
+  animation: verune-block-enter 250ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.header-content-enter {
+  animation: verune-header-fade 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast-spring-in {
+  transform-origin: 90% 100%;
+  animation: verune-toast-spring 280ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.bell-pop {
+  animation: verune-bell-pop 440ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
 }
 
 .shell-enter {
-  animation: verune-shell-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: verune-shell-enter 210ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
 }
 
 .skeleton-shimmer {

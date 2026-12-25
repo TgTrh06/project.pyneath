@@ -122,6 +122,7 @@ export type ExtractionJobStatus = z.infer<typeof extractionJobStatusSchema>;
 
 export const notificationTypeSchema = z.enum([
   'EXPENSE_ASSIGNED',
+  'INVOICE_UPLOADED',
   'EXTRACTION_COMPLETED',
   'EXTRACTION_FAILED',
   'EXPENSE_DECIDED',

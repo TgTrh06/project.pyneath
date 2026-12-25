@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, BellRing, X } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toastStore';
 
 function ToneIcon({ tone }: { tone: ToastTone }) {
+  if (tone === 'important') {
+    return <BellRing className="size-4 shrink-0" aria-hidden="true" />;
+  }
   if (tone === 'error') {
     return (
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -32,6 +35,7 @@ const toneAccentVar: Record<ToastTone, string> = {
   success: 'var(--emerald)',
   info: 'var(--primary)',
   error: 'var(--destructive)',
+  important: 'var(--amber)',
 };
 
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
@@ -58,15 +62,23 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   }, [item.id, paused, onDismiss]);
 
   const accentColor = toneAccentVar[item.tone];
+  const isImportant = Boolean(item.important);
+
+  const handleAction = () => {
+    item.onAction?.();
+    onDismiss(item.id);
+  };
 
   return (
     <div
       className={cn(
-        'toast-card relative pointer-events-auto rounded-lg bg-popover px-4 py-3 text-popover-foreground shadow-lg',
+        'toast-card toast-spring-in relative pointer-events-auto rounded-xl bg-popover text-popover-foreground shadow-lg',
+        isImportant ? 'px-4 py-3.5 shadow-xl' : 'px-4 py-3',
       )}
       data-tone={item.tone}
-      role={item.tone === 'error' ? 'alert' : 'status'}
-      aria-live={item.tone === 'error' ? 'assertive' : 'polite'}
+      data-important={isImportant ? 'true' : undefined}
+      role={item.tone === 'error' || isImportant ? 'alert' : 'status'}
+      aria-live={item.tone === 'error' || isImportant ? 'assertive' : 'polite'}
       aria-atomic="true"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -81,24 +93,24 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         <rect
           x="1"
           y="1"
-          rx="8"
-          ry="8"
+          rx="12"
+          ry="12"
           pathLength="100"
           fill="none"
           stroke="var(--border)"
-          strokeWidth={1.5}
+          strokeWidth={isImportant ? 1.8 : 1.5}
           style={{ width: 'calc(100% - 2px)', height: 'calc(100% - 2px)' }}
         />
         <rect
           className="toast-border-progress"
           x="1"
           y="1"
-          rx="8"
-          ry="8"
+          rx="12"
+          ry="12"
           pathLength="100"
           fill="none"
           stroke={accentColor}
-          strokeWidth={1.5}
+          strokeWidth={isImportant ? 2 : 1.5}
           style={{
             width: 'calc(100% - 2px)',
             height: 'calc(100% - 2px)',
@@ -109,10 +121,69 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
       </svg>
 
       <div className="relative z-10 flex items-start gap-2.5">
-        <span className="mt-0.5 inline-flex shrink-0 items-center justify-center" style={{ color: accentColor }} aria-hidden="true">
+        <span
+          className={cn(
+            'mt-0.5 inline-flex shrink-0 items-center justify-center',
+            isImportant && 'rounded-lg bg-amber-soft p-1.5',
+          )}
+          style={{ color: accentColor }}
+          aria-hidden="true"
+        >
           <ToneIcon tone={item.tone} />
         </span>
-        <p className="m-0 min-w-0 flex-1 text-[13px] font-medium leading-snug [overflow-wrap:anywhere]">{item.text}</p>
+
+        <div className="min-w-0 flex-1">
+          {isImportant && (
+            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="important-toast-badge"
+                className="inline-flex items-center gap-1 rounded-md border border-amber/30 bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber"
+              >
+                <span className="size-1.5 rounded-full bg-amber animate-pulse" aria-hidden="true" />
+                {item.badgeLabel ?? 'Quan trọng'}
+              </span>
+              {paused && (
+                <span className="text-[10px] text-muted-foreground">Đang giữ hiển thị</span>
+              )}
+            </div>
+          )}
+
+          {item.title && (
+            <p className="m-0 text-[13px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+              {item.title}
+            </p>
+          )}
+          <p
+            className={cn(
+              'm-0 leading-snug [overflow-wrap:anywhere]',
+              item.title ? 'mt-0.5 text-xs text-muted-foreground' : 'text-[13px] font-medium text-foreground',
+            )}
+          >
+            {item.text}
+          </p>
+
+          {isImportant && item.onAction && (
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="important-toast-action"
+                onClick={handleAction}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.98]"
+              >
+                <span>{item.actionLabel ?? 'Xem ngay'}</span>
+                <ArrowRight className="size-3" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDismiss(item.id)}
+                className="inline-flex h-7 cursor-pointer items-center rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                Để sau
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           className="-my-0.5 -mr-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
@@ -132,7 +203,7 @@ export function ToastViewport() {
 
   return (
     <section
-      className="toast-viewport pointer-events-none fixed right-3 bottom-20 left-3 z-[90] grid gap-2 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[330px]"
+      className="toast-viewport pointer-events-none fixed right-3 bottom-20 left-3 z-[90] grid gap-2.5 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[372px]"
       aria-label="Thông báo hệ thống"
     >
       {items.map(item => (

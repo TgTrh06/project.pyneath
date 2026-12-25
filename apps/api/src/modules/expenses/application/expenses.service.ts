@@ -385,8 +385,8 @@ export class ExpensesService {
         type: 'EXPENSE_ASSIGNED',
         title: `Khoản chi phí mới: ${expense.code}`,
         body: `Bạn được giao khoản chi phí "${expense.title}" (dự kiến ${expense.expectedTotalVnd.toLocaleString('vi-VN')} ${expense.currency}). Vui lòng tải hóa đơn lên hệ thống.`,
-        linkPath: `#vendor/expenses/${expense.id}`,
-        metadata: { expenseId: expense.id, code: expense.code },
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, code: expense.code, priority: 'important', important: true },
       });
     }
 
@@ -564,6 +564,57 @@ export class ExpensesService {
       version: invoice.version,
       filename: invoice.filename,
     });
+
+    // Immediate real-time important push notification to the opposite party
+    if (actor.role === 'vendor') {
+      const staff = await this.repo.listStaffRecipients(actor.organizationId);
+      for (const member of staff) {
+        if (member.id === actor.id) continue;
+        await this.notifyUser({
+          organizationId: actor.organizationId,
+          recipientUserId: member.id,
+          recipientEmail: member.email,
+          type: 'INVOICE_UPLOADED',
+          title: `Nhà cung cấp vừa nộp hóa đơn: ${expense.code} (v${invoice.version})`,
+          body: `${actor.fullName} vừa tải lên tệp "${invoice.filename}" cho khoản chi "${expense.title}". Hệ thống đang trích xuất OCR & quét Fraud Shield.`,
+          linkPath: `#expenses/${expense.id}`,
+          metadata: {
+            expenseId: expense.id,
+            invoiceId: invoice.id,
+            version: invoice.version,
+            filename: invoice.filename,
+            uploadedByRole: actor.role,
+            priority: 'important',
+            important: true,
+          },
+        });
+      }
+    } else {
+      const vendorUsers = await this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId);
+      const roleLabel = actor.role === 'admin' ? 'Quản trị viên' : 'Kế toán';
+      for (const user of vendorUsers) {
+        if (user.id === actor.id) continue;
+        await this.notifyUser({
+          organizationId: actor.organizationId,
+          recipientUserId: user.id,
+          recipientEmail: user.email,
+          type: 'INVOICE_UPLOADED',
+          title: `Doanh nghiệp vừa tải hóa đơn/tài liệu: ${expense.code} (v${invoice.version})`,
+          body: `${roleLabel} (${actor.fullName}) vừa cập nhật tệp "${invoice.filename}" cho khoản chi "${expense.title}".`,
+          linkPath: `#expenses/${expense.id}`,
+          metadata: {
+            expenseId: expense.id,
+            invoiceId: invoice.id,
+            version: invoice.version,
+            filename: invoice.filename,
+            uploadedByRole: actor.role,
+            priority: 'important',
+            important: true,
+          },
+        });
+      }
+    }
+
     return updated;
   }
 
@@ -644,6 +695,13 @@ export class ExpensesService {
           finishedAt: new Date(),
         });
 
+        const fraudCount = match.fraudFindings.length;
+        const statusSummary =
+          fraudCount > 0
+            ? `Cảnh báo Fraud Shield (${fraudCount})`
+            : match.matchStatus === 'matched'
+              ? 'Khớp 8 trường'
+              : `Lệch ${match.mismatchReasons.length} trường`;
         const staff = await this.repo.listStaffRecipients(organizationId);
         for (const member of staff) {
           await this.notifyUser({
@@ -651,14 +709,24 @@ export class ExpensesService {
             recipientUserId: member.id,
             recipientEmail: member.email,
             type: 'EXTRACTION_COMPLETED',
-            title: `Trích xuất hoàn tất: ${expense.code} (${match.matchStatus === 'matched' ? 'Khớp' : 'Lệch'})`,
-            body: `Hóa đơn ${invoice.filename} (v${invoice.version}) cho ${expense.code} đã trích xuất xong. Kết quả: ${
-              match.matchStatus === 'matched'
-                ? 'Khớp toàn bộ 8 trường.'
-                : `Phát hiện ${match.mismatchReasons.length} điểm lệch.`
+            title: `OCR hoàn tất: ${expense.code} · ${statusSummary}`,
+            body: `Hóa đơn ${invoice.filename} (v${invoice.version}) cho ${expense.code} đã trích xuất xong. ${
+              fraudCount > 0
+                ? `Fraud Shield phát hiện ${fraudCount} cảnh báo cần kiểm tra ngay.`
+                : match.matchStatus === 'matched'
+                  ? 'Khớp toàn bộ 8 trường dữ liệu.'
+                  : `Phát hiện ${match.mismatchReasons.length} điểm lệch dữ liệu.`
             }`,
             linkPath: `#expenses/${expense.id}`,
-            metadata: { expenseId: expense.id, invoiceId: invoice.id, matchStatus: match.matchStatus },
+            metadata: {
+              expenseId: expense.id,
+              invoiceId: invoice.id,
+              matchStatus: match.matchStatus,
+              fraudCount,
+              mismatchCount: match.mismatchReasons.length,
+              priority: 'important',
+              important: true,
+            },
           });
         }
         return;
@@ -691,7 +759,7 @@ export class ExpensesService {
         title: `Lỗi trích xuất hóa đơn: ${expense.code}`,
         body: `Hóa đơn ${invoice.filename} (v${invoice.version}) thất bại sau ${maxAttempts} lần thử: ${lastError}`,
         linkPath: `#expenses/${expense.id}`,
-        metadata: { expenseId: expense.id, invoiceId: invoice.id, jobId, error: lastError },
+        metadata: { expenseId: expense.id, invoiceId: invoice.id, jobId, error: lastError, priority: 'important', important: true },
       });
     }
   }
@@ -844,8 +912,8 @@ export class ExpensesService {
           input.decision === 'approved'
             ? `Khoản chi phí "${expense.title}" (${expense.code}) đã được phê duyệt.`
             : `Khoản chi phí "${expense.title}" (${expense.code}) bị từ chối.${input.reason ? ` Lý do: ${input.reason}` : ''} Bạn có thể tải lại hóa đơn mới (v2).`,
-        linkPath: `#vendor/expenses/${expense.id}`,
-        metadata: { expenseId: expense.id, decision: input.decision, reason: input.reason },
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, decision: input.decision, reason: input.reason, priority: 'important', important: true },
       });
     }
 

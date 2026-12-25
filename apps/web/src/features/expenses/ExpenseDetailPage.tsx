@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expenses';
+import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -41,6 +42,21 @@ const FIELD_LABELS: Array<{ key: keyof InvoiceExtractedFields; label: string; is
   { key: 'totalVnd', label: 'Tổng tiền thanh toán (VND)', isNumber: true },
 ];
 
+function buildDraft(res: ExpenseDetailResponse | null): InvoiceExtractedFields {
+  const ext = res?.activeInvoice?.extractedFields;
+  const edt = res?.activeInvoice?.editedFields;
+  return {
+    invoiceNumber: edt?.invoiceNumber ?? ext?.invoiceNumber ?? '',
+    invoiceSeries: edt?.invoiceSeries ?? ext?.invoiceSeries ?? '',
+    issueDate: edt?.issueDate ?? ext?.issueDate ?? '',
+    sellerTaxCode: edt?.sellerTaxCode ?? ext?.sellerTaxCode ?? '',
+    buyerTaxCode: edt?.buyerTaxCode ?? ext?.buyerTaxCode ?? '',
+    subtotalVnd: edt?.subtotalVnd ?? ext?.subtotalVnd ?? 0,
+    vatAmountVnd: edt?.vatAmountVnd ?? ext?.vatAmountVnd ?? 0,
+    totalVnd: edt?.totalVnd ?? ext?.totalVnd ?? 0,
+  };
+}
+
 export function ExpenseDetailPage({
   session,
   expenseId,
@@ -54,8 +70,11 @@ export function ExpenseDetailPage({
 }) {
   const isAdmin = session.role === 'admin';
   const isStaff = isAdmin || session.role === 'accountant';
-  const [detail, setDetail] = useState<ExpenseDetailResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cacheKey = `expense:${expenseId}`;
+  const initialCached = readViewCache<ExpenseDetailResponse>(cacheOwner, cacheKey) ?? null;
+  const [detail, setDetail] = useState<ExpenseDetailResponse | null>(initialCached);
+  const [loading, setLoading] = useState(!initialCached);
   const [uploading, setUploading] = useState(false);
   const [savingFields, setSavingFields] = useState(false);
   const [proposing, setProposing] = useState(false);
@@ -64,43 +83,20 @@ export function ExpenseDetailPage({
   const [decisionReason, setDecisionReason] = useState('');
   const [decisionError, setDecisionError] = useState('');
   const draftDirtyRef = useRef(false);
-  const [draft, setDraft] = useState<InvoiceExtractedFields>({
-    invoiceNumber: '',
-    invoiceSeries: '',
-    issueDate: '',
-    sellerTaxCode: '',
-    buyerTaxCode: '',
-    subtotalVnd: 0,
-    vatAmountVnd: 0,
-    totalVnd: 0,
-  });
+  const [draft, setDraft] = useState<InvoiceExtractedFields>(() => buildDraft(initialCached));
 
   const slowLoad = useSlowLoading(loading, 4000);
   const processing = detail?.expense.status === 'processing';
   const slowOcr = useSlowLoading(Boolean(processing), 7500);
-
-  useEffect(() => {
-    draftDirtyRef.current = false;
-  }, [expenseId]);
 
   const load = useCallback(
     async (forceResetDraft = false) => {
       try {
         const res = await expensesApi.getExpenseDetail(expenseId);
         setDetail(res);
+        writeViewCache(cacheOwner, cacheKey, res);
         if (forceResetDraft || !draftDirtyRef.current) {
-          const ext = res.activeInvoice?.extractedFields;
-          const edt = res.activeInvoice?.editedFields;
-          setDraft({
-            invoiceNumber: edt?.invoiceNumber ?? ext?.invoiceNumber ?? '',
-            invoiceSeries: edt?.invoiceSeries ?? ext?.invoiceSeries ?? '',
-            issueDate: edt?.issueDate ?? ext?.issueDate ?? '',
-            sellerTaxCode: edt?.sellerTaxCode ?? ext?.sellerTaxCode ?? '',
-            buyerTaxCode: edt?.buyerTaxCode ?? ext?.buyerTaxCode ?? '',
-            subtotalVnd: edt?.subtotalVnd ?? ext?.subtotalVnd ?? 0,
-            vatAmountVnd: edt?.vatAmountVnd ?? ext?.vatAmountVnd ?? 0,
-            totalVnd: edt?.totalVnd ?? ext?.totalVnd ?? 0,
-          });
+          setDraft(buildDraft(res));
           if (forceResetDraft) draftDirtyRef.current = false;
         }
       } catch (err) {
@@ -109,13 +105,22 @@ export function ExpenseDetailPage({
         setLoading(false);
       }
     },
-    [expenseId, onNotice],
+    [cacheKey, cacheOwner, expenseId, onNotice],
   );
 
   useEffect(() => {
-    setLoading(true);
+    draftDirtyRef.current = false;
+    const cached = readViewCache<ExpenseDetailResponse>(cacheOwner, cacheKey) ?? null;
+    if (cached) {
+      setDetail(cached);
+      setDraft(buildDraft(cached));
+      setLoading(false);
+    } else {
+      setDetail(null);
+      setLoading(true);
+    }
     void load(true);
-  }, [load]);
+  }, [cacheKey, cacheOwner, load]);
 
   // Poll while extraction job is active
   useEffect(() => {
@@ -131,6 +136,7 @@ export function ExpenseDetailPage({
     setUploading(true);
     try {
       const res = await uploadExpenseInvoiceSmart(expenseId, file);
+      invalidateViewCache(cacheOwner);
       onNotice(`Đã tải hóa đơn v${res.invoice.version}. Hệ thống đang chạy OCR & Fraud Shield.`);
       await load(true);
     } catch (err) {
@@ -145,6 +151,7 @@ export function ExpenseDetailPage({
     setSavingFields(true);
     try {
       const res = await expensesApi.editFields(expenseId, detail.activeInvoice.id, draft);
+      invalidateViewCache(cacheOwner);
       onNotice(
         res.invoice.matchStatus === 'matched'
           ? 'Đã lưu chỉnh sửa và đối chiếu lại: khớp toàn bộ 8 trường.'
@@ -162,6 +169,7 @@ export function ExpenseDetailPage({
     setRetryingJobId(jobId);
     try {
       await expensesApi.retryJob(expenseId, jobId);
+      invalidateViewCache(cacheOwner);
       onNotice('Đã xếp hàng thử lại tác vụ trích xuất.');
       await load();
     } catch (err) {
@@ -175,6 +183,7 @@ export function ExpenseDetailPage({
     setProposing(true);
     try {
       await expensesApi.propose(expenseId);
+      invalidateViewCache(cacheOwner);
       onNotice('Đã gửi đề xuất phê duyệt tới Quản trị viên.');
       await load();
     } catch (err) {
@@ -193,6 +202,7 @@ export function ExpenseDetailPage({
     setDeciding(decision);
     try {
       await expensesApi.decide(expenseId, { decision, reason: decisionReason.trim() });
+      invalidateViewCache(cacheOwner);
       onNotice(
         decision === 'approved'
           ? 'Đã phê duyệt khoản chi phí và thông báo cho nhà cung cấp.'
@@ -209,7 +219,7 @@ export function ExpenseDetailPage({
   if (loading) {
     return (
       <section className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-        <div className="flex items-center justify-between border-b border-border bg-background px-4 py-3.5 sm:px-6">
+        <div className="flex min-h-[68px] shrink-0 items-center justify-between border-b border-border bg-background px-4 py-3 sm:px-6">
           <div className="space-y-1.5">
             <Skeleton className="h-5 w-60" />
             <Skeleton className="h-3 w-36" />
@@ -219,7 +229,7 @@ export function ExpenseDetailPage({
             <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </div>
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+        <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
           <SlowLoadingNotice visible={slowLoad} onRetry={() => void load(true)} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -323,7 +333,7 @@ export function ExpenseDetailPage({
         }
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div key={expense.id} className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
         {/* Live 3-Step Extraction Progress Stepper */}
         {(uploading || processing) && (
           <Card

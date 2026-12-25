@@ -145,7 +145,7 @@ export function CoreSettingsView({
         subtitle="Quản lý tài khoản, thông tin doanh nghiệp, giao diện và cấu hình đối chiếu"
       />
 
-      <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[210px_minmax(0,1fr)]">
+      <div className="page-block-enter mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[210px_minmax(0,1fr)]">
         {/* Mainline Sticky Left Sub-nav */}
         <nav aria-label="Danh mục cài đặt" className="lg:sticky lg:top-6 lg:self-start">
           <ul className="m-0 flex list-none flex-wrap gap-1 p-0 lg:flex-col">
