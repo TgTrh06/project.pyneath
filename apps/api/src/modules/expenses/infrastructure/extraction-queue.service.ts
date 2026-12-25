@@ -1,9 +1,11 @@
-import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { createConnection, type Socket } from 'node:net';
-import { connect as tlsConnect } from 'node:tls';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
-import type { ExtractionQueuePort } from '../application/expenses.ports';
+import {
+  EXPENSES_REPOSITORY,
+  type ExpensesRepository,
+  type ExtractionQueuePort,
+} from '../application/expenses.ports';
 
 export interface ExtractionQueuePayload {
   organizationId: string;
@@ -12,17 +14,17 @@ export interface ExtractionQueuePayload {
   jobId: string;
 }
 
-const REDIS_QUEUE_KEY = 'verune:expense:extraction_jobs';
-
 export type ParsedRespFrame =
   | { kind: 'ok'; value: string | null; bytesConsumed: number }
   | { kind: 'error'; message: string; bytesConsumed: number };
 
 const CRLF = Buffer.from('\r\n');
+const WORKER_CONCURRENCY = 2;
+const LEASE_MS = 90_000;
+const SWEEP_INTERVAL_MS = 5_000;
 
 /**
- * Byte-accurate RESP2 single-frame parser. Returns `null` when the buffer does
- * not yet contain a complete frame (e.g. fragmented TCP chunks).
+ * Pure RESP2 single-frame parser retained as a tested utility.
  */
 export function parseRespResponse(buf: Buffer): ParsedRespFrame | null {
   if (buf.length < 3) return null;
@@ -62,140 +64,137 @@ export function parseRespResponse(buf: Buffer): ParsedRespFrame | null {
     };
   }
 
-  return { kind: 'error', message: `Unsupported RESP prefix: ${String.fromCharCode(prefix)}`, bytesConsumed: nextOffset };
+  return {
+    kind: 'error',
+    message: `Unsupported RESP prefix: ${String.fromCharCode(prefix)}`,
+    bytesConsumed: nextOffset,
+  };
 }
 
-function encodeRespCommand(cmd: string[]): Buffer {
-  const parts: Buffer[] = [Buffer.from(`*${cmd.length}\r\n`, 'utf8')];
-  for (const arg of cmd) {
-    const argBuf = Buffer.from(arg, 'utf8');
-    parts.push(Buffer.from(`$${argBuf.length}\r\n`, 'utf8'), argBuf, CRLF);
-  }
-  return Buffer.concat(parts);
-}
-
-function sendRespCommand(redisUrl: string, args: string[], timeoutMs = 2000): Promise<string | null> {
-  return new Promise((resolve, reject) => {
-    const url = new URL(redisUrl);
-    const isTls = url.protocol === 'rediss:';
-    const host = url.hostname || '127.0.0.1';
-    const port = Number(url.port || (isTls ? 6380 : 6379));
-    const socket: Socket = isTls
-      ? tlsConnect({ host, port, servername: host })
-      : createConnection({ host, port });
-
-    const hasAuth = Boolean(url.password);
-    const authArgs = hasAuth
-      ? url.username
-        ? ['AUTH', decodeURIComponent(url.username), decodeURIComponent(url.password)]
-        : ['AUTH', decodeURIComponent(url.password)]
-      : null;
-
-    let remainingReplies = authArgs ? 2 : 1;
-    let settled = false;
-    let buf = Buffer.alloc(0);
-
-    const finish = (err?: Error, value: string | null = null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      socket.destroy();
-      if (err) reject(err);
-      else resolve(value);
-    };
-
-    const timer = setTimeout(() => finish(new Error('Redis RESP timeout')), timeoutMs);
-
-    socket.on('error', err => finish(err));
-    const onConnected = () => {
-      if (authArgs) socket.write(encodeRespCommand(authArgs));
-      socket.write(encodeRespCommand(args));
-    };
-    socket.on(isTls ? 'secureConnect' : 'connect', onConnected);
-
-    socket.on('data', (chunk: Buffer) => {
-      buf = buf.length === 0 ? Buffer.from(chunk) : Buffer.concat([buf, chunk]);
-      while (remainingReplies > 0) {
-        const frame = parseRespResponse(buf);
-        if (!frame) return;
-        buf = buf.subarray(frame.bytesConsumed);
-        if (frame.kind === 'error') {
-          finish(new Error(frame.message));
-          return;
-        }
-        remainingReplies -= 1;
-        if (remainingReplies === 0) {
-          finish(undefined, frame.value);
-          return;
-        }
-      }
-    });
-  });
-}
-
+/**
+ * Durable PostgreSQL `FOR UPDATE SKIP LOCKED` extraction job worker pool.
+ *
+ * Replaces raw per-second TCP/TLS Redis polling with transactional row leasing:
+ * - Zero socket churn when idle (5s lightweight DB sweep)
+ * - Visibility timeout (90s) auto-reclaims stalled `processing` jobs after worker crash/restart
+ * - Bounded concurrency (2 parallel extractions per instance)
+ * - Transparent in-memory dispatch fallback when no Postgres repository is connected (unit tests)
+ */
 @Injectable()
 export class ExtractionQueueService implements ExtractionQueuePort, OnApplicationShutdown {
   private readonly logger = new Logger(ExtractionQueueService.name);
+  private readonly workerId = `worker_${process.pid}_${randomUUID().slice(0, 8)}`;
   private processor?: (payload: ExtractionQueuePayload) => Promise<void>;
   private readonly timers = new Set<NodeJS.Timeout>();
-  private redisPollTimer?: NodeJS.Timeout;
-  private polling = false;
+  private sweepTimer?: NodeJS.Timeout;
+  private activeCount = 0;
+  private sweeping = false;
   private stopped = false;
 
-  constructor(@Inject(API_CONFIG) private readonly config: ApiConfig) {}
+  constructor(
+    @Inject(API_CONFIG) private readonly config: ApiConfig,
+    @Optional() @Inject(EXPENSES_REPOSITORY) private readonly repo?: ExpensesRepository,
+  ) {}
 
   registerProcessor(handler: (payload: ExtractionQueuePayload) => Promise<void>): void {
     this.processor = handler;
-    if (this.config.REDIS_URL && !this.redisPollTimer && process.env.NODE_ENV !== 'test') {
-      this.redisPollTimer = setInterval(() => {
-        void this.pollRedisOnce();
-      }, 500);
-      this.redisPollTimer.unref?.();
+    if (
+      this.config.API_DATABASE_URL &&
+      this.repo?.claimPendingExtractionJobs &&
+      !this.sweepTimer &&
+      process.env.NODE_ENV !== 'test'
+    ) {
+      this.sweepTimer = setInterval(() => {
+        void this.drainPostgresQueue();
+      }, SWEEP_INTERVAL_MS);
+      this.sweepTimer.unref?.();
+      // Initial startup sweep to recover any jobs orphaned before a deploy/restart.
+      const bootTimer = setTimeout(() => {
+        this.timers.delete(bootTimer);
+        void this.drainPostgresQueue();
+      }, 1000);
+      bootTimer.unref?.();
+      this.timers.add(bootTimer);
     }
   }
 
-  private async pollRedisOnce(): Promise<void> {
-    if (this.stopped || this.polling || !this.config.REDIS_URL || !this.processor) return;
-    this.polling = true;
+  private async drainPostgresQueue(): Promise<void> {
+    if (
+      this.stopped ||
+      this.sweeping ||
+      !this.processor ||
+      !this.repo?.claimPendingExtractionJobs ||
+      !this.config.API_DATABASE_URL
+    ) {
+      return;
+    }
+    const available = WORKER_CONCURRENCY - this.activeCount;
+    if (available <= 0) return;
+
+    this.sweeping = true;
     try {
-      const raw = await sendRespCommand(this.config.REDIS_URL, ['RPOP', REDIS_QUEUE_KEY], 1500);
-      if (!raw) return;
-      const payload = JSON.parse(raw) as ExtractionQueuePayload;
-      await this.processor(payload);
+      const claimed = await this.repo.claimPendingExtractionJobs(this.workerId, available, LEASE_MS);
+      for (const job of claimed) {
+        this.activeCount += 1;
+        const payload: ExtractionQueuePayload = {
+          organizationId: job.organizationId,
+          expenseId: job.expenseId,
+          invoiceId: job.invoiceId,
+          jobId: job.id,
+        };
+        void this.processor(payload)
+          .catch(err => {
+            this.logger.error({
+              event: 'pg_queue_job_error',
+              jobId: job.id,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          })
+          .finally(() => {
+            this.activeCount = Math.max(0, this.activeCount - 1);
+            if (!this.stopped) {
+              const nextTimer = setTimeout(() => {
+                this.timers.delete(nextTimer);
+                void this.drainPostgresQueue();
+              }, 20);
+              nextTimer.unref?.();
+              this.timers.add(nextTimer);
+            }
+          });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (!/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout/i.test(message)) {
-        this.logger.warn({ event: 'redis_queue_poll_error', reason: message });
+      if (!/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|does not exist/i.test(message)) {
+        this.logger.warn({ event: 'pg_queue_sweep_error', reason: message });
       }
     } finally {
-      this.polling = false;
+      this.sweeping = false;
     }
   }
 
   async enqueue(payload: ExtractionQueuePayload): Promise<string> {
     const queueJobId = `job_${randomUUID().slice(0, 12)}`;
-    if (this.config.REDIS_URL) {
-      try {
-        await sendRespCommand(this.config.REDIS_URL, ['LPUSH', REDIS_QUEUE_KEY, JSON.stringify(payload)], 1500);
-        // Trigger immediate drain attempt so latency stays sub-second when Redis is healthy.
-        const drainTimer = setTimeout(() => {
-          this.timers.delete(drainTimer);
-          void this.pollRedisOnce();
-        }, 25);
-        drainTimer.unref?.();
-        this.timers.add(drainTimer);
-        return `redis:${queueJobId}`;
-      } catch (err) {
-        this.logger.warn({ event: 'redis_queue_fallback', reason: (err as Error).message });
-      }
+
+    if (this.config.API_DATABASE_URL && this.repo?.claimPendingExtractionJobs && process.env.NODE_ENV !== 'test') {
+      // Job row is already persisted as `queued` in Postgres; kick an immediate non-blocking drain.
+      const kick = setTimeout(() => {
+        this.timers.delete(kick);
+        void this.drainPostgresQueue();
+      }, 15);
+      kick.unref?.();
+      this.timers.add(kick);
+      return `pg:${queueJobId}`;
     }
 
-    // In-process async fallback when REDIS_URL is absent or unreachable.
+    // In-process async dispatch for unit tests / ephemeral mode without Postgres.
     const t = setTimeout(() => {
       this.timers.delete(t);
       if (this.stopped || !this.processor) return;
       void this.processor(payload).catch(err => {
-        this.logger.error({ event: 'in_process_job_error', error: (err as Error).message });
+        this.logger.error({
+          event: 'in_process_job_error',
+          error: err instanceof Error ? err.message : String(err),
+        });
       });
     }, 10);
     t.unref?.();
@@ -205,7 +204,7 @@ export class ExtractionQueueService implements ExtractionQueuePort, OnApplicatio
 
   onApplicationShutdown(): void {
     this.stopped = true;
-    if (this.redisPollTimer) clearInterval(this.redisPollTimer);
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
   }

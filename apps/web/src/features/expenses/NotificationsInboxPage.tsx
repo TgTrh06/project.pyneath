@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { NotificationRecord } from '@verune/contracts';
 import { ArrowRight, Bell, CheckCheck, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
@@ -21,6 +21,11 @@ import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi } from '../../shared/lib/format';
+import {
+  emitNotificationsRead,
+  onNotificationArrived,
+  onNotificationsRead,
+} from '../../shared/lib/notificationBus';
 
 type InboxTab = 'all' | 'important' | 'unread';
 
@@ -31,7 +36,10 @@ function isPriority(item: NotificationRecord): boolean {
     item.type === 'EXPENSE_ASSIGNED' ||
     item.type === 'EXTRACTION_COMPLETED' ||
     item.type === 'EXTRACTION_FAILED' ||
+    item.type === 'EXPENSE_PROPOSED' ||
     item.type === 'EXPENSE_DECIDED' ||
+    item.type === 'REUPLOAD_REQUESTED' ||
+    item.type === 'EXPENSE_REOPENED' ||
     item.type === 'PASSWORD_RESET_REQUESTED'
   );
 }
@@ -60,6 +68,15 @@ export function NotificationsInboxPage({
   const [query, setQuery] = useState('');
   const [readAllStatus, setReadAllStatus] = useState<ActionMorphStatus>('idle');
   const slow = useSlowLoading(loading, 4000);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
 
   const load = useCallback(
     async (background = false) => {
@@ -87,12 +104,44 @@ export function NotificationsInboxPage({
     void load(Boolean(readViewCache(cacheOwner, 'notifications-inbox')));
   }, [cacheOwner, load]);
 
+  useEffect(() => {
+    const offArrived = onNotificationArrived(payload => {
+      setItems(prev => [payload, ...prev.filter(i => i.id !== payload.id)].slice(0, 100));
+      if (!payload.readAt) setUnreadCount(prev => prev + 1);
+    });
+    const offRead = onNotificationsRead(({ id, all }) => {
+      const nowIso = new Date().toISOString();
+      if (all) {
+        setItems(prev => prev.map(n => ({ ...n, readAt: n.readAt ?? nowIso })));
+        setUnreadCount(0);
+      } else if (id) {
+        setItems(prev => {
+          let decremented = false;
+          const next = prev.map(n => {
+            if (n.id === id && !n.readAt) {
+              decremented = true;
+              return { ...n, readAt: nowIso };
+            }
+            return n;
+          });
+          if (decremented) setUnreadCount(u => Math.max(0, u - 1));
+          return next;
+        });
+      }
+    });
+    return () => {
+      offArrived();
+      offRead();
+    };
+  }, []);
+
   const handleOpen = async (item: NotificationRecord) => {
     if (!item.readAt) {
       try {
         await expensesApi.markNotificationRead(item.id);
         setItems(prev => prev.map(n => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
         setUnreadCount(prev => Math.max(0, prev - 1));
+        emitNotificationsRead({ id: item.id });
       } catch {
         // Navigate regardless of transient read mark error.
       }
@@ -109,13 +158,14 @@ export function NotificationsInboxPage({
       const nowIso = new Date().toISOString();
       setItems(prev => prev.map(n => ({ ...n, readAt: n.readAt ?? nowIso })));
       setUnreadCount(0);
+      emitNotificationsRead({ all: true });
       setReadAllStatus('success');
       onNotice('Đã đánh dấu đã đọc toàn bộ thông báo.');
-      setTimeout(() => setReadAllStatus('idle'), 1800);
+      timersRef.current.push(window.setTimeout(() => setReadAllStatus('idle'), 1800));
     } catch (err) {
       setReadAllStatus('error');
       onNotice((err as Error).message || 'Không thể cập nhật trạng thái đọc.');
-      setTimeout(() => setReadAllStatus('idle'), 1800);
+      timersRef.current.push(window.setTimeout(() => setReadAllStatus('idle'), 1800));
     }
   };
 

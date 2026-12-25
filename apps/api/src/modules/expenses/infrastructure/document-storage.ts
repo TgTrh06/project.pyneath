@@ -1,11 +1,16 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve, sep } from 'node:path';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
 import { BusinessError } from '../../../shared/kernel/business-error';
-import type { DocumentStoragePort, PresignPutResult, StoredObject } from '../application/expenses.ports';
+import type {
+  DocumentStoragePort,
+  PresignPutResult,
+  StoredObject,
+  StoredObjectHead,
+} from '../application/expenses.ports';
 
 function sanitizeFilename(filename: string): string {
   const clean = basename(filename).replace(/[^A-Za-z0-9._-]/g, '_');
@@ -190,6 +195,32 @@ export class HybridDocumentStorage implements DocumentStoragePort {
       return await readFile(filePath);
     } catch {
       throw new BusinessError('NOT_FOUND');
+    }
+  }
+
+  async headObject(storageKey: string, storageBackend: 's3' | 'local'): Promise<StoredObjectHead> {
+    if (storageBackend === 's3') {
+      if (!this.s3Client || !this.s3Bucket) return { exists: false, byteSize: 0 };
+      try {
+        const out = await this.s3Client.send(
+          new HeadObjectCommand({ Bucket: this.s3Bucket, Key: storageKey }),
+        );
+        return {
+          exists: true,
+          byteSize: Number(out.ContentLength ?? 0),
+          contentType: out.ContentType,
+        };
+      } catch {
+        return { exists: false, byteSize: 0 };
+      }
+    }
+
+    const filePath = this.resolveLocalPath(storageKey);
+    try {
+      const info = await stat(filePath);
+      return { exists: info.isFile(), byteSize: info.size };
+    } catch {
+      return { exists: false, byteSize: 0 };
     }
   }
 }

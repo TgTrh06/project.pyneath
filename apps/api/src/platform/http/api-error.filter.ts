@@ -1,10 +1,18 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import type { Response } from 'express';
-import { BusinessError, type BusinessErrorCode } from '../../shared/kernel/business-error';
+import {
+  BusinessError,
+  type BusinessErrorCode,
+  type ErrorDetail,
+} from '../../shared/kernel/business-error';
 
 const businessStatuses: Record<BusinessErrorCode, number> = {
-  VALIDATION_FAILED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403,
-  NOT_FOUND: 404, STATE_CONFLICT: 409, RATE_LIMITED: 429,
+  VALIDATION_FAILED: 400,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  STATE_CONFLICT: 409,
+  RATE_LIMITED: 429,
 };
 
 const errors: Record<number, [string, string]> = {
@@ -19,9 +27,35 @@ const errors: Record<number, [string, string]> = {
   503: ['SERVICE_UNAVAILABLE', 'The service is not ready.'],
 };
 
-export function safeError(status: number, requestId: unknown) {
-  const [code, message] = errors[status] ?? ['INTERNAL_ERROR', 'The request could not be completed.'];
-  return { code, message, requestId, details: [] };
+function sanitizeDetails(raw: unknown): ErrorDetail[] {
+  if (!Array.isArray(raw)) return [];
+  const clean: ErrorDetail[] = [];
+  for (const item of raw.slice(0, 12)) {
+    if (item && typeof item === 'object') {
+      const rec = item as { field?: unknown; message?: unknown };
+      if (typeof rec.field === 'string' && typeof rec.message === 'string') {
+        clean.push({
+          field: rec.field.slice(0, 80),
+          message: rec.message.slice(0, 240),
+        });
+      }
+    }
+  }
+  return clean;
+}
+
+export function safeError(
+  status: number,
+  requestId: unknown,
+  options?: { message?: string; details?: ErrorDetail[] },
+) {
+  const [code, defaultMessage] = errors[status] ?? ['INTERNAL_ERROR', 'The request could not be completed.'];
+  return {
+    code,
+    message: options?.message || defaultMessage,
+    requestId,
+    details: options?.details ?? [],
+  };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -36,16 +70,30 @@ export class ApiErrorFilter implements ExceptionFilter {
 
   catch(error: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const status = error instanceof BusinessError
-      ? businessStatuses[error.code]
-      : error instanceof HttpException
-        ? error.getStatus()
-        : isUniqueViolation(error)
-          ? 409
-          : 500;
+    const status =
+      error instanceof BusinessError
+        ? businessStatuses[error.code]
+        : error instanceof HttpException
+          ? error.getStatus()
+          : isUniqueViolation(error)
+            ? 409
+            : 500;
     const requestId = response.getHeader('X-Request-ID');
 
+    let safeMessage: string | undefined;
+    let details: ErrorDetail[] = [];
+
+    if (error instanceof BusinessError) {
+      safeMessage = error.safeMessage;
+      details = sanitizeDetails(error.details);
+    } else if (error instanceof HttpException && status === 400) {
+      const resBody = error.getResponse();
+      if (resBody && typeof resBody === 'object' && 'details' in resBody) {
+        details = sanitizeDetails((resBody as { details?: unknown }).details);
+      }
+    }
+
     if (status >= 500) this.logger.error({ event: 'request_failed', requestId, status });
-    response.status(status).json(safeError(status, requestId));
+    response.status(status).json(safeError(status, requestId, { message: safeMessage, details }));
   }
 }

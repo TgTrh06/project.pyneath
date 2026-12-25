@@ -6,11 +6,15 @@ import type {
   ExtractionJobStatus,
   FraudFlag,
   InvoiceExtractedFields,
+  InvoiceLineItem,
+  InvoiceOverrideRecord,
+  InvoiceSignatureDetails,
   NotificationEmailStatus,
   NotificationType,
 } from '@verune/contracts';
 import type {
   AuditEventEntity,
+  ExpenseCommentEntity,
   ExpenseEntity,
   ExpenseInvoiceEntity,
   ExtractionJobEntity,
@@ -44,6 +48,12 @@ export interface StoredObject {
   byteSize: number;
 }
 
+export interface StoredObjectHead {
+  exists: boolean;
+  byteSize: number;
+  contentType?: string;
+}
+
 export interface PresignPutResult {
   uploadUrl: string;
   storageBackend: 's3' | 'local';
@@ -60,13 +70,19 @@ export interface DocumentStoragePort {
     content: Buffer;
   }): Promise<StoredObject>;
   getObject(storageKey: string, storageBackend: 's3' | 'local'): Promise<Buffer>;
+  headObject?(storageKey: string, storageBackend: 's3' | 'local'): Promise<StoredObjectHead>;
   presignPutObject(input: { storageKey: string; mimeType: string; expiresSec?: number }): PresignPutResult | null;
 }
 
 export const DOCUMENT_STORAGE = Symbol('DOCUMENT_STORAGE');
 
+export type ExistingHashesExclude =
+  | string
+  | { excludeInvoiceId?: string; excludeExpenseId?: string };
+
 export interface ExpensesRepository {
   getOrganizationTaxCode(organizationId: string): Promise<string>;
+  nextSequenceCode?(organizationId: string, scope: string, prefix: string, padWidth?: number): Promise<string>;
 
   getVendor(organizationId: string, vendorId: string): Promise<VendorEntity | undefined>;
   listVendors(organizationId: string): Promise<VendorEntity[]>;
@@ -109,7 +125,7 @@ export interface ExpensesRepository {
 
   listExistingHashesAndKeys(
     organizationId: string,
-    excludeInvoiceId?: string,
+    exclude?: ExistingHashesExclude,
   ): Promise<{ hashes: string[]; invoiceKeys: string[] }>;
   listRecipientsByVendor(organizationId: string, vendorId: string): Promise<RecipientInfo[]>;
   listStaffRecipients(organizationId: string): Promise<RecipientInfo[]>;
@@ -124,6 +140,7 @@ export interface ExpensesRepository {
     expectedSubtotalVnd: number;
     expectedVatVnd: number;
     expectedTotalVnd: number;
+    vatRatePct?: number | null;
     dueDate: string | null;
     createdBy: string | null;
   }): Promise<ExpenseEntity>;
@@ -140,14 +157,20 @@ export interface ExpensesRepository {
       expectedSubtotalVnd: number;
       expectedVatVnd: number;
       expectedTotalVnd: number;
+      vatRatePct: number | null;
       dueDate: string | null;
       status: ExpenseStatus;
       activeInvoiceId: string | null;
       proposedBy: string | null;
       proposedAt: Date | null;
+      proposalNote: string | null;
       decidedBy: string | null;
       decisionReason: string | null;
       decidedAt: Date | null;
+      reopenedAt: Date | null;
+      reopenedReason: string | null;
+      cancelledAt: Date | null;
+      cancelledReason: string | null;
     }>,
   ): Promise<ExpenseEntity | undefined>;
 
@@ -170,6 +193,16 @@ export interface ExpensesRepository {
     patch: Partial<{
       extractedFields: InvoiceExtractedFields | null;
       editedFields: Partial<InvoiceExtractedFields> | null;
+      templateCode: string | null;
+      taxAuthorityCode: string | null;
+      sellerBankAccount: string | null;
+      sellerBankName: string | null;
+      hasDigitalSignature: boolean | null;
+      signatureValid: boolean | null;
+      signatureDetails: InvoiceSignatureDetails | null;
+      lineItems: InvoiceLineItem[];
+      fieldConfidences: Record<string, number>;
+      overrideHistory: InvoiceOverrideRecord[];
       matchStatus: ExpenseMatchStatus;
       mismatchReasons: ExpenseMismatchReason[];
       fraudFindings: FraudFlag[];
@@ -193,10 +226,27 @@ export interface ExpensesRepository {
       status: ExtractionJobStatus;
       attempts: number;
       lastError: string | null;
+      lockedUntil: Date | null;
+      lockedBy: string | null;
       startedAt: Date | null;
       finishedAt: Date | null;
     }>,
   ): Promise<ExtractionJobEntity | undefined>;
+  claimPendingExtractionJobs?(
+    workerId: string,
+    limit: number,
+    leaseMs: number,
+  ): Promise<ExtractionJobEntity[]>;
+
+  listComments?(organizationId: string, expenseId: string): Promise<ExpenseCommentEntity[]>;
+  createComment?(input: {
+    organizationId: string;
+    expenseId: string;
+    authorId: string | null;
+    authorName: string;
+    authorRole: string;
+    body: string;
+  }): Promise<ExpenseCommentEntity>;
 
   createNotification(input: {
     organizationId: string;
@@ -226,6 +276,14 @@ export interface ExpenseExtractResult {
   fields: InvoiceExtractedFields;
   provider: string;
   hasDigitalSignature: boolean | null;
+  signatureValid?: boolean | null;
+  signatureDetails?: InvoiceSignatureDetails | null;
+  templateCode?: string | null;
+  taxAuthorityCode?: string | null;
+  sellerBankAccount?: string | null;
+  sellerBankName?: string | null;
+  lineItems?: InvoiceLineItem[];
+  fieldConfidences?: Record<string, number>;
 }
 
 export interface ExpenseMatchResult {

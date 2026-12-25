@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { ExpenseRecord, InvoicePrecheckResponse } from '@verune/contracts';
 import {
   AlertTriangle,
@@ -55,6 +55,15 @@ export function VendorQuickSubmitPage({
   const [precheckResult, setPrecheckResult] = useState<InvoicePrecheckResponse | null>(null);
   const [submitStatus, setSubmitStatus] = useState<ActionMorphStatus>('idle');
   const slow = useSlowLoading(loading || precheckStatus === 'loading', 4000);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,11 +105,11 @@ export function VendorQuickSubmitPage({
       setPrecheckStatus(
         res.matchStatus === 'matched' && res.fraudFindings.length === 0 ? 'success' : 'error',
       );
-      setTimeout(() => setPrecheckStatus('idle'), 2200);
+      timersRef.current.push(window.setTimeout(() => setPrecheckStatus('idle'), 2200));
     } catch (err) {
       setPrecheckStatus('error');
       onNotice((err as Error).message || 'Không thể kiểm tra trước tệp hóa đơn này.');
-      setTimeout(() => setPrecheckStatus('idle'), 2000);
+      timersRef.current.push(window.setTimeout(() => setPrecheckStatus('idle'), 2000));
     }
   };
 
@@ -114,13 +123,15 @@ export function VendorQuickSubmitPage({
       onNotice(
         `Đã nộp chính thức hóa đơn v${uploaded.invoice.version} cho ${selectedExpense.code}. Kế toán đã nhận thông báo Quan trọng ngay lập tức.`,
       );
-      setTimeout(() => {
-        onNavigate(`expenses/${selectedExpense.id}`);
-      }, 750);
+      timersRef.current.push(
+        window.setTimeout(() => {
+          onNavigate(`expenses/${selectedExpense.id}`);
+        }, 750),
+      );
     } catch (err) {
       setSubmitStatus('error');
       onNotice((err as Error).message || 'Nộp hóa đơn thất bại.');
-      setTimeout(() => setSubmitStatus('idle'), 2000);
+      timersRef.current.push(window.setTimeout(() => setSubmitStatus('idle'), 2000));
     }
   };
 

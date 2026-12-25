@@ -75,73 +75,53 @@ const DECREE_123_FIELDS = [
 const FRAUD_SHIELD_RULES = [
   {
     code: 'FS-01',
-    titleVi: 'Nhà cung cấp thuộc danh sách rủi ro (Watchlist)',
-    titleEn: 'Vendor flagged on Tax Risk Watchlist',
+    titleVi: 'MST người bán thuộc danh sách rủi ro (Watchlist)',
+    titleEn: 'Seller Tax ID flagged on Risk Watchlist',
     severity: 'destructive' as const,
-    severityVi: 'Cao',
-    severityEn: 'High',
+    severityVi: 'Nghiêm trọng',
+    severityEn: 'Critical',
     detailVi: 'Cảnh báo đỏ ngay lập tức khi MST người bán nằm trong danh sách theo dõi rủi ro thuế hoặc bỏ địa chỉ kinh doanh.',
     detailEn: 'Immediate critical alert whenever a seller Tax ID matches your internal high-risk watchlist.',
   },
   {
     code: 'FS-02',
     titleVi: 'Trùng hóa đơn hoặc trùng băm tệp SHA-256',
-    titleEn: 'Duplicate Invoice Number or File SHA-256 Hash',
+    titleEn: 'Duplicate Invoice Key or File SHA-256 Hash',
     severity: 'destructive' as const,
-    severityVi: 'Cao',
-    severityEn: 'High',
-    detailVi: 'Chặn thanh toán trùng khi phát hiện cùng số hóa đơn + MST hoặc tệp XML/PDF đã từng được nộp trước đó.',
-    detailEn: 'Prevents double payment when an identical invoice key or binary file hash already exists.',
+    severityVi: 'Nghiêm trọng',
+    severityEn: 'Critical',
+    detailVi: 'Chặn thanh toán trùng khi phát hiện cùng số hóa đơn + ký hiệu + MST hoặc tệp đã từng nộp ở khoản chi khác.',
+    detailEn: 'Prevents double payment when an identical invoice key or binary file hash already exists on another expense.',
   },
   {
     code: 'FS-03',
-    titleVi: 'Sai lệch đẳng thức Tiền trước thuế + GTGT ≠ Tổng tiền',
-    titleEn: 'Arithmetic Mismatch (Subtotal + VAT ≠ Total)',
+    titleVi: 'MST người bán sai chữ số kiểm tra mod-11',
+    titleEn: 'Invalid Vietnam Tax ID (Mod-11 Checksum)',
     severity: 'destructive' as const,
-    severityVi: 'Cao',
+    severityVi: 'Mức cao',
     severityEn: 'High',
-    detailVi: 'Tự động đánh dấu lệch dữ liệu khi tổng cộng trên hóa đơn không khớp phép tính toán học.',
-    detailEn: 'Flags tampering or parsing errors whenever invoice arithmetic fails verification.',
+    detailVi: 'Kiểm định toán học cấu trúc 10 chữ số và mã chi nhánh (-001..) theo chuẩn Tổng cục Thuế.',
+    detailEn: 'Validates 10-digit checksum and branch suffix (-001..) against the General Department of Taxation formula.',
   },
   {
     code: 'FS-04',
-    titleVi: 'Chênh lệch vượt ngưỡng so với khoản chi dự kiến',
-    titleEn: 'Variance Above Planned Expense Tolerance',
-    severity: 'chestnut' as const,
-    severityVi: 'Trung bình',
-    severityEn: 'Medium',
-    detailVi: 'Phát hiện tổng thanh toán trên hóa đơn vượt quá số tiền dự kiến đã phê duyệt giao cho nhà cung cấp.',
-    detailEn: 'Alerts accounting when billed total exceeds the expected payable assigned to the vendor.',
+    titleVi: 'Sai lệch đẳng thức Tiền trước thuế + GTGT ≠ Tổng tiền',
+    titleEn: 'Arithmetic Mismatch (Subtotal + VAT ≠ Total)',
+    severity: 'destructive' as const,
+    severityVi: 'Mức cao',
+    severityEn: 'High',
+    detailVi: 'Tự động phát hiện chỉnh sửa số liệu hoặc lỗi cộng thuế vượt quá dung sai làm tròn ±2 VND.',
+    detailEn: 'Flags tampering or calculation errors whenever Subtotal + VAT diverges from Total beyond ±2 VND.',
   },
   {
     code: 'FS-05',
-    titleVi: 'MST người mua không khớp MST doanh nghiệp',
-    titleEn: 'Buyer Tax ID Mismatch',
-    severity: 'destructive' as const,
-    severityVi: 'Cao',
-    severityEn: 'High',
-    detailVi: 'Ngăn sai sót kê khai thuế khi hóa đơn xuất nhầm sang pháp nhân hoặc MST khác.',
-    detailEn: 'Prevents invalid VAT deduction when an invoice is issued to the wrong legal entity.',
-  },
-  {
-    code: 'FS-06',
-    titleVi: 'Ngày lập hóa đơn bất thường (tương lai / quá kỳ)',
-    titleEn: 'Anomalous Issue Date (Future / Stale)',
+    titleVi: 'Hóa đơn XML thiếu chữ ký số hợp lệ (<DSCKS>)',
+    titleEn: 'Missing XML Digital Signature (<DSCKS>)',
     severity: 'chestnut' as const,
-    severityVi: 'Cảnh báo',
-    severityEn: 'Warning',
-    detailVi: 'Đánh dấu hóa đơn ghi ngày tương lai hoặc cũ hơn 180 ngày so với ngày hạch toán hiện tại.',
-    detailEn: 'Highlights invoices dated in the future or older than 180 days from posting.',
-  },
-  {
-    code: 'FS-07',
-    titleVi: 'Độ tin cậy trích xuất OCR thấp / thiếu chữ ký số XML',
-    titleEn: 'Low OCR Confidence / Missing XML Digital Signature',
-    severity: 'pending' as const,
-    severityVi: 'Kiểm tra',
-    severityEn: 'Review',
-    detailVi: 'Khuyến nghị Kế toán rà soát thủ công khi ảnh quét mờ hoặc tệp PDF cần xác nhận bổ sung.',
-    detailEn: 'Prompts manual verification when scans are blurry or XML signature elements are missing.',
+    severityVi: 'Mức cao',
+    severityEn: 'High',
+    detailVi: 'Cảnh báo khi tệp hóa đơn điện tử XML thiếu chữ ký số bên bán hoặc chữ ký không hợp lệ theo NĐ123/TT78.',
+    detailEn: 'Alerts when an e-invoice XML lacks a seller/tax-authority digital signature required under Decree 123.',
   },
 ] as const;
 
@@ -187,8 +167,8 @@ const WORKFLOW_STEPS = [
     step: '03',
     roleVi: 'AI OCR & Shield',
     roleEn: 'AI OCR & Shield',
-    labelVi: 'Trích xuất tự động 8 trường NĐ123 và quét 7 luật gian lận Fraud Shield.',
-    labelEn: 'Automatically extract 8 Decree 123 fields and run all 7 Fraud Shield checks.',
+    labelVi: 'Trích xuất tự động 8 trường NĐ123 và quét 5 luật gian lận Fraud Shield.',
+    labelEn: 'Automatically extract 8 Decree 123 fields and run all 5 Fraud Shield checks.',
   },
   {
     step: '04',
@@ -222,8 +202,8 @@ export function GuidePage({
         icon="guide"
         title={bi('Hướng dẫn & Chuẩn NĐ123', 'Guide & Decree 123 Standard')}
         subtitle={bi(
-          'Quy chuẩn đối chiếu 8 trường hóa đơn điện tử, 7 luật Fraud Shield và phím tắt vận hành nhanh',
-          'Reference for 8 mandatory e-invoice fields, 7 Fraud Shield rules, workflow steps & shortcuts',
+          'Quy chuẩn đối chiếu 8 trường hóa đơn điện tử, 5 luật Fraud Shield và phím tắt vận hành nhanh',
+          'Reference for 8 mandatory e-invoice fields, 5 Fraud Shield rules, workflow steps & shortcuts',
         )}
         actions={
           <>
@@ -286,7 +266,7 @@ export function GuidePage({
               <div className="flex items-center gap-2">
                 <ShieldAlert className="size-4 text-[#c82d3e] dark:text-[#ff8590]" aria-hidden="true" />
                 <h2 className="m-0 text-[15px] font-semibold text-foreground">
-                  {bi('7 luật bảo vệ Fraud Shield', '7 Always-On Fraud Shield Rules')}
+                  {bi('5 luật bảo vệ Fraud Shield', '5 Always-On Fraud Shield Rules')}
                 </h2>
               </div>
               <Badge variant="destructive">{bi('Luôn kích hoạt', 'Always Active')}</Badge>

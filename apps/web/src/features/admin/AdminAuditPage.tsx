@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AuditEventRecord, ChainVerifyResult } from '@verune/contracts';
 import { CheckCircle2, Download, RefreshCw, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
+import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
 import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
@@ -21,9 +22,16 @@ import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { useI18n } from '../../shared/i18n';
 import { formatDateTimeVi } from '../../shared/lib/format';
 
-export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void }) {
+export function AdminAuditPage({
+  session,
+  onNotice,
+}: {
+  session: AuthSession;
+  onNotice: (text: string) => void;
+}) {
   const { locale, bi } = useI18n();
-  const cached = readViewCache<AuditEventRecord[]>('admin-audit', 'events');
+  const cacheOwner = `${session.organizationId}:${session.subject}`;
+  const cached = readViewCache<AuditEventRecord[]>(cacheOwner, 'admin-audit');
   const [events, setEvents] = useState<AuditEventRecord[]>(cached ?? []);
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
@@ -32,6 +40,15 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
   const [verification, setVerification] = useState<ChainVerifyResult | null>(null);
   const [query, setQuery] = useState('');
   const slow = useSlowLoading(loading, 4000);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
 
   const load = useCallback(async (background = false) => {
     if (background) setRefreshing(true);
@@ -40,7 +57,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
     try {
       const res = await expensesApi.listAuditEvents(150);
       setEvents(res.events);
-      writeViewCache('admin-audit', 'events', res.events);
+      writeViewCache(cacheOwner, 'admin-audit', res.events);
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải sổ nhật ký kiểm toán.';
       setError(msg);
@@ -49,11 +66,11 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
       setLoading(false);
       setRefreshing(false);
     }
-  }, [onNotice]);
+  }, [cacheOwner, onNotice]);
 
   useEffect(() => {
-    void load(Boolean(readViewCache('admin-audit', 'events')));
-  }, [load]);
+    void load(Boolean(readViewCache(cacheOwner, 'admin-audit')));
+  }, [cacheOwner, load]);
 
   const handleVerify = async () => {
     setVerifyStatus('loading');
@@ -66,11 +83,11 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
           ? `Chuỗi băm SHA-256 toàn vẹn (${result.checkedCount} bản ghi hợp lệ).`
           : `Phát hiện sai lệch toàn vẹn tại sự kiện #${result.brokenAtSeq ?? 'không xác định'}!`,
       );
-      setTimeout(() => setVerifyStatus('idle'), 3000);
+      timersRef.current.push(window.setTimeout(() => setVerifyStatus('idle'), 3000));
     } catch (err) {
       setVerifyStatus('error');
       onNotice((err as Error).message || 'Không thể xác minh chuỗi băm.');
-      setTimeout(() => setVerifyStatus('idle'), 2200);
+      timersRef.current.push(window.setTimeout(() => setVerifyStatus('idle'), 2200));
     }
   };
 

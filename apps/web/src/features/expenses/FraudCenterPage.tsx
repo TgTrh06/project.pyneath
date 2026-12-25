@@ -105,8 +105,8 @@ export function FraudCenterPage({
         icon="shield"
         title={bi('Trung tâm Fraud Shield & Rủi ro', 'Fraud Shield & Risk Center')}
         subtitle={bi(
-          'Giám sát 7 luật chống gian lận hóa đơn (chữ ký số, trùng lặp SHA-256, công thức VAT, MST Watchlist)',
-          'Monitor all 7 invoice fraud controls (digital signature, SHA-256 duplicates, VAT math, Tax ID Watchlist)',
+          'Giám sát 5 luật chống gian lận hóa đơn (Watchlist MST, trùng lặp SHA-256, mod-11 MST, công thức VAT, chữ ký số XML)',
+          'Monitor all 5 invoice fraud controls (Tax ID Watchlist, SHA-256 duplicates, mod-11 checksum, VAT math, XML signature)',
         )}
         badge={
           <Badge variant={alerts.counts.total > 0 ? 'destructive' : 'success'}>

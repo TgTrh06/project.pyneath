@@ -29,6 +29,13 @@
       "when": 1798348800000,
       "tag": "0004_password_reset_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798435200000,
+      "tag": "0005_ap_workbench_and_reliability",
+      "breakpoints": true
     }
   ]
 }

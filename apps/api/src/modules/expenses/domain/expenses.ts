@@ -1,5 +1,6 @@
 import type {
   AuditEventRecord,
+  ExpenseCommentRecord,
   ExpenseInvoiceRecord,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -9,6 +10,9 @@ import type {
   ExtractionJobStatus,
   FraudFlag,
   InvoiceExtractedFields,
+  InvoiceLineItem,
+  InvoiceOverrideRecord,
+  InvoiceSignatureDetails,
   NotificationEmailStatus,
   NotificationRecord,
   NotificationType,
@@ -18,6 +22,7 @@ import type {
 
 export type {
   AuditEventRecord,
+  ExpenseCommentRecord,
   ExpenseInvoiceRecord,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -27,6 +32,9 @@ export type {
   ExtractionJobStatus,
   FraudFlag,
   InvoiceExtractedFields,
+  InvoiceLineItem,
+  InvoiceOverrideRecord,
+  InvoiceSignatureDetails,
   NotificationEmailStatus,
   NotificationRecord,
   NotificationType,
@@ -84,15 +92,21 @@ export interface ExpenseEntity {
   expectedSubtotalVnd: number;
   expectedVatVnd: number;
   expectedTotalVnd: number;
+  vatRatePct?: number | null;
   dueDate: string | null;
   status: ExpenseStatus;
   activeInvoiceId: string | null;
   createdBy: string | null;
   proposedBy: string | null;
   proposedAt: Date | null;
+  proposalNote?: string | null;
   decidedBy: string | null;
   decisionReason: string | null;
   decidedAt: Date | null;
+  reopenedAt?: Date | null;
+  reopenedReason?: string | null;
+  cancelledAt?: Date | null;
+  cancelledReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -111,6 +125,16 @@ export interface ExpenseInvoiceEntity {
   storageBackend: 's3' | 'local';
   extractedFields: InvoiceExtractedFields | null;
   editedFields: Partial<InvoiceExtractedFields> | null;
+  templateCode?: string | null;
+  taxAuthorityCode?: string | null;
+  sellerBankAccount?: string | null;
+  sellerBankName?: string | null;
+  hasDigitalSignature?: boolean | null;
+  signatureValid?: boolean | null;
+  signatureDetails?: InvoiceSignatureDetails | null;
+  lineItems?: InvoiceLineItem[];
+  fieldConfidences?: Record<string, number>;
+  overrideHistory?: InvoiceOverrideRecord[];
   matchStatus: ExpenseMatchStatus;
   mismatchReasons: ExpenseMismatchReason[];
   fraudFindings: FraudFlag[];
@@ -130,10 +154,23 @@ export interface ExtractionJobEntity {
   attempts: number;
   maxAttempts: number;
   lastError: string | null;
+  lockedUntil?: Date | null;
+  lockedBy?: string | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface ExpenseCommentEntity {
+  id: string;
+  organizationId: string;
+  expenseId: string;
+  authorId: string | null;
+  authorName: string;
+  authorRole: string;
+  body: string;
+  createdAt: Date;
 }
 
 export interface NotificationEntity {
@@ -191,6 +228,55 @@ export function inferAllowedExpenseMimeType(filename: string, rawMimeType?: stri
   return null;
 }
 
+/**
+ * Validates file signature bytes match the declared allowed MIME type so spoofed
+ * executables/HTML/SVG payloads cannot slip through under an image/PDF/XML extension.
+ */
+export function validateMagicBytes(mimeType: string, buffer: Buffer): boolean {
+  if (!buffer || buffer.byteLength === 0) return false;
+  const mime = mimeType.toLowerCase();
+
+  if (mime === 'application/pdf') {
+    return buffer.byteLength >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  }
+  if (mime === 'image/png') {
+    return (
+      buffer.byteLength >= 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    );
+  }
+  if (mime === 'image/jpeg' || mime === 'image/jpg') {
+    return buffer.byteLength >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mime === 'application/xml' || mime === 'text/xml') {
+    let head: string;
+    if (buffer.byteLength >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+      head = buffer.subarray(2, Math.min(buffer.byteLength, 2048)).toString('utf16le');
+    } else if (buffer.byteLength >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+      const sliced = Buffer.from(buffer.subarray(2, Math.min(buffer.byteLength, 2048)));
+      sliced.swap16();
+      head = sliced.toString('utf16le');
+    } else {
+      const start =
+        buffer.byteLength >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf ? 3 : 0;
+      head = buffer.subarray(start, Math.min(buffer.byteLength, 4096)).toString('utf8');
+    }
+    const trimmed = head.trimStart();
+    if (!trimmed.startsWith('<')) return false;
+    if (/<!(?:DOCTYPE|ENTITY)\b/i.test(head)) return false;
+    if (/^<(?:!doctype\s+html|html|script|svg)\b/i.test(trimmed)) return false;
+    return true;
+  }
+  return false;
+}
+
 export function safeDownloadMimeType(filename: string, rawMimeType?: string): { mimeType: string; inline: boolean } {
   const resolved = inferAllowedExpenseMimeType(filename, rawMimeType);
   if (resolved && SAFE_INLINE_DOWNLOAD_MIME_TYPES.has(resolved)) {
@@ -246,8 +332,14 @@ export function toAuditEventRecord(e: AuditEventEntity): AuditEventRecord {
 export function toExpenseRecord(e: ExpenseEntity): ExpenseRecord {
   return {
     ...e,
+    vatRatePct: e.vatRatePct ?? null,
+    proposalNote: e.proposalNote ?? null,
     proposedAt: e.proposedAt ? e.proposedAt.toISOString() : null,
     decidedAt: e.decidedAt ? e.decidedAt.toISOString() : null,
+    reopenedAt: e.reopenedAt ? e.reopenedAt.toISOString() : null,
+    reopenedReason: e.reopenedReason ?? null,
+    cancelledAt: e.cancelledAt ? e.cancelledAt.toISOString() : null,
+    cancelledReason: e.cancelledReason ?? null,
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };
@@ -256,6 +348,16 @@ export function toExpenseRecord(e: ExpenseEntity): ExpenseRecord {
 export function toInvoiceRecord(inv: ExpenseInvoiceEntity): ExpenseInvoiceRecord {
   return {
     ...inv,
+    templateCode: inv.templateCode ?? null,
+    taxAuthorityCode: inv.taxAuthorityCode ?? null,
+    sellerBankAccount: inv.sellerBankAccount ?? null,
+    sellerBankName: inv.sellerBankName ?? null,
+    hasDigitalSignature: inv.hasDigitalSignature ?? null,
+    signatureValid: inv.signatureValid ?? null,
+    signatureDetails: inv.signatureDetails ?? null,
+    lineItems: inv.lineItems ?? [],
+    fieldConfidences: inv.fieldConfidences ?? {},
+    overrideHistory: inv.overrideHistory ?? [],
     createdAt: inv.createdAt.toISOString(),
     updatedAt: inv.updatedAt.toISOString(),
   };
@@ -263,11 +365,26 @@ export function toInvoiceRecord(inv: ExpenseInvoiceEntity): ExpenseInvoiceRecord
 
 export function toJobRecord(job: ExtractionJobEntity): ExtractionJobRecord {
   return {
-    ...job,
+    id: job.id,
+    organizationId: job.organizationId,
+    expenseId: job.expenseId,
+    invoiceId: job.invoiceId,
+    queueJobId: job.queueJobId,
+    status: job.status,
+    attempts: job.attempts,
+    maxAttempts: job.maxAttempts,
+    lastError: job.lastError,
     startedAt: job.startedAt ? job.startedAt.toISOString() : null,
     finishedAt: job.finishedAt ? job.finishedAt.toISOString() : null,
     createdAt: job.createdAt.toISOString(),
     updatedAt: job.updatedAt.toISOString(),
+  };
+}
+
+export function toExpenseCommentRecord(c: ExpenseCommentEntity): ExpenseCommentRecord {
+  return {
+    ...c,
+    createdAt: c.createdAt.toISOString(),
   };
 }
 

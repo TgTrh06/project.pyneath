@@ -163,6 +163,7 @@ export class IdentityService implements IdentityAccess {
     actor: AccountIdentity,
     currentPassword: string,
     newPassword: string,
+    exceptTokenHash?: string,
   ): Promise<void> {
     const account = await this.repository.findAccountById(actor.id);
     const verified = await this.crypto.verifyPassword(currentPassword, account?.passwordHash);
@@ -172,6 +173,7 @@ export class IdentityService implements IdentityAccess {
     const nextHash = await this.crypto.hashPassword(newPassword);
     const ok = await this.repository.updateUserPasswordHash(actor.organizationId, actor.id, nextHash);
     if (!ok) throw new BusinessError('NOT_FOUND');
+    await this.repository.revokeUserSessions(actor.id, exceptTokenHash);
   }
 
   async listOrgUsers(actor: AccountIdentity): Promise<AdminUserRecord[]> {
@@ -451,11 +453,21 @@ export class IdentityService implements IdentityAccess {
 
   limit(client: string) {
     const now = this.clock.now().getTime();
-    for (const [key, value] of this.attempts) if (value.until < now) this.attempts.delete(key);
-    const entry = this.attempts.get(client) ?? { count: 0, until: now + 60000 };
-    if (++entry.count > 20 || (!this.attempts.has(client) && this.attempts.size >= 10000)) {
+    for (const [key, value] of this.attempts) {
+      if (value.until < now) this.attempts.delete(key);
+    }
+    // Bounded LRU eviction so an IP spray can never globally lock out legitimate users.
+    const existing = this.attempts.get(client);
+    if (!existing && this.attempts.size >= 10000) {
+      const oldestKey = this.attempts.keys().next().value;
+      if (oldestKey !== undefined) this.attempts.delete(oldestKey);
+    }
+    const entry = existing ?? { count: 0, until: now + 60000 };
+    if (++entry.count > 20) {
       throw new BusinessError('RATE_LIMITED');
     }
+    // Refresh insertion order for LRU behavior
+    if (existing) this.attempts.delete(client);
     this.attempts.set(client, entry);
   }
 }

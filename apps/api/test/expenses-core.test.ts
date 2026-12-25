@@ -12,10 +12,14 @@ import type {
   NotificationEmailStatus,
   NotificationType,
 } from '@verune/contracts';
-import { ExpensesService } from '../src/modules/expenses/application/expenses.service';
+import {
+  ExpensesService,
+  escapeCsvCell,
+} from '../src/modules/expenses/application/expenses.service';
 import { DemoService } from '../src/modules/expenses/application/demo.service';
 import type {
   DocumentStoragePort,
+  ExistingHashesExclude,
   ExpenseAgentPort,
   ExpensesPrincipal,
   ExpensesRepository,
@@ -26,8 +30,11 @@ import type {
 } from '../src/modules/expenses/application/expenses.ports';
 import {
   inferAllowedExpenseMimeType,
+  mergeExtractedFields,
   safeDownloadMimeType,
+  validateMagicBytes,
   type AuditEventEntity,
+  type ExpenseCommentEntity,
   type ExpenseEntity,
   type ExpenseInvoiceEntity,
   type ExtractionJobEntity,
@@ -75,6 +82,8 @@ class MemoryExpensesRepo implements ExpensesRepository {
   expenses: ExpenseEntity[] = [];
   invoices: ExpenseInvoiceEntity[] = [];
   jobs: ExtractionJobEntity[] = [];
+  comments: ExpenseCommentEntity[] = [];
+  counters = new Map<string, number>();
   notifications: NotificationEntity[] = [];
   watchlist: WatchlistEntryEntity[] = [
     {
@@ -91,6 +100,12 @@ class MemoryExpensesRepo implements ExpensesRepository {
   audits: AuditEventEntity[] = [];
 
   async getOrganizationTaxCode() { return this.orgTaxCode; }
+  async nextSequenceCode(orgId: string, scope: string, prefix: string, padWidth = 4) {
+    const key = `${orgId}:${scope}`;
+    const next = (this.counters.get(key) ?? 0) + 1;
+    this.counters.set(key, next);
+    return `${prefix}${String(next).padStart(padWidth, '0')}`;
+  }
   async getVendor(_orgId: string, vendorId: string) { return this.vendors.find(v => v.id === vendorId); }
   async listVendors(orgId: string) { return this.vendors.filter(v => v.organizationId === orgId); }
   async createVendor(input: Parameters<ExpensesRepository['createVendor']>[0]): Promise<VendorEntity> {
@@ -155,13 +170,24 @@ class MemoryExpensesRepo implements ExpensesRepository {
     return this.audits.filter(a => a.organizationId === orgId).sort((a, b) => a.seq - b.seq);
   }
 
-  async listExistingHashesAndKeys(_orgId: string, excludeInvoiceId?: string) {
-    const others = this.invoices.filter(i => i.id !== excludeInvoiceId);
+  async listExistingHashesAndKeys(_orgId: string, exclude?: ExistingHashesExclude) {
+    const excludeInvoiceId = typeof exclude === 'string' ? exclude : exclude?.excludeInvoiceId;
+    const excludeExpenseId = typeof exclude === 'string' ? undefined : exclude?.excludeExpenseId;
+    const others = this.invoices.filter(
+      i =>
+        (!excludeInvoiceId || i.id !== excludeInvoiceId) &&
+        (!excludeExpenseId || i.expenseId !== excludeExpenseId),
+    );
     return {
       hashes: others.map(i => i.sha256).filter(Boolean),
       invoiceKeys: others
-        .map(i => `${i.extractedFields?.sellerTaxCode ?? ''}|${i.extractedFields?.invoiceSeries ?? ''}|${i.extractedFields?.invoiceNumber ?? ''}`)
-        .filter(k => !k.startsWith('|')),
+        .map(i => {
+          const eff = mergeExtractedFields(i.extractedFields, i.editedFields);
+          return eff.sellerTaxCode && eff.invoiceNumber
+            ? `${eff.sellerTaxCode}|${eff.invoiceSeries}|${eff.invoiceNumber}`
+            : '';
+        })
+        .filter(Boolean),
     };
   }
   async listRecipientsByVendor(_orgId: string, vendorId: string) {
@@ -298,6 +324,21 @@ class MemoryExpensesRepo implements ExpensesRepository {
     const row = this.jobs.find(j => j.organizationId === orgId && j.id === jobId);
     if (!row) return undefined;
     Object.assign(row, patch, { updatedAt: new Date() });
+    return row;
+  }
+  async listComments(orgId: string, expenseId: string) {
+    return this.comments.filter(c => c.organizationId === orgId && c.expenseId === expenseId);
+  }
+  async createComment(input: {
+    organizationId: string;
+    expenseId: string;
+    authorId: string | null;
+    authorName: string;
+    authorRole: string;
+    body: string;
+  }): Promise<ExpenseCommentEntity> {
+    const row: ExpenseCommentEntity = { id: randomUUID(), ...input, createdAt: new Date() };
+    this.comments.push(row);
     return row;
   }
   async createNotification(input: {
@@ -591,18 +632,37 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.equal(summary.approvedTotalVnd, 0);
     assert.equal(summary.awaitingInvoiceExpenses.length, 0);
 
-    // Accountant edits totalVnd -> re-match becomes matched
-    const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 });
+    // Accountant edits totalVnd -> re-match becomes matched + overrideHistory recorded
+    const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, {
+      totalVnd: 11000000,
+      overrideReason: 'Xác nhận tổng khớp hợp đồng',
+    });
     assert.equal(edited.expense.status, 'matched');
     assert.equal(edited.invoice.matchStatus, 'matched');
+    assert.equal(edited.invoice.overrideHistory.length, 1);
+    assert.equal(edited.invoice.overrideHistory[0].reason, 'Xác nhận tổng khớp hợp đồng');
 
-    // Accountant proposes, Admin rejects
-    const proposed = await h.service.proposeExpense(accountant, created.id);
+    // Accountant proposes with note -> Admin gets EXPENSE_PROPOSED notification; uploads blocked while proposed
+    const proposed = await h.service.proposeExpense(accountant, created.id, { note: 'Đã kiểm tra đủ chứng từ' });
     assert.equal(proposed.status, 'proposed');
-    await assert.rejects(() => h.service.decideExpense(accountant, created.id, { decision: 'approved', reason: '' }));
+    assert.equal(proposed.proposalNote, 'Đã kiểm tra đủ chứng từ');
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_PROPOSED' && n.recipientUserId === admin.id));
+    await assert.rejects(() =>
+      h.service.uploadMultipartInvoice(vendorA, created.id, {
+        originalname: 'blocked-while-proposed.xml',
+        mimetype: 'application/xml',
+        size: 10,
+        buffer: Buffer.from('<HDon/>'),
+      }),
+    );
+
+    await assert.rejects(() => h.service.decideExpense(accountant, created.id, { decision: 'approved', reason: 'Nope' }));
+    // Empty reject reason must fail validation
+    await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'rejected', reason: '' }));
     const rejected = await h.service.decideExpense(admin, created.id, { decision: 'rejected', reason: 'Thiếu chữ ký' });
     assert.equal(rejected.status, 'rejected');
     assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === vendorA.id));
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_DECIDED' && n.recipientUserId === accountant.id));
 
     // Admin uploads v2 document on behalf of expense -> Vendor A gets immediate INVOICE_UPLOADED priority notification
     const up2 = await h.service.uploadMultipartInvoice(admin, created.id, {
@@ -622,7 +682,12 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     );
     await h.service.processExtractionJob(h.queuedPayloads[1]);
 
-    const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });
+    // Approving mismatch/fraud without mandatory reason must fail; approving with reason succeeds
+    await assert.rejects(() => h.service.decideExpense(admin, created.id, { decision: 'approved', reason: '' }));
+    const approved = await h.service.decideExpense(admin, created.id, {
+      decision: 'approved',
+      reason: 'Đã xác minh ngoại lệ với NCC',
+    });
     assert.equal(approved.status, 'approved');
     const approvedSummary = await h.service.getDashboardSummary(admin);
     assert.equal(approvedSummary.approvedTotalVnd, 11000000);
@@ -714,8 +779,8 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     await h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'broken.png',
       mimetype: 'image/png',
-      size: 4,
-      buffer: Buffer.from('test'),
+      size: 12,
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]),
     });
     await h.service.processExtractionJob(h.queuedPayloads[0]);
     const detail = await h.service.getExpenseDetail(admin, created.id);
@@ -946,5 +1011,100 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.ok(stmtCsv.startsWith('\uFEFF'));
     assert.ok(stmtCsv.includes('official-v1.xml'));
     await assert.rejects(() => h.service.getVendorPortal(accountant));
+  });
+
+  it('enforces magic-byte validation, inactive vendor guard, updateExpense re-match, reopen/cancel/reupload/comments, and CSV formula protection', async () => {
+    const h = makeHarness();
+
+    // CSV formula injection sanitization + UTF-8 BOM on audit CSV
+    assert.equal(escapeCsvCell('=CMD|calc'), "'=CMD|calc");
+    assert.equal(escapeCsvCell('+1+1'), "'+1+1");
+    assert.equal(escapeCsvCell('-100000'), '-100000'); // negative VND amount preserved!
+    assert.equal(escapeCsvCell('@SUM(A1)'), "'@SUM(A1)");
+    const auditCsv = await h.service.exportAuditCsv(admin);
+    assert.ok(auditCsv.startsWith('\uFEFF'));
+
+    // Magic-byte validation rejects disguised payloads
+    assert.equal(validateMagicBytes('application/pdf', Buffer.from('%PDF-1.7\n')), true);
+    assert.equal(validateMagicBytes('application/pdf', Buffer.from('<html>evil</html>')), false);
+    assert.equal(validateMagicBytes('application/xml', Buffer.from('<!DOCTYPE foo><HDon/>')), false);
+    assert.equal(validateMagicBytes('application/xml', Buffer.from('<HDon/>')), true);
+
+    // Inactive vendor cannot receive new expenses
+    const inactiveVendor = await h.service.createVendor(admin, {
+      name: 'Inactive Co',
+      taxCode: '0100109106',
+      email: 'inactive@example.vn',
+    });
+    await h.service.updateVendor(admin, inactiveVendor.id, { status: 'inactive' });
+    await assert.rejects(() =>
+      h.service.createExpense(admin, {
+        vendorId: inactiveVendor.id,
+        title: 'Blocked Expense',
+        description: '',
+        currency: 'VND',
+        expectedSubtotalVnd: 1000000,
+        expectedVatVnd: 100000,
+      }),
+    );
+
+    // Sequential code generation + comments + updateExpense re-match + requestReupload + reopen + cancel
+    const exp = await h.service.createExpense(accountant, {
+      vendorId: vendorA.vendorId!,
+      title: 'Lifecycle Suite',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+    });
+    assert.match(exp.code, /^EXP-\d{4}-0001$/);
+
+    // Disguised PNG rejected by magic bytes
+    await assert.rejects(() =>
+      h.service.uploadMultipartInvoice(vendorA, exp.id, {
+        originalname: 'fake.png',
+        mimetype: 'image/png',
+        size: 10,
+        buffer: Buffer.from('<script>1</script>'),
+      }),
+    );
+
+    // Upload valid XML -> mismatch (agent returns 12M vs 11M expected)
+    await h.service.uploadMultipartInvoice(vendorA, exp.id, {
+      originalname: 'real.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    await h.service.processExtractionJob(h.queuedPayloads[0]);
+    assert.equal((await h.repo.getExpense(ORG, exp.id))?.status, 'mismatch');
+
+    // Update expectedTotalVnd to 12M -> automatic re-match transitions to matched!
+    const rematched = await h.service.updateExpense(accountant, exp.id, { expectedTotalVnd: 12000000 });
+    assert.equal(rematched.status, 'matched');
+
+    // Comments between Accountant & Vendor
+    const comment = await h.service.addComment(accountant, exp.id, { body: 'Vui lòng kiểm tra ký hiệu HĐ.' });
+    assert.equal(comment.authorRole, 'accountant');
+    assert.ok(h.repo.notifications.some(n => n.type === 'COMMENT_ADDED' && n.recipientUserId === vendorA.id));
+    const detailWithComments = await h.service.getExpenseDetail(vendorA, exp.id);
+    assert.equal(detailWithComments.comments.length, 1);
+
+    // Accountant requests re-upload -> rejected + REUPLOAD_REQUESTED notification
+    const reup = await h.service.requestReupload(accountant, exp.id, { reason: 'Thiếu mã CQT' });
+    assert.equal(reup.status, 'rejected');
+    assert.ok(h.repo.notifications.some(n => n.type === 'REUPLOAD_REQUESTED' && n.recipientUserId === vendorA.id));
+
+    // Re-propose & approve -> then Admin safely reopens -> then Admin cancels
+    await h.service.proposeExpense(accountant, exp.id);
+    await h.service.decideExpense(admin, exp.id, { decision: 'approved', reason: 'Đã rà soát đầy đủ' });
+    const reopened = await h.service.reopenExpense(admin, exp.id, { reason: 'Phê duyệt nhầm kỳ thuế' });
+    assert.equal(reopened.status, 'matched');
+    assert.equal(reopened.reopenedReason, 'Phê duyệt nhầm kỳ thuế');
+    assert.ok(h.repo.notifications.some(n => n.type === 'EXPENSE_REOPENED'));
+
+    const cancelled = await h.service.cancelExpense(admin, exp.id, { reason: 'Hủy giao dịch với NCC' });
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(cancelled.cancelledReason, 'Hủy giao dịch với NCC');
   });
 });

@@ -87,11 +87,14 @@ def _is_within_tolerance(expected: int, actual: int, tol_pct: float, tol_vnd: in
     delta = abs(actual - expected)
     if delta == 0:
         return True
-    if delta <= tol_vnd:
-        return True
-    if expected > 0 and (delta / expected) * 100.0 <= tol_pct:
-        return True
-    return False
+    if expected == 0:
+        return delta <= tol_vnd
+    pct_cap = abs(expected) * (tol_pct / 100.0)
+    if tol_vnd > 0 and tol_pct > 0:
+        effective_cap = min(float(tol_vnd), pct_cap)
+    else:
+        effective_cap = max(float(tol_vnd), pct_cap)
+    return delta <= effective_cap
 
 
 def match_expense_invoice(req: ExpenseMatchRequest) -> ExpenseMatchResponse:
@@ -158,7 +161,17 @@ def match_expense_invoice(req: ExpenseMatchRequest) -> ExpenseMatchResponse:
 
     exp_buyer = _normalize_tax_code(exp.buyerTaxCode)
     act_buyer = _normalize_tax_code(ext.buyerTaxCode)
-    if exp_buyer and act_buyer and exp_buyer != act_buyer:
+    if exp_buyer and not act_buyer:
+        reasons.append(
+            ExpenseMismatchReason(
+                code="MISSING_BUYER_TAX_CODE",
+                field="buyerTaxCode",
+                expected=exp_buyer,
+                actual=None,
+                messageVi=f"Không trích xuất được MST bên mua (yêu cầu khớp {exp_buyer}).",
+            )
+        )
+    elif exp_buyer and act_buyer and exp_buyer != act_buyer:
         reasons.append(
             ExpenseMismatchReason(
                 code="BUYER_TAX_CODE_MISMATCH",
@@ -232,7 +245,9 @@ def match_expense_invoice(req: ExpenseMatchRequest) -> ExpenseMatchResponse:
                     evidence={"sellerTaxCode": act_seller},
                 )
             )
-        if ext.subtotalVnd > 0 and abs((ext.subtotalVnd + ext.vatAmountVnd) - ext.totalVnd) > 2:
+        if (ext.subtotalVnd != 0 or ext.vatAmountVnd != 0 or ext.totalVnd != 0) and abs(
+            (ext.subtotalVnd + ext.vatAmountVnd) - ext.totalVnd
+        ) > 2:
             fraud_findings.append(
                 FraudFlag(
                     code="VAT_FORMULA_MISMATCH",
@@ -261,7 +276,7 @@ def match_expense_invoice(req: ExpenseMatchRequest) -> ExpenseMatchResponse:
             fraud_findings.append(
                 FraudFlag(
                     code="DUPLICATE_INVOICE",
-                    severity="high",
+                    severity="critical",
                     titleVi="Phát hiện hóa đơn trùng lặp",
                     detailVi=f"Hóa đơn {ext.invoiceNumber} hoặc mã băm SHA-256 đã tồn tại trong hệ thống.",
                     evidence={"invoiceKey": inv_key, "sha256": req.sha256},

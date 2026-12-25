@@ -23,9 +23,10 @@ import {
   updateUserStatusSchema,
   verifyResetCodeSchema,
 } from '@verune/contracts';
-import { principal } from '../../../platform/http/request';
+import { formatZodDetails, principal } from '../../../platform/http/request';
+import { sessionTokenFromCookie } from '../../../platform/http/session-cookie';
 import { Public } from '../../../platform/security/public.decorator';
-import { IdentityHttpAdapter } from './identity-http.adapter';
+import { bearerTokenFromHeader, IdentityHttpAdapter } from './identity-http.adapter';
 
 @Controller('api/v1')
 export class IdentityController {
@@ -119,8 +120,16 @@ export class IdentityController {
   @HttpCode(200)
   async changePassword(@Req() req: Request) {
     const input = changePasswordSchema.safeParse(req.body);
-    if (!input.success) throw new BadRequestException();
-    await this.identity.core.changePassword(principal(req), input.data.currentPassword, input.data.newPassword);
+    if (!input.success) throw new BadRequestException({ details: formatZodDetails(input.error) });
+    const currentToken =
+      bearerTokenFromHeader(req.headers.authorization) ?? sessionTokenFromCookie(req.headers.cookie);
+    const currentTokenHash = currentToken ? this.identity.core.hashToken(currentToken) : undefined;
+    await this.identity.core.changePassword(
+      principal(req),
+      input.data.currentPassword,
+      input.data.newPassword,
+      currentTokenHash,
+    );
     return { ok: true };
   }
 

@@ -31,10 +31,14 @@ export const IMPORTANT_TOAST_DURATION_MS = 30_000;
 
 export function inferToastTone(text: string): ToastTone {
   const normalized = text.trim();
-  if (/chưa thể|không thể|thất bại|lỗi|không xóa|không lưu/i.test(normalized)) {
+  if (
+    /chưa thể|không thể|thất bại|lỗi|không xóa|không lưu|sai lệch|quá nhanh|hết hạn|cannot|unable|failed|error|invalid|forbidden|unauthorized|expired|conflict|too many|not found|timed out|tamper/i.test(
+      normalized,
+    )
+  ) {
     return 'error';
   }
-  if (/hoàn tác|lưu trữ|đã mở phiên|đã sẵn sàng/i.test(normalized)) {
+  if (/hoàn tác|lưu trữ|đã mở phiên|đã sẵn sàng|restored|archived|ready/i.test(normalized)) {
     return 'info';
   }
   return 'success';

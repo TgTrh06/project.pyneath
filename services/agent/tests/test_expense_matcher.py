@@ -133,3 +133,35 @@ def test_expense_matcher_mismatch_and_fraud_shield() -> None:
     assert {"SELLER_TAX_CODE_MISMATCH", "BUYER_TAX_CODE_MISMATCH", "TOTAL_MISMATCH"} <= codes
     fraud_codes = {f.code for f in res.fraudFindings}
     assert {"MST_CHECKSUM_INVALID", "MST_WATCHLIST_HIT", "VAT_FORMULA_MISMATCH", "MISSING_DIGITAL_SIGNATURE"} <= fraud_codes
+
+
+def test_expense_matcher_tight_tolerance_and_required_buyer_mst() -> None:
+    # 1B VND invoice with 10M VND discrepancy (1% <= 2% but > 50,000 VND cap) MUST FAIL
+    large_req = ExpenseMatchRequest(
+        expected=ExpenseExpectedInput(
+            expectedSubtotalVnd=1_000_000_000,
+            expectedVatVnd=100_000_000,
+            expectedTotalVnd=1_100_000_000,
+            vendorTaxCode="0312456782",
+            buyerTaxCode="0101245486",
+        ),
+        extracted=ExpenseExtractedFields(
+            invoiceNumber="0003",
+            invoiceSeries="1C26TVR",
+            issueDate="2026-12-24",
+            sellerTaxCode="0312456782",
+            buyerTaxCode="",  # missing buyer MST must also be flagged
+            subtotalVnd=1_010_000_000,
+            vatAmountVnd=100_000_000,
+            totalVnd=1_110_000_000,
+        ),
+        runFraudShield=True,
+        sha256="dup-hash",
+        existingDocHashes=["dup-hash"],
+    )
+    res = match_expense_invoice(large_req)
+    assert res.matchStatus == "mismatch"
+    codes = {r.code for r in res.mismatchReasons}
+    assert {"MISSING_BUYER_TAX_CODE", "SUBTOTAL_MISMATCH", "TOTAL_MISMATCH"} <= codes
+    dup = next((f for f in res.fraudFindings if f.code == "DUPLICATE_INVOICE"), None)
+    assert dup is not None and dup.severity == "critical"

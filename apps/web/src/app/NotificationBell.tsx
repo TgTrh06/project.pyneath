@@ -11,6 +11,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '../shared/components/ui
 import { cn } from '../shared/lib/cn';
 import { useI18n } from '../shared/i18n';
 import { formatDateTimeVi } from '../shared/lib/format';
+import {
+  emitNotificationArrived,
+  emitNotificationsRead,
+  onNotificationsRead,
+} from '../shared/lib/notificationBus';
 
 export function isImportantNotification(item: NotificationRecord): boolean {
   if (item.metadata?.priority === 'important' || item.metadata?.important === true) {
@@ -21,7 +26,10 @@ export function isImportantNotification(item: NotificationRecord): boolean {
     item.type === 'EXPENSE_ASSIGNED' ||
     item.type === 'EXTRACTION_COMPLETED' ||
     item.type === 'EXTRACTION_FAILED' ||
+    item.type === 'EXPENSE_PROPOSED' ||
     item.type === 'EXPENSE_DECIDED' ||
+    item.type === 'REUPLOAD_REQUESTED' ||
+    item.type === 'EXPENSE_REOPENED' ||
     item.type === 'PASSWORD_RESET_REQUESTED'
   );
 }
@@ -70,6 +78,7 @@ export function NotificationBell({
           await expensesApi.markNotificationRead(item.id);
           setItems(prev => prev.map(n => (n.id === item.id ? { ...n, readAt: new Date().toISOString() } : n)));
           setUnread(prev => Math.max(0, prev - 1));
+          emitNotificationsRead({ id: item.id });
         } catch {
           // Ignore transient read-mark failure and still navigate.
         }
@@ -107,8 +116,9 @@ export function NotificationBell({
           setUnread(prev => prev + 1);
           setPopKey(k => k + 1);
 
-          // Invalidate cached lists/dashboard so opening the notification shows fresh state immediately.
+          // Invalidate cached lists/dashboard and broadcast to active views (e.g. ExpenseDetailPage, Inbox).
           invalidateViewCache();
+          emitNotificationArrived(payload);
           onActivityRef.current?.();
 
           if (isImportantNotification(payload)) {
@@ -152,11 +162,35 @@ export function NotificationBell({
     };
   }, [load]);
 
+  useEffect(() => {
+    return onNotificationsRead(({ id, all }) => {
+      const nowIso = new Date().toISOString();
+      if (all) {
+        setItems(prev => prev.map(n => ({ ...n, readAt: n.readAt ?? nowIso })));
+        setUnread(0);
+      } else if (id) {
+        setItems(prev => {
+          let decremented = false;
+          const next = prev.map(n => {
+            if (n.id === id && !n.readAt) {
+              decremented = true;
+              return { ...n, readAt: nowIso };
+            }
+            return n;
+          });
+          if (decremented) setUnread(u => Math.max(0, u - 1));
+          return next;
+        });
+      }
+    });
+  }, []);
+
   const handleReadAll = async () => {
     try {
       await expensesApi.markAllNotificationsRead();
       setItems(prev => prev.map(n => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })));
       setUnread(0);
+      emitNotificationsRead({ all: true });
     } catch {
       // Ignore
     }

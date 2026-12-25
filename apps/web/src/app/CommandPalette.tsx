@@ -174,8 +174,8 @@ export function CommandPalette({
         label: locale === 'en' ? 'Open Decree 123 & Fraud Shield Guide' : 'Mở hướng dẫn chuẩn NĐ123 & Fraud Shield',
         description:
           locale === 'en'
-            ? 'Browse 8 mandatory fields, 7 fraud rules & shortcuts'
-            : 'Tra cứu 8 trường bắt buộc, 7 luật cảnh báo và phím tắt',
+            ? 'Browse 8 mandatory fields, 5 fraud rules & shortcuts'
+            : 'Tra cứu 8 trường bắt buộc, 5 luật cảnh báo và phím tắt',
         hash: 'guide',
         keywords: 'huong dan nd123 decree fraud shield phim tat guide shortcuts',
         icon: 'guide',

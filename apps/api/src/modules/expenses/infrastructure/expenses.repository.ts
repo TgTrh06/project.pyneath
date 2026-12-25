@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type {
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -7,29 +7,40 @@ import type {
   ExtractionJobStatus,
   FraudFlag,
   InvoiceExtractedFields,
+  InvoiceLineItem,
+  InvoiceOverrideRecord,
+  InvoiceSignatureDetails,
   NotificationEmailStatus,
   NotificationType,
 } from '@verune/contracts';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import { organizations, users } from '../../identity/infrastructure/identity.schema';
-import type { ExpensesRepository, RecipientInfo } from '../application/expenses.ports';
 import type {
-  AuditEventEntity,
-  ExpenseEntity,
-  ExpenseInvoiceEntity,
-  ExtractionJobEntity,
-  NotificationEntity,
-  VendorEntity,
-  WatchlistEntryEntity,
+  ExistingHashesExclude,
+  ExpensesRepository,
+  RecipientInfo,
+} from '../application/expenses.ports';
+import {
+  mergeExtractedFields,
+  type AuditEventEntity,
+  type ExpenseCommentEntity,
+  type ExpenseEntity,
+  type ExpenseInvoiceEntity,
+  type ExtractionJobEntity,
+  type NotificationEntity,
+  type VendorEntity,
+  type WatchlistEntryEntity,
 } from '../domain/expenses';
 import { computeAuditEventHash, GENESIS_PREV_HASH } from '../domain/hash-chain';
 import {
   auditEvents,
+  expenseComments,
   expenseInvoices,
   expenses,
   extractionJobs,
   mstWatchlist,
   notifications,
+  organizationCounters,
   vendors,
 } from './expenses.schema';
 
@@ -90,15 +101,21 @@ function mapExpense(row: typeof expenses.$inferSelect, vendor?: { name: string; 
     expectedSubtotalVnd: row.expectedSubtotalVnd,
     expectedVatVnd: row.expectedVatVnd,
     expectedTotalVnd: row.expectedTotalVnd,
+    vatRatePct: row.vatRatePct ?? null,
     dueDate: row.dueDate ?? null,
     status: row.status as ExpenseStatus,
     activeInvoiceId: row.activeInvoiceId ?? null,
     createdBy: row.createdBy ?? null,
     proposedBy: row.proposedBy ?? null,
     proposedAt: row.proposedAt ?? null,
+    proposalNote: row.proposalNote ?? null,
     decidedBy: row.decidedBy ?? null,
     decisionReason: row.decisionReason ?? null,
     decidedAt: row.decidedAt ?? null,
+    reopenedAt: row.reopenedAt ?? null,
+    reopenedReason: row.reopenedReason ?? null,
+    cancelledAt: row.cancelledAt ?? null,
+    cancelledReason: row.cancelledReason ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -119,6 +136,16 @@ function mapInvoice(row: typeof expenseInvoices.$inferSelect): ExpenseInvoiceEnt
     storageBackend: row.storageBackend === 's3' ? 's3' : 'local',
     extractedFields: row.extractedFields ?? null,
     editedFields: row.editedFields ?? null,
+    templateCode: row.templateCode ?? null,
+    taxAuthorityCode: row.taxAuthorityCode ?? null,
+    sellerBankAccount: row.sellerBankAccount ?? null,
+    sellerBankName: row.sellerBankName ?? null,
+    hasDigitalSignature: row.hasDigitalSignature ?? null,
+    signatureValid: row.signatureValid ?? null,
+    signatureDetails: row.signatureDetails ?? null,
+    lineItems: row.lineItems ?? [],
+    fieldConfidences: row.fieldConfidences ?? {},
+    overrideHistory: row.overrideHistory ?? [],
     matchStatus: row.matchStatus as ExpenseMatchStatus,
     mismatchReasons: row.mismatchReasons ?? [],
     fraudFindings: row.fraudFindings ?? [],
@@ -140,10 +167,25 @@ function mapJob(row: typeof extractionJobs.$inferSelect): ExtractionJobEntity {
     attempts: row.attempts,
     maxAttempts: row.maxAttempts,
     lastError: row.lastError ?? null,
+    lockedUntil: row.lockedUntil ?? null,
+    lockedBy: row.lockedBy ?? null,
     startedAt: row.startedAt ?? null,
     finishedAt: row.finishedAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapComment(row: typeof expenseComments.$inferSelect): ExpenseCommentEntity {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    expenseId: row.expenseId,
+    authorId: row.authorId ?? null,
+    authorName: row.authorName,
+    authorRole: row.authorRole,
+    body: row.body,
+    createdAt: row.createdAt,
   };
 }
 
@@ -173,6 +215,25 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       await this.uow.reader().select({ taxCode: organizations.taxCode }).from(organizations).where(eq(organizations.id, organizationId))
     )[0];
     return row?.taxCode ?? '';
+  }
+
+  async nextSequenceCode(
+    organizationId: string,
+    scope: string,
+    prefix: string,
+    padWidth = 4,
+  ): Promise<string> {
+    const [row] = await this.uow
+      .reader()
+      .insert(organizationCounters)
+      .values({ organizationId, scope, nextValue: 1 })
+      .onConflictDoUpdate({
+        target: [organizationCounters.organizationId, organizationCounters.scope],
+        set: { nextValue: sql`${organizationCounters.nextValue} + 1` },
+      })
+      .returning({ nextValue: organizationCounters.nextValue });
+    const num = row?.nextValue ?? 1;
+    return `${prefix}${String(num).padStart(padWidth, '0')}`;
   }
 
   async getVendor(organizationId: string, vendorId: string): Promise<VendorEntity | undefined> {
@@ -294,7 +355,6 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }): Promise<AuditEventEntity> {
     return this.uow.run(async ctx => {
       const tx = this.uow.reader(ctx);
-      // Advisory transaction lock keyed by organizationId keeps seq strictly linear per org.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.organizationId}))`);
       const last = (
         await tx
@@ -362,28 +422,35 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
 
   async listExistingHashesAndKeys(
     organizationId: string,
-    excludeInvoiceId?: string,
+    exclude?: ExistingHashesExclude,
   ): Promise<{ hashes: string[]; invoiceKeys: string[] }> {
+    const excludeInvoiceId = typeof exclude === 'string' ? exclude : exclude?.excludeInvoiceId;
+    const excludeExpenseId = typeof exclude === 'string' ? undefined : exclude?.excludeExpenseId;
+
+    const conditions = [eq(expenseInvoices.organizationId, organizationId)];
+    if (excludeInvoiceId) conditions.push(ne(expenseInvoices.id, excludeInvoiceId));
+    if (excludeExpenseId) conditions.push(ne(expenseInvoices.expenseId, excludeExpenseId));
+
     const rows = await this.uow
       .reader()
       .select({
         id: expenseInvoices.id,
         sha256: expenseInvoices.sha256,
         extractedFields: expenseInvoices.extractedFields,
+        editedFields: expenseInvoices.editedFields,
       })
       .from(expenseInvoices)
-      .where(
-        excludeInvoiceId
-          ? and(eq(expenseInvoices.organizationId, organizationId), ne(expenseInvoices.id, excludeInvoiceId))
-          : eq(expenseInvoices.organizationId, organizationId),
-      );
+      .where(and(...conditions));
+
     const hashes: string[] = [];
     const invoiceKeys: string[] = [];
     for (const r of rows) {
       if (r.sha256) hashes.push(r.sha256);
-      const ext = r.extractedFields;
-      if (ext?.sellerTaxCode && ext?.invoiceNumber) {
-        invoiceKeys.push(`${ext.sellerTaxCode.trim()}|${(ext.invoiceSeries || '').trim()}|${ext.invoiceNumber.trim()}`);
+      const effective = mergeExtractedFields(r.extractedFields ?? null, r.editedFields ?? null);
+      if (effective.sellerTaxCode && effective.invoiceNumber) {
+        invoiceKeys.push(
+          `${effective.sellerTaxCode.trim()}|${effective.invoiceSeries.trim()}|${effective.invoiceNumber.trim()}`,
+        );
       }
     }
     return { hashes, invoiceKeys };
@@ -445,6 +512,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     expectedSubtotalVnd: number;
     expectedVatVnd: number;
     expectedTotalVnd: number;
+    vatRatePct?: number | null;
     dueDate: string | null;
     createdBy: string | null;
   }): Promise<ExpenseEntity> {
@@ -461,6 +529,7 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
         expectedSubtotalVnd: input.expectedSubtotalVnd,
         expectedVatVnd: input.expectedVatVnd,
         expectedTotalVnd: input.expectedTotalVnd,
+        vatRatePct: input.vatRatePct ?? null,
         dueDate: input.dueDate,
         createdBy: input.createdBy,
         status: 'assigned',
@@ -502,8 +571,14 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .reader()
       .select()
       .from(expenseInvoices)
-      .where(and(eq(expenseInvoices.organizationId, organizationId), eq(expenseInvoices.isActive, true)));
-    return rows.map(mapInvoice).filter(inv => inv.fraudFindings.length > 0);
+      .where(
+        and(
+          eq(expenseInvoices.organizationId, organizationId),
+          eq(expenseInvoices.isActive, true),
+          sql`jsonb_array_length(${expenseInvoices.fraudFindings}) > 0`,
+        ),
+      );
+    return rows.map(mapInvoice);
   }
 
   async listAllOrgInvoices(organizationId: string): Promise<ExpenseInvoiceEntity[]> {
@@ -545,14 +620,20 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       expectedSubtotalVnd: number;
       expectedVatVnd: number;
       expectedTotalVnd: number;
+      vatRatePct: number | null;
       dueDate: string | null;
       status: ExpenseStatus;
       activeInvoiceId: string | null;
       proposedBy: string | null;
       proposedAt: Date | null;
+      proposalNote: string | null;
       decidedBy: string | null;
       decisionReason: string | null;
       decidedAt: Date | null;
+      reopenedAt: Date | null;
+      reopenedReason: string | null;
+      cancelledAt: Date | null;
+      cancelledReason: string | null;
     }>,
   ): Promise<ExpenseEntity | undefined> {
     const [updated] = await this.uow
@@ -579,6 +660,8 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }): Promise<ExpenseInvoiceEntity> {
     return this.uow.run(async ctx => {
       const tx = this.uow.reader(ctx);
+      // Advisory lock per expenseId guarantees collision-free sequential version numbering under concurrent uploads.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${input.expenseId}))`);
       const existing = await tx
         .select({ version: expenseInvoices.version })
         .from(expenseInvoices)
@@ -646,6 +729,16 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     patch: Partial<{
       extractedFields: InvoiceExtractedFields | null;
       editedFields: Partial<InvoiceExtractedFields> | null;
+      templateCode: string | null;
+      taxAuthorityCode: string | null;
+      sellerBankAccount: string | null;
+      sellerBankName: string | null;
+      hasDigitalSignature: boolean | null;
+      signatureValid: boolean | null;
+      signatureDetails: InvoiceSignatureDetails | null;
+      lineItems: InvoiceLineItem[];
+      fieldConfidences: Record<string, number>;
+      overrideHistory: InvoiceOverrideRecord[];
       matchStatus: ExpenseMatchStatus;
       mismatchReasons: ExpenseMismatchReason[];
       fraudFindings: FraudFlag[];
@@ -717,6 +810,8 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       status: ExtractionJobStatus;
       attempts: number;
       lastError: string | null;
+      lockedUntil: Date | null;
+      lockedBy: string | null;
       startedAt: Date | null;
       finishedAt: Date | null;
     }>,
@@ -728,6 +823,96 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .where(and(eq(extractionJobs.organizationId, organizationId), eq(extractionJobs.id, jobId)))
       .returning();
     return updated ? mapJob(updated) : undefined;
+  }
+
+  async claimPendingExtractionJobs(
+    workerId: string,
+    limit: number,
+    leaseMs: number,
+  ): Promise<ExtractionJobEntity[]> {
+    const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
+    const safeLeaseMs = Math.max(5000, Math.min(600_000, Math.floor(leaseMs)));
+    return this.uow.run(async ctx => {
+      const tx = this.uow.reader(ctx);
+      const res = await tx.execute(sql`
+        WITH next_jobs AS (
+          SELECT id
+          FROM extraction_jobs
+          WHERE (status = 'queued' AND (locked_until IS NULL OR locked_until <= NOW()))
+             OR (status IN ('processing', 'retrying') AND locked_until IS NOT NULL AND locked_until <= NOW())
+          ORDER BY created_at ASC
+          LIMIT ${safeLimit}
+          FOR UPDATE SKIP LOCKED
+        )
+        UPDATE extraction_jobs j
+        SET status = CASE WHEN j.attempts > 0 THEN 'retrying' ELSE 'processing' END,
+            locked_until = NOW() + (${safeLeaseMs} * INTERVAL '1 millisecond'),
+            locked_by = ${workerId},
+            started_at = COALESCE(j.started_at, NOW()),
+            updated_at = NOW()
+        FROM next_jobs
+        WHERE j.id = next_jobs.id
+        RETURNING
+          j.id,
+          j.organization_id AS "organizationId",
+          j.expense_id AS "expenseId",
+          j.invoice_id AS "invoiceId",
+          j.queue_job_id AS "queueJobId",
+          j.status,
+          j.attempts,
+          j.max_attempts AS "maxAttempts",
+          j.last_error AS "lastError",
+          j.locked_until AS "lockedUntil",
+          j.locked_by AS "lockedBy",
+          j.started_at AS "startedAt",
+          j.finished_at AS "finishedAt",
+          j.created_at AS "createdAt",
+          j.updated_at AS "updatedAt"
+      `);
+      return (res.rows as Array<Record<string, unknown>>).map(r => ({
+        id: String(r.id),
+        organizationId: String(r.organizationId),
+        expenseId: String(r.expenseId),
+        invoiceId: String(r.invoiceId),
+        queueJobId: r.queueJobId ? String(r.queueJobId) : null,
+        status: String(r.status) as ExtractionJobStatus,
+        attempts: Number(r.attempts ?? 0),
+        maxAttempts: Number(r.maxAttempts ?? 3),
+        lastError: r.lastError ? String(r.lastError) : null,
+        lockedUntil: r.lockedUntil ? new Date(String(r.lockedUntil)) : null,
+        lockedBy: r.lockedBy ? String(r.lockedBy) : null,
+        startedAt: r.startedAt ? new Date(String(r.startedAt)) : null,
+        finishedAt: r.finishedAt ? new Date(String(r.finishedAt)) : null,
+        createdAt: new Date(String(r.createdAt)),
+        updatedAt: new Date(String(r.updatedAt)),
+      }));
+    });
+  }
+
+  async listComments(organizationId: string, expenseId: string): Promise<ExpenseCommentEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(expenseComments)
+      .where(and(eq(expenseComments.organizationId, organizationId), eq(expenseComments.expenseId, expenseId)))
+      .orderBy(asc(expenseComments.createdAt));
+    return rows.map(mapComment);
+  }
+
+  async createComment(input: {
+    organizationId: string;
+    expenseId: string;
+    authorId: string | null;
+    authorName: string;
+    authorRole: string;
+    body: string;
+  }): Promise<ExpenseCommentEntity> {
+    const [created] = await this.uow
+      .reader()
+      .insert(expenseComments)
+      .values(input)
+      .returning();
+    return mapComment(created);
   }
 
   async createNotification(input: {
@@ -783,12 +968,18 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
   }
 
   async countUnreadNotifications(organizationId: string, recipientUserId: string): Promise<number> {
-    const rows = await this.uow
+    const [row] = await this.uow
       .reader()
-      .select({ id: notifications.id, readAt: notifications.readAt })
+      .select({ count: sql<number>`count(*)::int` })
       .from(notifications)
-      .where(and(eq(notifications.organizationId, organizationId), eq(notifications.recipientUserId, recipientUserId)));
-    return rows.filter(r => !r.readAt).length;
+      .where(
+        and(
+          eq(notifications.organizationId, organizationId),
+          eq(notifications.recipientUserId, recipientUserId),
+          isNull(notifications.readAt),
+        ),
+      );
+    return Number(row?.count ?? 0);
   }
 
   async markNotificationRead(organizationId: string, recipientUserId: string, notificationId: string): Promise<boolean> {
@@ -812,7 +1003,13 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       .reader()
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(and(eq(notifications.organizationId, organizationId), eq(notifications.recipientUserId, recipientUserId)))
+      .where(
+        and(
+          eq(notifications.organizationId, organizationId),
+          eq(notifications.recipientUserId, recipientUserId),
+          isNull(notifications.readAt),
+        ),
+      )
       .returning({ id: notifications.id });
     return updated.length;
   }

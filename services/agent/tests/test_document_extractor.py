@@ -94,8 +94,14 @@ def test_extract_mocked_pytesseract_bbox_and_low_confidence():
     assert res.ocrFields.get("sellerTaxCode") == "0100109106"
 
 
-def test_extract_graceful_fallback_when_tesseract_not_found():
-    scan_sample = get_demo_samples()["SAMPLE_RISKY_MST_SCAN"]
+def test_extract_graceful_fallback_when_tesseract_not_found_and_rejects_spoofed_png_metadata():
+    from PIL.PngImagePlugin import PngInfo
+
+    img = Image.new("RGB", (400, 200), color=(255, 255, 255))
+    meta = PngInfo()
+    meta.add_text("verune_ocr_hint", "Số hóa đơn: SPOOF-999\nTổng cộng tiền thanh toán: 999,999,999")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", pnginfo=meta)
 
     with (
         patch("app.reconciliation.document_extractor.resolve_tesseract_cmd", return_value=None),
@@ -106,16 +112,59 @@ def test_extract_graceful_fallback_when_tesseract_not_found():
     ):
         res = extract_document(
             ExtractDocumentRequest(
-                filename=scan_sample.descriptor.filename,
-                mimeType=scan_sample.descriptor.mimeType,
+                filename="spoofed.png",
+                mimeType="image/png",
                 docType="invoice_image",
-                contentBase64=base64.b64encode(scan_sample.content).decode("ascii"),
+                contentBase64=base64.b64encode(buf.getvalue()).decode("ascii"),
             )
         )
 
     assert any("TESSERACT_UNAVAILABLE" in w for w in res.warnings)
-    assert res.ocrFields.get("invoiceNumber") == "00000104"
-    assert res.ocrFields.get("totalVnd") == 8_800_000
+    assert res.ocrFields.get("invoiceNumber") is None
+    assert res.ocrFields.get("totalVnd") is None
+
+
+def test_tesseract_preserves_newlines_and_parses_long_vn_date_and_spaced_mst():
+    img = Image.new("RGB", (1000, 800), color=(255, 255, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    mock_dict = {
+        "text": [
+            "Ngày", "05", "tháng", "12", "năm", "2026",
+            "Mã", "số", "thuế", "(Tax", "code):", "0312", "456", "782",
+            "1", "|", "Mực", "in", "|", "hộp", "|", "2", "|", "500.000", "|", "1.000.000",
+        ],
+        "conf": ["95"] * 26,
+        "left": [40 + i * 20 for i in range(26)],
+        "top": [50] * 6 + [120] * 8 + [220] * 12,
+        "width": [30] * 26,
+        "height": [24] * 26,
+        "block_num": [1] * 26,
+        "par_num": [1] * 26,
+        "line_num": [1] * 6 + [2] * 8 + [3] * 12,
+    }
+
+    with (
+        patch("app.reconciliation.document_extractor.resolve_tesseract_cmd", return_value="/usr/bin/tesseract"),
+        patch("app.reconciliation.document_extractor.get_tesseract_status", return_value=(True, ["eng", "vie"])),
+        patch("app.reconciliation.document_extractor.pytesseract.image_to_data", return_value=mock_dict),
+    ):
+        res = extract_document(
+            ExtractDocumentRequest(
+                filename="misa-scan.png",
+                mimeType="image/png",
+                docType="invoice_image",
+                contentBase64=b64,
+            )
+        )
+
+    assert "\n" in res.rawText
+    assert res.ocrFields.get("issueDate") == "2026-12-05"
+    assert res.ocrFields.get("sellerTaxCode") == "0312456782"
+    assert len(res.lineItems) == 1
+    assert res.lineItems[0].lineTotalVnd == 1_000_000
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="Real tesseract binary not installed on host")

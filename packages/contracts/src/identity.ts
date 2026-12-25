@@ -26,11 +26,20 @@ export const accountSchema = z.object({
   vendorId: idSchema.nullable(),
 });
 
+export const approvalPolicySchema = z.object({
+  tolerancePct: z.number().min(0).max(20).default(2),
+  toleranceVnd: z.number().int().min(0).max(10_000_000).default(50000),
+  accountantSelfApproveMaxVnd: z.number().int().min(0).default(0),
+  enforceSeparationOfDuties: z.boolean().default(false),
+});
+export type ApprovalPolicy = z.infer<typeof approvalPolicySchema>;
+
 export const organizationSchema = z.object({
   id: idSchema,
   name: z.string().trim().min(2).max(200),
   taxCode: taxCodeSchema,
   status: z.enum(['active', 'disabled']).default('active'),
+  approvalPolicy: approvalPolicySchema.optional(),
   createdAt: dateTimeSchema,
 });
 
@@ -38,6 +47,7 @@ export const updateOrganizationSchema = z
   .object({
     name: z.string().trim().min(2).max(200),
     taxCode: taxCodeSchema,
+    approvalPolicy: approvalPolicySchema.partial().optional(),
   })
   .strict();
 

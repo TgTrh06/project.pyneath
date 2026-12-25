@@ -41,7 +41,7 @@ export class DemoController {
   @Public()
   @Post('samples/:sampleId/evaluate')
   @HttpCode(200)
-  async evaluateSample(@Param('sampleId') sampleId: string) {
-    return this.demo.evaluateSample(sampleId);
+  async evaluateSample(@Param('sampleId') sampleId: string, @Req() req: Request) {
+    return this.demo.evaluateSample(sampleId, req.ip ?? 'unknown');
   }
 }

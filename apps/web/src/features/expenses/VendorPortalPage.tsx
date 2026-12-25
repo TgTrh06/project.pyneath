@@ -191,7 +191,19 @@ export function VendorPortalPage({
               </Button>
             </div>
 
-            {urgent.length === 0 ? (
+            {loading ? (
+              <div className="space-y-3 py-2" aria-busy="true">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-3 py-1">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-36" />
+                      <Skeleton className="h-4 w-56 max-w-full" />
+                    </div>
+                    <Skeleton className="h-8 w-20 rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            ) : urgent.length === 0 ? (
               <EmptyState
                 title="Bạn đã nộp đủ toàn bộ hóa đơn được giao"
                 description="Khi doanh nghiệp giao khoản chi mới hoặc yêu cầu bổ sung, hệ thống sẽ đẩy thông báo Quan trọng ngay lập tức."
@@ -264,7 +276,19 @@ export function VendorPortalPage({
               </Button>
             </div>
 
-            {recentHistory.length === 0 ? (
+            {loading ? (
+              <div className="space-y-3 py-2" aria-busy="true">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-3 py-1">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-28" />
+                      <Skeleton className="h-3.5 w-44 max-w-full" />
+                    </div>
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                  </div>
+                ))}
+              </div>
+            ) : recentHistory.length === 0 ? (
               <div className="my-auto flex flex-col items-center py-8 text-center text-[13.5px] text-muted-foreground">
                 <Building2 className="mb-2 size-8 opacity-40" aria-hidden="true" />
                 <span>Chưa có phiên bản hóa đơn nào được tải lên.</span>

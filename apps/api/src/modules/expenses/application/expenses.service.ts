@@ -1,21 +1,29 @@
+import { createHash } from 'node:crypto';
 import type {
+  CancelExpenseInput,
   ChainVerifyResult,
+  CreateExpenseCommentInput,
   CreateExpenseInput,
   CreateVendorInput,
   CreateWatchlistInput,
   DashboardPipelineStage,
   DashboardSummary,
   DashboardTopVendor,
+  EditExpenseInvoiceFieldsInput,
   ExpenseDecisionInput,
   FraudAlertItem,
   FraudAlertsResponse,
   FraudSeverity,
   InvoiceExtractedFields,
+  InvoiceOverrideRecord,
   InvoicePrecheckResponse,
   NotificationType,
+  ProposeExpenseInput,
+  ReopenExpenseInput,
   ReportsSummaryResponse,
   ReportVatEntry,
   ReportVendorBreakdown,
+  RequestReuploadInput,
   SidebarCountsResponse,
   UpdateExpenseInput,
   UpdateVendorInput,
@@ -29,12 +37,14 @@ import {
   inferExpenseDocType,
   mergeExtractedFields,
   toAuditEventRecord,
+  toExpenseCommentRecord,
   toExpenseRecord,
   toInvoiceRecord,
   toJobRecord,
   toNotificationRecord,
   toVendorRecord,
   toWatchlistRecord,
+  validateMagicBytes,
   type ExpenseEntity,
   type ExpenseInvoiceEntity,
 } from '../domain/expenses';
@@ -55,13 +65,18 @@ function isUniqueError(err: unknown): boolean {
   return rec.code === '23505' || rec.cause?.code === '23505';
 }
 
-function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
-  return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+
+export function escapeCsvCell(value: unknown): string {
+  const raw = String(value ?? '');
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) unless it's a pure negative number
+  const safe = FORMULA_PREFIX.test(raw) && !/^-\d+(?:\.\d+)?$/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export class ExpensesService {
   private readonly retryBaseMs: number;
+  private readonly actionHits = new Map<string, number[]>();
 
   constructor(
     private readonly repo: ExpensesRepository,
@@ -73,6 +88,25 @@ export class ExpensesService {
     options?: { retryBaseMs?: number },
   ) {
     this.retryBaseMs = options?.retryBaseMs ?? 250;
+  }
+
+  private enforceRateLimit(bucket: string, key: string, maxRequests: number, windowMs = 60_000): void {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const mapKey = `${bucket}:${key}`;
+    const existing = (this.actionHits.get(mapKey) ?? []).filter(ts => ts > cutoff);
+    if (existing.length >= maxRequests) {
+      throw new BusinessError('RATE_LIMITED');
+    }
+    existing.push(now);
+    this.actionHits.set(mapKey, existing);
+    if (this.actionHits.size > 2000) {
+      for (const [k, hits] of this.actionHits.entries()) {
+        const recent = hits.filter(ts => ts > cutoff);
+        if (recent.length === 0) this.actionHits.delete(k);
+        else this.actionHits.set(k, recent);
+      }
+    }
   }
 
   private ensureCanAccessExpense(actor: ExpensesPrincipal, expense: ExpenseEntity) {
@@ -753,6 +787,7 @@ export class ExpensesService {
     expenseId: string,
     file: { originalname: string; mimetype: string; size: number; buffer: Buffer; sha256: string },
   ): Promise<InvoicePrecheckResponse> {
+    this.enforceRateLimit('precheck', `${actor.organizationId}:${actor.id}`, 20, 60_000);
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
@@ -760,6 +795,11 @@ export class ExpensesService {
     const safeMime = inferAllowedExpenseMimeType(file.originalname, file.mimetype);
     if (!safeMime) throw new BusinessError('VALIDATION_FAILED');
     if (file.size <= 0 || file.size > 25 * 1024 * 1024) throw new BusinessError('VALIDATION_FAILED');
+    if (!validateMagicBytes(safeMime, file.buffer)) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Nội dung tệp không khớp định dạng XML/PDF/JPG/PNG hợp lệ.',
+      });
+    }
 
     const docType = inferExpenseDocType(file.originalname, safeMime);
     const extracted = await this.agent.extract({
@@ -772,7 +812,7 @@ export class ExpensesService {
     const [buyerTaxCode, watchlist, existing] = await Promise.all([
       this.repo.getOrganizationTaxCode(actor.organizationId),
       this.repo.listWatchlistTaxCodes(actor.organizationId),
-      this.repo.listExistingHashesAndKeys(actor.organizationId),
+      this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
     ]);
 
     const match = await this.agent.match({
@@ -798,6 +838,12 @@ export class ExpensesService {
       filename: file.originalname,
       extractionProvider: extracted.provider,
       hasDigitalSignature: extracted.hasDigitalSignature,
+      signatureValid: extracted.signatureValid ?? null,
+      signatureDetails: extracted.signatureDetails ?? null,
+      templateCode: extracted.templateCode ?? null,
+      taxAuthorityCode: extracted.taxAuthorityCode ?? null,
+      lineItems: extracted.lineItems ?? [],
+      fieldConfidences: extracted.fieldConfidences ?? {},
       extractedFields: extracted.fields,
       matchStatus: match.matchStatus,
       mismatchReasons: match.mismatchReasons,
@@ -821,7 +867,11 @@ export class ExpensesService {
 
   async createVendor(actor: ExpensesPrincipal, input: CreateVendorInput) {
     if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
-    const code = input.code?.trim() || `NCC-${Math.floor(1000 + Math.random() * 9000)}`;
+    const code =
+      input.code?.trim() ||
+      (this.repo.nextSequenceCode
+        ? await this.repo.nextSequenceCode(actor.organizationId, 'vendor', 'NCC-', 4)
+        : `NCC-${Math.floor(1000 + Math.random() * 9000)}`);
     try {
       const created = await this.repo.createVendor({
         organizationId: actor.organizationId,
@@ -915,7 +965,20 @@ export class ExpensesService {
   async exportAuditCsv(actor: ExpensesPrincipal): Promise<string> {
     if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
     const all = await this.repo.listAllAuditEventsAsc(actor.organizationId);
-    const header = ['seq', 'created_at', 'actor_role', 'actor_id', 'action', 'target_type', 'target_id', 'prev_hash', 'event_hash', 'payload'].join(',');
+    const header = [
+      'seq',
+      'created_at',
+      'actor_role',
+      'actor_id',
+      'action',
+      'target_type',
+      'target_id',
+      'prev_hash',
+      'event_hash',
+      'payload',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
     const lines = all.map(e =>
       [
         e.seq,
@@ -932,7 +995,7 @@ export class ExpensesService {
         .map(escapeCsvCell)
         .join(','),
     );
-    return [header, ...lines].join('\n');
+    return `\uFEFF${[header, ...lines].join('\r\n')}\r\n`;
   }
 
   // ---- Expenses & Invoice Extraction ----
@@ -950,9 +1013,10 @@ export class ExpensesService {
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
-    const [invoices, jobs] = await Promise.all([
+    const [invoices, jobs, comments] = await Promise.all([
       this.repo.listInvoices(actor.organizationId, expenseId),
       this.repo.listJobs(actor.organizationId, expenseId),
+      this.repo.listComments ? this.repo.listComments(actor.organizationId, expenseId) : Promise.resolve([]),
     ]);
     const activeInvoice =
       invoices.find(i => i.id === expense.activeInvoiceId) ?? invoices.find(i => i.isActive) ?? null;
@@ -961,6 +1025,7 @@ export class ExpensesService {
       activeInvoice: activeInvoice ? toInvoiceRecord(activeInvoice) : null,
       invoices: invoices.map(toInvoiceRecord),
       jobs: jobs.map(toJobRecord),
+      comments: comments.map(toExpenseCommentRecord),
     };
   }
 
@@ -968,12 +1033,22 @@ export class ExpensesService {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const vendor = await this.repo.getVendor(actor.organizationId, input.vendorId);
     if (!vendor) throw new BusinessError('NOT_FOUND');
+    if (vendor.status !== 'active') {
+      throw new BusinessError('STATE_CONFLICT', {
+        message: 'Nhà cung cấp đang tạm ngưng hoạt động, không thể giao khoản chi mới.',
+      });
+    }
     const expectedTotalVnd = input.expectedTotalVnd ?? input.expectedSubtotalVnd + input.expectedVatVnd;
     const explicitCode = input.code?.trim();
+    const year = new Date().getUTCFullYear();
     let expense: ExpenseEntity | undefined;
     const maxAttempts = explicitCode ? 1 : 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const code = explicitCode || `EXP-${new Date().getUTCFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const code =
+        explicitCode ||
+        (this.repo.nextSequenceCode
+          ? await this.repo.nextSequenceCode(actor.organizationId, `expense:${year}`, `EXP-${year}-`, 4)
+          : `EXP-${year}-${Math.floor(1000 + Math.random() * 9000)}`);
       try {
         expense = await this.repo.createExpense({
           organizationId: actor.organizationId,
@@ -985,6 +1060,7 @@ export class ExpensesService {
           expectedSubtotalVnd: input.expectedSubtotalVnd,
           expectedVatVnd: input.expectedVatVnd,
           expectedTotalVnd,
+          vatRatePct: input.vatRatePct ?? null,
           dueDate: input.dueDate ?? null,
           createdBy: actor.id,
         });
@@ -1025,7 +1101,9 @@ export class ExpensesService {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    if (expense.status === 'approved' || expense.status === 'cancelled') {
+      throw new BusinessError('STATE_CONFLICT');
+    }
 
     const subtotal = input.expectedSubtotalVnd ?? expense.expectedSubtotalVnd;
     const vat = input.expectedVatVnd ?? expense.expectedVatVnd;
@@ -1035,19 +1113,85 @@ export class ExpensesService {
         ? subtotal + vat
         : expense.expectedTotalVnd);
 
-    const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
+    const amountsChanged =
+      subtotal !== expense.expectedSubtotalVnd ||
+      vat !== expense.expectedVatVnd ||
+      total !== expense.expectedTotalVnd;
+
+    let updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
+      ...(input.vatRatePct !== undefined ? { vatRatePct: input.vatRatePct } : {}),
       expectedSubtotalVnd: subtotal,
       expectedVatVnd: vat,
       expectedTotalVnd: total,
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
+
+    // Re-evaluate active invoice whenever expected amounts change so match status never goes stale.
+    if (amountsChanged && updated.activeInvoiceId) {
+      const activeInvoice = await this.repo.getInvoice(
+        actor.organizationId,
+        expense.id,
+        updated.activeInvoiceId,
+      );
+      if (activeInvoice && (activeInvoice.extractedFields || activeInvoice.editedFields)) {
+        const effective = mergeExtractedFields(activeInvoice.extractedFields, activeInvoice.editedFields);
+        const [buyerTaxCode, watchlist, existing] = await Promise.all([
+          this.repo.getOrganizationTaxCode(actor.organizationId),
+          this.repo.listWatchlistTaxCodes(actor.organizationId),
+          this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
+        ]);
+        const match = await this.agent.match({
+          expected: {
+            code: updated.code,
+            expectedSubtotalVnd: updated.expectedSubtotalVnd,
+            expectedVatVnd: updated.expectedVatVnd,
+            expectedTotalVnd: updated.expectedTotalVnd,
+            vendorTaxCode: updated.vendorTaxCode ?? '',
+            buyerTaxCode,
+            currency: updated.currency,
+          },
+          extracted: effective,
+          runFraudShield: true,
+          sha256: activeInvoice.sha256,
+          existingDocHashes: existing.hashes,
+          existingInvoiceKeys: existing.invoiceKeys,
+          hasDigitalSignature: activeInvoice.hasDigitalSignature ?? null,
+          watchlistTaxCodes: watchlist,
+        });
+        await this.repo.updateInvoice(actor.organizationId, activeInvoice.id, {
+          matchStatus: match.matchStatus,
+          mismatchReasons: match.mismatchReasons,
+          fraudFindings: match.fraudFindings,
+        });
+        if (updated.status !== 'processing') {
+          updated =
+            (await this.repo.updateExpense(actor.organizationId, expense.id, {
+              status: match.matchStatus === 'matched' ? 'matched' : 'mismatch',
+            })) ?? updated;
+        }
+      }
+    }
+
     await this.recordAudit(actor, 'expense.updated', 'expense', expense.id, {
       expectedTotalVnd: updated.expectedTotalVnd,
+      amountsChanged,
     });
     return toExpenseRecord(updated);
+  }
+
+  private ensureCanUploadInvoice(expense: ExpenseEntity): void {
+    if (
+      expense.status === 'approved' ||
+      expense.status === 'proposed' ||
+      expense.status === 'cancelled'
+    ) {
+      throw new BusinessError('STATE_CONFLICT', {
+        message: 'Hồ sơ đang chờ phê duyệt, đã phê duyệt hoặc đã hủy — không thể tải thêm phiên bản hóa đơn.',
+      });
+    }
   }
 
   async presignUpload(
@@ -1055,10 +1199,11 @@ export class ExpensesService {
     expenseId: string,
     input: { filename: string; mimeType: string; byteSize: number },
   ) {
+    this.enforceRateLimit('upload', `${actor.organizationId}:${actor.id}`, 30, 60_000);
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    this.ensureCanUploadInvoice(expense);
     const mimeType = inferAllowedExpenseMimeType(input.filename, input.mimeType);
     if (!mimeType) {
       throw new BusinessError('VALIDATION_FAILED');
@@ -1089,10 +1234,11 @@ export class ExpensesService {
     expenseId: string,
     input: { storageKey: string; filename: string; mimeType: string; byteSize: number; sha256?: string },
   ) {
+    this.enforceRateLimit('upload', `${actor.organizationId}:${actor.id}`, 30, 60_000);
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    this.ensureCanUploadInvoice(expense);
     if (!input.storageKey.startsWith(`${actor.organizationId}/expense-${expenseId}/`)) {
       throw new BusinessError('FORBIDDEN');
     }
@@ -1105,13 +1251,41 @@ export class ExpensesService {
       throw new BusinessError('VALIDATION_FAILED');
     }
 
+    // Verify the uploaded object exists, fits within size cap, matches magic bytes, and compute server-side SHA-256
+    if (this.storage.headObject) {
+      const head = await this.storage.headObject(input.storageKey, 's3');
+      if (!head.exists || head.byteSize <= 0 || head.byteSize > 25 * 1024 * 1024) {
+        throw new BusinessError('VALIDATION_FAILED', {
+          message: 'Không tìm thấy tệp trên lưu trữ hoặc kích thước tệp không hợp lệ.',
+        });
+      }
+    }
+    let realByteSize = input.byteSize;
+    let realSha256 = normalizedSha256;
+    try {
+      const storedBytes = await this.storage.getObject(input.storageKey, 's3');
+      if (storedBytes.byteLength <= 0 || storedBytes.byteLength > 25 * 1024 * 1024) {
+        throw new BusinessError('VALIDATION_FAILED');
+      }
+      if (!validateMagicBytes(mimeType, storedBytes)) {
+        throw new BusinessError('VALIDATION_FAILED', {
+          message: 'Nội dung tệp không khớp định dạng XML/PDF/JPG/PNG hợp lệ.',
+        });
+      }
+      realByteSize = storedBytes.byteLength;
+      realSha256 = createHash('sha256').update(storedBytes).digest('hex');
+    } catch (err) {
+      if (err instanceof BusinessError) throw err;
+      throw new BusinessError('NOT_FOUND');
+    }
+
     const invoice = await this.repo.createInvoiceVersion({
       organizationId: actor.organizationId,
       expenseId,
       filename: input.filename,
       mimeType,
-      byteSize: input.byteSize,
-      sha256: normalizedSha256,
+      byteSize: realByteSize,
+      sha256: realSha256,
       storageKey: input.storageKey,
       storageBackend: 's3',
       submittedBy: actor.id,
@@ -1129,13 +1303,19 @@ export class ExpensesService {
     expenseId: string,
     file: { originalname: string; mimetype: string; size: number; buffer: Buffer },
   ) {
+    this.enforceRateLimit('upload', `${actor.organizationId}:${actor.id}`, 30, 60_000);
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
     this.ensureCanAccessExpense(actor, expense);
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    this.ensureCanUploadInvoice(expense);
     const mimeType = inferAllowedExpenseMimeType(file.originalname, file.mimetype);
     if (!mimeType) {
       throw new BusinessError('VALIDATION_FAILED');
+    }
+    if (!validateMagicBytes(mimeType, file.buffer)) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Nội dung tệp không khớp định dạng XML/PDF/JPG/PNG hợp lệ.',
+      });
     }
 
     const stored = await this.storage.putObject({
@@ -1257,6 +1437,7 @@ export class ExpensesService {
     const invoice = await this.repo.getInvoice(organizationId, expenseId, invoiceId);
     const job = await this.repo.getJob(organizationId, expenseId, jobId);
     if (!expense || !invoice || !job) return;
+    if (job.status === 'completed') return;
 
     const maxAttempts = job.maxAttempts || 3;
     let lastError = 'Unknown extraction error';
@@ -1282,7 +1463,7 @@ export class ExpensesService {
         const [buyerTaxCode, watchlist, existing] = await Promise.all([
           this.repo.getOrganizationTaxCode(organizationId),
           this.repo.listWatchlistTaxCodes(organizationId),
-          this.repo.listExistingHashesAndKeys(organizationId, invoice.id),
+          this.repo.listExistingHashesAndKeys(organizationId, { excludeExpenseId: expense.id }),
         ]);
 
         const match = await this.agent.match({
@@ -1306,13 +1487,27 @@ export class ExpensesService {
 
         await this.repo.updateInvoice(organizationId, invoice.id, {
           extractedFields: extracted.fields,
+          templateCode: extracted.templateCode ?? null,
+          taxAuthorityCode: extracted.taxAuthorityCode ?? null,
+          sellerBankAccount: extracted.sellerBankAccount ?? null,
+          sellerBankName: extracted.sellerBankName ?? null,
+          hasDigitalSignature: extracted.hasDigitalSignature,
+          signatureValid: extracted.signatureValid ?? null,
+          signatureDetails: extracted.signatureDetails ?? null,
+          lineItems: extracted.lineItems ?? [],
+          fieldConfidences: extracted.fieldConfidences ?? {},
           extractionProvider: extracted.provider,
           matchStatus: match.matchStatus,
           mismatchReasons: match.mismatchReasons,
           fraudFindings: match.fraudFindings,
         });
         const latestExpense = await this.repo.getExpense(organizationId, expense.id);
-        if (latestExpense && latestExpense.activeInvoiceId === invoice.id && latestExpense.status !== 'approved') {
+        if (
+          latestExpense &&
+          latestExpense.activeInvoiceId === invoice.id &&
+          latestExpense.status !== 'approved' &&
+          latestExpense.status !== 'cancelled'
+        ) {
           await this.repo.updateExpense(organizationId, expense.id, {
             status: match.matchStatus === 'matched' ? 'matched' : 'mismatch',
           });
@@ -1320,6 +1515,8 @@ export class ExpensesService {
         await this.repo.updateJob(organizationId, jobId, {
           status: 'completed',
           lastError: null,
+          lockedUntil: null,
+          lockedBy: null,
           finishedAt: new Date(),
         });
 
@@ -1370,10 +1567,17 @@ export class ExpensesService {
       status: 'failed',
       attempts: maxAttempts,
       lastError,
+      lockedUntil: null,
+      lockedBy: null,
       finishedAt: new Date(),
     });
     const latestExpense = await this.repo.getExpense(organizationId, expense.id);
-    if (latestExpense && latestExpense.activeInvoiceId === invoice.id && latestExpense.status !== 'approved') {
+    if (
+      latestExpense &&
+      latestExpense.activeInvoiceId === invoice.id &&
+      latestExpense.status !== 'approved' &&
+      latestExpense.status !== 'cancelled'
+    ) {
       await this.repo.updateExpense(organizationId, expense.id, { status: 'failed' });
     }
 
@@ -1408,6 +1612,9 @@ export class ExpensesService {
     const updated = await this.repo.updateJob(actor.organizationId, jobId, {
       queueJobId,
       status: 'queued',
+      attempts: 0,
+      lockedUntil: null,
+      lockedBy: null,
       lastError: null,
       finishedAt: null,
     });
@@ -1418,31 +1625,64 @@ export class ExpensesService {
     actor: ExpensesPrincipal,
     expenseId: string,
     invoiceId: string,
-    edits: Partial<InvoiceExtractedFields>,
+    input: EditExpenseInvoiceFieldsInput,
   ) {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     const invoice = await this.repo.getInvoice(actor.organizationId, expenseId, invoiceId);
     if (!expense || !invoice) throw new BusinessError('NOT_FOUND');
-    if (expense.status === 'approved') throw new BusinessError('STATE_CONFLICT');
+    if (expense.status === 'approved' || expense.status === 'cancelled') {
+      throw new BusinessError('STATE_CONFLICT');
+    }
     if (!invoice.isActive || (expense.activeInvoiceId && expense.activeInvoiceId !== invoice.id)) {
       throw new BusinessError('STATE_CONFLICT');
     }
 
+    const { overrideReason, ...edits } = input;
+    const beforeEffective = mergeExtractedFields(invoice.extractedFields, invoice.editedFields);
     const mergedEdited: Partial<InvoiceExtractedFields> = {
       ...(invoice.editedFields ?? {}),
       ...edits,
     };
     const effective = mergeExtractedFields(invoice.extractedFields, mergedEdited);
+
+    const changes: Record<string, { before: unknown; after: unknown }> = {};
+    for (const key of Object.keys(edits) as Array<keyof InvoiceExtractedFields>) {
+      if (edits[key] !== undefined && beforeEffective[key] !== effective[key]) {
+        changes[key] = { before: beforeEffective[key], after: effective[key] };
+      }
+    }
+
+    const nextOverrideHistory: InvoiceOverrideRecord[] =
+      Object.keys(changes).length > 0
+        ? [
+            ...(invoice.overrideHistory ?? []),
+            {
+              at: new Date().toISOString(),
+              actorId: actor.id,
+              actorRole: actor.role,
+              reason: (overrideReason ?? '').trim(),
+              changes,
+            },
+          ]
+        : (invoice.overrideHistory ?? []);
+
     const [buyerTaxCode, watchlist, existing] = await Promise.all([
       this.repo.getOrganizationTaxCode(actor.organizationId),
       this.repo.listWatchlistTaxCodes(actor.organizationId),
-      this.repo.listExistingHashesAndKeys(actor.organizationId, invoice.id),
+      this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
     ]);
 
     const docType = inferExpenseDocType(invoice.filename, invoice.mimeType);
     const hasMissingSigFinding = invoice.fraudFindings.some(f => f.code === 'MISSING_DIGITAL_SIGNATURE');
-    const hasDigitalSignature = hasMissingSigFinding ? false : docType === 'invoice_xml' ? true : null;
+    const hasDigitalSignature =
+      invoice.hasDigitalSignature !== undefined && invoice.hasDigitalSignature !== null
+        ? invoice.hasDigitalSignature
+        : hasMissingSigFinding
+          ? false
+          : docType === 'invoice_xml'
+            ? true
+            : null;
 
     const match = await this.agent.match({
       expected: {
@@ -1465,6 +1705,7 @@ export class ExpensesService {
 
     const updatedInvoice = await this.repo.updateInvoice(actor.organizationId, invoice.id, {
       editedFields: mergedEdited,
+      overrideHistory: nextOverrideHistory,
       matchStatus: match.matchStatus,
       mismatchReasons: match.mismatchReasons,
       fraudFindings: match.fraudFindings,
@@ -1476,7 +1717,9 @@ export class ExpensesService {
     await this.recordAudit(actor, 'expense.fields_edited', 'expense', expense.id, {
       invoiceId: invoice.id,
       matchStatus: match.matchStatus,
-      editedKeys: Object.keys(edits),
+      editedKeys: Object.keys(changes),
+      changes,
+      overrideReason: (overrideReason ?? '').trim() || undefined,
     });
 
     return {
@@ -1485,7 +1728,7 @@ export class ExpensesService {
     };
   }
 
-  async proposeExpense(actor: ExpensesPrincipal, expenseId: string) {
+  async proposeExpense(actor: ExpensesPrincipal, expenseId: string, input?: ProposeExpenseInput) {
     if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
     const expense = await this.repo.getExpense(actor.organizationId, expenseId);
     if (!expense) throw new BusinessError('NOT_FOUND');
@@ -1493,13 +1736,85 @@ export class ExpensesService {
       throw new BusinessError('STATE_CONFLICT');
     }
 
+    const note = input?.note?.trim() || null;
     const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       status: 'proposed',
       proposedBy: actor.id,
       proposedAt: new Date(),
+      proposalNote: note,
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
-    await this.recordAudit(actor, 'expense.proposed', 'expense', expense.id, { code: expense.code });
+    await this.recordAudit(actor, 'expense.proposed', 'expense', expense.id, {
+      code: expense.code,
+      ...(note ? { note } : {}),
+    });
+
+    // Notify Admins immediately so proposed expenses don't sit unseen
+    const staff = await this.repo.listStaffRecipients(actor.organizationId);
+    const admins = staff.filter(m => m.role === 'admin' && m.id !== actor.id);
+    for (const adminUser of admins) {
+      await this.notifyUser({
+        organizationId: actor.organizationId,
+        recipientUserId: adminUser.id,
+        recipientEmail: adminUser.email,
+        type: 'EXPENSE_PROPOSED',
+        title: `Đề xuất phê duyệt chi phí: ${expense.code}`,
+        body: `${actor.fullName} vừa đề xuất phê duyệt "${expense.title}" (${expense.expectedTotalVnd.toLocaleString('vi-VN')} ${expense.currency}).${note ? ` Ghi chú: ${note}` : ''}`,
+        linkPath: `#expenses/${expense.id}`,
+        metadata: {
+          expenseId: expense.id,
+          code: expense.code,
+          proposedBy: actor.id,
+          priority: 'important',
+          important: true,
+        },
+      });
+    }
+
+    return toExpenseRecord(updated);
+  }
+
+  async requestReupload(actor: ExpensesPrincipal, expenseId: string, input: RequestReuploadInput) {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const reason = input.reason.trim();
+    if (reason.length < 3) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Vui lòng nhập lý do yêu cầu nộp lại hóa đơn (tối thiểu 3 ký tự).',
+      });
+    }
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    if (!['matched', 'mismatch', 'proposed', 'failed'].includes(expense.status)) {
+      throw new BusinessError('STATE_CONFLICT');
+    }
+
+    const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
+      status: 'rejected',
+      decidedBy: actor.id,
+      decisionReason: reason,
+      decidedAt: new Date(),
+    });
+    if (!updated) throw new BusinessError('NOT_FOUND');
+
+    await this.recordAudit(actor, 'expense.reupload_requested', 'expense', expense.id, {
+      code: expense.code,
+      reason,
+    });
+
+    const vendorUsers = await this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId);
+    for (const user of vendorUsers) {
+      await this.notifyUser({
+        organizationId: actor.organizationId,
+        recipientUserId: user.id,
+        recipientEmail: user.email,
+        type: 'REUPLOAD_REQUESTED',
+        title: `Yêu cầu nộp lại hóa đơn: ${expense.code}`,
+        body: `${actor.fullName} yêu cầu nộp lại hóa đơn cho "${expense.title}". Lý do: ${reason}`,
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, code: expense.code, reason, priority: 'important', important: true },
+      });
+    }
+
     return toExpenseRecord(updated);
   }
 
@@ -1515,17 +1830,39 @@ export class ExpensesService {
       throw new BusinessError('STATE_CONFLICT');
     }
 
+    const trimmedReason = (input.reason ?? '').trim();
+    if (input.decision === 'rejected' && trimmedReason.length < 3) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự) để thông báo cho nhà cung cấp.',
+      });
+    }
+
+    if (input.decision === 'approved') {
+      const activeInvoice = expense.activeInvoiceId
+        ? await this.repo.getInvoice(actor.organizationId, expense.id, expense.activeInvoiceId)
+        : undefined;
+      const hasRiskOrMismatch =
+        expense.status === 'mismatch' ||
+        activeInvoice?.matchStatus === 'mismatch' ||
+        (activeInvoice?.fraudFindings.length ?? 0) > 0;
+      if (hasRiskOrMismatch && trimmedReason.length < 3) {
+        throw new BusinessError('VALIDATION_FAILED', {
+          message: 'Hồ sơ có sai lệch hoặc cảnh báo Fraud Shield — bắt buộc nhập lý do phê duyệt (tối thiểu 3 ký tự).',
+        });
+      }
+    }
+
     const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
       status: input.decision,
       decidedBy: actor.id,
-      decisionReason: input.reason || null,
+      decisionReason: trimmedReason || null,
       decidedAt: new Date(),
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
 
     await this.recordAudit(actor, `expense.${input.decision}`, 'expense', expense.id, {
       code: expense.code,
-      reason: input.reason,
+      reason: trimmedReason,
     });
 
     const vendorUsers = await this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId);
@@ -1539,13 +1876,188 @@ export class ExpensesService {
         body:
           input.decision === 'approved'
             ? `Khoản chi phí "${expense.title}" (${expense.code}) đã được phê duyệt.`
-            : `Khoản chi phí "${expense.title}" (${expense.code}) bị từ chối.${input.reason ? ` Lý do: ${input.reason}` : ''} Bạn có thể tải lại hóa đơn mới (v2).`,
+            : `Khoản chi phí "${expense.title}" (${expense.code}) bị từ chối.${trimmedReason ? ` Lý do: ${trimmedReason}` : ''} Bạn có thể tải lại hóa đơn mới.`,
         linkPath: `#expenses/${expense.id}`,
-        metadata: { expenseId: expense.id, decision: input.decision, reason: input.reason, priority: 'important', important: true },
+        metadata: { expenseId: expense.id, decision: input.decision, reason: trimmedReason, priority: 'important', important: true },
+      });
+    }
+
+    // Also notify the proposing Accountant when Admin decides
+    if (expense.proposedBy && expense.proposedBy !== actor.id) {
+      const staff = await this.repo.listStaffRecipients(actor.organizationId);
+      const proposer = staff.find(m => m.id === expense.proposedBy);
+      if (proposer) {
+        await this.notifyUser({
+          organizationId: actor.organizationId,
+          recipientUserId: proposer.id,
+          recipientEmail: proposer.email,
+          type: 'EXPENSE_DECIDED',
+          title: `Quản trị viên đã ${input.decision === 'approved' ? 'phê duyệt' : 'từ chối'}: ${expense.code}`,
+          body: `Hồ sơ "${expense.title}" bạn đề xuất đã được ${input.decision === 'approved' ? 'phê duyệt' : 'từ chối'}.${trimmedReason ? ` Ghi chú: ${trimmedReason}` : ''}`,
+          linkPath: `#expenses/${expense.id}`,
+          metadata: { expenseId: expense.id, decision: input.decision, reason: trimmedReason, priority: 'important', important: true },
+        });
+      }
+    }
+
+    return toExpenseRecord(updated);
+  }
+
+  async reopenExpense(actor: ExpensesPrincipal, expenseId: string, input: ReopenExpenseInput) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const reason = input.reason.trim();
+    if (reason.length < 3) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Bắt buộc nhập lý do mở lại hồ sơ đã phê duyệt (tối thiểu 3 ký tự).',
+      });
+    }
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    if (expense.status !== 'approved') throw new BusinessError('STATE_CONFLICT');
+
+    const activeInvoice = expense.activeInvoiceId
+      ? await this.repo.getInvoice(actor.organizationId, expense.id, expense.activeInvoiceId)
+      : undefined;
+    const restoredStatus =
+      activeInvoice?.matchStatus === 'matched'
+        ? 'matched'
+        : activeInvoice?.matchStatus === 'mismatch'
+          ? 'mismatch'
+          : 'assigned';
+
+    const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
+      status: restoredStatus,
+      reopenedAt: new Date(),
+      reopenedReason: reason,
+    });
+    if (!updated) throw new BusinessError('NOT_FOUND');
+
+    await this.recordAudit(actor, 'expense.reopened', 'expense', expense.id, {
+      code: expense.code,
+      restoredStatus,
+      reason,
+    });
+
+    const [staff, vendorUsers] = await Promise.all([
+      this.repo.listStaffRecipients(actor.organizationId),
+      this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId),
+    ]);
+    for (const recipient of [...staff, ...vendorUsers]) {
+      if (recipient.id === actor.id) continue;
+      await this.notifyUser({
+        organizationId: actor.organizationId,
+        recipientUserId: recipient.id,
+        recipientEmail: recipient.email,
+        type: 'EXPENSE_REOPENED',
+        title: `Đã mở lại hồ sơ chi phí: ${expense.code}`,
+        body: `Quản trị viên (${actor.fullName}) vừa mở lại hồ sơ "${expense.title}" để kiểm tra bổ sung. Lý do: ${reason}`,
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, code: expense.code, reason, priority: 'important', important: true },
       });
     }
 
     return toExpenseRecord(updated);
+  }
+
+  async cancelExpense(actor: ExpensesPrincipal, expenseId: string, input: CancelExpenseInput) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const reason = input.reason.trim();
+    if (reason.length < 3) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Bắt buộc nhập lý do hủy khoản chi (tối thiểu 3 ký tự).',
+      });
+    }
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    if (expense.status === 'approved' || expense.status === 'cancelled') {
+      throw new BusinessError('STATE_CONFLICT');
+    }
+
+    const updated = await this.repo.updateExpense(actor.organizationId, expenseId, {
+      status: 'cancelled',
+      cancelledAt: new Date(),
+      cancelledReason: reason,
+    });
+    if (!updated) throw new BusinessError('NOT_FOUND');
+
+    await this.recordAudit(actor, 'expense.cancelled', 'expense', expense.id, {
+      code: expense.code,
+      reason,
+    });
+
+    const vendorUsers = await this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId);
+    for (const user of vendorUsers) {
+      await this.notifyUser({
+        organizationId: actor.organizationId,
+        recipientUserId: user.id,
+        recipientEmail: user.email,
+        type: 'EXPENSE_DECIDED',
+        title: `Khoản chi phí ${expense.code} đã bị hủy`,
+        body: `Khoản chi phí "${expense.title}" đã được hủy bởi Quản trị viên. Lý do: ${reason}`,
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, decision: 'cancelled', reason, priority: 'important', important: true },
+      });
+    }
+
+    return toExpenseRecord(updated);
+  }
+
+  async listComments(actor: ExpensesPrincipal, expenseId: string) {
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    this.ensureCanAccessExpense(actor, expense);
+    const items = this.repo.listComments
+      ? await this.repo.listComments(actor.organizationId, expenseId)
+      : [];
+    return items.map(toExpenseCommentRecord);
+  }
+
+  async addComment(actor: ExpensesPrincipal, expenseId: string, input: CreateExpenseCommentInput) {
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    this.ensureCanAccessExpense(actor, expense);
+    const bodyText = input.body.trim();
+    if (!bodyText) throw new BusinessError('VALIDATION_FAILED');
+    if (!this.repo.createComment) throw new BusinessError('STATE_CONFLICT');
+
+    const created = await this.repo.createComment({
+      organizationId: actor.organizationId,
+      expenseId,
+      authorId: actor.id,
+      authorName: actor.fullName,
+      authorRole: actor.role,
+      body: bodyText,
+    });
+
+    await this.recordAudit(actor, 'expense.comment_added', 'expense', expense.id, {
+      commentId: created.id,
+    });
+
+    const recipients =
+      actor.role === 'vendor'
+        ? await this.repo.listStaffRecipients(actor.organizationId)
+        : [
+            ...(await this.repo.listRecipientsByVendor(actor.organizationId, expense.vendorId)),
+            ...(await this.repo.listStaffRecipients(actor.organizationId)),
+          ];
+
+    const seen = new Set<string>([actor.id]);
+    for (const member of recipients) {
+      if (seen.has(member.id)) continue;
+      seen.add(member.id);
+      await this.notifyUser({
+        organizationId: actor.organizationId,
+        recipientUserId: member.id,
+        recipientEmail: member.email,
+        type: 'COMMENT_ADDED',
+        title: `Trao đổi mới trên ${expense.code}`,
+        body: `${actor.fullName}: ${bodyText.slice(0, 180)}`,
+        linkPath: `#expenses/${expense.id}`,
+        metadata: { expenseId: expense.id, commentId: created.id },
+      });
+    }
+
+    return toExpenseCommentRecord(created);
   }
 
   async downloadInvoiceFile(actor: ExpensesPrincipal, expenseId: string, invoiceId: string) {

@@ -134,3 +134,104 @@ def test_parse_xml_errors_and_xxe_safety():
     <HDon><DLHDon><TTChung><SHDon>&xxe;</SHDon></TTChung><NDHDon><NBan><MST>0100109106</MST></NBan></NDHDon></DLHDon></HDon>"""
     with pytest.raises(ValueError):
         parse_vn_einvoice_xml(xxe_payload)
+
+
+def test_parse_xml_xs_decimal_form2_and_adjustment_invoice():
+    # 1. xs:decimal quantity 1.500 must parse as 1.5 (not 1500), with multi-rate VAT & MCCQT
+    xml_decimal = """<?xml version="1.0" encoding="UTF-8"?>
+    <HDon>
+      <DLHDon>
+        <TTChung>
+          <KHMSHDon>1</KHMSHDon>
+          <KHHDon>1C26TAA</KHHDon>
+          <SHDon>00000201</SHDon>
+          <NLap>2026-12-15</NLap>
+          <DVTTe>VND</DVTTe>
+        </TTChung>
+        <NDHDon>
+          <NBan><Ten>NCC Decimal</Ten><MST>0312456782</MST></NBan>
+          <NMua><Ten>Verune</Ten><MST>0101245486</MST></NMua>
+          <DSHHDVu>
+            <HHDVu>
+              <STT>1</STT>
+              <THHDVu>Dịch vụ tư vấn</THHDVu>
+              <DVTinh>giờ</DVTinh>
+              <SLuong>1.500</SLuong>
+              <DGia>2000000</DGia>
+              <ThTien>3000000</ThTien>
+              <TSuat>8%</TSuat>
+              <TThue>240000</TThue>
+            </HHDVu>
+            <HHDVu>
+              <STT>2</STT>
+              <THHDVu>Bản quyền phần mềm</THHDVu>
+              <DVTinh>gói</DVTinh>
+              <SLuong>1</SLuong>
+              <DGia>5000000</DGia>
+              <ThTien>5000000</ThTien>
+              <TSuat>10%</TSuat>
+              <TThue>500000</TThue>
+            </HHDVu>
+          </DSHHDVu>
+          <TToan>
+            <THTTLTSuat>
+              <LTSuat><TSuat>8%</TSuat><ThTien>3000000</ThTien><TThue>240000</TThue></LTSuat>
+              <LTSuat><TSuat>10%</TSuat><ThTien>5000000</ThTien><TThue>500000</TThue></LTSuat>
+            </THTTLTSuat>
+            <TgTCThue>8000000</TgTCThue>
+            <TgTThue>740000</TgTThue>
+            <TgTTTBSo>8740000</TgTTTBSo>
+          </TToan>
+        </NDHDon>
+      </DLHDon>
+      <MCCQT>M1-26-00000201-99887766</MCCQT>
+      <DSCKS><NBan><Signature><SignatureValue>SIG</SignatureValue><X509Certificate>CERT</X509Certificate></Signature></NBan><CQT><Signature><SignatureValue>CSIG</SignatureValue></Signature></CQT></DSCKS>
+    </HDon>""".encode("utf-8")
+    parsed_dec = parse_vn_einvoice_xml(xml_decimal)
+    assert parsed_dec.lineItems[0].quantity == pytest.approx(1.5)
+    assert parsed_dec.taxAuthorityCode == "M1-26-00000201-99887766"
+    assert parsed_dec.signatureSellerSigned is True
+    assert parsed_dec.signatureCqtSigned is True
+    assert parsed_dec.vatFormulaValid is True
+
+    # 2. Mẫu 2 (KHMSHDon=2) sales invoice without VAT must NOT fabricate 10% VAT
+    xml_form2 = """<?xml version="1.0" encoding="UTF-8"?>
+    <HDon>
+      <DLHDon>
+        <TTChung><KHMSHDon>2</KHMSHDon><KHHDon>2C26TBB</KHHDon><SHDon>00000202</SHDon><NLap>2026-12-16</NLap></TTChung>
+        <NDHDon>
+          <NBan><Ten>Hộ KD Mẫu 2</Ten><MST>0312456782</MST></NBan>
+          <NMua><Ten>Verune</Ten><MST>0101245486</MST></NMua>
+          <TToan><TgTTTBSo>5000000</TgTTTBSo></TToan>
+        </NDHDon>
+      </DLHDon>
+    </HDon>""".encode("utf-8")
+    parsed_f2 = parse_vn_einvoice_xml(xml_form2)
+    assert parsed_f2.templateCode == "2"
+    assert parsed_f2.vatRate == 0.0
+    assert parsed_f2.vatAmountVnd == 0
+    assert parsed_f2.subtotalVnd == 5_000_000
+    assert parsed_f2.totalVnd == 5_000_000
+    assert parsed_f2.vatFormulaValid is True
+
+    # 3. Decree 123 Art. 19 negative adjustment invoice
+    xml_adj = """<?xml version="1.0" encoding="UTF-8"?>
+    <HDon>
+      <DLHDon>
+        <TTChung>
+          <KHMSHDon>1</KHMSHDon><KHHDon>1C26TAA</KHHDon><SHDon>00000203</SHDon><NLap>2026-12-17</NLap>
+          <TTHDLQuan><TCHDon>2</TCHDon></TTHDLQuan>
+        </TTChung>
+        <NDHDon>
+          <NBan><Ten>NCC Điều Chỉnh</Ten><MST>0312456782</MST></NBan>
+          <NMua><Ten>Verune</Ten><MST>0101245486</MST></NMua>
+          <TToan><TgTCThue>-1000000</TgTCThue><TgTThue>-100000</TgTThue><TgTTTBSo>-1100000</TgTTTBSo></TToan>
+        </NDHDon>
+      </DLHDon>
+    </HDon>""".encode("utf-8")
+    parsed_adj = parse_vn_einvoice_xml(xml_adj)
+    assert parsed_adj.isAdjustment is True
+    assert parsed_adj.subtotalVnd == -1_000_000
+    assert parsed_adj.vatAmountVnd == -100_000
+    assert parsed_adj.totalVnd == -1_100_000
+    assert parsed_adj.vatFormulaValid is True
