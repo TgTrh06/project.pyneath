@@ -31,8 +31,9 @@ import {
   OtpMorphPill,
   type OtpMorphStatus,
 } from '../../shared/components/ui';
+import { LanguageControl, useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
-import { ROLE_LABELS } from '../../shared/lib/format';
+import { getRoleLabel } from '../../shared/lib/format';
 
 type AuthPanelMode = 'login' | 'forgot';
 type ForgotStage = 'email' | 'verify';
@@ -40,19 +41,22 @@ type ForgotStage = 'email' | 'verify';
 const STAGE_CHIPS = [
   {
     icon: ShieldAlert,
-    label: 'Fraud Shield 7 luật',
+    labelVi: 'Fraud Shield 7 luật',
+    labelEn: '7-Rule Fraud Shield',
     delay: 340,
     tierClass: 'border-white/12 bg-[#0a1915]/58 px-3 py-1 text-[11px] font-medium text-[#cfe2d8]',
   },
   {
     icon: KeyRound,
-    label: 'Audit Chain SHA-256',
+    labelVi: 'Audit Chain SHA-256',
+    labelEn: 'SHA-256 Audit Chain',
     delay: 395,
     tierClass: 'border-white/15 bg-[#0a1915]/68 px-3.5 py-1.5 text-[11.5px] font-medium text-[#e1efe8]',
   },
   {
     icon: FileScan,
-    label: 'Đối chiếu 8 trường NĐ123',
+    labelVi: 'Đối chiếu 8 trường NĐ123',
+    labelEn: '8-Field Decree 123 OCR',
     delay: 450,
     tierClass:
       'border-[#89ddb4]/28 bg-[#0a1915]/82 px-4 py-1.5 text-[12px] font-semibold text-[#f4faf6] shadow-[0_8px_22px_rgba(0,0,0,0.34)]',
@@ -113,6 +117,7 @@ export function AuthView({
   onPrefetch?: (hash: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const [mode, setMode] = useState<AuthPanelMode>('login');
 
   // Login state
@@ -149,8 +154,11 @@ export function AuthView({
   const newPasswordInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    document.title = mode === 'forgot' ? 'Khôi phục mật khẩu · Verune' : 'Đăng nhập · Verune';
-  }, [mode]);
+    document.title =
+      mode === 'forgot'
+        ? bi('Khôi phục mật khẩu · Verune', 'Password Recovery · Verune')
+        : bi('Đăng nhập · Verune', 'Sign In · Verune');
+  }, [mode, bi]);
 
   useEffect(() => {
     let active = true;
@@ -414,10 +422,13 @@ export function AuthView({
                 wordmarkClassName="h-[18px] w-auto text-[#f8f7f2]"
               />
             </a>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#b7ccc1]">
-              <span className="size-1.5 rounded-full bg-[#89ddb4]" aria-hidden="true" />
-              <span>Cổng doanh nghiệp</span>
-            </span>
+            <div className="flex items-center gap-2">
+              <LanguageControl variant="glass" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#b7ccc1]">
+                <span className="size-1.5 rounded-full bg-[#89ddb4]" aria-hidden="true" />
+                <span>{bi('Cổng doanh nghiệp', 'Enterprise Portal')}</span>
+              </span>
+            </div>
           </header>
 
           {/* Center Form Area: Smooth in-place swap between Login <-> Forgot Password */}
@@ -435,10 +446,13 @@ export function AuthView({
                   {/* Heading & Concise Subtitle */}
                   <div className="auth-stagger space-y-1.5" style={staggerStyle(65)}>
                     <h1 className="m-0 text-[25px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
-                      Đăng nhập Verune
+                      {bi('Đăng nhập Verune', 'Sign in to Verune')}
                     </h1>
                     <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
-                      Đối chiếu hóa đơn tự động, Fraud Shield và sổ kiểm toán SHA-256 trong không gian doanh nghiệp.
+                      {bi(
+                        'Đối chiếu hóa đơn tự động, Fraud Shield và sổ kiểm toán SHA-256 trong không gian doanh nghiệp.',
+                        'Automated invoice verification, Fraud Shield, and SHA-256 audit ledger for your enterprise.',
+                      )}
                     </p>
                   </div>
 
@@ -455,7 +469,7 @@ export function AuthView({
                           className="mt-2 inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 font-semibold text-[#f8f7f2] underline underline-offset-4"
                         >
                           <RefreshCw className="size-3.5" aria-hidden="true" />
-                          <span>Thử kết nối lại</span>
+                          <span>{bi('Thử kết nối lại', 'Retry connection')}</span>
                         </button>
                       )}
                     </div>
@@ -526,7 +540,7 @@ export function AuthView({
                         htmlFor="login-email"
                         className="block text-[12.5px] font-medium text-[#ddeae3]"
                       >
-                        Email doanh nghiệp
+                        {bi('Email doanh nghiệp', 'Work email')}
                       </label>
                       <div className="relative flex items-center">
                         <Mail
@@ -571,7 +585,7 @@ export function AuthView({
                           htmlFor="login-password"
                           className="text-[12.5px] font-medium text-[#ddeae3]"
                         >
-                          Mật khẩu
+                          {bi('Mật khẩu', 'Password')}
                         </label>
                         <button
                           type="button"
@@ -579,7 +593,7 @@ export function AuthView({
                           data-testid="forgot-password-btn"
                           className="cursor-pointer rounded px-1 py-0.5 text-[12.5px] font-medium text-[#89ddb4] transition-colors hover:text-[#bdf0d5] hover:underline underline-offset-4"
                         >
-                          Quên mật khẩu?
+                          {bi('Quên mật khẩu?', 'Forgot password?')}
                         </button>
                       </div>
                       <div className="relative flex items-center">
@@ -592,7 +606,7 @@ export function AuthView({
                           name="password"
                           type={showPassword ? 'text' : 'password'}
                           autoComplete="current-password"
-                          placeholder="Nhập mật khẩu của bạn"
+                          placeholder={bi('Nhập mật khẩu của bạn', 'Enter your password')}
                           value={password}
                           onChange={e => setPassword(e.target.value)}
                           onBlur={() => {
@@ -644,7 +658,7 @@ export function AuthView({
                             className="size-4 animate-spin rounded-full border-2 border-[#102f28]/25 border-t-[#102f28]"
                           />
                         )}
-                        <span>{submitting ? 'Đang xác thực…' : 'Đăng nhập'}</span>
+                        <span>{submitting ? bi('Đang xác thực…', 'Signing in…') : bi('Đăng nhập', 'Sign in')}</span>
                         {!submitting && <ArrowRight className="size-4" aria-hidden="true" />}
                       </button>
                     </div>
@@ -655,7 +669,7 @@ export function AuthView({
                     <div className="flex items-center gap-3">
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
                       <span className="text-[11px] font-medium text-[#8ba398]">
-                        hoặc trải nghiệm nhanh
+                        {bi('hoặc trải nghiệm nhanh', 'or try instantly')}
                       </span>
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
                     </div>
@@ -669,7 +683,9 @@ export function AuthView({
                       className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.045] px-4 text-[13px] font-medium text-[#e9f4ee] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.09] active:scale-[0.985]"
                     >
                       <FlaskConical className="size-4 text-[#89ddb4]" aria-hidden="true" />
-                      <span>Tạo tài khoản &amp; Trải nghiệm Sandbox Demo</span>
+                      <span>
+                        {bi('Tạo tài khoản & Trải nghiệm Sandbox Demo', 'Create Sandbox & Try Live Demo')}
+                      </span>
                     </button>
 
                     {demoAccounts.length > 0 && (
@@ -684,10 +700,10 @@ export function AuthView({
                               setPassword(acc.password);
                               void performLogin({ email: acc.email, password: acc.password });
                             }}
-                            title={`Đăng nhập nhanh: ${acc.email}`}
+                            title={`${bi('Đăng nhập nhanh', 'Quick sign in')}: ${acc.email}`}
                             className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-2 text-xs font-medium text-[#d4e4dc] transition-[background-color,border-color,transform] duration-150 hover:border-[#d3b77a]/50 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] disabled:opacity-50"
                           >
-                            <span className="truncate">{ROLE_LABELS[acc.role] ?? acc.labelVi}</span>
+                            <span className="truncate">{getRoleLabel(acc.role, locale)}</span>
                           </button>
                         ))}
                       </div>
@@ -710,17 +726,20 @@ export function AuthView({
                     className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 text-xs font-medium text-[#9cb5a9] transition-colors hover:text-[#f8f7f2]"
                   >
                     <ArrowLeft className="size-3.5" aria-hidden="true" />
-                    <span>Quay lại đăng nhập</span>
+                    <span>{bi('Quay lại đăng nhập', 'Back to sign in')}</span>
                   </button>
 
                   {forgotStage === 'email' ? (
                     <>
                       <div className="space-y-1.5">
                         <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
-                          Khôi phục mật khẩu
+                          {bi('Khôi phục mật khẩu', 'Recover password')}
                         </h1>
                         <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
-                          Nhập email nội bộ để nhận mã xác nhận 6 số. Hệ thống đồng thời gửi thông báo ưu tiên tới Quản trị viên để hỗ trợ nhanh khi cần.
+                          {bi(
+                            'Nhập email nội bộ để nhận mã xác nhận 6 số. Hệ thống đồng thời gửi thông báo ưu tiên tới Quản trị viên để hỗ trợ nhanh khi cần.',
+                            'Enter your work email for a 6-digit verification code. Enterprise Admins are also notified for quick assistance.',
+                          )}
                         </p>
                       </div>
 
@@ -1046,9 +1065,10 @@ export function AuthView({
           <div className="flex flex-col items-end gap-2">
             {STAGE_CHIPS.map(chip => {
               const Icon = chip.icon;
+              const label = bi(chip.labelVi, chip.labelEn);
               return (
                 <span
-                  key={chip.label}
+                  key={chip.labelVi}
                   style={staggerStyle(chip.delay)}
                   className={cn(
                     'auth-stagger inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:-translate-x-0.5 hover:border-[#89ddb4]/45 hover:bg-[#0d221c]/88',
@@ -1056,7 +1076,7 @@ export function AuthView({
                   )}
                 >
                   <Icon className="size-3.5 shrink-0 text-[#89ddb4]" aria-hidden="true" />
-                  <span>{chip.label}</span>
+                  <span>{label}</span>
                 </span>
               );
             })}

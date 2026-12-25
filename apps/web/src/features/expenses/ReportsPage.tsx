@@ -36,9 +36,10 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { formatCompactVnd, formatVnd } from '../../shared/lib/format';
 import { VIEW_TRANSITION } from '../../shared/lib/motion';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 type ReportTab = 'vat' | 'vendor';
 
@@ -56,6 +57,7 @@ export function ReportsPage({
   onNotice: (text: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -126,13 +128,16 @@ export function ReportsPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="dashboard"
-        title="Báo cáo & Bảng kê hóa đơn GTGT"
-        subtitle="Tổng hợp chi phí đầu vào theo chuẩn NĐ123, phân bổ theo Nhà cung cấp và xuất CSV chuẩn Excel tiếng Việt"
+        title={bi('Báo cáo & Bảng kê hóa đơn GTGT', 'Reports & Input VAT Ledger')}
+        subtitle={bi(
+          'Tổng hợp chi phí đầu vào theo chuẩn NĐ123, phân bổ theo Nhà cung cấp và xuất CSV chuẩn Excel tiếng Việt',
+          'Decree 123 input VAT ledger, vendor spend breakdown and UTF-8 Excel CSV exports',
+        )}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(Boolean(summary))} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <a
@@ -141,7 +146,7 @@ export function ReportsPage({
                 rel="noreferrer"
               >
                 <Download className="size-3.5" aria-hidden="true" />
-                <span>Xuất theo NCC (.csv)</span>
+                <span>{bi('Xuất theo NCC (.csv)', 'Export by Vendor (.csv)')}</span>
               </a>
             </Button>
             <Button size="sm" asChild>
@@ -151,14 +156,14 @@ export function ReportsPage({
                 rel="noreferrer"
               >
                 <FileSpreadsheet className="size-3.5" aria-hidden="true" />
-                <span>Xuất Bảng kê GTGT (.csv)</span>
+                <span>{bi('Xuất Bảng kê GTGT (.csv)', 'Export VAT Ledger (.csv)')}</span>
               </a>
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -166,7 +171,7 @@ export function ReportsPage({
         <Card className="flex flex-wrap items-end justify-between gap-3 p-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label htmlFor="report-from" className="text-[12.5px]">Từ ngày</Label>
+              <Label htmlFor="report-from" className="text-[12.5px]">{bi('Từ ngày', 'From')}</Label>
               <Input
                 id="report-from"
                 type="date"
@@ -176,7 +181,7 @@ export function ReportsPage({
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="report-to" className="text-[12.5px]">Đến ngày</Label>
+              <Label htmlFor="report-to" className="text-[12.5px]">{bi('Đến ngày', 'To')}</Label>
               <Input
                 id="report-to"
                 type="date"
@@ -189,13 +194,13 @@ export function ReportsPage({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <Button variant={!from && !to ? 'default' : 'outline'} size="sm" onClick={() => applyPreset('all')}>
-              Toàn thời gian
+              {bi('Toàn thời gian', 'All Time')}
             </Button>
             <Button variant="outline" size="sm" onClick={() => applyPreset('month')}>
-              Tháng này
+              {bi('Tháng này', 'This Month')}
             </Button>
             <Button variant="outline" size="sm" onClick={() => applyPreset('quarter')}>
-              Quý này
+              {bi('Quý này', 'This Quarter')}
             </Button>
           </div>
         </Card>
@@ -206,54 +211,54 @@ export function ReportsPage({
             tone="primary"
             style={wsStagger(0)}
             className="ws-stagger"
-            label="Tổng thanh toán"
-            value={formatCompactVnd(totals?.totalVnd ?? 0)}
-            subtext={`${totals?.approvedCount ?? 0}/${totals?.expenseCount ?? 0} khoản đã duyệt`}
+            label={bi('Tổng thanh toán', 'Total Spend')}
+            value={formatCompactVnd(totals?.totalVnd ?? 0, locale)}
+            subtext={`${totals?.approvedCount ?? 0}/${totals?.expenseCount ?? 0} ${bi('khoản đã duyệt', 'approved')}`}
             icon={<Wallet className="size-4" />}
           />
           <KpiCard
             tone="indigo"
             style={wsStagger(40)}
             className="ws-stagger"
-            label="Tổng trước thuế"
-            value={formatCompactVnd(totals?.subtotalVnd ?? 0)}
-            subtext={formatVnd(totals?.subtotalVnd ?? 0)}
+            label={bi('Tổng trước thuế', 'Subtotal Before VAT')}
+            value={formatCompactVnd(totals?.subtotalVnd ?? 0, locale)}
+            subtext={formatVnd(totals?.subtotalVnd ?? 0, locale)}
             icon={<ReceiptText className="size-4" />}
           />
           <KpiCard
             tone="amber"
             style={wsStagger(80)}
             className="ws-stagger"
-            label="Tổng thuế GTGT khấu trừ"
-            value={formatCompactVnd(totals?.vatVnd ?? 0)}
-            subtext={formatVnd(totals?.vatVnd ?? 0)}
+            label={bi('Tổng thuế GTGT khấu trừ', 'Deductible Input VAT')}
+            value={formatCompactVnd(totals?.vatVnd ?? 0, locale)}
+            subtext={formatVnd(totals?.vatVnd ?? 0, locale)}
             icon={<CheckCircle2 className="size-4" />}
           />
           <KpiCard
             tone="rose"
             style={wsStagger(120)}
             className="ws-stagger"
-            label="Tỉ lệ khớp OCR chuẩn"
+            label={bi('Tỉ lệ khớp OCR chuẩn', 'Clean OCR Match Rate')}
             value={`${totals?.matchedRatePct ?? 0}%`}
-            subtext={`${totals?.fraudCount ?? 0} hồ sơ có cảnh báo Fraud`}
+            subtext={`${totals?.fraudCount ?? 0} ${bi('hồ sơ có cảnh báo Fraud', 'flagged for Fraud')}`}
             icon={<ShieldAlert className="size-4" />}
           />
         </div>
 
         <SlidingTabs<ReportTab>
-          ariaLabel="Chế độ xem báo cáo"
+          ariaLabel={bi('Chế độ xem báo cáo', 'Report view')}
           value={tab}
           onChange={setTab}
           items={[
             {
               value: 'vat',
-              label: 'Bảng kê hóa đơn đầu vào (NĐ123)',
+              label: bi('Bảng kê hóa đơn đầu vào (NĐ123)', 'Incoming VAT Ledger (Decree 123)'),
               count: summary?.vatRegister.length ?? 0,
               icon: <ReceiptText className="size-3.5" aria-hidden="true" />,
             },
             {
               value: 'vendor',
-              label: 'Phân bổ theo Nhà cung cấp',
+              label: bi('Phân bổ theo Nhà cung cấp', 'Spend by Vendor'),
               count: summary?.byVendor.length ?? 0,
               icon: <Building2 className="size-3.5" aria-hidden="true" />,
             },
@@ -284,18 +289,18 @@ export function ReportsPage({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Mã chi phí / Số HĐ</TableHead>
-                      <TableHead>Nhà cung cấp &amp; MST</TableHead>
-                      <TableHead>Ngày lập</TableHead>
-                      <TableHead className="text-right">Trước thuế</TableHead>
-                      <TableHead className="text-right">Thuế GTGT</TableHead>
-                      <TableHead className="text-right">Tổng cộng</TableHead>
-                      <TableHead>Trạng thái</TableHead>
+                      <TableHead>{bi('Mã chi phí / Số HĐ', 'Expense / Invoice No.')}</TableHead>
+                      <TableHead>{bi('Nhà cung cấp & MST', 'Vendor & Tax ID')}</TableHead>
+                      <TableHead>{bi('Ngày lập', 'Issue Date')}</TableHead>
+                      <TableHead className="text-right">{bi('Trước thuế', 'Subtotal')}</TableHead>
+                      <TableHead className="text-right">{bi('Thuế GTGT', 'VAT')}</TableHead>
+                      <TableHead className="text-right">{bi('Tổng cộng', 'Total')}</TableHead>
+                      <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {summary.vatRegister.map(row => {
-                      const meta = EXPENSE_STATUS_META[row.expenseStatus];
+                      const meta = getExpenseStatusMeta(row.expenseStatus, locale);
                       return (
                         <TableRow
                           key={row.expenseId}

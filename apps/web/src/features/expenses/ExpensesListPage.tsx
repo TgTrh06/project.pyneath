@@ -21,19 +21,20 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateVi, formatVnd } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
-const STATUS_FILTERS: Array<{ value: ExpenseStatus | 'all'; label: string }> = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'assigned', label: 'Chờ nộp' },
-  { value: 'processing', label: 'Đang OCR' },
-  { value: 'matched', label: 'Khớp' },
-  { value: 'mismatch', label: 'Lệch' },
-  { value: 'proposed', label: 'Chờ duyệt' },
-  { value: 'approved', label: 'Đã duyệt' },
-  { value: 'rejected', label: 'Từ chối' },
+const STATUS_FILTER_DEFS: Array<{ value: ExpenseStatus | 'all'; labelVi: string; labelEn: string }> = [
+  { value: 'all', labelVi: 'Tất cả', labelEn: 'All' },
+  { value: 'assigned', labelVi: 'Chờ nộp', labelEn: 'Awaiting' },
+  { value: 'processing', labelVi: 'Đang OCR', labelEn: 'OCR' },
+  { value: 'matched', labelVi: 'Khớp', labelEn: 'Matched' },
+  { value: 'mismatch', labelVi: 'Lệch', labelEn: 'Mismatch' },
+  { value: 'proposed', labelVi: 'Chờ duyệt', labelEn: 'Proposed' },
+  { value: 'approved', labelVi: 'Đã duyệt', labelEn: 'Approved' },
+  { value: 'rejected', labelVi: 'Từ chối', labelEn: 'Rejected' },
 ];
 
 export function ExpensesListPage({
@@ -47,7 +48,12 @@ export function ExpensesListPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const isStaff = session.role === 'admin' || session.role === 'accountant';
+  const statusFilters = useMemo(
+    () => STATUS_FILTER_DEFS.map(item => ({ value: item.value, label: locale === 'en' ? item.labelEn : item.labelVi })),
+    [locale],
+  );
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<{ expenses: ExpenseRecord[]; vendors: VendorRecord[] }>(cacheOwner, 'expenses-list');
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(cached?.expenses ?? []);
@@ -58,7 +64,7 @@ export function ExpensesListPage({
   const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>(() => {
     if (initialSection?.startsWith('status:')) {
       const next = initialSection.slice('status:'.length) as ExpenseStatus;
-      if (STATUS_FILTERS.some(item => item.value === next)) return next;
+      if (STATUS_FILTER_DEFS.some(item => item.value === next)) return next;
     }
     return 'all';
   });
@@ -73,7 +79,7 @@ export function ExpensesListPage({
       setCreatingOpen(true);
     } else if (initialSection?.startsWith('status:')) {
       const next = initialSection.slice('status:'.length) as ExpenseStatus;
-      if (STATUS_FILTERS.some(item => item.value === next)) {
+      if (STATUS_FILTER_DEFS.some(item => item.value === next)) {
         setStatusFilter(next);
       }
     }
@@ -182,11 +188,17 @@ export function ExpensesListPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="receipt"
-        title={isStaff ? 'Chi phí & Hóa đơn' : 'Hóa đơn của nhà cung cấp'}
+        title={isStaff ? bi('Chi phí & Hóa đơn', 'Expenses & Invoices') : bi('Hóa đơn của nhà cung cấp', 'Vendor Invoices')}
         subtitle={
           isStaff
-            ? 'Theo dõi khoản chi, trích xuất 8 trường hóa đơn tự động và phê duyệt nội bộ'
-            : 'Nộp hóa đơn điện tử (XML/PDF/ảnh) và theo dõi tiến độ đối chiếu'
+            ? bi(
+                'Theo dõi khoản chi, trích xuất 8 trường hóa đơn tự động và phê duyệt nội bộ',
+                'Track assigned expenses, automated 8-field OCR extraction and internal approvals',
+              )
+            : bi(
+                'Nộp hóa đơn điện tử (XML/PDF/ảnh) và theo dõi tiến độ đối chiếu',
+                'Submit e-invoices (XML/PDF/images) and monitor verification status',
+              )
         }
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
@@ -197,36 +209,36 @@ export function ExpensesListPage({
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(expenses.length > 0)} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             {isStaff && (
               <Button size="sm" onClick={() => setCreatingOpen(true)} data-testid="create-expense-btn">
                 <Plus className="size-3.5" aria-hidden="true" />
-                <span>Tạo khoản chi</span>
+                <span>{bi('Tạo khoản chi', 'New Expense')}</span>
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {/* Search + Sliding Spring Filter Pills */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SlidingTabs<ExpenseStatus | 'all'>
-            ariaLabel="Lọc trạng thái chi phí"
+            ariaLabel={bi('Lọc trạng thái chi phí', 'Filter expense status')}
             value={statusFilter}
             onChange={setStatusFilter}
-            items={STATUS_FILTERS}
+            items={statusFilters}
           />
 
           <div className="w-full sm:w-72">
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Tìm mã, tiêu đề, NCC, MST…"
+              placeholder={bi('Tìm mã, tiêu đề, NCC, MST…', 'Search code, title, vendor, tax ID…')}
               startIcon={<Search className="size-4" aria-hidden="true" />}
               className="h-10 text-sm"
             />
@@ -287,18 +299,18 @@ export function ExpensesListPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Mã</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Khoản chi phí</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Nhà cung cấp</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hạn thanh toán</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Tổng dự kiến</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Cập nhật</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã', 'Code')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Khoản chi phí', 'Expense')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Nhà cung cấp', 'Vendor')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Hạn thanh toán', 'Due Date')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Tổng dự kiến', 'Expected Total')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Cập nhật', 'Updated')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map(item => {
-                    const meta = EXPENSE_STATUS_META[item.status];
+                    const meta = getExpenseStatusMeta(item.status, locale);
                     return (
                       <tr
                         key={item.id}
@@ -308,19 +320,19 @@ export function ExpensesListPage({
                         <td className="whitespace-nowrap px-4 py-3">
                           <div className="inline-flex items-center gap-1.5">
                             <span className="font-mono text-[13px] font-semibold text-foreground">{item.code}</span>
-                            <CopyButton value={item.code} label={`Sao chép mã ${item.code}`} compact />
+                            <CopyButton value={item.code} label={`${bi('Sao chép mã', 'Copy code')} ${item.code}`} compact />
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div
-                            className="max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                            className="max-w-[300px] truncate font-medium text-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
                             title={item.title}
                           >
                             {item.title}
                           </div>
                           {item.description && (
                             <div
-                              className="mt-0.5 max-w-[260px] truncate text-[12.5px] text-muted-foreground xl:max-w-[340px]"
+                              className="mt-0.5 max-w-[300px] truncate text-[12.5px] text-muted-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
                               title={item.description}
                             >
                               {item.description}
@@ -329,14 +341,14 @@ export function ExpensesListPage({
                         </td>
                         <td className="px-4 py-3">
                           <div
-                            className="max-w-[210px] truncate text-foreground xl:max-w-[260px]"
+                            className="max-w-[240px] truncate text-foreground xl:max-w-[340px]"
                             title={item.vendorName || item.vendorId}
                           >
                             {item.vendorName || item.vendorId}
                           </div>
                           {item.vendorTaxCode && (
                             <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
-                              MST: {item.vendorTaxCode}
+                              {bi('MST', 'Tax ID')}: {item.vendorTaxCode}
                             </div>
                           )}
                         </td>
@@ -344,14 +356,14 @@ export function ExpensesListPage({
                           <DueDateIndicator dueDate={item.dueDate} completed={item.status === 'approved'} />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                          {formatVnd(item.expectedTotalVnd)}
+                          {formatVnd(item.expectedTotalVnd, locale)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
-                            <span>{formatDateVi(item.updatedAt)}</span>
+                            <span>{formatDateVi(item.updatedAt, locale)}</span>
                             <ArrowRight
                               className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
                               aria-hidden="true"

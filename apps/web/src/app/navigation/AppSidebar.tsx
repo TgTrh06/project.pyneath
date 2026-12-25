@@ -3,9 +3,18 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { VeroIcon, VeruneLogo } from '../../shared/components/brand/BrandMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../shared/components/ui';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
+import { getRoleLabel } from '../../shared/lib/format';
 import type { AppRoute } from '../../shared/types/domain';
-import { getDefaultHashForRole, isNavItemActive, type NavItem, type SidebarBadgeKey } from '../router';
+import {
+  getDefaultHashForRole,
+  getNavItemGroup,
+  getNavItemLabel,
+  isNavItemActive,
+  type NavItem,
+  type SidebarBadgeKey,
+} from '../router';
 
 export type SidebarBadges = Partial<Record<SidebarBadgeKey, number>>;
 
@@ -40,24 +49,21 @@ export function AppSidebar({
   mobile,
 }: Props) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const layoutId = mobile ? 'sidebar-active-pill-mobile' : 'sidebar-active-pill-desktop';
 
-  const roleLabel = {
-    admin: 'Quản trị viên',
-    accountant: 'Kế toán',
-    vendor: 'Nhà cung cấp',
-  }[session.role];
-
+  const roleLabel = getRoleLabel(session.role, locale);
   const ToggleIcon = mobile ? X : compact ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = mobile
-    ? 'Đóng menu'
+    ? bi('Đóng menu', 'Close menu')
     : compact
-      ? 'Mở rộng thanh điều hướng'
-      : 'Thu gọn thanh điều hướng';
+      ? bi('Mở rộng thanh điều hướng', 'Expand sidebar')
+      : bi('Thu gọn thanh điều hướng', 'Collapse sidebar');
 
   const renderLink = (item: NavItem) => {
     const Icon = item.icon;
     const active = isNavItemActive(item, route);
+    const label = getNavItemLabel(item, locale);
     const badgeCount = item.badgeKey ? badges?.[item.badgeKey] ?? 0 : 0;
     const isDangerBadge = item.badgeKey === 'fraudAlerts';
 
@@ -65,7 +71,7 @@ export function AppSidebar({
       <button
         type="button"
         data-testid={`nav-tab-${item.key}`}
-        aria-label={badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
+        aria-label={badgeCount > 0 ? `${label} (${badgeCount})` : label}
         aria-current={active ? 'page' : undefined}
         onClick={() => navigate(item.hash)}
         onMouseEnter={() => onPrefetch?.(item.hash)}
@@ -73,7 +79,7 @@ export function AppSidebar({
         className={cn(
           'relative flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-colors duration-150',
           active
-            ? 'text-sidebar-active-foreground font-semibold'
+            ? 'font-semibold text-sidebar-active-foreground'
             : 'text-sidebar-muted hover:bg-sidebar-hover/80 hover:text-sidebar-foreground',
           compact && 'justify-center px-0',
         )}
@@ -87,7 +93,7 @@ export function AppSidebar({
           />
         )}
         <Icon size={17} strokeWidth={1.85} className="relative z-10 shrink-0" aria-hidden="true" />
-        {!compact && <span className="relative z-10 min-w-0 flex-1 truncate">{item.label}</span>}
+        {!compact && <span className="relative z-10 min-w-0 flex-1 truncate">{label}</span>}
         {!compact && badgeCount > 0 && (
           <span
             data-testid={`nav-badge-${item.key}`}
@@ -119,7 +125,7 @@ export function AppSidebar({
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent side="right">
-          {badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
+          {badgeCount > 0 ? `${label} (${badgeCount})` : label}
         </TooltipContent>
       </Tooltip>
     ) : (
@@ -140,7 +146,7 @@ export function AppSidebar({
         <button
           type="button"
           className="flex cursor-pointer items-center rounded-md text-sidebar-foreground transition-opacity hover:opacity-85"
-          aria-label="Verune, về trang làm việc chính"
+          aria-label={bi('Verune, về trang làm việc chính', 'Verune, go to main workspace')}
           onClick={() => navigate(getDefaultHashForRole(session.role))}
           onMouseEnter={() => onPrefetch?.(getDefaultHashForRole(session.role))}
         >
@@ -179,24 +185,31 @@ export function AppSidebar({
         </div>
       )}
 
-      <nav aria-label="Điều hướng chính" className={cn('flex flex-1 flex-col gap-0.5 px-2.5 py-1.5', compact && 'px-2')}>
-        {items.map((item, i) => (
-          <div
-            key={item.key}
-            className={cn(i === firstBottomIdx && 'mt-auto border-t border-sidebar-border pt-2.5')}
-          >
-            {item.group && item.group !== items[i - 1]?.group && (
-              compact ? (
-                i > 0 && <div className="mx-1.5 my-2 border-t border-sidebar-border" />
-              ) : (
-                <p className="mt-3 mb-1 px-3 text-[11.5px] font-semibold tracking-wide text-sidebar-muted/80 uppercase">
-                  {item.group}
-                </p>
-              )
-            )}
-            {renderLink(item)}
-          </div>
-        ))}
+      <nav
+        aria-label={bi('Điều hướng chính', 'Primary navigation')}
+        className={cn('flex flex-1 flex-col gap-0.5 px-2.5 py-1.5', compact && 'px-2')}
+      >
+        {items.map((item, i) => {
+          const groupLabel = getNavItemGroup(item, locale);
+          const prevGroupLabel = items[i - 1] ? getNavItemGroup(items[i - 1], locale) : undefined;
+          return (
+            <div
+              key={item.key}
+              className={cn(i === firstBottomIdx && 'mt-auto border-t border-sidebar-border pt-2.5')}
+            >
+              {groupLabel && groupLabel !== prevGroupLabel && (
+                compact ? (
+                  i > 0 && <div className="mx-1.5 my-2 border-t border-sidebar-border" />
+                ) : (
+                  <p className="mt-3 mb-1 px-3 text-[11.5px] font-semibold tracking-wide text-sidebar-muted/80 uppercase">
+                    {groupLabel}
+                  </p>
+                )
+              )}
+              {renderLink(item)}
+            </div>
+          );
+        })}
       </nav>
     </div>
   );

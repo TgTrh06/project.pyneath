@@ -26,8 +26,9 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { formatCompactVnd, formatVnd } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 function wsStagger(ms: number): CSSProperties {
   return { '--stagger-delay': `${ms}ms` } as CSSProperties;
@@ -42,6 +43,7 @@ export function VendorPortalPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<VendorPortalResponse>(cacheOwner, 'vendor-portal');
   const [portal, setPortal] = useState<VendorPortalResponse | null>(cached ?? null);
@@ -83,32 +85,34 @@ export function VendorPortalPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="building"
-        title="Tổng quan Đối tác"
+        title={bi('Tổng quan Đối tác', 'Partner Overview')}
         subtitle={
           portal?.vendor
-            ? `${portal.vendor.name} · MST ${portal.vendor.taxCode} · Kết nối với ${session.organizationName}`
-            : `Cổng Nhà cung cấp kết nối với ${session.organizationName}`
+            ? `${portal.vendor.name} · ${bi('MST', 'Tax ID')} ${portal.vendor.taxCode} · ${bi('Kết nối với', 'Connected to')} ${session.organizationName}`
+            : `${bi('Cổng Nhà cung cấp kết nối với', 'Vendor Portal connected to')} ${session.organizationName}`
         }
         badge={
           portal?.vendor && (
-            <Badge variant="outline">Mã NCC: {portal.vendor.code}</Badge>
+            <Badge variant="outline">
+              {bi('Mã NCC', 'Vendor Code')}: {portal.vendor.code}
+            </Badge>
           )
         }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(Boolean(portal))} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button size="sm" onClick={() => onNavigate('vendor-submit')}>
               <FileUp className="size-4" aria-hidden="true" />
-              <span>Nộp nhanh &amp; Kiểm tra NĐ123</span>
+              <span>{bi('Nộp nhanh & Kiểm tra NĐ123', 'Quick Submit & NĐ123')}</span>
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -128,9 +132,9 @@ export function VendorPortalPage({
                 tone="primary"
                 style={wsStagger(0)}
                 className="ws-stagger"
-                label="Đã phê duyệt thanh toán"
-                value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
-                subtext={`${kpis?.approvedCount ?? 0} / ${kpis?.totalAssigned ?? 0} khoản đã duyệt`}
+                label={bi('Đã phê duyệt thanh toán', 'Approved for Payment')}
+                value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0, locale)}
+                subtext={`${kpis?.approvedCount ?? 0} / ${kpis?.totalAssigned ?? 0} ${bi('khoản đã duyệt', 'approved')}`}
                 icon={<CheckCircle2 className="size-4" />}
                 onClick={() => onNavigate('vendor-statements')}
               />
@@ -139,9 +143,9 @@ export function VendorPortalPage({
                 tone="indigo"
                 style={wsStagger(40)}
                 className="ws-stagger"
-                label="Đang đối chiếu / duyệt"
+                label={bi('Đang đối chiếu / duyệt', 'In Verification / Review')}
                 value={kpis?.processingCount ?? 0}
-                subtext={`Giá trị chờ: ${formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}`}
+                subtext={`${bi('Giá trị chờ:', 'Pending value:')} ${formatCompactVnd(kpis?.pendingTotalVnd ?? 0, locale)}`}
                 icon={<Clock className="size-4" />}
                 onClick={() => onNavigate('expenses')}
               />
@@ -150,9 +154,9 @@ export function VendorPortalPage({
                 tone="amber"
                 style={wsStagger(80)}
                 className="ws-stagger"
-                label="Đạt chuẩn ngay lần đầu"
+                label={bi('Đạt chuẩn ngay lần đầu', 'First-Pass Clean Rate')}
                 value={`${kpis?.firstPassRatePct ?? 100}%`}
-                subtext="Tỉ lệ bản v1 khớp 8 trường & không có lỗi"
+                subtext={bi('Tỉ lệ bản v1 khớp 8 trường & không có lỗi', 'Share of v1 uploads matching all 8 fields cleanly')}
                 icon={<ShieldCheck className="size-4" />}
               />
 
@@ -160,9 +164,9 @@ export function VendorPortalPage({
                 tone="rose"
                 style={wsStagger(120)}
                 className="ws-stagger"
-                label="Cần nộp / nộp lại"
+                label={bi('Cần nộp / nộp lại', 'Action Required')}
                 value={kpis?.urgentActionCount ?? 0}
-                subtext="Khoản chi đang chờ bạn tải hóa đơn"
+                subtext={bi('Khoản chi đang chờ bạn tải hóa đơn', 'Assigned expenses awaiting your invoice upload')}
                 icon={<AlertTriangle className="size-4" />}
                 onClick={() => onNavigate('vendor-submit')}
               />
@@ -200,7 +204,7 @@ export function VendorPortalPage({
             ) : (
               <div className="divide-y divide-border">
                 {urgent.map(exp => {
-                  const meta = EXPENSE_STATUS_META[exp.status];
+                  const meta = getExpenseStatusMeta(exp.status, locale);
                   return (
                     <div
                       key={exp.id}
@@ -268,7 +272,7 @@ export function VendorPortalPage({
             ) : (
               <div className="divide-y divide-border">
                 {recentHistory.map(item => {
-                  const meta = EXPENSE_STATUS_META[item.expenseStatus];
+                  const meta = getExpenseStatusMeta(item.expenseStatus, locale);
                   return (
                     <div
                       key={item.invoiceId}

@@ -28,6 +28,8 @@ describe('routePaths single-enterprise routing', () => {
     expect(resolveHashRoute('#expenses?status=mismatch')).toEqual({ view: 'expenses', section: 'status:mismatch' });
     expect(resolveHashRoute('#vendors/watchlist')).toEqual({ view: 'vendors', section: 'watchlist' });
     expect(resolveHashRoute('#settings/security')).toEqual({ view: 'settings', section: 'security' });
+    expect(resolveHashRoute('#settings/account')).toEqual({ view: 'settings', section: 'account' });
+    expect(resolveHashRoute('#settings/workspace')).toEqual({ view: 'settings', section: 'workspace' });
     expect(resolveHashRoute('#register')).toEqual({ view: 'login' });
     expect(resolveHashRoute('#expenses/exp-1234/extra')).toEqual({ view: 'login' });
   });

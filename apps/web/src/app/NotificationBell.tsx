@@ -9,6 +9,7 @@ import {
 } from '../shared/components/toast/toastStore';
 import { Popover, PopoverContent, PopoverTrigger } from '../shared/components/ui';
 import { cn } from '../shared/lib/cn';
+import { useI18n } from '../shared/i18n';
 import { formatDateTimeVi } from '../shared/lib/format';
 
 export function isImportantNotification(item: NotificationRecord): boolean {
@@ -36,6 +37,7 @@ export function NotificationBell({
   onUnreadChange?: (count: number) => void;
   onActivity?: () => void;
 }) {
+  const { locale, bi } = useI18n();
   const [items, setItems] = useState<NotificationRecord[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
@@ -165,7 +167,11 @@ export function NotificationBell({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={unread > 0 ? `Thông báo (${unread} chưa đọc)` : 'Thông báo'}
+          aria-label={
+            unread > 0
+              ? bi(`Thông báo (${unread} chưa đọc)`, `Notifications (${unread} unread)`)
+              : bi('Thông báo', 'Notifications')
+          }
           data-testid="notification-bell"
           className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"
         >
@@ -175,7 +181,7 @@ export function NotificationBell({
           {unread > 0 && (
             <span
               data-testid="notification-unread-badge"
-              className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-rose px-1 text-[10px] font-bold text-white shadow-xs"
+              className="pointer-events-none absolute -top-1.5 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#d92d42] px-1 font-mono text-[10px] leading-none font-bold text-white shadow-xs ring-2 ring-background"
             >
               {unread > 99 ? '99+' : unread}
             </span>
@@ -184,21 +190,23 @@ export function NotificationBell({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[360px] p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <span className="text-[13.5px] font-semibold text-foreground">Thông báo ({unread} chưa đọc)</span>
+          <span className="text-[13.5px] font-semibold text-foreground">
+            {bi(`Thông báo (${unread} chưa đọc)`, `Notifications (${unread} unread)`)}
+          </span>
           {unread > 0 && (
             <button
               type="button"
               onClick={() => void handleReadAll()}
               className="flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-emerald hover:underline"
             >
-              <CheckCheck size={14} /> Đọc tất cả
+              <CheckCheck size={14} /> {bi('Đọc tất cả', 'Mark all read')}
             </button>
           )}
         </div>
         <div className="max-h-96 divide-y divide-border overflow-y-auto">
           {items.length === 0 ? (
             <p className="m-0 px-4 py-8 text-center text-[13.5px] text-muted-foreground">
-              Chưa có thông báo mới.
+              {bi('Chưa có thông báo mới.', 'No new notifications.')}
             </p>
           ) : (
             items.map(item => {
@@ -232,16 +240,16 @@ export function NotificationBell({
                           <Sparkles className="size-2.5" aria-hidden="true" />
                           <span>
                             {fraudCount > 0
-                              ? 'Quan trọng · Fraud'
+                              ? bi('Quan trọng · Fraud', 'Important · Fraud')
                               : item.type === 'PASSWORD_RESET_REQUESTED'
-                                ? 'Quan trọng · Bảo mật'
-                                : 'Quan trọng'}
+                                ? bi('Quan trọng · Bảo mật', 'Important · Security')
+                                : bi('Quan trọng', 'Important')}
                           </span>
                         </span>
                       )}
                     </div>
                     <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {formatDateTimeVi(item.createdAt)}
+                      {formatDateTimeVi(item.createdAt, locale)}
                     </span>
                   </div>
                   <div className="text-[13.5px] font-semibold text-foreground">{item.title}</div>
@@ -260,7 +268,7 @@ export function NotificationBell({
             }}
             className="w-full cursor-pointer rounded-md py-1.5 text-[12.5px] font-semibold text-emerald transition-colors hover:bg-muted"
           >
-            Mở hộp thư thông báo đầy đủ
+            {bi('Mở hộp thư thông báo đầy đủ', 'Open full notification inbox')}
           </button>
         </div>
       </PopoverContent>

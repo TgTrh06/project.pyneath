@@ -19,6 +19,7 @@ import {
   type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi } from '../../shared/lib/format';
 
@@ -45,6 +46,7 @@ export function NotificationsInboxPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<{ notifications: NotificationRecord[]; unreadCount: number }>(
     cacheOwner,
@@ -135,26 +137,29 @@ export function NotificationsInboxPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="mail"
-        title="Hộp thư thông báo"
-        subtitle="Lưu trữ toàn bộ thông báo đẩy Quan trọng về hóa đơn, OCR, Fraud Shield và phê duyệt"
+        title={bi('Hộp thư thông báo', 'Notification Inbox')}
+        subtitle={bi(
+          'Lưu trữ toàn bộ thông báo đẩy Quan trọng về hóa đơn, OCR, Fraud Shield và phê duyệt',
+          'Archive of all priority alerts covering invoices, OCR verification, Fraud Shield and approvals',
+        )}
         badge={
           <Badge variant={unreadCount > 0 ? 'chestnut' : 'secondary'}>
-            {unreadCount} chưa đọc
+            {unreadCount} {bi('chưa đọc', 'unread')}
           </Badge>
         }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(items.length > 0)} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             {unreadCount > 0 && (
               <ActionMorphPill
                 size="sm"
                 status={readAllStatus}
-                idleLabel="Đọc tất cả"
-                loadingLabel="Đang cập nhật…"
-                successLabel="Đã đọc hết"
+                idleLabel={bi('Đọc tất cả', 'Mark all read')}
+                loadingLabel={bi('Đang cập nhật…', 'Updating…')}
+                successLabel={bi('Đã đọc hết', 'All read')}
                 idleIcon={<CheckCheck className="size-4" aria-hidden="true" />}
                 onClick={() => void handleReadAll()}
               />
@@ -163,26 +168,26 @@ export function NotificationsInboxPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SlidingTabs<InboxTab>
-            ariaLabel="Lọc thông báo"
+            ariaLabel={bi('Lọc thông báo', 'Filter notifications')}
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'all', label: 'Tất cả', count: items.length },
-              { value: 'important', label: 'Quan trọng', count: importantCount },
-              { value: 'unread', label: 'Chưa đọc', count: unreadCount },
+              { value: 'all', label: bi('Tất cả', 'All'), count: items.length },
+              { value: 'important', label: bi('Quan trọng', 'Important'), count: importantCount },
+              { value: 'unread', label: bi('Chưa đọc', 'Unread'), count: unreadCount },
             ]}
           />
           <div className="w-full sm:w-72">
             <Input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Tìm nội dung thông báo…"
+              placeholder={bi('Tìm nội dung thông báo…', 'Search notifications…')}
               startIcon={<Search className="size-4" aria-hidden="true" />}
             />
           </div>

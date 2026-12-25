@@ -28,9 +28,10 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi, formatVnd, FRAUD_SEVERITY_META } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 const FIELD_LABELS: Array<{ key: keyof InvoiceExtractedFields; label: string; isNumber?: boolean }> = [
   { key: 'invoiceNumber', label: 'Số hóa đơn' },
@@ -69,6 +70,7 @@ export function ExpenseDetailPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const isAdmin = session.role === 'admin';
   const isStaff = isAdmin || session.role === 'accountant';
   const cacheOwner = `${session.organizationId}:${session.subject}`;
@@ -230,7 +232,7 @@ export function ExpenseDetailPage({
             <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </div>
-        <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+        <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
           <SlowLoadingNotice visible={slowLoad} onRetry={() => void load(true)} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -283,7 +285,7 @@ export function ExpenseDetailPage({
 
   const { expense, activeInvoice, invoices, jobs } = detail;
   const locked = expense.status === 'approved';
-  const statusMeta = EXPENSE_STATUS_META[expense.status];
+  const statusMeta = getExpenseStatusMeta(expense.status, locale);
   const fileUrl = activeInvoice ? expensesApi.invoiceFileUrl(expense.id, activeInvoice.id) : null;
 
   return (
@@ -294,18 +296,18 @@ export function ExpenseDetailPage({
         badge={
           <div className="flex items-center gap-1.5">
             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
-            <CopyButton value={expense.code} label="Sao chép mã chi phí" compact />
+            <CopyButton value={expense.code} label={bi('Sao chép mã chi phí', 'Copy expense code')} compact />
           </div>
         }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => onNavigate('expenses')}>
               <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>Danh sách</span>
+              <span>{bi('Danh sách', 'List')}</span>
             </Button>
             <Button variant="outline" size="sm" onClick={() => void load(true)}>
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             {!locked && (
               <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
@@ -316,10 +318,10 @@ export function ExpenseDetailPage({
                 )}
                 <span>
                   {uploading
-                    ? 'Đang tải…'
+                    ? bi('Đang tải…', 'Uploading…')
                     : activeInvoice
-                      ? `Tải bản mới (v${invoices.length + 1})`
-                      : 'Tải hóa đơn'}
+                      ? `${bi('Tải bản mới', 'Upload new')} (v${invoices.length + 1})`
+                      : bi('Tải hóa đơn', 'Upload invoice')}
                 </span>
                 <input
                   type="file"
@@ -334,7 +336,7 @@ export function ExpenseDetailPage({
         }
       />
 
-      <div key={expense.id} className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div key={expense.id} className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         {/* Live 3-Step Extraction Progress Stepper */}
         {(uploading || processing) && (
           <Card

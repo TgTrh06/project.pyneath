@@ -18,9 +18,11 @@ import {
   type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { formatDateTimeVi } from '../../shared/lib/format';
 
 export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void }) {
+  const { locale, bi } = useI18n();
   const cached = readViewCache<AuditEventRecord[]>('admin-audit', 'events');
   const [events, setEvents] = useState<AuditEventRecord[]>(cached ?? []);
   const [loading, setLoading] = useState(!cached);
@@ -89,38 +91,41 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="shield"
-        title="Sổ nhật ký kiểm toán SHA-256"
-        subtitle="Mọi thao tác quan trọng đều được nối chuỗi băm chống giả mạo (append-only hash chain)"
+        title={bi('Sổ nhật ký kiểm toán SHA-256', 'SHA-256 Audit Ledger')}
+        subtitle={bi(
+          'Mọi thao tác quan trọng đều được nối chuỗi băm chống giả mạo (append-only hash chain)',
+          'Every critical action is sealed in a tamper-evident append-only SHA-256 hash chain',
+        )}
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-            {loading ? '…' : `${events.length} sự kiện`}
+            {loading ? '…' : `${events.length} ${bi('sự kiện', 'events')}`}
           </span>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(events.length > 0)} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <a href={expensesApi.auditExportUrl('csv')} target="_blank" rel="noreferrer">
                 <Download className="size-3.5" aria-hidden="true" />
-                <span>Xuất CSV</span>
+                <span>{bi('Xuất CSV', 'Export CSV')}</span>
               </a>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <a href={expensesApi.auditExportUrl('json')} target="_blank" rel="noreferrer">
                 <Download className="size-3.5" aria-hidden="true" />
-                <span>Xuất JSON</span>
+                <span>{bi('Xuất JSON', 'Export JSON')}</span>
               </a>
             </Button>
             <ActionMorphPill
               size="sm"
               status={verifyStatus}
-              idleLabel="Xác minh chuỗi băm"
-              loadingLabel="Đang kiểm tra…"
-              successLabel="Toàn vẹn 100%"
-              errorLabel="Phát hiện sai lệch!"
+              idleLabel={bi('Xác minh chuỗi băm', 'Verify Hash Chain')}
+              loadingLabel={bi('Đang kiểm tra…', 'Verifying…')}
+              successLabel={bi('Toàn vẹn 100%', '100% Intact')}
+              errorLabel={bi('Phát hiện sai lệch!', 'Tamper Detected!')}
               idleIcon={<ShieldCheck className="size-3.5" aria-hidden="true" />}
               onClick={() => void handleVerify()}
             />
@@ -128,7 +133,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -200,11 +205,13 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
                     <th className="whitespace-nowrap px-4 py-3 font-medium">#</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thời điểm</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hành động</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Đối tượng</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Tác nhân</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Liên kết băm (prev → event)</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Thời điểm', 'Timestamp')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Hành động', 'Action')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Đối tượng', 'Target')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Tác nhân', 'Actor')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">
+                      {bi('Liên kết băm (prev → event)', 'Hash Chain (prev → event)')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -214,7 +221,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                         #{ev.seq}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">
-                        {formatDateTimeVi(ev.createdAt)}
+                        {formatDateTimeVi(ev.createdAt, locale)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <Badge variant="secondary" className="font-mono text-[12px]">

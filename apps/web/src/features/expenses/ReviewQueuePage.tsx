@@ -34,8 +34,9 @@ import {
   type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { formatVnd } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 type QueueTab = 'all' | 'attention' | 'ready' | 'proposed';
 
@@ -52,6 +53,7 @@ export function ReviewQueuePage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<ExpenseRecord[]>(cacheOwner, 'review-queue');
   const [expenses, setExpenses] = useState<ExpenseRecord[]>(cached ?? []);
@@ -119,20 +121,25 @@ export function ReviewQueuePage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="fileCheck"
-        title="Hàng đợi rà soát & đối chiếu"
-        subtitle="Tập trung toàn bộ hồ sơ lệch số liệu, lỗi OCR và hồ sơ khớp sẵn sàng đề xuất duyệt"
+        title={bi('Hàng đợi rà soát & đối chiếu', 'Review & Reconciliation Queue')}
+        subtitle={bi(
+          'Tập trung toàn bộ hồ sơ lệch số liệu, lỗi OCR và hồ sơ khớp sẵn sàng đề xuất duyệt',
+          'Central queue for amount variances, OCR errors and matched invoices ready for approval',
+        )}
         badge={
-          <Badge variant="chestnut">{buckets.all.length} hồ sơ cần xử lý</Badge>
+          <Badge variant="chestnut">
+            {buckets.all.length} {bi('hồ sơ cần xử lý', 'pending items')}
+          </Badge>
         }
         actions={
           <Button variant="outline" size="sm" onClick={() => void load(expenses.length > 0)} loading={loading || refreshing}>
             {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-            <span>Làm mới</span>
+            <span>{bi('Làm mới', 'Refresh')}</span>
           </Button>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -142,9 +149,12 @@ export function ReviewQueuePage({
             tone="primary"
             style={wsStagger(0)}
             className="ws-stagger"
-            label="Khớp chuẩn · Chờ đề xuất"
+            label={bi('Khớp chuẩn · Chờ đề xuất', 'Matched · Ready to Propose')}
             value={buckets.ready.length}
-            subtext="Có thể gửi đề xuất phê duyệt 1 chạm tới Quản trị viên"
+            subtext={bi(
+              'Có thể gửi đề xuất phê duyệt 1 chạm tới Quản trị viên',
+              'Submit 1-click payout proposals to Admin',
+            )}
             icon={<CheckCircle2 className="size-4" />}
             onClick={() => setTab('ready')}
           />
@@ -153,10 +163,12 @@ export function ReviewQueuePage({
             tone="indigo"
             style={wsStagger(40)}
             className="ws-stagger"
-            label="Đã đề xuất · Chờ duyệt"
+            label={bi('Đã đề xuất · Chờ duyệt', 'Proposed · Pending Approval')}
             value={buckets.proposed.length}
             subtext={
-              session.role === 'admin' ? 'Sẵn sàng phê duyệt hoặc yêu cầu nộp lại' : 'Đang chờ Quản trị viên xác nhận'
+              session.role === 'admin'
+                ? bi('Sẵn sàng phê duyệt hoặc yêu cầu nộp lại', 'Ready to approve or request resubmission')
+                : bi('Đang chờ Quản trị viên xác nhận', 'Awaiting Admin sign-off')
             }
             icon={<Clock className="size-4" />}
             onClick={() => setTab('proposed')}
@@ -166,9 +178,12 @@ export function ReviewQueuePage({
             tone="rose"
             style={wsStagger(80)}
             className="ws-stagger"
-            label="Cần kiểm tra lệch / lỗi OCR"
+            label={bi('Cần kiểm tra lệch / lỗi OCR', 'Mismatch / OCR Error')}
             value={buckets.attention.length}
-            subtext="Hồ sơ phát hiện chênh lệch 8 trường hoặc lỗi trích xuất"
+            subtext={bi(
+              'Hồ sơ phát hiện chênh lệch 8 trường hoặc lỗi trích xuất',
+              'Invoices with 8-field variances or extraction errors',
+            )}
             icon={<AlertTriangle className="size-4" />}
             onClick={() => setTab('attention')}
           />
@@ -177,18 +192,20 @@ export function ReviewQueuePage({
         {/* Sliding Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SlidingTabs<QueueTab>
-            ariaLabel="Phân nhóm hàng đợi rà soát"
+            ariaLabel={bi('Phân nhóm hàng đợi rà soát', 'Filter review queue')}
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'all', label: 'Tất cả', count: buckets.all.length },
-              { value: 'attention', label: 'Lệch & Lỗi OCR', count: buckets.attention.length },
-              { value: 'ready', label: 'Sẵn sàng đề xuất', count: buckets.ready.length },
-              { value: 'proposed', label: 'Chờ phê duyệt', count: buckets.proposed.length },
+              { value: 'all', label: bi('Tất cả', 'All'), count: buckets.all.length },
+              { value: 'attention', label: bi('Lệch & Lỗi OCR', 'Mismatch & Error'), count: buckets.attention.length },
+              { value: 'ready', label: bi('Sẵn sàng đề xuất', 'Ready to Propose'), count: buckets.ready.length },
+              { value: 'proposed', label: bi('Chờ phê duyệt', 'Pending Approval'), count: buckets.proposed.length },
             ]}
           />
           <span className="text-[13px] text-muted-foreground">
-            Hiển thị <strong className="text-foreground tabular-nums">{visible.length}</strong> hồ sơ ưu tiên
+            {bi('Hiển thị', 'Showing')}{' '}
+            <strong className="text-foreground tabular-nums">{visible.length}</strong>{' '}
+            {bi('hồ sơ ưu tiên', 'priority records')}
           </span>
         </div>
 
@@ -214,17 +231,17 @@ export function ReviewQueuePage({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Hồ sơ chi phí</TableHead>
-                <TableHead>Nhà cung cấp</TableHead>
-                <TableHead className="text-right">Giá trị dự kiến</TableHead>
-                <TableHead>Hạn xử lý</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead className="text-right">Hành động</TableHead>
+                <TableHead>{bi('Hồ sơ chi phí', 'Expense')}</TableHead>
+                <TableHead>{bi('Nhà cung cấp', 'Vendor')}</TableHead>
+                <TableHead className="text-right">{bi('Giá trị dự kiến', 'Expected Total')}</TableHead>
+                <TableHead>{bi('Hạn xử lý', 'Due Date')}</TableHead>
+                <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                <TableHead className="text-right">{bi('Hành động', 'Actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visible.map(exp => {
-                const meta = EXPENSE_STATUS_META[exp.status];
+                const meta = getExpenseStatusMeta(exp.status, locale);
                 const canQuickPropose = exp.status === 'matched';
                 return (
                   <TableRow
@@ -237,7 +254,7 @@ export function ReviewQueuePage({
                         {exp.code}
                       </div>
                       <div
-                        className="mt-0.5 max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                        className="mt-0.5 max-w-[300px] truncate font-medium text-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
                         title={exp.title}
                       >
                         {exp.title}
@@ -245,19 +262,19 @@ export function ReviewQueuePage({
                     </TableCell>
                     <TableCell>
                       <div
-                        className="max-w-[210px] truncate font-medium text-foreground xl:max-w-[260px]"
+                        className="max-w-[240px] truncate font-medium text-foreground xl:max-w-[340px]"
                         title={exp.vendorName ?? '—'}
                       >
                         {exp.vendorName ?? '—'}
                       </div>
                       {exp.vendorTaxCode && (
                         <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
-                          MST {exp.vendorTaxCode}
+                          {bi('MST', 'Tax ID')} {exp.vendorTaxCode}
                         </div>
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
-                      {formatVnd(exp.expectedTotalVnd)}
+                      {formatVnd(exp.expectedTotalVnd, locale)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} emptyLabel="—" />
@@ -271,9 +288,9 @@ export function ReviewQueuePage({
                           <ActionMorphPill
                             size="sm"
                             status={proposeStatus[exp.id] ?? 'idle'}
-                            idleLabel="Đề xuất duyệt"
-                            loadingLabel="Đang gửi…"
-                            successLabel="Đã đề xuất"
+                            idleLabel={bi('Đề xuất duyệt', 'Propose')}
+                            loadingLabel={bi('Đang gửi…', 'Submitting…')}
+                            successLabel={bi('Đã đề xuất', 'Proposed')}
                             idleIcon={<Send className="size-3.5" aria-hidden="true" />}
                             onClick={() => void handleQuickPropose(exp)}
                           />
@@ -284,7 +301,7 @@ export function ReviewQueuePage({
                           onClick={() => onNavigate(`expenses/${exp.id}`)}
                           className="gap-1"
                         >
-                          <span>Đối chiếu</span>
+                          <span>{bi('Đối chiếu', 'Review')}</span>
                           <ArrowRight
                             className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                             aria-hidden="true"
