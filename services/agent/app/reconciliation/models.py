@@ -17,11 +17,9 @@ DocType = Literal[
 SeverityLevel = Literal["low", "medium", "high", "critical"]
 
 FraudCode = Literal[
-    "XML_PDF_TAMPER",
     "DUPLICATE_INVOICE",
     "MST_CHECKSUM_INVALID",
     "MST_WATCHLIST_HIT",
-    "BANK_ACCOUNT_CHANGED",
     "VAT_FORMULA_MISMATCH",
     "MISSING_DIGITAL_SIGNATURE",
 ]
@@ -60,11 +58,11 @@ class LineItem(BaseModel):
     sku: str = ""
     description: str
     unit: str = "cái"
-    quantity: float = Field(ge=0.0)
-    unitPriceVnd: int = Field(ge=0)
+    quantity: float = 1.0
+    unitPriceVnd: int = 0
     vatRate: float = Field(default=10.0, ge=0.0)
-    vatAmountVnd: int = Field(default=0, ge=0)
-    lineTotalVnd: int = Field(ge=0)
+    vatAmountVnd: int = 0
+    lineTotalVnd: int = 0
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
 
 
@@ -72,6 +70,7 @@ class XmlParsedFields(BaseModel):
     invoiceNumber: str = ""
     invoiceSeries: str = ""
     templateCode: str = ""
+    taxAuthorityCode: str = ""
     issueDate: str = ""
     sellerName: str = ""
     sellerTaxCode: str = ""
@@ -81,11 +80,17 @@ class XmlParsedFields(BaseModel):
     sellerBankName: str = ""
     currency: str = "VND"
     subtotalVnd: int = 0
+    discountVnd: int = 0
+    feeVnd: int = 0
     vatRate: float = 10.0
     vatAmountVnd: int = 0
     totalVnd: int = 0
+    isAdjustment: bool = False
     hasDigitalSignature: bool = False
     signatureValid: bool = False
+    signatureSellerSigned: bool = False
+    signatureCqtSigned: bool = False
+    signatureDigestVerified: bool | None = None
     signatureSubject: str = ""
     vatFormulaValid: bool = True
     lineItems: list[LineItem] = Field(default_factory=list)
@@ -110,6 +115,8 @@ class ExtractDocumentResponse(BaseModel):
     extractionProvider: str
     rawText: str = ""
     ocrFields: dict[str, Any] = Field(default_factory=dict)
+    fieldConfidences: dict[str, float] = Field(default_factory=dict)
+    signatureDetails: dict[str, Any] | None = None
     boundingBoxes: list[OcrBoundingBox] = Field(default_factory=list)
     xmlParsedFields: XmlParsedFields | None = None
     lineItems: list[LineItem] = Field(default_factory=list)

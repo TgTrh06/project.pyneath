@@ -1,10 +1,12 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { ApprovalPolicy } from '@verune/contracts';
 
 export const organizations = pgTable('organizations', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
   taxCode: text('tax_code').notNull(),
   status: text('status').notNull().default('active'),
+  approvalPolicy: jsonb('approval_policy').$type<Partial<ApprovalPolicy>>().notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

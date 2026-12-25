@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { ExpenseRecord } from '@verune/contracts';
 import {
   AlertTriangle,
@@ -62,6 +62,15 @@ export function ReviewQueuePage({
   const [tab, setTab] = useState<QueueTab>('all');
   const [proposeStatus, setProposeStatus] = useState<Record<string, ActionMorphStatus>>({});
   const slow = useSlowLoading(loading, 4000);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
 
   const load = useCallback(
     async (background = false) => {
@@ -105,14 +114,18 @@ export function ReviewQueuePage({
       invalidateViewCache(cacheOwner);
       setProposeStatus(prev => ({ ...prev, [expense.id]: 'success' }));
       onNotice(`Đã đề xuất phê duyệt hồ sơ ${expense.code}.`);
-      setTimeout(() => {
-        void load(true);
-        setProposeStatus(prev => ({ ...prev, [expense.id]: 'idle' }));
-      }, 800);
+      timersRef.current.push(
+        window.setTimeout(() => {
+          void load(true);
+          setProposeStatus(prev => ({ ...prev, [expense.id]: 'idle' }));
+        }, 800),
+      );
     } catch (err) {
       setProposeStatus(prev => ({ ...prev, [expense.id]: 'error' }));
       onNotice((err as Error).message || 'Không thể gửi đề xuất phê duyệt.');
-      setTimeout(() => setProposeStatus(prev => ({ ...prev, [expense.id]: 'idle' })), 1800);
+      timersRef.current.push(
+        window.setTimeout(() => setProposeStatus(prev => ({ ...prev, [expense.id]: 'idle' })), 1800),
+      );
     }
   };
 

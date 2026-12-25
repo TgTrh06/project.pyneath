@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type {
   DemoAccountDescriptor,
   DemoEvaluateResponse,
@@ -115,6 +115,15 @@ export function ShowcaseView({
   const slowInitial = useSlowLoading(loading, 4000);
   const slowSandbox = useSlowLoading(sandboxStatus === 'loading', 4000);
   const slowEval = useSlowLoading(runningId !== null, 4000);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+      timers.length = 0;
+    };
+  }, []);
 
   const loadSamples = useCallback(async () => {
     setLoading(true);
@@ -150,13 +159,13 @@ export function ShowcaseView({
       setSandbox(created);
       setSandboxStatus('success');
       onNotice?.('Đã khởi tạo không gian Demo độc lập với 3 tài khoản vai trò.');
-      setTimeout(() => setSandboxStatus('idle'), 2600);
+      timersRef.current.push(window.setTimeout(() => setSandboxStatus('idle'), 2600));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể tạo tài khoản Demo lúc này.';
       setSandboxError(msg);
       setSandboxStatus('error');
       onNotice?.(msg);
-      setTimeout(() => setSandboxStatus('idle'), 2200);
+      timersRef.current.push(window.setTimeout(() => setSandboxStatus('idle'), 2200));
     }
   };
 
@@ -282,8 +291,8 @@ export function ShowcaseView({
               </h1>
               <p className="m-0 text-[14px] leading-relaxed text-[#9cbac1]">
                 {bi(
-                  'Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 7 luật.',
-                  'Provision an isolated demo enterprise with all 3 roles (Admin, Accountant, Vendor), seeded payables data, and test Decree 123 OCR + 7-rule Fraud Shield live.',
+                  'Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 5 luật.',
+                  'Provision an isolated demo enterprise with all 3 roles (Admin, Accountant, Vendor), seeded payables data, and test Decree 123 OCR + 5-rule Fraud Shield live.',
                 )}
               </p>
             </div>
@@ -585,7 +594,7 @@ export function ShowcaseView({
                 >
                   <div className="flex items-center justify-center gap-2.5 text-[14px] font-medium text-[#7ce4ee]">
                     <Loader2 className="size-5 animate-spin" aria-hidden="true" />
-                    <span>Đang trích xuất 8 trường NĐ123 &amp; quét 7 luật Fraud Shield…</span>
+                    <span>Đang trích xuất 8 trường NĐ123 &amp; quét 5 luật Fraud Shield…</span>
                   </div>
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     {Array.from({ length: 6 }).map((_, i) => (

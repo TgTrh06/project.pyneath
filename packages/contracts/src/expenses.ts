@@ -3,11 +3,9 @@ import { accountRoleSchema, taxCodeSchema } from './identity';
 import { dateTimeSchema, idSchema, vndAmountSchema } from './shared';
 
 export const fraudCodeSchema = z.enum([
-  'XML_PDF_TAMPER',
   'DUPLICATE_INVOICE',
   'MST_CHECKSUM_INVALID',
   'MST_WATCHLIST_HIT',
-  'BANK_ACCOUNT_CHANGED',
   'VAT_FORMULA_MISMATCH',
   'MISSING_DIGITAL_SIGNATURE',
 ]);
@@ -105,6 +103,7 @@ export const expenseStatusSchema = z.enum([
   'approved',
   'rejected',
   'failed',
+  'cancelled',
 ]);
 export type ExpenseStatus = z.infer<typeof expenseStatusSchema>;
 
@@ -125,7 +124,11 @@ export const notificationTypeSchema = z.enum([
   'INVOICE_UPLOADED',
   'EXTRACTION_COMPLETED',
   'EXTRACTION_FAILED',
+  'EXPENSE_PROPOSED',
   'EXPENSE_DECIDED',
+  'REUPLOAD_REQUESTED',
+  'EXPENSE_REOPENED',
+  'COMMENT_ADDED',
   'PASSWORD_RESET_REQUESTED',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
@@ -133,15 +136,59 @@ export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export const notificationEmailStatusSchema = z.enum(['pending', 'sent', 'failed', 'skipped']);
 export type NotificationEmailStatus = z.infer<typeof notificationEmailStatusSchema>;
 
+export const invoiceLineItemSchema = z.object({
+  lineNo: z.number().int().positive(),
+  sku: z.string().default(''),
+  description: z.string(),
+  unit: z.string().default('cái'),
+  quantity: z.number(),
+  unitPriceVnd: z.number().int(),
+  vatRate: z.number().min(0).max(100).default(10),
+  vatAmountVnd: z.number().int().default(0),
+  lineTotalVnd: z.number().int(),
+  confidence: z.number().min(0).max(1).default(1),
+});
+export type InvoiceLineItem = z.infer<typeof invoiceLineItemSchema>;
+
+export const invoiceSignatureDetailsSchema = z.object({
+  sellerSigned: z.boolean().default(false),
+  cqtSigned: z.boolean().default(false),
+  signatureValid: z.boolean().default(false),
+  subject: z.string().default(''),
+  digestVerified: z.boolean().nullable().optional(),
+});
+export type InvoiceSignatureDetails = z.infer<typeof invoiceSignatureDetailsSchema>;
+
+export const invoiceOverrideRecordSchema = z.object({
+  at: dateTimeSchema,
+  actorId: idSchema.nullable(),
+  actorRole: z.string(),
+  reason: z.string().default(''),
+  changes: z.record(z.string(), z.object({ before: z.unknown(), after: z.unknown() })),
+});
+export type InvoiceOverrideRecord = z.infer<typeof invoiceOverrideRecordSchema>;
+
+export const expenseCommentSchema = z.object({
+  id: idSchema,
+  organizationId: idSchema,
+  expenseId: idSchema,
+  authorId: idSchema.nullable(),
+  authorName: z.string(),
+  authorRole: z.string(),
+  body: z.string(),
+  createdAt: dateTimeSchema,
+});
+export type ExpenseCommentRecord = z.infer<typeof expenseCommentSchema>;
+
 export const invoiceExtractedFieldsSchema = z.object({
   invoiceNumber: z.string().trim().max(64).default(''),
   invoiceSeries: z.string().trim().max(32).default(''),
   issueDate: z.string().trim().max(32).default(''),
   sellerTaxCode: z.string().trim().max(32).default(''),
   buyerTaxCode: z.string().trim().max(32).default(''),
-  subtotalVnd: vndAmountSchema.nonnegative().default(0),
-  vatAmountVnd: vndAmountSchema.nonnegative().default(0),
-  totalVnd: vndAmountSchema.nonnegative().default(0),
+  subtotalVnd: vndAmountSchema.default(0),
+  vatAmountVnd: vndAmountSchema.default(0),
+  totalVnd: vndAmountSchema.default(0),
 });
 export type InvoiceExtractedFields = z.infer<typeof invoiceExtractedFieldsSchema>;
 
@@ -168,15 +215,21 @@ export const expenseSchema = z.object({
   expectedSubtotalVnd: vndAmountSchema,
   expectedVatVnd: vndAmountSchema,
   expectedTotalVnd: vndAmountSchema,
+  vatRatePct: z.number().min(0).max(100).nullable().optional(),
   dueDate: z.string().nullable(),
   status: expenseStatusSchema,
   activeInvoiceId: idSchema.nullable(),
   createdBy: idSchema.nullable(),
   proposedBy: idSchema.nullable(),
   proposedAt: dateTimeSchema.nullable(),
+  proposalNote: z.string().nullable().optional(),
   decidedBy: idSchema.nullable(),
   decisionReason: z.string().nullable(),
   decidedAt: dateTimeSchema.nullable(),
+  reopenedAt: dateTimeSchema.nullable().optional(),
+  reopenedReason: z.string().nullable().optional(),
+  cancelledAt: dateTimeSchema.nullable().optional(),
+  cancelledReason: z.string().nullable().optional(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
 });
@@ -196,6 +249,16 @@ export const expenseInvoiceSchema = z.object({
   storageBackend: z.enum(['s3', 'local']),
   extractedFields: invoiceExtractedFieldsSchema.nullable(),
   editedFields: invoiceExtractedFieldsSchema.partial().nullable(),
+  templateCode: z.string().nullable().optional(),
+  taxAuthorityCode: z.string().nullable().optional(),
+  sellerBankAccount: z.string().nullable().optional(),
+  sellerBankName: z.string().nullable().optional(),
+  hasDigitalSignature: z.boolean().nullable().optional(),
+  signatureValid: z.boolean().nullable().optional(),
+  signatureDetails: invoiceSignatureDetailsSchema.nullable().optional(),
+  lineItems: z.array(invoiceLineItemSchema).default([]),
+  fieldConfidences: z.record(z.string(), z.number().min(0).max(1)).default({}),
+  overrideHistory: z.array(invoiceOverrideRecordSchema).default([]),
   matchStatus: expenseMatchStatusSchema,
   mismatchReasons: z.array(expenseMismatchReasonSchema),
   fraudFindings: z.array(fraudFlagSchema),
@@ -248,6 +311,7 @@ export const createExpenseSchema = z.object({
   expectedSubtotalVnd: vndAmountSchema.nonnegative(),
   expectedVatVnd: vndAmountSchema.nonnegative().default(0),
   expectedTotalVnd: vndAmountSchema.nonnegative().optional(),
+  vatRatePct: z.number().min(0).max(100).nullable().optional(),
   dueDate: z.string().trim().max(32).nullable().optional(),
 });
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
@@ -258,6 +322,7 @@ export const updateExpenseSchema = z.object({
   expectedSubtotalVnd: vndAmountSchema.nonnegative().optional(),
   expectedVatVnd: vndAmountSchema.nonnegative().optional(),
   expectedTotalVnd: vndAmountSchema.nonnegative().optional(),
+  vatRatePct: z.number().min(0).max(100).nullable().optional(),
   dueDate: z.string().trim().max(32).nullable().optional(),
 });
 export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
@@ -278,8 +343,35 @@ export const confirmExpenseUploadSchema = z.object({
 });
 export type ConfirmExpenseUploadInput = z.infer<typeof confirmExpenseUploadSchema>;
 
-export const editExpenseInvoiceFieldsSchema = invoiceExtractedFieldsSchema.partial();
+export const editExpenseInvoiceFieldsSchema = invoiceExtractedFieldsSchema.partial().extend({
+  overrideReason: z.string().trim().max(500).optional(),
+});
 export type EditExpenseInvoiceFieldsInput = z.infer<typeof editExpenseInvoiceFieldsSchema>;
+
+export const proposeExpenseSchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+});
+export type ProposeExpenseInput = z.infer<typeof proposeExpenseSchema>;
+
+export const requestReuploadSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});
+export type RequestReuploadInput = z.infer<typeof requestReuploadSchema>;
+
+export const reopenExpenseSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});
+export type ReopenExpenseInput = z.infer<typeof reopenExpenseSchema>;
+
+export const cancelExpenseSchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+});
+export type CancelExpenseInput = z.infer<typeof cancelExpenseSchema>;
+
+export const createExpenseCommentSchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+});
+export type CreateExpenseCommentInput = z.infer<typeof createExpenseCommentSchema>;
 
 export const expenseDecisionSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
@@ -292,6 +384,7 @@ export const expenseDetailResponseSchema = z.object({
   activeInvoice: expenseInvoiceSchema.nullable(),
   invoices: z.array(expenseInvoiceSchema),
   jobs: z.array(extractionJobSchema),
+  comments: z.array(expenseCommentSchema).default([]),
 });
 export type ExpenseDetailResponse = z.infer<typeof expenseDetailResponseSchema>;
 
@@ -371,6 +464,13 @@ export const demoEvaluateResponseSchema = z.object({
   sample: demoSampleDescriptorSchema,
   extractionProvider: z.string(),
   extractedFields: invoiceExtractedFieldsSchema,
+  templateCode: z.string().nullable().optional(),
+  taxAuthorityCode: z.string().nullable().optional(),
+  hasDigitalSignature: z.boolean().nullable().optional(),
+  signatureValid: z.boolean().nullable().optional(),
+  signatureDetails: invoiceSignatureDetailsSchema.nullable().optional(),
+  lineItems: z.array(invoiceLineItemSchema).default([]),
+  fieldConfidences: z.record(z.string(), z.number().min(0).max(1)).default({}),
   matchStatus: z.enum(['matched', 'mismatch']),
   mismatchReasons: z.array(expenseMismatchReasonSchema),
   fraudFindings: z.array(fraudFlagSchema),
@@ -519,6 +619,12 @@ export const invoicePrecheckResponseSchema = z.object({
   filename: z.string(),
   extractionProvider: z.string(),
   hasDigitalSignature: z.boolean().nullable(),
+  signatureValid: z.boolean().nullable().optional(),
+  signatureDetails: invoiceSignatureDetailsSchema.nullable().optional(),
+  templateCode: z.string().nullable().optional(),
+  taxAuthorityCode: z.string().nullable().optional(),
+  lineItems: z.array(invoiceLineItemSchema).default([]),
+  fieldConfidences: z.record(z.string(), z.number().min(0).max(1)).default({}),
   extractedFields: invoiceExtractedFieldsSchema,
   matchStatus: z.enum(['matched', 'mismatch']),
   mismatchReasons: z.array(expenseMismatchReasonSchema),

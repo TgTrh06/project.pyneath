@@ -23,6 +23,10 @@ describe('Toast notification store & perimeter countdown ToastViewport', () => {
     expect(inferToastTone('Đã tạo dự án mới.')).toBe('success');
     expect(inferToastTone('Đã hoàn tác về lịch trước đó.')).toBe('info');
     expect(inferToastTone('Không thể lưu thay đổi.')).toBe('error');
+    expect(inferToastTone('Failed to save invoice fields.')).toBe('error');
+    expect(inferToastTone('Cannot connect to server.')).toBe('error');
+    expect(inferToastTone('Session expired, please sign in again.')).toBe('error');
+    expect(inferToastTone('Saved invoice changes.')).toBe('success');
 
     expect(durationForTone('success')).toBe(3200);
     expect(durationForTone('info')).toBe(3200);

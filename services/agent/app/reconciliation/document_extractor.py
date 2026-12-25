@@ -24,6 +24,17 @@ from .models import (
 from .xml_parser import _parse_int_vnd, _parse_number, _parse_vat_rate, parse_vn_einvoice_xml
 
 LOW_CONFIDENCE_THRESHOLD = 0.85
+MAX_SCAN_PDF_PAGES = 4
+CORE_FIELD_KEYS = (
+    "invoiceNumber",
+    "invoiceSeries",
+    "issueDate",
+    "sellerTaxCode",
+    "buyerTaxCode",
+    "subtotalVnd",
+    "vatAmountVnd",
+    "totalVnd",
+)
 
 
 def resolve_tesseract_cmd() -> str | None:
@@ -66,7 +77,9 @@ def _choose_tesseract_lang() -> str:
     return "vie+eng"
 
 
-def _normalize_box(x: float, y: float, w: float, h: float, page_w: float, page_h: float) -> tuple[float, float, float, float]:
+def _normalize_box(
+    x: float, y: float, w: float, h: float, page_w: float, page_h: float
+) -> tuple[float, float, float, float]:
     pw = max(1.0, float(page_w))
     ph = max(1.0, float(page_h))
     nx = max(0.0, min(1.0, round(x / pw, 4)))
@@ -76,64 +89,103 @@ def _normalize_box(x: float, y: float, w: float, h: float, page_w: float, page_h
     return (nx, ny, nw, nh)
 
 
+def _normalize_spaced_tax_code(raw: str) -> str:
+    cleaned = re.sub(r"\s+", "", (raw or "").strip())
+    return cleaned
+
+
+def _normalize_vn_date(raw: str) -> str:
+    val = raw.strip()
+    m_iso = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", val)
+    if m_iso:
+        return val
+    m_slash = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", val)
+    if m_slash:
+        day, month, year = int(m_slash.group(1)), int(m_slash.group(2)), int(m_slash.group(3))
+        if 1 <= month <= 12 and 1 <= day <= 31:
+            return f"{year:04d}-{month:02d}-{day:02d}"
+    return val
+
+
 def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineItem]]:
-    """Deterministic regex & tabular parser for Vietnamese/English B2B invoices, POs, and GRNs."""
+    """Deterministic regex & tabular parser for Vietnamese/English B2B invoices (MISA, VNPT, Viettel, BKAV)."""
     text = unicodedata.normalize("NFC", raw_text or "")
     fields: dict[str, Any] = {}
 
-    # Invoice number / PO number / GRN number
+    # Invoice number / SHDon
     m_inv = re.search(
-        r"(?:Số\s*hóa\s*đơn|Số\s*HĐ|Invoice\s*No\.?|SHDon)\s*[:#]?\s*([A-Z0-9\-/]{3,24})",
+        r"(?:Số\s*hóa\s*đơn|Số\s*HĐ|Số\s*\(No\.?\)|Invoice\s*No\.?|SHDon)\s*[:#]?\s*([A-Z0-9\-/]{3,24})",
         text,
         re.IGNORECASE,
     )
     if m_inv:
         fields["invoiceNumber"] = m_inv.group(1).strip()
 
+    # Invoice series / KHHDon
     m_series = re.search(
-        r"(?:Ký\s*hiệu|KHHDon|Series)\s*[:#]?\s*([A-Z0-9\-/]{3,16})",
+        r"(?:Ký\s*hiệu\s*(?:\(Serial(?:\s*No\.?)?\))?|KHHDon|Series)\s*[:#]?\s*([A-Z0-9\-/]{3,16})",
         text,
         re.IGNORECASE,
     )
     if m_series:
         fields["invoiceSeries"] = m_series.group(1).strip()
 
+    # Issue date: ISO, DD/MM/YYYY, or Vietnamese long form "Ngày dd tháng mm năm yyyy"
     m_date = re.search(
-        r"(?:Ngày\s*lập|Ngày\s*HĐ|Issue\s*Date|Date)\s*[:#]?\s*(\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})",
+        r"(?:Ngày\s*lập|Ngày\s*HĐ|Issue\s*Date|Date)\s*[:#]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})",
         text,
         re.IGNORECASE,
     )
     if m_date:
-        fields["issueDate"] = m_date.group(1).strip()
+        fields["issueDate"] = _normalize_vn_date(m_date.group(1))
+    else:
+        m_vn_date = re.search(
+            r"Ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})",
+            text,
+            re.IGNORECASE,
+        )
+        if m_vn_date:
+            d_i, m_i, y_i = int(m_vn_date.group(1)), int(m_vn_date.group(2)), int(m_vn_date.group(3))
+            if 1 <= m_i <= 12 and 1 <= d_i <= 31:
+                fields["issueDate"] = f"{y_i:04d}-{m_i:02d}-{d_i:02d}"
 
-    # Tax ID (MST) — extract both Seller MST and Buyer MST
+    # Tax ID (MST) — supports spaced digits like "0 3 1 2 4 5 6 7 8 2" and bilingual "(Tax code)"
+    mst_value_pat = r"((?:\d\s*){10}(?:-\s*(?:\d\s*){3})?)"
+    mst_label_pat = r"(?:MST|Mã\s*số\s*thuế(?:\s*\(Tax\s*(?:code|ID)\))?|Tax\s*(?:Code|ID))"
+
     m_seller_mst = re.search(
-        r"(?:Đơn\s*vị\s*bán|Người\s*bán|Bên\s*bán|Seller|NCC).*?(?:MST|Mã\s*số\s*thuế|Tax\s*(?:Code|ID))\s*[:#]?\s*([0-9]{10}(?:-[0-9]{3})?)",
+        rf"(?:Đơn\s*vị\s*bán(?:\s*hàng)?|Người\s*bán|Bên\s*bán|Seller|NCC).*?{mst_label_pat}\s*[:#]?\s*{mst_value_pat}",
         text,
         re.IGNORECASE | re.DOTALL,
     )
     all_msts = [
-        m.group(1).strip()
+        _normalize_spaced_tax_code(m.group(1))
         for m in re.finditer(
-            r"(?:MST|Mã\s*số\s*thuế|Tax\s*(?:Code|ID))\s*[:#]?\s*([0-9]{10}(?:-[0-9]{3})?)",
+            rf"{mst_label_pat}\s*[:#]?\s*{mst_value_pat}",
             text,
             re.IGNORECASE,
         )
     ]
+    all_msts = [mst for mst in all_msts if re.fullmatch(r"\d{10}(?:-\d{3})?", mst)]
+
     if m_seller_mst:
-        fields["sellerTaxCode"] = m_seller_mst.group(1).strip()
-        fields["vendorTaxCode"] = fields["sellerTaxCode"]
-    elif all_msts:
+        normalized_seller = _normalize_spaced_tax_code(m_seller_mst.group(1))
+        if re.fullmatch(r"\d{10}(?:-\d{3})?", normalized_seller):
+            fields["sellerTaxCode"] = normalized_seller
+            fields["vendorTaxCode"] = normalized_seller
+    if "sellerTaxCode" not in fields and all_msts:
         fields["sellerTaxCode"] = all_msts[0]
-        fields["vendorTaxCode"] = fields["sellerTaxCode"]
+        fields["vendorTaxCode"] = all_msts[0]
 
     m_buyer_mst = re.search(
-        r"(?:Đơn\s*vị\s*mua|Người\s*mua|Bên\s*mua|Buyer|Khách\s*hàng).*?(?:MST|Mã\s*số\s*thuế|Tax\s*(?:Code|ID))\s*[:#]?\s*([0-9]{10}(?:-[0-9]{3})?)",
+        rf"(?:Đơn\s*vị\s*mua(?:\s*hàng)?|Người\s*mua|Bên\s*mua|Buyer|Khách\s*hàng).*?{mst_label_pat}\s*[:#]?\s*{mst_value_pat}",
         text,
         re.IGNORECASE | re.DOTALL,
     )
     if m_buyer_mst:
-        fields["buyerTaxCode"] = m_buyer_mst.group(1).strip()
+        normalized_buyer = _normalize_spaced_tax_code(m_buyer_mst.group(1))
+        if re.fullmatch(r"\d{10}(?:-\d{3})?", normalized_buyer):
+            fields["buyerTaxCode"] = normalized_buyer
     elif len(all_msts) >= 2:
         seller_mst = fields.get("sellerTaxCode")
         distinct_buyer = next((mst for mst in all_msts if mst != seller_mst), None)
@@ -142,7 +194,7 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
 
     # Seller name
     m_seller_name = re.search(
-        r"(?:Đơn\s*vị\s*bán\s*hàng|Người\s*bán|Seller)\s*[:#]?\s*([^\n\r]{3,120})",
+        r"(?:Đơn\s*vị\s*bán\s*hàng(?:\s*\(Seller\))?|Người\s*bán|Seller)\s*[:#]?\s*([^\n\r]{3,120})",
         text,
         re.IGNORECASE,
     )
@@ -151,7 +203,7 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
 
     # Bank account
     m_bank = re.search(
-        r"(?:Số\s*tài\s*khoản|STK|Bank\s*Account|Account\s*No\.?)\s*[:#]?\s*([0-9]{6,22})",
+        r"(?:Số\s*tài\s*khoản(?:\s*\(A/C\))?|STK|Bank\s*Account|Account\s*No\.?)\s*[:#]?\s*([0-9]{6,22})",
         text,
         re.IGNORECASE,
     )
@@ -162,9 +214,9 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
     m_curr = re.search(r"(?:Loại\s*tiền|Currency)\s*[:#]?\s*(VND|USD|EUR)", text, re.IGNORECASE)
     fields["currency"] = m_curr.group(1).upper() if m_curr else "VND"
 
-    # Subtotal, VAT, Total
+    # Subtotal, VAT, Total (supports bilingual MISA/VNPT/Viettel labels & signed amounts)
     m_sub = re.search(
-        r"(?:Cộng\s*tiền\s*hàng|Tiền\s*hàng\s*chưa\s*thuế|Subtotal)\s*[:#]?\s*([0-9][0-9.,]*)",
+        r"(?:Cộng\s*tiền\s*hàng(?:\s*\([^)]*\))?|Tiền\s*hàng\s*chưa\s*thuế|Subtotal|Sub\s*total)\s*[:#]?\s*(-?[0-9][0-9.,]*)",
         text,
         re.IGNORECASE,
     )
@@ -172,7 +224,7 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
         fields["subtotalVnd"] = _parse_int_vnd(m_sub.group(1), 0)
 
     m_vat_rate = re.search(
-        r"(?:Thuế\s*suất\s*GTGT|VAT\s*Rate)\s*[:#]?\s*(\d{1,2}(?:[.,]\d+)?)\s*%?",
+        r"(?:Thuế\s*suất\s*GTGT(?:\s*\([^)]*\))?|VAT\s*Rate)\s*[:#]?\s*(\d{1,2}(?:[.,]\d+)?)\s*%?",
         text,
         re.IGNORECASE,
     )
@@ -180,7 +232,7 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
         fields["vatRate"] = _parse_vat_rate(m_vat_rate.group(1), 10.0)
 
     m_vat_amt = re.search(
-        r"(?:Tiền\s*thuế\s*GTGT|Thuế\s*GTGT|VAT\s*Amount)\s*[:#]?\s*([0-9][0-9.,]*)",
+        r"(?:Tiền\s*thuế\s*GTGT(?:\s*\([^)]*\))?|Thuế\s*GTGT(?:\s*\([^)]*\))?|VAT\s*Amount)\s*[:#]?\s*(-?[0-9][0-9.,]*)",
         text,
         re.IGNORECASE,
     )
@@ -188,7 +240,7 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
         fields["vatAmountVnd"] = _parse_int_vnd(m_vat_amt.group(1), 0)
 
     m_total = re.search(
-        r"(?:Tổng\s*cộng\s*tiền\s*thanh\s*toán|Tổng\s*thanh\s*toán|Grand\s*Total|Total\s*Amount)\s*[:#]?\s*([0-9][0-9.,]*)",
+        r"(?:Tổng\s*cộng\s*tiền\s*thanh\s*toán(?:\s*\([^)]*\))?|Tổng\s*tiền\s*thanh\s*toán(?:\s*\([^)]*\))?|Tổng\s*thanh\s*toán|Grand\s*Total|Total\s*(?:Payment|Amount))\s*[:#]?\s*(-?[0-9][0-9.,]*)",
         text,
         re.IGNORECASE,
     )
@@ -201,9 +253,8 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
         clean = line.strip()
         if not clean:
             continue
-        # Pipe or multi-space separated rows starting with line number
         m_pipe = re.match(
-            r"^(\d{1,2})\s*\|\s*(.+?)\s*\|\s*([^\s|]+)\s*\|\s*([0-9.,]+)\s*\|\s*([0-9.,]+)\s*\|\s*([0-9.,]+)$",
+            r"^(\d{1,2})\s*\|\s*(.+?)\s*\|\s*([^\s|]+)\s*\|\s*(-?[0-9.,]+)\s*\|\s*(-?[0-9.,]+)\s*\|\s*(-?[0-9.,]+)$",
             clean,
         )
         if m_pipe:
@@ -229,9 +280,8 @@ def parse_invoice_text_fields(raw_text: str) -> tuple[dict[str, Any], list[LineI
             )
             continue
 
-        # Fallback: space-separated row starting with 1..99 and ending with qty unit_price line_total
         m_space = re.match(
-            r"^(\d{1,2})\s+([A-Za-zÀ-ỹ0-9\s\-/,().]{4,80}?)\s{2,}([A-Za-zÀ-ỹ]{1,12})\s+([0-9.,]+)\s+([0-9.,]{4,})\s+([0-9.,]{4,})$",
+            r"^(\d{1,2})\s+([A-Za-zÀ-ỹ0-9\s\-/,().]{4,80}?)\s{2,}([A-Za-zÀ-ỹ]{1,12})\s+(-?[0-9.,]+)\s+(-?[0-9.,]{4,})\s+(-?[0-9.,]{4,})$",
             clean,
         )
         if m_space:
@@ -302,33 +352,67 @@ def _assign_field_keys_to_boxes(
     return boxes
 
 
+def _compute_field_confidences(
+    boxes: list[OcrBoundingBox],
+    fields: dict[str, Any],
+    default_conf: float,
+) -> dict[str, float]:
+    per_field: dict[str, list[float]] = {}
+    for box in boxes:
+        if box.fieldKey in CORE_FIELD_KEYS:
+            per_field.setdefault(box.fieldKey, []).append(box.confidence)
+    result: dict[str, float] = {}
+    for key in CORE_FIELD_KEYS:
+        if key in per_field:
+            result[key] = round(min(per_field[key]), 4)
+        elif fields.get(key) not in (None, ""):
+            result[key] = round(default_conf, 4)
+    return result
+
+
 def _ocr_image_with_pytesseract(
     image: Image.Image,
     *,
     page: int = 1,
 ) -> tuple[str, list[OcrBoundingBox], list[str]]:
-    """Runs pytesseract.image_to_data on a Pillow image and returns (text, normalized_boxes, warnings)."""
+    """Runs pytesseract.image_to_data with EXIF transpose, autocontrast, and line-preserving text layout."""
     warnings: list[str] = []
     resolve_tesseract_cmd()
     lang = _choose_tesseract_lang()
-    rgb = image.convert("RGB")
-    gray = ImageOps.grayscale(rgb)
+    oriented = ImageOps.exif_transpose(image)
+    rgb = oriented.convert("RGB")
+    gray = ImageOps.autocontrast(ImageOps.grayscale(rgb))
     width, height = gray.size
 
     try:
         data = pytesseract.image_to_data(gray, lang=lang, output_type=Output.DICT)
     except TesseractNotFoundError:
         warnings.append(
-            "TESSERACT_UNAVAILABLE: Không tìm thấy binary tesseract OCR cục bộ; sử dụng trích xuất dự phòng."
+            "TESSERACT_UNAVAILABLE: Không tìm thấy binary tesseract OCR cục bộ; cần cài đặt tesseract hoặc bật VLM."
         )
         return "", [], warnings
     except Exception as err:
         warnings.append(f"TESSERACT_OCR_WARNING: {err}")
         return "", [], warnings
 
-    words: list[str] = []
     boxes: list[OcrBoundingBox] = []
     n = len(data.get("text", []))
+    block_nums = data.get("block_num")
+    par_nums = data.get("par_num")
+    line_nums = data.get("line_num")
+    has_line_structure = (
+        isinstance(block_nums, list)
+        and isinstance(par_nums, list)
+        and isinstance(line_nums, list)
+        and len(block_nums) == n
+        and len(par_nums) == n
+        and len(line_nums) == n
+    )
+
+    lines_map: dict[tuple[int, int, int], list[str]] = {}
+    line_order: list[tuple[int, int, int]] = []
+    flat_words: list[str] = []
+
     for i in range(n):
         word = (data["text"][i] or "").strip()
         if not word:
@@ -345,11 +429,22 @@ def _ocr_image_with_pytesseract(
         top = float(data["top"][i])
         bw = float(data["width"][i])
         bh = float(data["height"][i])
-        words.append(word)
+
+        if has_line_structure:
+            key = (int(block_nums[i]), int(par_nums[i]), int(line_nums[i]))
+            if key not in lines_map:
+                lines_map[key] = []
+                line_order.append(key)
+            lines_map[key].append(word)
+        else:
+            flat_words.append(word)
+
         boxes.append(
             OcrBoundingBox(
                 id=f"p{page}_b{len(boxes) + 1}",
-                source="measured", coordinateSpace="normalized-top-left", rotation=0,
+                source="measured",
+                coordinateSpace="normalized-top-left",
+                rotation=0,
                 fieldKey="token",
                 page=page,
                 text=word,
@@ -359,7 +454,12 @@ def _ocr_image_with_pytesseract(
             )
         )
 
-    return " ".join(words), boxes, warnings
+    if has_line_structure:
+        joined_text = "\n".join(" ".join(lines_map[key]) for key in line_order)
+    else:
+        joined_text = " ".join(flat_words)
+
+    return joined_text, boxes, warnings
 
 
 def _llm_normalize_fields(
@@ -378,7 +478,7 @@ def _llm_normalize_fields(
         "buyerTaxCode, sellerBankAccount, currency, subtotalVnd (int), vatRate (float), vatAmountVnd (int), totalVnd (int), "
         "và lineItems ([{lineNo, description, unit, quantity, unitPriceVnd, vatRate, lineTotalVnd}])."
     )
-    user_prompt = f"Văn bản OCR:\n{raw_text[:3500]}\n\nTrường đã đọc sơ bộ:\n{existing_fields}"
+    user_prompt = f"Văn bản OCR:\n{raw_text[:4500]}\n\nTrường đã đọc sơ bộ:\n{existing_fields}"
     parsed, provider = default_llm_client.chat_json(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
@@ -478,6 +578,8 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
         ocr_fields: dict[str, Any] = {
             "invoiceNumber": xml_fields.invoiceNumber,
             "invoiceSeries": xml_fields.invoiceSeries,
+            "templateCode": xml_fields.templateCode,
+            "taxAuthorityCode": xml_fields.taxAuthorityCode,
             "issueDate": xml_fields.issueDate,
             "sellerName": xml_fields.sellerName,
             "sellerTaxCode": xml_fields.sellerTaxCode,
@@ -492,6 +594,14 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
             "vatAmountVnd": xml_fields.vatAmountVnd,
             "totalVnd": xml_fields.totalVnd,
         }
+        field_confidences = {k: 1.0 for k in CORE_FIELD_KEYS if ocr_fields.get(k) not in (None, "")}
+        signature_details = {
+            "sellerSigned": xml_fields.signatureSellerSigned,
+            "cqtSigned": xml_fields.signatureCqtSigned,
+            "signatureValid": xml_fields.signatureValid,
+            "subject": xml_fields.signatureSubject,
+            "digestVerified": xml_fields.signatureDigestVerified,
+        }
         warnings: list[str] = []
         if not xml_fields.hasDigitalSignature:
             warnings.append("XML thiếu chữ ký số <DSCKS>.")
@@ -502,6 +612,8 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
             extractionProvider="xml_nd123_parser",
             rawText=raw_bytes.decode("utf-8", errors="replace"),
             ocrFields=ocr_fields,
+            fieldConfidences=field_confidences,
+            signatureDetails=signature_details,
             boundingBoxes=[],
             xmlParsedFields=xml_fields,
             lineItems=xml_fields.lineItems,
@@ -511,7 +623,7 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
 
     # 2. PDF (Vector vs Scanned)
     if lower_name.endswith(".pdf") or "pdf" in lower_mime or req.docType in ("invoice_pdf", "po_pdf", "grn_pdf"):
-        warnings: list[str] = []
+        warnings = []
         vector_text_parts: list[str] = []
         vector_boxes: list[OcrBoundingBox] = []
         table_lines: list[LineItem] = []
@@ -534,7 +646,9 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
                     vector_boxes.append(
                         OcrBoundingBox(
                             id=f"p{page_idx}_b{len(vector_boxes) + 1}",
-                            source="measured", coordinateSpace="normalized-top-left", rotation=int(page.rotation or 0),
+                            source="measured",
+                            coordinateSpace="normalized-top-left",
+                            rotation=int(page.rotation or 0),
                             fieldKey="token",
                             page=page_idx,
                             text=wtxt,
@@ -585,12 +699,14 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
             if llm_lines and not line_items:
                 line_items = llm_lines
             _assign_field_keys_to_boxes(vector_boxes, fields)
+            field_confidences = _compute_field_confidences(vector_boxes, fields, 0.95)
             provider = f"pdfplumber_vector+{llm_provider}" if llm_provider else "pdfplumber_vector"
             return ExtractDocumentResponse(
                 docType=req.docType,
                 extractionProvider=provider,
                 rawText=joined_vector,
                 ocrFields=fields,
+                fieldConfidences=field_confidences,
                 boundingBoxes=vector_boxes,
                 xmlParsedFields=None,
                 lineItems=line_items,
@@ -598,18 +714,19 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
                 warnings=warnings,
             )
 
-        # Scanned PDF -> render pages at 200 DPI via PyMuPDF and run pytesseract
+        # Scanned PDF -> render pages at 200 DPI via PyMuPDF and run pytesseract (multi-page up to MAX_SCAN_PDF_PAGES)
+        # Never trust spoofable PDF metadata (subject/keywords).
         ocr_texts: list[str] = []
         ocr_boxes: list[OcrBoundingBox] = []
-        first_page_b64: str | None = None
-        meta_text = ""
+        rendered_pages_b64: list[str] = []
         with fitz.open(stream=raw_bytes, filetype="pdf") as doc:
-            meta_text = (doc.metadata or {}).get("subject", "") or (doc.metadata or {}).get("keywords", "")
             for page_idx, page in enumerate(doc, start=1):
+                if page_idx > MAX_SCAN_PDF_PAGES:
+                    warnings.append(f"PDF có nhiều hơn {MAX_SCAN_PDF_PAGES} trang; chỉ quét OCR {MAX_SCAN_PDF_PAGES} trang đầu.")
+                    break
                 pix = page.get_pixmap(dpi=200)
                 img_bytes = pix.tobytes("png")
-                if page_idx == 1:
-                    first_page_b64 = base64.b64encode(img_bytes).decode("ascii")
+                rendered_pages_b64.append(base64.b64encode(img_bytes).decode("ascii"))
                 with Image.open(io.BytesIO(img_bytes)) as img:
                     ptxt, pboxes, pwarn = _ocr_image_with_pytesseract(img, page=page_idx)
                 if ptxt:
@@ -618,25 +735,31 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
                 warnings.extend(pwarn)
 
         raw_text = unicodedata.normalize("NFC", "\n".join(ocr_texts).strip())
-        if not raw_text and meta_text.strip():
-            raw_text = unicodedata.normalize("NFC", meta_text.strip())
         fields, line_items = parse_invoice_text_fields(raw_text)
-        fields, llm_lines, llm_provider = _llm_normalize_fields(
-            raw_text=raw_text,
-            existing_fields=fields,
-            image_base64=first_page_b64,
-            image_mime="image/png",
-        )
-        if llm_lines and not line_items:
-            line_items = llm_lines
+        llm_provider: str | None = None
+        for idx_page, page_b64 in enumerate(rendered_pages_b64):
+            # Stop calling VLM once all key fields are populated
+            if idx_page > 0 and fields.get("totalVnd") and fields.get("invoiceNumber") and fields.get("sellerTaxCode"):
+                break
+            fields, llm_lines, page_llm_provider = _llm_normalize_fields(
+                raw_text=raw_text,
+                existing_fields=fields,
+                image_base64=page_b64,
+                image_mime="image/png",
+            )
+            if page_llm_provider:
+                llm_provider = page_llm_provider
+            if llm_lines and not line_items:
+                line_items = llm_lines
         if not ocr_boxes and fields:
             ocr_boxes = _synthesize_fallback_boxes(fields)
         _assign_field_keys_to_boxes(ocr_boxes, fields)
         avg_conf = (
             round(sum(b.confidence for b in ocr_boxes) / len(ocr_boxes), 4)
             if ocr_boxes
-            else 0.72
+            else 0.0
         )
+        field_confidences = _compute_field_confidences(ocr_boxes, fields, avg_conf or 0.72)
         provider = (
             f"pymupdf_tesseract_ocr+{llm_provider}"
             if llm_provider
@@ -647,6 +770,7 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
             extractionProvider=provider,
             rawText=raw_text,
             ocrFields=fields,
+            fieldConfidences=field_confidences,
             boundingBoxes=ocr_boxes,
             xmlParsedFields=None,
             lineItems=line_items,
@@ -654,14 +778,9 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
             warnings=list(dict.fromkeys(warnings)),
         )
 
-    # 3. Raster Image (PNG / JPG)
+    # 3. Raster Image (PNG / JPG) — never read spoofable PNG tEXt hints
     with Image.open(io.BytesIO(raw_bytes)) as img:
         raw_text, ocr_boxes, warnings = _ocr_image_with_pytesseract(img, page=1)
-        if not raw_text and isinstance(img.info, dict):
-            # PNG tEXt fallback metadata when tesseract binary is absent in local Windows dev
-            fallback_hint = img.info.get("verune_ocr_hint", "")
-            if fallback_hint:
-                raw_text = str(fallback_hint)
 
     raw_text = unicodedata.normalize("NFC", raw_text)
     fields, line_items = parse_invoice_text_fields(raw_text)
@@ -681,8 +800,9 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
     avg_conf = (
         round(sum(b.confidence for b in ocr_boxes) / len(ocr_boxes), 4)
         if ocr_boxes
-        else 0.72
+        else 0.0
     )
+    field_confidences = _compute_field_confidences(ocr_boxes, fields, avg_conf or 0.72)
     provider = (
         f"tesseract_ocr+{llm_provider}"
         if llm_provider
@@ -693,6 +813,7 @@ def extract_document(req: ExtractDocumentRequest) -> ExtractDocumentResponse:
         extractionProvider=provider,
         rawText=raw_text,
         ocrFields=fields,
+        fieldConfidences=field_confidences,
         boundingBoxes=ocr_boxes,
         xmlParsedFields=None,
         lineItems=line_items,

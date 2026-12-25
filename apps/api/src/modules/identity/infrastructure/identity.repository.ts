@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { and, asc, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import type { CreateOrgUserInput, IdentityRepository } from '../application/identity.ports';
 import type {
@@ -274,9 +274,12 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     });
   }
 
-  revokeUserSessions(userId: string): Promise<void> {
+  revokeUserSessions(userId: string, exceptTokenHash?: string): Promise<void> {
     return this.run(async () => {
-      await this.transactions.reader().delete(sessions).where(eq(sessions.userId, userId));
+      const condition = exceptTokenHash
+        ? and(eq(sessions.userId, userId), ne(sessions.tokenHash, exceptTokenHash))
+        : eq(sessions.userId, userId);
+      await this.transactions.reader().delete(sessions).where(condition);
     });
   }
 

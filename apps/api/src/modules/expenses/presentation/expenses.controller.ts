@@ -17,13 +17,18 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
 import {
+  cancelExpenseSchema,
   confirmExpenseUploadSchema,
+  createExpenseCommentSchema,
   createExpenseSchema,
   editExpenseInvoiceFieldsSchema,
   expenseDecisionSchema,
   expenseStatusSchema,
   idSchema,
   presignExpenseUploadSchema,
+  proposeExpenseSchema,
+  reopenExpenseSchema,
+  requestReuploadSchema,
   updateExpenseSchema,
 } from '@verune/contracts';
 import { body, principal } from '../../../platform/http/request';
@@ -189,6 +194,10 @@ export class ExpensesController {
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeName}"`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Security-Policy',
+      "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'",
+    );
     res.send(file.content);
   }
 
@@ -219,7 +228,22 @@ export class ExpensesController {
 
   @Post(':id/propose')
   async propose(@Req() req: Request, @Param('id') id: string) {
-    const expense = await this.expenses.proposeExpense(principal(req), uuid(id));
+    const parsed = proposeExpenseSchema.safeParse(req.body ?? {});
+    const expense = await this.expenses.proposeExpense(
+      principal(req),
+      uuid(id),
+      parsed.success ? parsed.data : undefined,
+    );
+    return { expense };
+  }
+
+  @Post(':id/request-reupload')
+  async requestReupload(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.requestReupload(
+      principal(req),
+      uuid(id),
+      body(requestReuploadSchema, req),
+    );
     return { expense };
   }
 
@@ -227,5 +251,41 @@ export class ExpensesController {
   async decide(@Req() req: Request, @Param('id') id: string) {
     const expense = await this.expenses.decideExpense(principal(req), uuid(id), body(expenseDecisionSchema, req));
     return { expense };
+  }
+
+  @Post(':id/reopen')
+  async reopen(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.reopenExpense(
+      principal(req),
+      uuid(id),
+      body(reopenExpenseSchema, req),
+    );
+    return { expense };
+  }
+
+  @Post(':id/cancel')
+  async cancel(@Req() req: Request, @Param('id') id: string) {
+    const expense = await this.expenses.cancelExpense(
+      principal(req),
+      uuid(id),
+      body(cancelExpenseSchema, req),
+    );
+    return { expense };
+  }
+
+  @Get(':id/comments')
+  async listComments(@Req() req: Request, @Param('id') id: string) {
+    const comments = await this.expenses.listComments(principal(req), uuid(id));
+    return { comments };
+  }
+
+  @Post(':id/comments')
+  async addComment(@Req() req: Request, @Param('id') id: string) {
+    const comment = await this.expenses.addComment(
+      principal(req),
+      uuid(id),
+      body(createExpenseCommentSchema, req),
+    );
+    return { comment };
   }
 }

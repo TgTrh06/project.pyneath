@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from typing import Literal
 from xml.sax.saxutils import escape
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from PIL.PngImagePlugin import PngInfo
+from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
@@ -177,6 +176,7 @@ def _build_nd123_xml(
       </TToan>
     </NDHDon>
   </DLHDon>
+  {f'<MCCQT>M1-26-{escape(invoice_number)}-009918273645</MCCQT>' if has_sig else ''}
   {signature_block}
 </HDon>
 """
@@ -264,11 +264,8 @@ def _build_scanned_png(
         draw.text((48, y), line, fill=(32, 32, 32), font=font_md)
         y += 52
 
-    img = img.filter(ImageFilter.GaussianBlur(radius=0.6))
-    meta = PngInfo()
-    meta.add_text("verune_ocr_hint", "\n".join(text_lines))
     buf = io.BytesIO()
-    img.save(buf, format="PNG", pnginfo=meta)
+    img.save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -289,7 +286,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             expectedVatVnd=2_000_000,
             expectedTotalVnd=22_000_000,
             vendorTaxCode="0312456782",
-            buyerTaxCode="0101234567",
+            buyerTaxCode="0101245486",
         ),
         content=_build_nd123_xml(
             invoice_number="00000101",
@@ -298,7 +295,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             seller_name="Công ty TNHH Thiết Bị Văn Phòng Minh An",
             seller_tax_code="0312456782",
             buyer_name="Verune Enterprise",
-            buyer_tax_code="0101234567",
+            buyer_tax_code="0101245486",
             subtotal_vnd=20_000_000,
             vat_vnd=2_000_000,
             total_vnd=22_000_000,
@@ -318,7 +315,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             expectedVatVnd=1_500_000,
             expectedTotalVnd=16_500_000,
             vendorTaxCode="0312456782",
-            buyerTaxCode="0101234567",
+            buyerTaxCode="0101245486",
         ),
         content=_build_vector_pdf(
             invoice_number="00000102",
@@ -327,7 +324,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             seller_name="Công ty TNHH Thiết Bị Văn Phòng Minh An",
             seller_tax_code="0312456782",
             buyer_name="Verune Enterprise",
-            buyer_tax_code="0101234567",
+            buyer_tax_code="0101245486",
             subtotal_vnd=16_500_000,
             vat_vnd=1_650_000,
             total_vnd=18_150_000,
@@ -346,7 +343,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             expectedVatVnd=1_200_000,
             expectedTotalVnd=13_200_000,
             vendorTaxCode="0312456782",
-            buyerTaxCode="0101234567",
+            buyerTaxCode="0101245486",
         ),
         content=_build_nd123_xml(
             invoice_number="00000103",
@@ -355,7 +352,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             seller_name="Công ty TNHH Thiết Bị Văn Phòng Minh An",
             seller_tax_code="0312456782",
             buyer_name="Verune Enterprise",
-            buyer_tax_code="0101234567",
+            buyer_tax_code="0101245486",
             subtotal_vnd=12_000_000,
             vat_vnd=1_200_000,
             total_vnd=13_900_000,
@@ -375,7 +372,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             expectedVatVnd=800_000,
             expectedTotalVnd=8_800_000,
             vendorTaxCode="0312456782",
-            buyerTaxCode="0101234567",
+            buyerTaxCode="0101245486",
         ),
         content=_build_scanned_png(
             invoice_number="00000104",
@@ -383,7 +380,7 @@ def get_demo_samples() -> dict[str, GeneratedDemoSample]:
             issue_date="2026-12-23",
             seller_name="Doanh nghiệp Rủi Ro Mẫu",
             seller_tax_code="0312345679",
-            buyer_tax_code="0101234567",
+            buyer_tax_code="0101245486",
             subtotal_vnd=8_000_000,
             vat_vnd=800_000,
             total_vnd=8_800_000,

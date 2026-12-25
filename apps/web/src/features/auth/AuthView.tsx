@@ -43,8 +43,8 @@ type ForgotStage = 'email' | 'verify';
 const STAGE_CHIPS = [
   {
     icon: ShieldAlert,
-    labelVi: 'Fraud Shield 7 luật',
-    labelEn: '7-Rule Fraud Shield',
+    labelVi: 'Fraud Shield 5 luật',
+    labelEn: '5-Rule Fraud Shield',
     delay: 340,
     tierClass: 'border-white/12 bg-[#08191e]/64 px-3 py-1 text-[11px] font-medium text-[#c5dfe4]',
   },

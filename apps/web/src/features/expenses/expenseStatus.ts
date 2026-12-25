@@ -16,6 +16,7 @@ export const EXPENSE_STATUS_META: Record<ExpenseStatus, ExpenseStatusBadgeMeta> 
   approved: { label: 'Đã phê duyệt', variant: 'success', dotClass: 'bg-emerald-600' },
   rejected: { label: 'Đã từ chối', variant: 'destructive', dotClass: 'bg-rose-500' },
   failed: { label: 'Lỗi trích xuất', variant: 'destructive', dotClass: 'bg-rose-600' },
+  cancelled: { label: 'Đã hủy', variant: 'secondary', dotClass: 'bg-muted-foreground' },
 };
 
 const EXPENSE_STATUS_EN: Record<ExpenseStatus, string> = {
@@ -27,6 +28,7 @@ const EXPENSE_STATUS_EN: Record<ExpenseStatus, string> = {
   approved: 'Approved',
   rejected: 'Rejected',
   failed: 'Extraction Failed',
+  cancelled: 'Cancelled',
 };
 
 export function getExpenseStatusMeta(status: ExpenseStatus, locale?: AppLocale): ExpenseStatusBadgeMeta {

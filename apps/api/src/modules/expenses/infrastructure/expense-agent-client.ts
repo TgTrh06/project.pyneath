@@ -4,6 +4,8 @@ import type {
   ExpenseMismatchReason,
   FraudFlag,
   InvoiceExtractedFields,
+  InvoiceLineItem,
+  InvoiceSignatureDetails,
 } from '@verune/contracts';
 import { API_CONFIG, type ApiConfig } from '../../../platform/config/api-config';
 import type {
@@ -20,17 +22,40 @@ function xmlTag(xml: string, tag: string): string | null {
   return match ? match[1].trim() : null;
 }
 
-function parseIntOr(raw: string | null, fallback = 0): number {
+function parseNumberXml(raw: string | null, fallback = 0, xmlDecimal = true): number {
   if (!raw) return fallback;
-  const num = Number.parseInt(raw.replace(/[^0-9-]/g, ''), 10);
-  return Number.isFinite(num) ? num : fallback;
+  let cleaned = raw.trim().replace(/\s+/g, '');
+  if (!cleaned) return fallback;
+  const sign = cleaned.startsWith('-') ? -1 : 1;
+  cleaned = cleaned.replace(/^[+-]/, '');
+  if (xmlDecimal) {
+    if (/^\d{1,3}(\.\d{3}){2,}(,\d+)?$/.test(cleaned) || /^\d{1,3}(\.\d{3})+,\d+$/.test(cleaned)) {
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+      cleaned = cleaned.replace(/,/g, '');
+    } else {
+      cleaned = cleaned.replace(',', '.');
+    }
+  } else {
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+      cleaned = cleaned.replace(/,/g, '');
+    } else {
+      cleaned = cleaned.replace(',', '.');
+    }
+  }
+  const num = Number.parseFloat(cleaned);
+  return Number.isFinite(num) ? Math.round(sign * num) : fallback;
 }
 
 function withinTolerance(expected: number, actual: number, tolPct: number, tolVnd: number): boolean {
   const delta = Math.abs(actual - expected);
-  if (delta === 0 || delta <= tolVnd) return true;
-  if (expected > 0 && (delta / expected) * 100 <= tolPct) return true;
-  return false;
+  if (delta === 0) return true;
+  if (expected === 0) return delta <= tolVnd;
+  const pctCap = Math.abs(expected) * (tolPct / 100);
+  const effectiveCap = tolVnd > 0 && tolPct > 0 ? Math.min(tolVnd, pctCap) : Math.max(tolVnd, pctCap);
+  return delta <= effectiveCap;
 }
 
 const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlContent: string }> = [
@@ -46,9 +71,9 @@ const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlConten
       expectedVatVnd: 2000000,
       expectedTotalVnd: 22000000,
       vendorTaxCode: '0312456782',
-      buyerTaxCode: '0101234567',
+      buyerTaxCode: '0101245486',
     },
-    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000101</SHDon><NLap>2026-12-20</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>20000000</TgTCThue><TgTThue>2000000</TgTThue><TgTTTBSo>22000000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>1C26TVR</KHHDon><SHDon>00000101</SHDon><NLap>2026-12-20</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101245486</MST></NMua><TToan><TgTCThue>20000000</TgTCThue><TgTThue>2000000</TgTThue><TgTTTBSo>22000000</TgTTTBSo></TToan></NDHDon></DLHDon><MCCQT>M1-26-00000101-009918273645</MCCQT><DSCKS><NBan><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue><KeyInfo><X509Data><X509Certificate>CERT</X509Certificate></X509Data></KeyInfo></Signature></NBan></DSCKS></HDon>`,
   },
   {
     descriptor: {
@@ -62,9 +87,9 @@ const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlConten
       expectedVatVnd: 1500000,
       expectedTotalVnd: 16500000,
       vendorTaxCode: '0312456782',
-      buyerTaxCode: '0101234567',
+      buyerTaxCode: '0101245486',
     },
-    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000102</SHDon><NLap>2026-12-21</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>16500000</TgTCThue><TgTThue>1650000</TgTThue><TgTTTBSo>18150000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>1C26TVR</KHHDon><SHDon>00000102</SHDon><NLap>2026-12-21</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101245486</MST></NMua><TToan><TgTCThue>16500000</TgTCThue><TgTThue>1650000</TgTThue><TgTTTBSo>18150000</TgTTTBSo></TToan></NDHDon></DLHDon><MCCQT>M1-26-00000102-009918273645</MCCQT><DSCKS><NBan><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue><KeyInfo><X509Data><X509Certificate>CERT</X509Certificate></X509Data></KeyInfo></Signature></NBan></DSCKS></HDon>`,
   },
   {
     descriptor: {
@@ -78,9 +103,9 @@ const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlConten
       expectedVatVnd: 1200000,
       expectedTotalVnd: 13200000,
       vendorTaxCode: '0312456782',
-      buyerTaxCode: '0101234567',
+      buyerTaxCode: '0101245486',
     },
-    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000103</SHDon><NLap>2026-12-22</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>12000000</TgTCThue><TgTThue>1200000</TgTThue><TgTTTBSo>13900000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>`,
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>1C26TVR</KHHDon><SHDon>00000103</SHDon><NLap>2026-12-22</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Công ty TNHH Thiết Bị Văn Phòng Minh An</Ten><MST>0312456782</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101245486</MST></NMua><TToan><TgTCThue>12000000</TgTCThue><TgTThue>1200000</TgTThue><TgTTTBSo>13900000</TgTTTBSo></TToan></NDHDon></DLHDon></HDon>`,
   },
   {
     descriptor: {
@@ -94,9 +119,9 @@ const FALLBACK_DEMO_SAMPLES: Array<{ descriptor: DemoSampleDescriptor; xmlConten
       expectedVatVnd: 800000,
       expectedTotalVnd: 8800000,
       vendorTaxCode: '0312456782',
-      buyerTaxCode: '0101234567',
+      buyerTaxCode: '0101245486',
     },
-    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHHDon>1C26TVR</KHHDon><SHDon>00000104</SHDon><NLap>2026-12-23</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Doanh nghiệp Rủi Ro Mẫu</Ten><MST>0312345679</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101234567</MST></NMua><TToan><TgTCThue>8000000</TgTCThue><TgTThue>800000</TgTThue><TgTTTBSo>8800000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue></Signature></DSCKS></HDon>`,
+    xmlContent: `<?xml version="1.0" encoding="UTF-8"?><HDon><DLHDon><TTChung><KHMSHDon>1</KHMSHDon><KHHDon>1C26TVR</KHHDon><SHDon>00000104</SHDon><NLap>2026-12-23</NLap><DVTTe>VND</DVTTe></TTChung><NDHDon><NBan><Ten>Doanh nghiệp Rủi Ro Mẫu</Ten><MST>0312345679</MST></NBan><NMua><Ten>Verune Enterprise</Ten><MST>0101245486</MST></NMua><TToan><TgTCThue>8000000</TgTCThue><TgTThue>800000</TgTThue><TgTTTBSo>8800000</TgTTTBSo></TToan></NDHDon></DLHDon><DSCKS><NBan><Signature><SignatureValue>VALID_DEMO_SIGNATURE</SignatureValue><KeyInfo><X509Data><X509Certificate>CERT</X509Certificate></X509Data></KeyInfo></Signature></NBan></DSCKS></HDon>`,
   },
 ];
 
@@ -139,23 +164,52 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
         extractionProvider?: string;
         ocrFields?: Record<string, unknown>;
         xmlParsedFields?: Record<string, unknown> | null;
+        lineItems?: InvoiceLineItem[];
+        fieldConfidences?: Record<string, number>;
+        signatureDetails?: InvoiceSignatureDetails | null;
       };
-      const merged = { ...(data.xmlParsedFields ?? {}), ...(data.ocrFields ?? {}) };
+      const xml = data.xmlParsedFields ?? null;
+      const merged = { ...(xml ?? {}), ...(data.ocrFields ?? {}) };
+      const hasDigitalSignature =
+        xml && typeof xml.hasDigitalSignature === 'boolean' ? xml.hasDigitalSignature : null;
+      const signatureValid =
+        xml && typeof xml.signatureValid === 'boolean' ? xml.signatureValid : null;
+      const lineItems = Array.isArray(data.lineItems)
+        ? data.lineItems
+        : Array.isArray(xml?.lineItems)
+          ? (xml.lineItems as InvoiceLineItem[])
+          : [];
+
       return {
         provider: data.extractionProvider ?? 'agent-service',
-        hasDigitalSignature:
-          data.xmlParsedFields && typeof data.xmlParsedFields.hasDigitalSignature === 'boolean'
-            ? data.xmlParsedFields.hasDigitalSignature
-            : null,
+        hasDigitalSignature,
+        signatureValid,
+        signatureDetails: data.signatureDetails ?? (xml
+          ? {
+              sellerSigned: Boolean(xml.signatureSellerSigned ?? hasDigitalSignature),
+              cqtSigned: Boolean(xml.signatureCqtSigned ?? false),
+              signatureValid: Boolean(signatureValid),
+              subject: String(xml.signatureSubject ?? ''),
+              digestVerified:
+                typeof xml.signatureDigestVerified === 'boolean' ? xml.signatureDigestVerified : null,
+            }
+          : null),
+        templateCode: merged.templateCode ? String(merged.templateCode) : null,
+        taxAuthorityCode: merged.taxAuthorityCode ? String(merged.taxAuthorityCode) : null,
+        sellerBankAccount: merged.sellerBankAccount ? String(merged.sellerBankAccount) : null,
+        sellerBankName: merged.sellerBankName ? String(merged.sellerBankName) : null,
+        lineItems,
+        fieldConfidences:
+          data.fieldConfidences && typeof data.fieldConfidences === 'object' ? data.fieldConfidences : {},
         fields: {
           invoiceNumber: String(merged.invoiceNumber ?? ''),
           invoiceSeries: String(merged.invoiceSeries ?? ''),
           issueDate: String(merged.issueDate ?? ''),
           sellerTaxCode: String(merged.sellerTaxCode ?? merged.vendorTaxCode ?? ''),
           buyerTaxCode: String(merged.buyerTaxCode ?? ''),
-          subtotalVnd: Math.max(0, Math.round(Number(merged.subtotalVnd ?? 0) || 0)),
-          vatAmountVnd: Math.max(0, Math.round(Number(merged.vatAmountVnd ?? 0) || 0)),
-          totalVnd: Math.max(0, Math.round(Number(merged.totalVnd ?? 0) || 0)),
+          subtotalVnd: Math.round(Number(merged.subtotalVnd ?? 0) || 0),
+          vatAmountVnd: Math.round(Number(merged.vatAmountVnd ?? 0) || 0),
+          totalVnd: Math.round(Number(merged.totalVnd ?? 0) || 0),
         },
       };
     } catch (err) {
@@ -284,12 +338,38 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
     if (input.docType === 'invoice_xml') {
       const nban = /<NBan\b[^>]*>([\s\S]*?)<\/NBan>/i.exec(text)?.[1] ?? '';
       const nmua = /<NMua\b[^>]*>([\s\S]*?)<\/NMua>/i.exec(text)?.[1] ?? '';
-      const subtotalVnd = parseIntOr(xmlTag(text, 'TgTCThue'));
-      const vatAmountVnd = parseIntOr(xmlTag(text, 'TgTThue'));
-      const totalVnd = parseIntOr(xmlTag(text, 'TgTTTBSo'), subtotalVnd + vatAmountVnd);
+      const subtotalVnd = parseNumberXml(xmlTag(text, 'TgTCThue'), 0, true);
+      const vatAmountVnd = parseNumberXml(xmlTag(text, 'TgTThue'), 0, true);
+      const totalVnd = parseNumberXml(xmlTag(text, 'TgTTTBSo'), subtotalVnd + vatAmountVnd, true);
+      const hasSig = /<(?:DSCKS|Signature)\b/i.test(text);
+      const hasCert = /<X509Certificate\b/i.test(text);
+      const hasSigVal = /<SignatureValue\b/i.test(text);
       return {
         provider: 'local_xml_fallback',
-        hasDigitalSignature: /<(?:DSCKS|Signature)\b/i.test(text),
+        hasDigitalSignature: hasSig,
+        signatureValid: hasSig && hasCert && hasSigVal,
+        signatureDetails: {
+          sellerSigned: /<NBan\b[\s\S]*?<Signature\b/i.test(text) || hasSig,
+          cqtSigned: /<CQT\b[\s\S]*?<Signature\b/i.test(text),
+          signatureValid: hasSig && hasCert && hasSigVal,
+          subject: xmlTag(text, 'X509SubjectName') ?? '',
+          digestVerified: null,
+        },
+        templateCode: xmlTag(text, 'KHMSHDon'),
+        taxAuthorityCode: xmlTag(text, 'MCCQT'),
+        sellerBankAccount: xmlTag(nban, 'STKNHang'),
+        sellerBankName: xmlTag(nban, 'TNHang'),
+        lineItems: [],
+        fieldConfidences: {
+          invoiceNumber: 1,
+          invoiceSeries: 1,
+          issueDate: 1,
+          sellerTaxCode: 1,
+          buyerTaxCode: 1,
+          subtotalVnd: 1,
+          vatAmountVnd: 1,
+          totalVnd: 1,
+        },
         fields: {
           invoiceNumber: xmlTag(text, 'SHDon') ?? '',
           invoiceSeries: xmlTag(text, 'KHHDon') ?? '',
@@ -303,13 +383,15 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
       };
     }
 
-    const findNum = (re: RegExp) => parseIntOr(re.exec(text)?.[1] ?? null, 0);
-    const subtotalVnd = findNum(/(?:cộng tiền hàng|subtotal)[:\s]*([0-9.,]+)/i);
-    const vatAmountVnd = findNum(/(?:tiền thuế|vat)[:\s]*([0-9.,]+)/i);
-    const totalVnd = findNum(/(?:tổng cộng|tổng tiền thanh toán|total)[:\s]*([0-9.,]+)/i) || subtotalVnd + vatAmountVnd;
+    const findNum = (re: RegExp) => parseNumberXml(re.exec(text)?.[1] ?? null, 0, false);
+    const subtotalVnd = findNum(/(?:cộng tiền hàng|subtotal)[:\s]*(-?[0-9.,]+)/i);
+    const vatAmountVnd = findNum(/(?:tiền thuế|vat)[:\s]*(-?[0-9.,]+)/i);
+    const totalVnd = findNum(/(?:tổng cộng|tổng tiền thanh toán|total)[:\s]*(-?[0-9.,]+)/i) || subtotalVnd + vatAmountVnd;
     return {
       provider: 'local_text_fallback',
       hasDigitalSignature: null,
+      lineItems: [],
+      fieldConfidences: {},
       fields: {
         invoiceNumber: /(?:số hóa đơn|invoice\s*(?:no|number))[:\s#]*([A-Z0-9/-]+)/i.exec(text)?.[1] ?? '',
         invoiceSeries: /(?:ký hiệu|series)[:\s]*([A-Z0-9/-]+)/i.exec(text)?.[1] ?? '',
@@ -368,7 +450,15 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
         messageVi: `MST bên bán (${ext.sellerTaxCode}) không khớp nhà cung cấp (${exp.vendorTaxCode}).`,
       });
     }
-    if (exp.buyerTaxCode && ext.buyerTaxCode && exp.buyerTaxCode.trim() !== ext.buyerTaxCode.trim()) {
+    if (exp.buyerTaxCode && !ext.buyerTaxCode.trim()) {
+      reasons.push({
+        code: 'MISSING_BUYER_TAX_CODE',
+        field: 'buyerTaxCode',
+        expected: exp.buyerTaxCode,
+        actual: null,
+        messageVi: `Không trích xuất được MST bên mua (yêu cầu khớp ${exp.buyerTaxCode}).`,
+      });
+    } else if (exp.buyerTaxCode && ext.buyerTaxCode && exp.buyerTaxCode.trim() !== ext.buyerTaxCode.trim()) {
       reasons.push({
         code: 'BUYER_TAX_CODE_MISMATCH',
         field: 'buyerTaxCode',
@@ -429,7 +519,10 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
           evidence: { sellerTaxCode: ext.sellerTaxCode },
         });
       }
-      if (ext.subtotalVnd > 0 && Math.abs(ext.subtotalVnd + ext.vatAmountVnd - ext.totalVnd) > 2) {
+      if (
+        (ext.subtotalVnd !== 0 || ext.vatAmountVnd !== 0 || ext.totalVnd !== 0) &&
+        Math.abs(ext.subtotalVnd + ext.vatAmountVnd - ext.totalVnd) > 2
+      ) {
         fraudFindings.push({
           code: 'VAT_FORMULA_MISMATCH',
           severity: 'high',
@@ -441,7 +534,7 @@ export class HttpExpenseAgentClient implements ExpenseAgentPort {
       if (input.hasDigitalSignature === false) {
         fraudFindings.push({
           code: 'MISSING_DIGITAL_SIGNATURE',
-          severity: 'medium',
+          severity: 'high',
           titleVi: 'Hóa đơn XML thiếu chữ ký số (DSCKS/Signature)',
           detailVi: 'Không tìm thấy chữ ký số hợp lệ theo NĐ123/TT78.',
           evidence: {},

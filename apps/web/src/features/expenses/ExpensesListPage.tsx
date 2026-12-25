@@ -108,8 +108,8 @@ export function ExpensesListPage({
         expenses: expRes.expenses,
         vendors: vendorRes.vendors,
       });
-      if (vendorRes.vendors.length > 0 && !vendorId) {
-        setVendorId(vendorRes.vendors[0].id);
+      if (vendorRes.vendors.length > 0) {
+        setVendorId(prev => prev || vendorRes.vendors[0].id);
       }
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải danh sách chi phí.';
@@ -119,7 +119,7 @@ export function ExpensesListPage({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [cacheOwner, isStaff, onNotice, vendorId]);
+  }, [cacheOwner, isStaff, onNotice]);
 
   useEffect(() => {
     void load(Boolean(readViewCache(cacheOwner, 'expenses-list')));

@@ -1,7 +1,9 @@
 import type {
   AuditEventRecord,
+  CancelExpenseInput,
   ChainVerifyResult,
   ConfirmExpenseUploadInput,
+  CreateExpenseCommentInput,
   CreateExpenseInput,
   CreateVendorInput,
   CreateWatchlistInput,
@@ -11,6 +13,7 @@ import type {
   DemoSampleDescriptor,
   DemoSandboxResponse,
   EditExpenseInvoiceFieldsInput,
+  ExpenseCommentRecord,
   ExpenseDecisionInput,
   ExpenseDetailResponse,
   ExpenseInvoiceRecord,
@@ -21,7 +24,10 @@ import type {
   InvoicePrecheckResponse,
   NotificationRecord,
   PresignExpenseUploadInput,
+  ProposeExpenseInput,
+  ReopenExpenseInput,
   ReportsSummaryResponse,
+  RequestReuploadInput,
   SidebarCountsResponse,
   UpdateExpenseInput,
   UpdateVendorInput,
@@ -126,10 +132,20 @@ export const expensesApi = {
       `/expenses/${encodeURIComponent(expenseId)}/jobs/${encodeURIComponent(jobId)}/retry`,
       'POST',
     ),
-  propose: (expenseId: string) =>
-    mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/propose`, 'POST'),
+  propose: (expenseId: string, input?: ProposeExpenseInput) =>
+    mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/propose`, 'POST', input),
+  requestReupload: (expenseId: string, input: RequestReuploadInput) =>
+    mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/request-reupload`, 'POST', input),
   decide: (expenseId: string, input: ExpenseDecisionInput) =>
     mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/decision`, 'POST', input),
+  reopen: (expenseId: string, input: ReopenExpenseInput) =>
+    mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/reopen`, 'POST', input),
+  cancel: (expenseId: string, input: CancelExpenseInput) =>
+    mutation<{ expense: ExpenseRecord }>(`/expenses/${encodeURIComponent(expenseId)}/cancel`, 'POST', input),
+  listComments: (expenseId: string) =>
+    request<{ comments: ExpenseCommentRecord[] }>(`/expenses/${encodeURIComponent(expenseId)}/comments`),
+  addComment: (expenseId: string, input: CreateExpenseCommentInput) =>
+    mutation<{ comment: ExpenseCommentRecord }>(`/expenses/${encodeURIComponent(expenseId)}/comments`, 'POST', input),
 
   listNotifications: (limit = 30) =>
     request<{ notifications: NotificationRecord[]; unreadCount: number }>(`/notifications?limit=${limit}`),

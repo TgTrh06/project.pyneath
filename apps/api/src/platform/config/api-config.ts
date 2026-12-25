@@ -44,7 +44,7 @@ const schema = z.object({
   BOOTSTRAP_ORG_NAME: emptyToUndefined(z.string().trim().min(2).max(200).optional()).default('Verune Enterprise'),
   BOOTSTRAP_ORG_TAX_CODE: emptyToUndefined(
     z.string().trim().regex(/^\d{10}(?:-\d{3})?$/).optional(),
-  ).default('0101234567'),
+  ).default('0101245486'),
   BOOTSTRAP_ADMIN_EMAIL: emptyToUndefined(z.string().trim().toLowerCase().pipe(z.email()).optional()).default('admin@verune.vn'),
   BOOTSTRAP_ADMIN_PASSWORD: emptyToUndefined(z.string().min(12).max(64).optional()).default('VeruneAdmin@2026'),
   DEMO_MODE: z.enum(['true', 'false']).default('false'),

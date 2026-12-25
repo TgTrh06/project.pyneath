@@ -21,7 +21,7 @@ describe('AuthView Dark Forest split glass showcase & Hybrid OTP login', () => {
     expect(html).toContain('data-auth-tv-window="true"');
     expect(html).toContain('max-w-[1260px]');
     expect(html).toContain('Đối chiếu 8 trường NĐ123');
-    expect(html).toContain('Fraud Shield 7 luật');
+    expect(html).toContain('Fraud Shield 5 luật');
     expect(html).toContain('Audit Chain SHA-256');
     expect(html).not.toContain('Cổng doanh nghiệp');
     expect(html).not.toContain('Đăng ký doanh nghiệp');

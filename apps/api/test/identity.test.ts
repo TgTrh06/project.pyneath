@@ -140,9 +140,9 @@ class MemoryIdentityStore implements IdentityRepository {
     return true;
   }
 
-  async revokeUserSessions(userId: string): Promise<void> {
+  async revokeUserSessions(userId: string, exceptTokenHash?: string): Promise<void> {
     for (const [hash, s] of this.sessions.entries()) {
-      if (s.userId === userId) this.sessions.delete(hash);
+      if (s.userId === userId && hash !== exceptTokenHash) this.sessions.delete(hash);
     }
   }
 

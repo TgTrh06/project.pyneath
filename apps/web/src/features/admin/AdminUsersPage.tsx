@@ -84,8 +84,8 @@ export function AdminUsersPage({
         users: uRes.users,
         vendors: vRes.vendors,
       });
-      if (vRes.vendors.length > 0 && !vendorId) {
-        setVendorId(vRes.vendors[0].id);
+      if (vRes.vendors.length > 0) {
+        setVendorId(prev => prev || vRes.vendors[0].id);
       }
     } catch (err) {
       const msg = (err as Error).message || 'Không thể tải danh sách thành viên.';
@@ -95,7 +95,7 @@ export function AdminUsersPage({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [cacheOwner, onNotice, vendorId]);
+  }, [cacheOwner, onNotice]);
 
   useEffect(() => {
     void load(Boolean(readViewCache(cacheOwner, 'admin-users')));

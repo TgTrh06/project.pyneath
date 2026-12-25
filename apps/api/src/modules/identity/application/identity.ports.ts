@@ -43,7 +43,7 @@ export interface IdentityRepository {
     role: 'admin' | 'accountant',
   ): Promise<AdminUserRecord | undefined>;
   updateUserPasswordHash(organizationId: string, userId: string, passwordHash: string): Promise<boolean>;
-  revokeUserSessions(userId: string): Promise<void>;
+  revokeUserSessions(userId: string, exceptTokenHash?: string): Promise<void>;
   vendorBelongsToOrg(organizationId: string, vendorId: string): Promise<boolean>;
   findSession(tokenHash: string): Promise<SessionIdentity | undefined>;
   rotateSession(oldHash: string | undefined, value: SessionRecord): Promise<void>;

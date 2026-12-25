@@ -117,7 +117,7 @@ describe('ExpensesListPage & OverviewPage', () => {
       <GuidePage session={adminSession} onNavigate={vi.fn()} />,
     );
     expect(guideHtml).toContain('Hướng dẫn &amp; Chuẩn NĐ123');
-    expect(guideHtml).toContain('7 luật bảo vệ Fraud Shield');
+    expect(guideHtml).toContain('5 luật bảo vệ Fraud Shield');
 
     setLocale('en');
     const enOverviewHtml = renderToStaticMarkup(

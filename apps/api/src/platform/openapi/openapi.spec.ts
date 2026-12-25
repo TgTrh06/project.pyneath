@@ -5,7 +5,7 @@ export function buildOpenApiSpec(serverUrl = '') {
       title: 'Verune API — Enterprise Expense & Invoice OCR Platform',
       version: '2.0.0',
       description:
-        'Tài liệu OpenAPI 3.1 cho nền tảng quản trị Chi phí & Hóa đơn OCR doanh nghiệp Verune: xác thực phiên, quản trị thành viên & tổ chức, quản lý chi phí/hóa đơn bất đồng bộ, Fraud Shield 7 luật, Nhật ký kiểm toán SHA-256 và thông báo SSE.',
+        'Tài liệu OpenAPI 3.1 cho nền tảng quản trị Chi phí & Hóa đơn OCR doanh nghiệp Verune: xác thực phiên, quản trị thành viên & tổ chức, quản lý chi phí/hóa đơn bất đồng bộ, Fraud Shield 5 luật, Nhật ký kiểm toán SHA-256 và thông báo SSE.',
     },
     servers: serverUrl ? [{ url: serverUrl }] : [{ url: '/' }],
     tags: [
@@ -29,7 +29,7 @@ export function buildOpenApiSpec(serverUrl = '') {
             invoiceSeries: { type: 'string', example: '1C26TVR' },
             issueDate: { type: 'string', example: '2026-12-20' },
             sellerTaxCode: { type: 'string', example: '0312456782' },
-            buyerTaxCode: { type: 'string', example: '0101234567' },
+            buyerTaxCode: { type: 'string', example: '0101245486' },
             subtotalVnd: { type: 'integer', example: 20000000 },
             vatAmountVnd: { type: 'integer', example: 2000000 },
             totalVnd: { type: 'integer', example: 22000000 },
@@ -284,10 +284,19 @@ export function buildOpenApiSpec(serverUrl = '') {
       '/api/v1/expenses/{id}/propose': {
         post: {
           tags: ['Expenses & Invoices'],
-          summary: 'Kế toán đề xuất phê duyệt khoản chi phí',
+          summary: 'Kế toán đề xuất phê duyệt khoản chi phí (kèm ghi chú tùy chọn)',
           security: [{ cookieAuth: [] }],
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
           responses: { '200': { description: 'Proposed expense' } },
+        },
+      },
+      '/api/v1/expenses/{id}/request-reupload': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Kế toán hoặc Admin yêu cầu nhà cung cấp nộp lại hóa đơn kèm lý do',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Re-upload requested' } },
         },
       },
       '/api/v1/expenses/{id}/decision': {
@@ -301,6 +310,40 @@ export function buildOpenApiSpec(serverUrl = '') {
             content: { 'application/json': { schema: { $ref: '#/components/schemas/ExpenseDecision' } } },
           },
           responses: { '200': { description: 'Decided expense' } },
+        },
+      },
+      '/api/v1/expenses/{id}/reopen': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Admin mở lại hồ sơ đã phê duyệt nhầm kèm lý do bắt buộc & audit trail',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Expense reopened' } },
+        },
+      },
+      '/api/v1/expenses/{id}/cancel': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Admin hủy khoản chi phí chưa phê duyệt kèm lý do bắt buộc',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Expense cancelled' } },
+        },
+      },
+      '/api/v1/expenses/{id}/comments': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Lấy danh sách trao đổi giải trình trên khoản chi phí',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Expense comments' } },
+        },
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Thêm trao đổi giải trình mới (Kế toán ↔ Nhà cung cấp ↔ Admin)',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '201': { description: 'Created comment' } },
         },
       },
       '/api/v1/vendors': {

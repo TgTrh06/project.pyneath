@@ -31,6 +31,7 @@ import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi, formatVnd, FRAUD_SEVERITY_META } from '../../shared/lib/format';
+import { onNotificationArrived } from '../../shared/lib/notificationBus';
 import { getExpenseStatusMeta } from './expenseStatus';
 
 const FIELD_LABELS: Array<{ key: keyof InvoiceExtractedFields; label: string; isNumber?: boolean }> = [
@@ -125,11 +126,32 @@ export function ExpenseDetailPage({
     void load(true);
   }, [cacheKey, cacheOwner, load]);
 
-  // Poll while extraction job is active
+  // Instant SSE refresh when OCR completes/fails or invoice/comment/decision updates for this expense
+  useEffect(() => {
+    return onNotificationArrived(payload => {
+      const targetId = typeof payload.metadata?.expenseId === 'string' ? payload.metadata.expenseId : null;
+      if (targetId === expenseId) {
+        void load(false);
+      }
+    });
+  }, [expenseId, load]);
+
+  // Visibility-aware fallback poll only while OCR is actively processing
   useEffect(() => {
     if (!detail || detail.expense.status !== 'processing') return;
-    const t = setInterval(() => void load(false), 1500);
-    return () => clearInterval(t);
+    const poll = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void load(false);
+    };
+    const t = window.setInterval(poll, 4000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load(false);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [detail, load]);
 
   const handleUpload = async (e: ChangeEvent<HTMLInputElement>) => {

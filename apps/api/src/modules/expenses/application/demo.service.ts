@@ -35,6 +35,7 @@ export const DEMO_ACCOUNTS_DEFAULTS = {
 
 export class DemoService {
   private readonly sandboxHits = new Map<string, number[]>();
+  private readonly evaluateHits = new Map<string, number[]>();
 
   constructor(
     private readonly agent: ExpenseAgentPort,
@@ -81,7 +82,7 @@ export class DemoService {
     const tag = randomBytes(3).toString('hex');
     const code = tag.toUpperCase();
     const orgName = `Verune Demo Corp #${code}`;
-    const taxCode = '0109998888';
+    const taxCode = '0109998883';
 
     const adminPassword = `VrA-${randomBytes(5).toString('hex')}!9`;
     const accountantPassword = `VrK-${randomBytes(5).toString('hex')}!9`;
@@ -254,7 +255,8 @@ export class DemoService {
     return file;
   }
 
-  async evaluateSample(sampleId: string): Promise<DemoEvaluateResponse> {
+  async evaluateSample(sampleId: string, clientIp = 'unknown'): Promise<DemoEvaluateResponse> {
+    this.enforceEvaluateRateLimit(clientIp);
     const samples = await this.agent.listDemoSamples();
     const sample = samples.find(item => item.id === sampleId);
     if (!sample) throw new BusinessError('NOT_FOUND');
@@ -288,12 +290,40 @@ export class DemoService {
       sample,
       extractionProvider: extracted.provider,
       extractedFields: extracted.fields,
+      templateCode: extracted.templateCode ?? null,
+      taxAuthorityCode: extracted.taxAuthorityCode ?? null,
+      hasDigitalSignature: extracted.hasDigitalSignature,
+      signatureValid: extracted.signatureValid ?? null,
+      signatureDetails: extracted.signatureDetails ?? null,
+      lineItems: extracted.lineItems ?? [],
+      fieldConfidences: extracted.fieldConfidences ?? {},
       matchStatus: match.matchStatus,
       mismatchReasons: match.mismatchReasons,
       fraudFindings: match.fraudFindings,
       withinTolerance: match.withinTolerance,
       deltaTotalVnd: match.deltaTotalVnd,
     };
+  }
+
+  private enforceEvaluateRateLimit(clientIp: string): void {
+    const max = 30;
+    const windowMs = 60 * 1000;
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const key = clientIp || 'unknown';
+    const existing = (this.evaluateHits.get(key) ?? []).filter(ts => ts > cutoff);
+    if (existing.length >= max) {
+      throw new BusinessError('RATE_LIMITED');
+    }
+    existing.push(now);
+    this.evaluateHits.set(key, existing);
+    if (this.evaluateHits.size > 500) {
+      for (const [ip, hits] of this.evaluateHits.entries()) {
+        const recent = hits.filter(ts => ts > cutoff);
+        if (recent.length === 0) this.evaluateHits.delete(ip);
+        else this.evaluateHits.set(ip, recent);
+      }
+    }
   }
 
   private enforceSandboxRateLimit(clientIp: string): void {
