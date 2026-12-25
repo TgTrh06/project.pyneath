@@ -34,8 +34,9 @@ import {
   useSlowLoading,
   type ActionMorphStatus,
 } from '../../shared/components/ui';
+import { LanguageControl, useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
-import { formatVnd, ROLE_LABELS } from '../../shared/lib/format';
+import { formatVnd, getRoleLabel } from '../../shared/lib/format';
 
 const CATEGORY_META: Record<
   DemoSampleDescriptor['category'],
@@ -93,6 +94,7 @@ export function ShowcaseView({
   onNavigate?: (hash: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const [samples, setSamples] = useState<DemoSampleDescriptor[]>([]);
   const [presetAccounts, setPresetAccounts] = useState<DemoAccountDescriptor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -161,7 +163,12 @@ export function ShowcaseView({
     setLoggingInEmail(acc.email);
     try {
       await login({ email: acc.email, password: acc.password });
-      onNotice?.(`Đã đăng nhập ${ROLE_LABELS[acc.role] ?? acc.labelVi}.`);
+      onNotice?.(
+        bi(
+          `Đã đăng nhập ${getRoleLabel(acc.role, locale)}.`,
+          `Signed in as ${getRoleLabel(acc.role, locale)}.`,
+        ),
+      );
       onSignedIn?.();
     } catch (err) {
       onNotice?.(err instanceof Error ? err.message : 'Đăng nhập nhanh thất bại.');
@@ -206,7 +213,7 @@ export function ShowcaseView({
 
       {/* Frosted Glass Topbar */}
       <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/78 backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-15 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <a
             href="#login"
             onClick={e => {
@@ -222,13 +229,14 @@ export function ShowcaseView({
           </a>
 
           <div className="flex items-center gap-2.5">
+            <LanguageControl variant="glass" />
             {signedIn ? (
               <button
                 type="button"
                 onClick={() => go(defaultSignedInHash)}
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#f8f7f2] px-4 text-[13.5px] font-semibold text-[#102f28] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985]"
               >
-                <span>Vào không gian làm việc</span>
+                <span>{bi('Vào không gian làm việc', 'Open Workspace')}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </button>
             ) : (
@@ -238,14 +246,14 @@ export function ShowcaseView({
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-[13.5px] font-medium text-[#f4faf6] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.11] active:scale-[0.985]"
               >
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
-                <span>Đăng nhập doanh nghiệp</span>
+                <span>{bi('Đăng nhập doanh nghiệp', 'Enterprise Sign In')}</span>
               </button>
             )}
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="relative z-10 mx-auto max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         {/* Bento Section 1: Hero + 1-Click Isolated 3-Role Sandbox Generator */}
         <section
           className="auth-stagger rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-8"
@@ -255,13 +263,16 @@ export function ShowcaseView({
             <div className="max-w-2xl space-y-2.5">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#89ddb4]/28 bg-[#123026]/80 px-3 py-1 font-mono text-[11.5px] font-medium text-[#89ddb4]">
                 <FlaskConical className="size-3.5" aria-hidden="true" />
-                <span>Sandbox trực tuyến · Không cần đăng ký</span>
+                <span>{bi('Sandbox trực tuyến · Không cần đăng ký', 'Live Sandbox · No sign-up required')}</span>
               </div>
               <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-balance text-[#f8f7f2] sm:text-[28px]">
-                Tạo tài khoản Demo &amp; Thử nghiệm OCR 8 trường
+                {bi('Tạo tài khoản Demo & Thử nghiệm OCR 8 trường', 'Instant Demo Sandbox & 8-Field OCR Lab')}
               </h1>
               <p className="m-0 text-[14px] leading-relaxed text-[#a8beb3]">
-                Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 7 luật.
+                {bi(
+                  'Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 7 luật.',
+                  'Provision an isolated demo enterprise with all 3 roles (Admin, Accountant, Vendor), seeded payables data, and test Decree 123 OCR + 7-rule Fraud Shield live.',
+                )}
               </p>
             </div>
 
@@ -270,16 +281,20 @@ export function ShowcaseView({
                 surface="forest"
                 size="md"
                 status={sandboxStatus}
-                idleLabel={sandbox ? 'Tạo bộ tài khoản Demo mới' : 'Tạo tài khoản Demo 1 chạm'}
-                loadingLabel="Đang khởi tạo doanh nghiệp…"
-                successLabel="Đã tạo 3 tài khoản!"
-                errorLabel="Khởi tạo thất bại · Thử lại"
+                idleLabel={
+                  sandbox
+                    ? bi('Tạo bộ tài khoản Demo mới', 'Generate New Demo Sandbox')
+                    : bi('Tạo tài khoản Demo 1 chạm', 'Create 1-Click Demo Sandbox')
+                }
+                loadingLabel={bi('Đang khởi tạo doanh nghiệp…', 'Provisioning enterprise…')}
+                successLabel={bi('Đã tạo 3 tài khoản!', 'Created 3 accounts!')}
+                errorLabel={bi('Khởi tạo thất bại · Thử lại', 'Failed · Try again')}
                 idleIcon={<Sparkles className="size-4 text-[#196343]" aria-hidden="true" />}
                 onClick={() => void handleCreateSandbox()}
                 data-testid="create-demo-sandbox-btn"
               />
               <span className="text-[12px] text-[#8da59a]">
-                Mật khẩu ngẫu nhiên bảo mật · Đăng nhập 1 chạm ngay bên dưới
+                {bi('Mật khẩu ngẫu nhiên bảo mật · Đăng nhập 1 chạm ngay bên dưới', 'Secure random passwords · 1-click sign-in below')}
               </span>
             </div>
           </div>
@@ -335,7 +350,7 @@ export function ShowcaseView({
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[14px] font-semibold text-[#f8f7f2]">
-                              {ROLE_LABELS[acc.role] ?? acc.labelVi}
+                              {getRoleLabel(acc.role, locale)}
                             </span>
                             <span className="rounded-md border border-[#89ddb4]/28 bg-[#143528]/80 px-2 py-0.5 font-mono text-[11px] uppercase text-[#89ddb4]">
                               {acc.role}
@@ -364,7 +379,7 @@ export function ShowcaseView({
                           ) : (
                             <LogIn className="size-4" aria-hidden="true" />
                           )}
-                          <span>{busy ? 'Đang đăng nhập…' : 'Đăng nhập vai trò này'}</span>
+                          <span>{busy ? bi('Đang đăng nhập…', 'Signing in…') : bi('Đăng nhập vai trò này', 'Sign in as this role')}</span>
                         </button>
                       </div>
                     );
@@ -390,7 +405,7 @@ export function ShowcaseView({
                     className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/14 bg-white/[0.05] px-3.5 text-[13px] font-medium text-[#e8f4ee] transition-[border-color,background-color] hover:border-[#89ddb4]/45 hover:bg-white/[0.1] disabled:opacity-55"
                   >
                     <LogIn className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
-                    <span>{ROLE_LABELS[acc.role] ?? acc.labelVi}</span>
+                    <span>{getRoleLabel(acc.role, locale)}</span>
                   </button>
                 ))}
               </div>
@@ -411,10 +426,13 @@ export function ShowcaseView({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="m-0 text-[17px] font-semibold tracking-tight text-[#f8f7f2]">
-                  Phòng Lab OCR &amp; Fraud Shield
+                  {bi('Phòng Lab OCR & Fraud Shield', 'OCR & Fraud Shield Lab')}
                 </h2>
                 <p className="m-0 mt-0.5 text-[13px] text-[#9eb6aa]">
-                  Chọn 1 trong 4 hóa đơn mẫu để quét thực tế qua Python OCR Agent.
+                  {bi(
+                    'Chọn 1 trong 4 hóa đơn mẫu để quét thực tế qua Python OCR Agent.',
+                    'Pick any of the 4 sample invoices to scan live with the Python OCR Agent.',
+                  )}
                 </p>
               </div>
             </div>
@@ -490,7 +508,7 @@ export function ShowcaseView({
                               className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 text-[12px] font-medium text-[#cfe2d8] no-underline hover:border-white/25 hover:text-white"
                             >
                               <Download className="size-3.5" aria-hidden="true" />
-                              <span>Tải tệp</span>
+                              <span>{bi('Tải tệp', 'Download')}</span>
                             </a>
                             <button
                               type="button"
@@ -506,7 +524,7 @@ export function ShowcaseView({
                               ) : (
                                 <Play className="size-3.5" aria-hidden="true" />
                               )}
-                              <span>{isRunning ? 'Đang quét…' : 'Chạy OCR'}</span>
+                              <span>{isRunning ? bi('Đang quét…', 'Scanning…') : bi('Chạy OCR', 'Run OCR')}</span>
                             </button>
                           </div>
                         </div>
@@ -524,7 +542,7 @@ export function ShowcaseView({
               <div className="flex items-center gap-2">
                 <ShieldCheck className="size-4.5 text-[#89ddb4]" aria-hidden="true" />
                 <h2 className="m-0 text-[17px] font-semibold tracking-tight text-[#f8f7f2]">
-                  Kết quả trích xuất 8 trường &amp; Fraud Shield
+                  {bi('Kết quả trích xuất 8 trường & Fraud Shield', '8-Field Extraction & Fraud Shield Results')}
                 </h2>
               </div>
               {result && (
@@ -676,10 +694,13 @@ export function ShowcaseView({
                   </div>
                   <div className="max-w-sm space-y-1">
                     <p className="m-0 text-[15px] font-semibold text-[#f8f7f2]">
-                      Sẵn sàng chạy thử OCR &amp; Fraud Shield
+                      {bi('Sẵn sàng chạy thử OCR & Fraud Shield', 'Ready to test OCR & Fraud Shield')}
                     </p>
                     <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
-                      Bấm nút <strong className="text-[#89ddb4]">Chạy OCR</strong> trên bất kỳ hóa đơn mẫu nào bên trái để xem hệ thống trích xuất 8 trường NĐ123 và phát hiện gian lận theo thời gian thực.
+                      {bi(
+                        'Bấm nút Chạy OCR trên bất kỳ hóa đơn mẫu nào bên trái để xem hệ thống trích xuất 8 trường NĐ123 và phát hiện gian lận theo thời gian thực.',
+                        'Click Run OCR on any sample invoice on the left to extract 8 Decree 123 fields and detect fraud in real time.',
+                      )}
                     </p>
                   </div>
                   {activeSample && (
@@ -689,7 +710,7 @@ export function ShowcaseView({
                       className="mt-1 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#89ddb4] px-5 text-[13.5px] font-semibold text-[#0b211b] transition-[background-color,transform] hover:bg-[#9ee7c3] active:scale-[0.985]"
                     >
                       <Play className="size-3.5" aria-hidden="true" />
-                      <span>Chạy thử mẫu đầu tiên</span>
+                      <span>{bi('Chạy thử mẫu đầu tiên', 'Run first sample')}</span>
                     </button>
                   )}
                 </motion.div>

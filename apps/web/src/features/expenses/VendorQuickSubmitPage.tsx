@@ -28,10 +28,11 @@ import {
   type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatVnd } from '../../shared/lib/format';
 import { VIEW_TRANSITION } from '../../shared/lib/motion';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 export function VendorQuickSubmitPage({
   session,
@@ -43,6 +44,7 @@ export function VendorQuickSubmitPage({
   onNotice: (text: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,11 +128,14 @@ export function VendorQuickSubmitPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="upload"
-        title="Nộp nhanh & Kiểm tra trước NĐ123"
-        subtitle="Quét thử hóa đơn XML/PDF/Ảnh kiểm tra 8 trường & chữ ký số trước khi gửi chính thức tới Kế toán"
+        title={bi('Nộp nhanh & Kiểm tra trước NĐ123', 'Quick Submit & Decree 123 Pre-Check')}
+        subtitle={bi(
+          'Quét thử hóa đơn XML/PDF/Ảnh kiểm tra 8 trường & chữ ký số trước khi gửi chính thức tới Kế toán',
+          'Pre-scan XML/PDF/Image invoices for 8 fields & digital signature before official submission',
+        )}
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -174,8 +179,8 @@ export function VendorQuickSubmitPage({
                   <div className="rounded-xl border border-border bg-muted/45 p-3.5 text-[13px]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono font-semibold text-foreground">{selectedExpense.code}</span>
-                      <Badge variant={EXPENSE_STATUS_META[selectedExpense.status].variant}>
-                        {EXPENSE_STATUS_META[selectedExpense.status].label}
+                      <Badge variant={getExpenseStatusMeta(selectedExpense.status, locale).variant}>
+                        {getExpenseStatusMeta(selectedExpense.status, locale).label}
                       </Badge>
                     </div>
                     <div className="mt-1.5 grid grid-cols-2 gap-2 text-[12.5px] text-muted-foreground">

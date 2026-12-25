@@ -24,8 +24,9 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { formatCompactVnd, formatDateTimeVi, formatVnd } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 type StatementTab = 'all' | 'approved' | 'pending' | 'rejected';
 
@@ -42,6 +43,7 @@ export function VendorStatementsPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<VendorPortalResponse>(cacheOwner, 'vendor-portal');
   const [portal, setPortal] = useState<VendorPortalResponse | null>(cached ?? null);
@@ -101,25 +103,28 @@ export function VendorStatementsPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="receipt"
-        title="Đối soát công nợ & Lịch sử hóa đơn"
-        subtitle="Theo dõi mọi phiên bản hóa đơn v1/v2 đã gửi, kết quả đối chiếu và tải bảng kê đối soát CSV"
+        title={bi('Đối soát công nợ & Lịch sử hóa đơn', 'Statements & Invoice History')}
+        subtitle={bi(
+          'Theo dõi mọi phiên bản hóa đơn v1/v2 đã gửi, kết quả đối chiếu và tải bảng kê đối soát CSV',
+          'Track every v1/v2 invoice submission, match result, and export reconciliation CSV',
+        )}
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(Boolean(portal))} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button size="sm" asChild>
               <a href={expensesApi.vendorStatementsExportUrl()} target="_blank" rel="noreferrer">
                 <Download className="size-3.5" aria-hidden="true" />
-                <span>Xuất đối soát (.csv)</span>
+                <span>{bi('Xuất đối soát (.csv)', 'Export Statement (.csv)')}</span>
               </a>
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -128,9 +133,9 @@ export function VendorStatementsPage({
             tone="primary"
             style={wsStagger(0)}
             className="ws-stagger"
-            label="Giá trị đã phê duyệt"
-            value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
-            subtext={formatVnd(kpis?.approvedTotalVnd ?? 0)}
+            label={bi('Giá trị đã phê duyệt', 'Approved Value')}
+            value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0, locale)}
+            subtext={formatVnd(kpis?.approvedTotalVnd ?? 0, locale)}
             icon={<CheckCircle2 className="size-4" />}
           />
 
@@ -138,9 +143,9 @@ export function VendorStatementsPage({
             tone="indigo"
             style={wsStagger(40)}
             className="ws-stagger"
-            label="Giá trị đang chờ xử lý"
-            value={formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}
-            subtext={formatVnd(kpis?.pendingTotalVnd ?? 0)}
+            label={bi('Giá trị đang chờ xử lý', 'Pending Value')}
+            value={formatCompactVnd(kpis?.pendingTotalVnd ?? 0, locale)}
+            subtext={formatVnd(kpis?.pendingTotalVnd ?? 0, locale)}
             icon={<Clock className="size-4" />}
           />
 
@@ -148,30 +153,30 @@ export function VendorStatementsPage({
             tone="amber"
             style={wsStagger(80)}
             className="ws-stagger"
-            label="Tổng số bản hóa đơn đã nộp"
+            label={bi('Tổng số bản hóa đơn đã nộp', 'Total Invoice Versions')}
             value={portal?.invoiceHistory.length ?? 0}
-            subtext={`Tỉ lệ khớp lần đầu: ${kpis?.firstPassRatePct ?? 100}%`}
+            subtext={`${bi('Tỉ lệ khớp lần đầu:', 'First-pass rate:')} ${kpis?.firstPassRatePct ?? 100}%`}
             icon={<FileSpreadsheet className="size-4" />}
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SlidingTabs<StatementTab>
-            ariaLabel="Lọc trạng thái đối soát"
+            ariaLabel={bi('Lọc trạng thái đối soát', 'Filter statement status')}
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'all', label: 'Tất cả' },
-              { value: 'approved', label: 'Đã duyệt' },
-              { value: 'pending', label: 'Đang xử lý' },
-              { value: 'rejected', label: 'Từ chối / Lỗi' },
+              { value: 'all', label: bi('Tất cả', 'All') },
+              { value: 'approved', label: bi('Đã duyệt', 'Approved') },
+              { value: 'pending', label: bi('Đang xử lý', 'Pending') },
+              { value: 'rejected', label: bi('Từ chối / Lỗi', 'Rejected / Failed') },
             ]}
           />
           <div className="w-full sm:w-72">
             <Input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Tìm mã chi phí, tệp hóa đơn…"
+              placeholder={bi('Tìm mã chi phí, tệp hóa đơn…', 'Search expense code, invoice file…')}
               startIcon={<Search className="size-4" aria-hidden="true" />}
             />
           </div>
@@ -192,17 +197,17 @@ export function VendorStatementsPage({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Hồ sơ &amp; Phiên bản</TableHead>
-                <TableHead>Tệp hóa đơn</TableHead>
-                <TableHead className="text-right">Dự kiến</TableHead>
-                <TableHead className="text-right">OCR trích xuất</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead>Ngày tải lên</TableHead>
+                <TableHead>{bi('Hồ sơ & Phiên bản', 'Expense & Version')}</TableHead>
+                <TableHead>{bi('Tệp hóa đơn', 'Invoice File')}</TableHead>
+                <TableHead className="text-right">{bi('Dự kiến', 'Expected')}</TableHead>
+                <TableHead className="text-right">{bi('OCR trích xuất', 'OCR Extracted')}</TableHead>
+                <TableHead>{bi('Trạng thái', 'Status')}</TableHead>
+                <TableHead>{bi('Ngày tải lên', 'Uploaded At')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map(row => {
-                const meta = EXPENSE_STATUS_META[row.expenseStatus];
+                const meta = getExpenseStatusMeta(row.expenseStatus, locale);
                 return (
                   <TableRow
                     key={row.invoiceId}

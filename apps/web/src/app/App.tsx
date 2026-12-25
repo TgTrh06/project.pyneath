@@ -1,8 +1,10 @@
-import { Component, lazy, Suspense, useCallback, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { AuthLoading, AuthView } from '../features/auth/public-api';
+import { getPreferences } from '../shared/api/clients/preferences';
 import { VeroMascot } from '../shared/components/brand/BrandMark';
 import { Button, Skeleton, TableRowsSkeleton } from '../shared/components/ui';
+import { biText, getLocale, localeKey, setLocale } from '../shared/i18n';
 import { AppLayout } from './AppLayout';
 import { getDefaultHashForRole } from './router';
 import { useAppSession } from './useAppSession';
@@ -64,15 +66,20 @@ class RouteErrorBoundary extends Component<
 
   render() {
     if (this.state.error) {
+      const locale = getLocale();
       return (
         <section className="flex min-w-0 flex-1 items-center justify-center p-6">
           <div className="flex max-w-md flex-col items-center rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
             <VeroMascot className="size-16" />
             <h2 className="m-0 mt-3 text-[16px] font-semibold text-foreground">
-              Không thể tải trang làm việc
+              {biText(locale, 'Không thể tải trang làm việc', 'Unable to load workspace page')}
             </h2>
             <p className="m-0 mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-              Phiên bản giao diện vừa được cập nhật hoặc kết nối mạng tạm gián đoạn. Vui lòng tải lại để tiếp tục.
+              {biText(
+                locale,
+                'Phiên bản giao diện vừa được cập nhật hoặc kết nối mạng tạm gián đoạn. Vui lòng tải lại để tiếp tục.',
+                'A new release was just deployed or your network connection flickered. Reload to continue.',
+              )}
             </p>
             <Button
               size="sm"
@@ -87,7 +94,7 @@ class RouteErrorBoundary extends Component<
               }}
             >
               <RefreshCw className="size-3.5" />
-              <span>Tải lại trang</span>
+              <span>{biText(locale, 'Tải lại trang', 'Reload page')}</span>
             </Button>
           </div>
         </section>
@@ -129,7 +136,7 @@ function WorkspaceRouteSkeleton() {
         </div>
         <Skeleton className="h-9 w-28 rounded-lg" />
       </div>
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-border bg-card p-4">
@@ -153,6 +160,29 @@ export function App() {
 
   const handlePrefetch = useCallback((hash: string) => prefetchRoute(hash), []);
   const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
+
+  // Hydrate locale from backend preferences on sign-in when browser has no explicit local override yet.
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    let hasLocal = false;
+    try {
+      hasLocal = Boolean(localStorage.getItem(localeKey));
+    } catch {
+      hasLocal = false;
+    }
+    if (hasLocal) return;
+    void getPreferences()
+      .then(res => {
+        if (active && (res.preferences.locale === 'vi' || res.preferences.locale === 'en')) {
+          setLocale(res.preferences.locale);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [session?.subject]);
 
   if (route.view === 'demo') {
     return (

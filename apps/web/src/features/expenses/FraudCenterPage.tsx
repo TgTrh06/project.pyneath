@@ -30,7 +30,8 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { formatDateTimeVi, formatVnd, FRAUD_SEVERITY_META } from '../../shared/lib/format';
+import { useI18n } from '../../shared/i18n';
+import { formatDateTimeVi, formatVnd, getFraudSeverityMeta } from '../../shared/lib/format';
 import { VIEW_TRANSITION } from '../../shared/lib/motion';
 
 type FraudTab = 'all' | FraudSeverity | 'watchlist';
@@ -49,6 +50,7 @@ export function FraudCenterPage({
   onNotice: (text: string) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<{ alerts: FraudAlertsResponse; watchlist: WatchlistEntry[] }>(
     cacheOwner,
@@ -102,29 +104,34 @@ export function FraudCenterPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="shield"
-        title="Trung tâm Fraud Shield & Rủi ro"
-        subtitle="Giám sát 7 luật chống gian lận hóa đơn (chữ ký số, trùng lặp SHA-256, công thức VAT, MST Watchlist)"
+        title={bi('Trung tâm Fraud Shield & Rủi ro', 'Fraud Shield & Risk Center')}
+        subtitle={bi(
+          'Giám sát 7 luật chống gian lận hóa đơn (chữ ký số, trùng lặp SHA-256, công thức VAT, MST Watchlist)',
+          'Monitor all 7 invoice fraud controls (digital signature, SHA-256 duplicates, VAT math, Tax ID Watchlist)',
+        )}
         badge={
           <Badge variant={alerts.counts.total > 0 ? 'destructive' : 'success'}>
-            {alerts.counts.total > 0 ? `${alerts.counts.total} hồ sơ cảnh báo` : 'Không phát hiện rủi ro'}
+            {alerts.counts.total > 0
+              ? bi(`${alerts.counts.total} hồ sơ cảnh báo`, `${alerts.counts.total} flagged`)
+              : bi('Không phát hiện rủi ro', 'No active alerts')}
           </Badge>
         }
         actions={
           <div className="flex items-center gap-2">
             {session.role === 'admin' && (
               <Button variant="outline" size="sm" onClick={() => onNavigate('vendors/watchlist')}>
-                <span>Quản lý Watchlist MST</span>
+                <span>{bi('Quản lý Watchlist MST', 'Manage Tax Watchlist')}</span>
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => void load(true)} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -134,9 +141,9 @@ export function FraudCenterPage({
             tone="primary"
             style={wsStagger(0)}
             className="ws-stagger"
-            label="MST trong Watchlist"
+            label={bi('MST trong Watchlist', 'Watchlisted Tax IDs')}
             value={watchlist.length}
-            subtext="Danh sách MST giám sát tự động"
+            subtext={bi('Danh sách MST giám sát tự động', 'Automatically monitored Tax IDs')}
             icon={<ShieldAlert className="size-4" />}
             onClick={() => setTab('watchlist')}
           />
@@ -144,9 +151,9 @@ export function FraudCenterPage({
             tone="indigo"
             style={wsStagger(40)}
             className="ws-stagger"
-            label="Trung bình / Thấp"
+            label={bi('Trung bình / Thấp', 'Medium / Low')}
             value={alerts.counts.medium + alerts.counts.low}
-            subtext="Cần kiểm tra bổ sung từ Kế toán"
+            subtext={bi('Cần kiểm tra bổ sung từ Kế toán', 'Requires supplemental accounting check')}
             icon={<ShieldAlert className="size-4" />}
             onClick={() => setTab('medium')}
           />
@@ -154,9 +161,9 @@ export function FraudCenterPage({
             tone="amber"
             style={wsStagger(80)}
             className="ws-stagger"
-            label="Mức cao (High)"
+            label={bi('Mức cao (High)', 'High Severity')}
             value={alerts.counts.high}
-            subtext="Sai lệch lớn hoặc bất thường chứng từ"
+            subtext={bi('Sai lệch lớn hoặc bất thường chứng từ', 'Major variance or invoice anomaly')}
             icon={<ShieldAlert className="size-4" />}
             onClick={() => setTab('high')}
           />
@@ -164,24 +171,24 @@ export function FraudCenterPage({
             tone="rose"
             style={wsStagger(120)}
             className="ws-stagger"
-            label="Nghiêm trọng (Critical)"
+            label={bi('Nghiêm trọng (Critical)', 'Critical Alerts')}
             value={alerts.counts.critical}
-            subtext="Trùng hóa đơn / Watchlist / Sai MST"
+            subtext={bi('Trùng hóa đơn / Watchlist / Sai MST', 'Duplicate invoice / Watchlist / Tax ID mismatch')}
             icon={<ShieldAlert className="size-4" />}
             onClick={() => setTab('critical')}
           />
         </div>
 
         <SlidingTabs<FraudTab>
-          ariaLabel="Lọc mức độ cảnh báo Fraud Shield"
+          ariaLabel={bi('Lọc mức độ cảnh báo Fraud Shield', 'Filter Fraud Shield alerts')}
           value={tab}
           onChange={setTab}
           items={[
-            { value: 'all', label: 'Tất cả cảnh báo', count: alerts.counts.total },
-            { value: 'critical', label: 'Nghiêm trọng', count: alerts.counts.critical },
-            { value: 'high', label: 'Mức cao', count: alerts.counts.high },
-            { value: 'medium', label: 'Trung bình', count: alerts.counts.medium },
-            { value: 'watchlist', label: 'Watchlist MST', count: watchlist.length },
+            { value: 'all', label: bi('Tất cả cảnh báo', 'All Alerts'), count: alerts.counts.total },
+            { value: 'critical', label: bi('Nghiêm trọng', 'Critical'), count: alerts.counts.critical },
+            { value: 'high', label: bi('Mức cao', 'High'), count: alerts.counts.high },
+            { value: 'medium', label: bi('Trung bình', 'Medium'), count: alerts.counts.medium },
+            { value: 'watchlist', label: bi('Watchlist MST', 'Tax Watchlist'), count: watchlist.length },
           ]}
         />
 
@@ -214,7 +221,7 @@ export function FraudCenterPage({
                   </TableHeader>
                   <TableBody>
                     {watchlist.map(entry => {
-                      const sev = FRAUD_SEVERITY_META[entry.riskLevel];
+                      const sev = getFraudSeverityMeta(entry.riskLevel, locale);
                       return (
                         <TableRow key={entry.id}>
                           <TableCell className="whitespace-nowrap font-mono font-semibold">{entry.taxCode}</TableCell>
@@ -271,7 +278,7 @@ export function FraudCenterPage({
                 </Card>
               ) : (
                 filteredAlerts.map(item => {
-                  const sev = FRAUD_SEVERITY_META[item.highestSeverity];
+                  const sev = getFraudSeverityMeta(item.highestSeverity, locale);
                   return (
                     <Card
                       key={item.invoiceId}
@@ -310,7 +317,7 @@ export function FraudCenterPage({
 
                       <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
                         {item.findings.map((flag, idx) => {
-                          const fMeta = FRAUD_SEVERITY_META[flag.severity];
+                          const fMeta = getFraudSeverityMeta(flag.severity, locale);
                           return (
                             <div
                               key={`${flag.code}-${idx}`}

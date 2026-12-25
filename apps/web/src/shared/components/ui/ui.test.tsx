@@ -181,7 +181,7 @@ describe('shadcn/ui shared primitives', () => {
   it('renders KpiCard across all 4 non-overlapping color tones (primary, indigo, amber, rose)', () => {
     const html = renderToStaticMarkup(
       <div>
-        <KpiCard tone="primary" label="Tổng khoản chi" value={12} subtext="50 tr đ" icon={<span>P</span>} onClick={vi.fn()} />
+        <KpiCard tone="primary" label="Tổng khoản chi" value={12} subtext="50 tr ₫" icon={<span>P</span>} onClick={vi.fn()} />
         <KpiCard tone="indigo" label="Chờ xử lý" value={3} subtext="Đang rà soát" icon={<span>I</span>} />
         <KpiCard tone="amber" label="Tỉ lệ khớp" value="94%" subtext="Ổn định" icon={<span>A</span>} />
         <KpiCard tone="rose" label="Cảnh báo Fraud" value={0} subtext="An toàn" icon={<span>R</span>} />

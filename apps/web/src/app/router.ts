@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AccountRole } from '@verune/contracts';
+import type { AppLocale } from '../shared/i18n';
 import {
   BarChart3,
   Bell,
@@ -26,9 +27,19 @@ export interface NavItem {
   hash: string;
   view: View;
   label: string;
+  labelEn: string;
   icon: LucideIcon;
   group?: string;
+  groupEn?: string;
   badgeKey?: SidebarBadgeKey;
+}
+
+export function getNavItemLabel(item: NavItem, locale: AppLocale): string {
+  return locale === 'en' ? item.labelEn : item.label;
+}
+
+export function getNavItemGroup(item: NavItem, locale: AppLocale): string | undefined {
+  return locale === 'en' ? item.groupEn : item.group;
 }
 
 const OVERVIEW_STAFF_ITEM: NavItem = {
@@ -36,8 +47,10 @@ const OVERVIEW_STAFF_ITEM: NavItem = {
   hash: 'overview',
   view: 'overview',
   label: 'Tổng quan',
+  labelEn: 'Overview',
   icon: LayoutDashboard,
   group: 'Vận hành',
+  groupEn: 'Operations',
 };
 
 const OVERVIEW_VENDOR_ITEM: NavItem = {
@@ -45,8 +58,10 @@ const OVERVIEW_VENDOR_ITEM: NavItem = {
   hash: 'overview',
   view: 'overview',
   label: 'Tổng quan đối tác',
+  labelEn: 'Partner Overview',
   icon: LayoutDashboard,
   group: 'Cổng đối tác',
+  groupEn: 'Partner Portal',
 };
 
 const EXPENSES_STAFF_ITEM: NavItem = {
@@ -54,8 +69,10 @@ const EXPENSES_STAFF_ITEM: NavItem = {
   hash: 'expenses',
   view: 'expenses',
   label: 'Chi phí & Hóa đơn',
+  labelEn: 'Expenses & Invoices',
   icon: ReceiptText,
   group: 'Vận hành',
+  groupEn: 'Operations',
 };
 
 const EXPENSES_VENDOR_ITEM: NavItem = {
@@ -63,8 +80,10 @@ const EXPENSES_VENDOR_ITEM: NavItem = {
   hash: 'expenses',
   view: 'expenses',
   label: 'Chi phí được giao',
+  labelEn: 'Assigned Expenses',
   icon: ReceiptText,
   group: 'Cổng đối tác',
+  groupEn: 'Partner Portal',
   badgeKey: 'vendorActions',
 };
 
@@ -73,8 +92,10 @@ const REVIEW_QUEUE_ITEM: NavItem = {
   hash: 'review-queue',
   view: 'review-queue',
   label: 'Hàng đợi rà soát',
+  labelEn: 'Review Queue',
   icon: ClipboardCheck,
   group: 'Vận hành',
+  groupEn: 'Operations',
   badgeKey: 'reviewQueue',
 };
 
@@ -83,8 +104,10 @@ const FRAUD_CENTER_STAFF_ITEM: NavItem = {
   hash: 'fraud-center',
   view: 'fraud-center',
   label: 'Trung tâm Fraud Shield',
+  labelEn: 'Fraud Shield Center',
   icon: ShieldAlert,
   group: 'Kiểm soát & Báo cáo',
+  groupEn: 'Controls & Reports',
   badgeKey: 'fraudAlerts',
 };
 
@@ -93,8 +116,10 @@ const REPORTS_ITEM: NavItem = {
   hash: 'reports',
   view: 'reports',
   label: 'Báo cáo & Bảng kê GTGT',
+  labelEn: 'Reports & VAT Ledger',
   icon: BarChart3,
   group: 'Kiểm soát & Báo cáo',
+  groupEn: 'Controls & Reports',
 };
 
 const VENDOR_SUBMIT_ITEM: NavItem = {
@@ -102,8 +127,10 @@ const VENDOR_SUBMIT_ITEM: NavItem = {
   hash: 'vendor-submit',
   view: 'vendor-submit',
   label: 'Nộp nhanh & Kiểm tra NĐ123',
+  labelEn: 'Quick Submit & NĐ123',
   icon: FileUp,
   group: 'Cổng đối tác',
+  groupEn: 'Partner Portal',
 };
 
 const VENDOR_STATEMENTS_ITEM: NavItem = {
@@ -111,8 +138,10 @@ const VENDOR_STATEMENTS_ITEM: NavItem = {
   hash: 'vendor-statements',
   view: 'vendor-statements',
   label: 'Đối soát & Lịch sử HĐ',
+  labelEn: 'Statements & History',
   icon: FileSpreadsheet,
   group: 'Cổng đối tác',
+  groupEn: 'Partner Portal',
 };
 
 const VENDORS_ITEM: NavItem = {
@@ -120,8 +149,10 @@ const VENDORS_ITEM: NavItem = {
   hash: 'vendors',
   view: 'vendors',
   label: 'Nhà cung cấp & Watchlist',
+  labelEn: 'Vendors & Watchlist',
   icon: Building2,
   group: 'Quản trị',
+  groupEn: 'Administration',
 };
 
 const VENDORS_ACCOUNTANT_ITEM: NavItem = {
@@ -129,8 +160,10 @@ const VENDORS_ACCOUNTANT_ITEM: NavItem = {
   hash: 'vendors',
   view: 'vendors',
   label: 'Nhà cung cấp',
+  labelEn: 'Vendors',
   icon: Building2,
   group: 'Vận hành',
+  groupEn: 'Operations',
 };
 
 const AUDIT_ITEM: NavItem = {
@@ -138,8 +171,10 @@ const AUDIT_ITEM: NavItem = {
   hash: 'audit',
   view: 'audit',
   label: 'Nhật ký kiểm toán',
+  labelEn: 'Audit Log',
   icon: ShieldCheck,
   group: 'Quản trị',
+  groupEn: 'Administration',
 };
 
 const USERS_ITEM: NavItem = {
@@ -147,8 +182,10 @@ const USERS_ITEM: NavItem = {
   hash: 'users',
   view: 'users',
   label: 'Thành viên & Phân quyền',
+  labelEn: 'Members & Roles',
   icon: Users,
   group: 'Quản trị',
+  groupEn: 'Administration',
 };
 
 const NOTIFICATIONS_ITEM: NavItem = {
@@ -156,6 +193,7 @@ const NOTIFICATIONS_ITEM: NavItem = {
   hash: 'notifications',
   view: 'notifications',
   label: 'Hộp thư thông báo',
+  labelEn: 'Notifications',
   icon: Bell,
   badgeKey: 'notifications',
 };
@@ -165,6 +203,7 @@ const GUIDE_ITEM: NavItem = {
   hash: 'guide',
   view: 'guide',
   label: 'Hướng dẫn & NĐ123',
+  labelEn: 'Guide & Decree 123',
   icon: BookOpen,
 };
 
@@ -173,6 +212,7 @@ const SETTINGS_ITEM: NavItem = {
   hash: 'settings',
   view: 'settings',
   label: 'Cài đặt',
+  labelEn: 'Settings',
   icon: Settings,
 };
 

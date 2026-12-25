@@ -18,7 +18,7 @@ const SLIDE_SPRING = {
 
 /**
  * Reusable spring layoutId sliding pill bar for workspace tabs & status filters.
- * Mirrors the fluid focus-ring glide of OtpMorphPill while respecting prefers-reduced-motion.
+ * Uses high-contrast Primary active fill so selected states pop unmistakably in both light and dark themes.
  */
 export function SlidingTabs<T extends string>({
   items,
@@ -61,11 +61,11 @@ export function SlidingTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              'relative inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition-colors duration-150',
+              'relative inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985]',
               active
                 ? isForest
-                  ? 'text-[#0b211b] font-semibold'
-                  : 'text-foreground font-semibold'
+                  ? 'font-semibold text-[#0b211b]'
+                  : 'font-semibold text-primary-foreground'
                 : isForest
                   ? 'text-[#b7ccc1] hover:text-[#f8f7f2]'
                   : 'text-muted-foreground hover:text-foreground',
@@ -77,10 +77,8 @@ export function SlidingTabs<T extends string>({
                 transition={SLIDE_SPRING}
                 aria-hidden="true"
                 className={cn(
-                  'absolute inset-0 rounded-lg shadow-xs',
-                  isForest
-                    ? 'bg-[#89ddb4]'
-                    : 'border border-border/80 bg-card',
+                  'absolute inset-0 rounded-lg shadow-sm',
+                  isForest ? 'bg-[#89ddb4]' : 'bg-primary',
                 )}
               />
             )}
@@ -94,7 +92,7 @@ export function SlidingTabs<T extends string>({
                     active
                       ? isForest
                         ? 'bg-[#102f28]/15 text-[#0b211b]'
-                        : 'bg-muted text-foreground'
+                        : 'bg-primary-foreground/18 text-primary-foreground'
                       : isForest
                         ? 'bg-white/10 text-[#cfe2d8]'
                         : 'bg-background/80 text-muted-foreground',

@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '../../shared/auth/auth';
 import { TooltipProvider } from '../../shared/components/ui';
+import { setLocale } from '../../shared/i18n';
 import { ExpensesListPage } from './ExpensesListPage';
 import { FraudCenterPage } from './FraudCenterPage';
 import { GuidePage } from './GuidePage';
@@ -34,6 +35,10 @@ const vendorSession: AuthSession = {
 };
 
 describe('ExpensesListPage & OverviewPage', () => {
+  afterEach(() => {
+    setLocale('vi');
+  });
+
   it('renders expense management header and create button for admin/accountant', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
@@ -113,5 +118,15 @@ describe('ExpensesListPage & OverviewPage', () => {
     );
     expect(guideHtml).toContain('Hướng dẫn &amp; Chuẩn NĐ123');
     expect(guideHtml).toContain('7 luật bảo vệ Fraud Shield');
+
+    setLocale('en');
+    const enOverviewHtml = renderToStaticMarkup(
+      <TooltipProvider>
+        <OverviewPage session={adminSession} onNavigate={vi.fn()} onNotice={vi.fn()} />
+      </TooltipProvider>,
+    );
+    expect(enOverviewHtml).toContain('Payables &amp; Verification Overview');
+    expect(enOverviewHtml).toContain('Disbursement Progress &amp; Incoming Invoices');
+    expect(enOverviewHtml).toContain('Payables by Vendor');
   });
 });

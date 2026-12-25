@@ -1,4 +1,5 @@
 import { CalendarClock } from 'lucide-react';
+import { getLocale, useLocale, type AppLocale } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { formatDateVi } from '../../lib/format';
 
@@ -29,15 +30,17 @@ function parseLocalMidnight(raw: string): Date | null {
 
 export function getDueDateMeta(
   dueDate: string | null | undefined,
-  options?: { completed?: boolean; emptyLabel?: string; now?: Date },
+  options?: { completed?: boolean; emptyLabel?: string; now?: Date; locale?: AppLocale },
 ): DueDateMeta {
-  const emptyLabel = options?.emptyLabel ?? 'Chưa đặt hạn';
+  const activeLocale = options?.locale ?? getLocale();
+  const isEn = activeLocale === 'en';
+  const emptyLabel = options?.emptyLabel ?? (isEn ? 'No due date' : 'Chưa đặt hạn');
   if (!dueDate) {
     return { level: 'none', daysRemaining: null, dateLabel: emptyLabel, tooltip: emptyLabel };
   }
 
   const dueLocal = parseLocalMidnight(dueDate);
-  const dateLabel = formatDateVi(dueDate);
+  const dateLabel = formatDateVi(dueDate, activeLocale);
   if (!dueLocal) {
     return { level: 'normal', daysRemaining: null, dateLabel, tooltip: dateLabel };
   }
@@ -51,16 +54,19 @@ export function getDueDateMeta(
       level: 'completed',
       daysRemaining,
       dateLabel,
-      tooltip: `Đã hoàn tất phê duyệt · Hạn ${dateLabel}`,
+      tooltip: isEn ? `Approved · Due ${dateLabel}` : `Đã hoàn tất phê duyệt · Hạn ${dateLabel}`,
     };
   }
 
   if (daysRemaining < 0) {
+    const overdueDays = Math.abs(daysRemaining);
     return {
       level: 'overdue',
       daysRemaining,
       dateLabel,
-      tooltip: `Quá hạn ${Math.abs(daysRemaining)} ngày (${dateLabel})`,
+      tooltip: isEn
+        ? `Overdue by ${overdueDays} day${overdueDays === 1 ? '' : 's'} (${dateLabel})`
+        : `Quá hạn ${overdueDays} ngày (${dateLabel})`,
     };
   }
 
@@ -69,7 +75,7 @@ export function getDueDateMeta(
       level: 'today',
       daysRemaining: 0,
       dateLabel,
-      tooltip: `Đến hạn hôm nay (${dateLabel})`,
+      tooltip: isEn ? `Due today (${dateLabel})` : `Đến hạn hôm nay (${dateLabel})`,
     };
   }
 
@@ -78,7 +84,9 @@ export function getDueDateMeta(
       level: 'soon',
       daysRemaining,
       dateLabel,
-      tooltip: `Còn ${daysRemaining} ngày đến hạn (${dateLabel})`,
+      tooltip: isEn
+        ? `Due in ${daysRemaining} day${daysRemaining === 1 ? '' : 's'} (${dateLabel})`
+        : `Còn ${daysRemaining} ngày đến hạn (${dateLabel})`,
     };
   }
 
@@ -86,7 +94,9 @@ export function getDueDateMeta(
     level: 'normal',
     daysRemaining,
     dateLabel,
-    tooltip: `Còn ${daysRemaining} ngày đến hạn (${dateLabel})`,
+    tooltip: isEn
+      ? `Due in ${daysRemaining} days (${dateLabel})`
+      : `Còn ${daysRemaining} ngày đến hạn (${dateLabel})`,
   };
 }
 
@@ -102,7 +112,7 @@ const LEVEL_CLASS: Record<DueDateUrgency, string> = {
 export function DueDateIndicator({
   dueDate,
   completed = false,
-  emptyLabel = 'Chưa đặt hạn',
+  emptyLabel,
   showIcon = true,
   now,
   className,
@@ -114,7 +124,8 @@ export function DueDateIndicator({
   now?: Date;
   className?: string;
 }) {
-  const meta = getDueDateMeta(dueDate, { completed, emptyLabel, now });
+  const [locale] = useLocale();
+  const meta = getDueDateMeta(dueDate, { completed, emptyLabel, now, locale });
 
   if (meta.level === 'none') {
     return (

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { expensesApi } from '../shared/api/expenses';
 import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
+import { useI18n } from '../shared/i18n';
 import { cn } from '../shared/lib/cn';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
 import type { AppRoute } from '../shared/types/domain';
@@ -11,7 +12,7 @@ import { CommandPalette } from './CommandPalette';
 import { AppSidebar, type SidebarBadges } from './navigation/AppSidebar';
 import { useSidebarState } from './navigation/useSidebarState';
 import { NotificationBell } from './NotificationBell';
-import { getNavigationItemsForRole, isNavItemActive } from './router';
+import { getNavigationItemsForRole, getNavItemGroup, getNavItemLabel, isNavItemActive } from './router';
 import { UserMenuPopover } from './UserMenuPopover';
 
 export function AppLayout({
@@ -32,13 +33,15 @@ export function AppLayout({
   children: ReactNode;
 }) {
   const main = useRef<HTMLElement>(null);
+  const { locale, bi } = useI18n();
   const [importantUnread, setImportantUnread] = useState(0);
   const [badges, setBadges] = useState<SidebarBadges>({});
   const { compact, toggle, mobileOpen, setMobileOpen } = useSidebarState(session, route.id);
   const items = getNavigationItemsForRole(session.role);
   const current = items.find(item => isNavItemActive(item, route)) ?? items[0];
-  const section = current.group ?? 'Tài khoản';
-  const title = route.id ? detailLabel ?? 'Chi tiết khoản chi phí' : current.label;
+  const currentLabel = getNavItemLabel(current, locale);
+  const section = getNavItemGroup(current, locale) ?? bi('Tài khoản', 'Account');
+  const title = route.id ? detailLabel ?? bi('Chi tiết khoản chi phí', 'Expense Details') : currentLabel;
   const vendor = session.role === 'vendor';
   const mobileBottomItems = items.slice(0, 5);
   const leavingMenu = useRef(false);
@@ -90,13 +93,13 @@ export function AppLayout({
           main.current?.focus();
         }}
       >
-        Đến nội dung chính
+        {bi('Đến nội dung chính', 'Skip to main content')}
       </a>
 
       <aside
         data-testid="portal-sidebar"
         data-collapsed={compact}
-        aria-label="Điều hướng Verune"
+        aria-label={bi('Điều hướng Verune', 'Verune navigation')}
         className={cn(
           'no-print hidden h-svh shrink-0 flex-col overflow-y-auto bg-sidebar transition-[width] duration-200 lg:flex',
           compact ? 'w-16' : 'w-[240px]',
@@ -128,7 +131,7 @@ export function AppLayout({
                 <Dialog.Trigger asChild>
                   <button
                     type="button"
-                    aria-label="Mở menu điều hướng"
+                    aria-label={bi('Mở menu điều hướng', 'Open navigation menu')}
                     className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
                   >
                     <Menu size={18} />
@@ -147,7 +150,9 @@ export function AppLayout({
                     }}
                     className="fixed inset-y-0 left-0 z-[75] flex w-[min(272px,88vw)] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar shadow-xl motion-safe:animate-menu-in"
                   >
-                    <Dialog.Title className="sr-only">Menu điều hướng di động</Dialog.Title>
+                    <Dialog.Title className="sr-only">
+                      {bi('Menu điều hướng di động', 'Mobile navigation menu')}
+                    </Dialog.Title>
                     <AppSidebar
                       route={route}
                       session={session}
@@ -167,16 +172,19 @@ export function AppLayout({
                 </Dialog.Portal>
               </Dialog.Root>
 
-              <nav aria-label="Đường dẫn trang" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
+              <nav
+                aria-label={bi('Đường dẫn trang', 'Breadcrumb')}
+                className="flex min-w-0 items-center gap-1.5 text-[13.5px]"
+              >
                 {route.id ? (
                   <button
                     type="button"
                     onClick={() => onNavigate(current.hash)}
-                    aria-label={`Quay lại ${current.label}`}
+                    aria-label={bi(`Quay lại ${currentLabel}`, `Back to ${currentLabel}`)}
                     className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
                     <ChevronLeft size={15} aria-hidden="true" />
-                    <span className="hidden sm:inline">{current.label}</span>
+                    <span className="hidden sm:inline">{currentLabel}</span>
                   </button>
                 ) : (
                   <span className="hidden shrink-0 text-muted-foreground sm:inline">{section}</span>
@@ -214,13 +222,14 @@ export function AppLayout({
 
       {vendor && (
         <nav
-          aria-label="Tác vụ nhà cung cấp"
+          aria-label={bi('Tác vụ nhà cung cấp', 'Vendor navigation')}
           style={{ gridTemplateColumns: `repeat(${Math.max(1, mobileBottomItems.length)}, minmax(0, 1fr))` }}
           className="no-print fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         >
           {mobileBottomItems.map(item => {
             const Icon = item.icon;
-            const shortLabel = item.label.split(' & ')[0].split(' đối tác')[0];
+            const full = getNavItemLabel(item, locale);
+            const shortLabel = full.split(' & ')[0].split(' đối tác')[0];
             return (
               <button
                 key={item.key}

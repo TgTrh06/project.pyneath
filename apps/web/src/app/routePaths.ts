@@ -34,7 +34,9 @@ export function resolveHashRoute(hash: string): AppRoute {
   if (candidate === 'notifications') return { view: 'notifications' };
   if (candidate === 'guide') return { view: 'guide' };
   if (candidate === 'settings') return { view: 'settings' };
-  const settingsMatch = candidate.match(/^settings\/(profile|enterprise|appearance|ocr|security|api)$/);
+  const settingsMatch = candidate.match(
+    /^settings\/(account|profile|enterprise|appearance|ocr|security|api|workspace)$/,
+  );
   if (settingsMatch) return { view: 'settings', section: settingsMatch[1] };
 
   if (candidate === 'vendors' || candidate === 'vendors/watchlist' || candidate === 'watchlist') {

@@ -27,8 +27,9 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
-import { formatDateVi, ROLE_LABELS, USER_STATUS_LABELS } from '../../shared/lib/format';
+import { formatDateVi, getRoleLabel, getUserStatusLabel } from '../../shared/lib/format';
 
 export function AdminUsersPage({
   session,
@@ -37,6 +38,7 @@ export function AdminUsersPage({
   session: AuthSession;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cached = readViewCache<{ users: AdminUserSummary[]; vendors: VendorRecord[] }>(cacheOwner, 'admin-users');
   const [users, setUsers] = useState<AdminUserSummary[]>(cached?.users ?? []);
@@ -162,7 +164,12 @@ export function AdminUsersPage({
     setBusyUserId(user.id);
     try {
       await updateAdminUserRole(user.id, { role: nextRole });
-      onNotice(`Đã chuyển quyền ${user.email} thành ${ROLE_LABELS[nextRole]}.`);
+      onNotice(
+        bi(
+          `Đã chuyển quyền ${user.email} thành ${getRoleLabel(nextRole, locale)}.`,
+          `Updated ${user.email} role to ${getRoleLabel(nextRole, locale)}.`,
+        ),
+      );
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể đổi vai trò.');
@@ -196,18 +203,21 @@ export function AdminUsersPage({
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="users"
-        title="Thành viên & Phân quyền"
-        subtitle={`Quản lý tài khoản nội bộ và đối tác của ${session.organizationName}`}
+        title={bi('Thành viên & Phân quyền', 'Members & Roles')}
+        subtitle={bi(
+          `Quản lý tài khoản nội bộ và đối tác của ${session.organizationName}`,
+          `Manage internal staff and vendor accounts for ${session.organizationName}`,
+        )}
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-            {loading ? '…' : `${users.length} tài khoản`}
+            {loading ? '…' : `${users.length} ${bi('tài khoản', 'accounts')}`}
           </span>
         }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(users.length > 0)} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button
               size="sm"
@@ -218,26 +228,26 @@ export function AdminUsersPage({
               data-testid="create-user-btn"
             >
               <Plus className="size-3.5" aria-hidden="true" />
-              <span>Thêm thành viên</span>
+              <span>{bi('Thêm thành viên', 'Add Member')}</span>
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SlidingTabs<'all' | 'admin' | 'accountant' | 'vendor'>
-            ariaLabel="Lọc theo vai trò"
+            ariaLabel={bi('Lọc theo vai trò', 'Filter by role')}
             value={roleFilter}
             onChange={setRoleFilter}
             items={[
-              { value: 'all', label: 'Tất cả' },
-              { value: 'admin', label: ROLE_LABELS.admin },
-              { value: 'accountant', label: ROLE_LABELS.accountant },
-              { value: 'vendor', label: ROLE_LABELS.vendor },
+              { value: 'all', label: bi('Tất cả', 'All') },
+              { value: 'admin', label: getRoleLabel('admin', locale) },
+              { value: 'accountant', label: getRoleLabel('accountant', locale) },
+              { value: 'vendor', label: getRoleLabel('vendor', locale) },
             ]}
           />
 
@@ -245,7 +255,7 @@ export function AdminUsersPage({
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Tìm họ tên, email…"
+              placeholder={bi('Tìm họ tên, email…', 'Search name, email…')}
               startIcon={<Search className="size-4" aria-hidden="true" />}
               className="h-10 text-sm"
             />
@@ -284,11 +294,11 @@ export function AdminUsersPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thành viên</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Vai trò</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày tạo</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Thành viên', 'Member')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Vai trò', 'Role')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Ngày tạo', 'Created')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Thao tác', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -323,16 +333,16 @@ export function AdminUsersPage({
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
-                            {ROLE_LABELS[user.role]}
+                            {getRoleLabel(user.role, locale)}
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={user.status === 'active' ? 'success' : 'destructive'}>
-                            {USER_STATUS_LABELS[user.status]}
+                            {getUserStatusLabel(user.status, locale)}
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
-                          {formatDateVi(user.createdAt)}
+                          {formatDateVi(user.createdAt, locale)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right">
                           <div className="inline-flex flex-wrap items-center justify-end gap-1">

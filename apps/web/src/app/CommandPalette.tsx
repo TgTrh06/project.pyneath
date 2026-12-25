@@ -17,13 +17,14 @@ import {
 import { expensesApi } from '../shared/api/expenses';
 import { readViewCache } from '../shared/api/viewCache';
 import type { AuthSession } from '../shared/auth/auth';
+import { useI18n } from '../shared/i18n';
 import { cn } from '../shared/lib/cn';
 import { formatVnd } from '../shared/lib/format';
-import { getNavigationItemsForRole } from './router';
+import { getNavigationItemsForRole, getNavItemGroup, getNavItemLabel } from './router';
 
 interface PaletteEntry {
   id: string;
-  group: 'Tác vụ nhanh' | 'Trang chức năng' | 'Khoản chi phí' | 'Nhà cung cấp';
+  group: string;
   label: string;
   description?: string;
   meta?: string;
@@ -62,6 +63,7 @@ export function CommandPalette({
   onNavigate: (hash: string) => void;
   onPrefetch?: (hash: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const isStaff = session.role === 'admin' || session.role === 'accountant';
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const [open, setOpen] = useState(false);
@@ -118,37 +120,49 @@ export function CommandPalette({
   const entries = useMemo<PaletteEntry[]>(() => {
     const q = query.trim().toLowerCase();
     const list: PaletteEntry[] = [];
+    const grpAction = locale === 'en' ? 'Quick Actions' : 'Tác vụ nhanh';
+    const grpPages = locale === 'en' ? 'Pages' : 'Trang chức năng';
+    const grpExpenses = locale === 'en' ? 'Expenses' : 'Khoản chi phí';
+    const grpVendors = locale === 'en' ? 'Vendors' : 'Nhà cung cấp';
 
-    // 1. Quick role-specific actions
     const actions: PaletteEntry[] = isStaff
       ? [
           {
             id: 'act-new-expense',
-            group: 'Tác vụ nhanh',
-            label: 'Tạo khoản chi phí mới',
-            description: 'Mở biểu mẫu tạo khoản chi và giao cho nhà cung cấp',
+            group: grpAction,
+            label: locale === 'en' ? 'Create new expense' : 'Tạo khoản chi phí mới',
+            description:
+              locale === 'en'
+                ? 'Open form to assign a new expense to a vendor'
+                : 'Mở biểu mẫu tạo khoản chi và giao cho nhà cung cấp',
             hash: 'expenses?new=1',
-            keywords: 'tao khoan chi moi create expense hoa don',
+            keywords: 'tao khoan chi moi create expense hoa don invoice',
             icon: 'action',
           },
           {
             id: 'act-mismatch-queue',
-            group: 'Tác vụ nhanh',
-            label: 'Xem khoản chi bị lệch số liệu',
-            description: 'Lọc danh sách hồ sơ lệch 8 trường NĐ123',
+            group: grpAction,
+            label: locale === 'en' ? 'View mismatched invoices' : 'Xem khoản chi bị lệch số liệu',
+            description:
+              locale === 'en'
+                ? 'Filter records with Decree 123 discrepancies'
+                : 'Lọc danh sách hồ sơ lệch 8 trường NĐ123',
             hash: 'expenses?status=mismatch',
-            keywords: 'lech so lieu mismatch loi doi chieu',
+            keywords: 'lech so lieu mismatch loi doi chieu discrepancy',
             icon: 'expense',
           },
         ]
       : [
           {
             id: 'act-vendor-submit',
-            group: 'Tác vụ nhanh',
-            label: 'Nộp hóa đơn XML / PDF nhanh',
-            description: 'Tải lên hóa đơn mới và kiểm tra tự động 8 trường NĐ123',
+            group: grpAction,
+            label: locale === 'en' ? 'Quick submit XML / PDF invoice' : 'Nộp hóa đơn XML / PDF nhanh',
+            description:
+              locale === 'en'
+                ? 'Upload an invoice and pre-check 8 Decree 123 fields'
+                : 'Tải lên hóa đơn mới và kiểm tra tự động 8 trường NĐ123',
             hash: 'vendor-submit',
-            keywords: 'nop hoa don tai len upload xml pdf',
+            keywords: 'nop hoa don tai len upload xml pdf submit invoice',
             icon: 'submit',
           },
         ];
@@ -156,29 +170,38 @@ export function CommandPalette({
     actions.push(
       {
         id: 'act-guide',
-        group: 'Tác vụ nhanh',
-        label: 'Mở hướng dẫn chuẩn NĐ123 & Fraud Shield',
-        description: 'Tra cứu 8 trường bắt buộc, 7 luật cảnh báo và phím tắt',
+        group: grpAction,
+        label: locale === 'en' ? 'Open Decree 123 & Fraud Shield Guide' : 'Mở hướng dẫn chuẩn NĐ123 & Fraud Shield',
+        description:
+          locale === 'en'
+            ? 'Browse 8 mandatory fields, 7 fraud rules & shortcuts'
+            : 'Tra cứu 8 trường bắt buộc, 7 luật cảnh báo và phím tắt',
         hash: 'guide',
-        keywords: 'huong dan nd123 fraud shield phim tat tai lieu',
+        keywords: 'huong dan nd123 decree fraud shield phim tat guide shortcuts',
         icon: 'guide',
       },
       {
         id: 'act-security',
-        group: 'Tác vụ nhanh',
-        label: 'Đổi mật khẩu & Bảo mật tài khoản',
-        description: 'Đi thẳng đến mục cập nhật mật khẩu trong Cài đặt',
-        hash: 'settings/security',
-        keywords: 'doi mat khau bao mat password security',
+        group: grpAction,
+        label: locale === 'en' ? 'Profile & Password Security' : 'Hồ sơ & Đổi mật khẩu',
+        description:
+          locale === 'en'
+            ? 'Jump directly to Account & Security settings'
+            : 'Đi thẳng đến mục Tài khoản & Bảo mật trong Cài đặt',
+        hash: 'settings/account',
+        keywords: 'doi mat khau bao mat password security account profile',
         icon: 'security',
       },
       {
         id: 'act-demo',
-        group: 'Tác vụ nhanh',
-        label: 'Mở Sandbox OCR & Tài khoản Demo',
-        description: 'Chạy thử bộ hóa đơn mẫu XML / PDF / PNG trực tiếp',
+        group: grpAction,
+        label: locale === 'en' ? 'Open OCR Sandbox & Demo Accounts' : 'Mở Sandbox OCR & Tài khoản Demo',
+        description:
+          locale === 'en'
+            ? 'Test sample XML / PDF / PNG invoices live'
+            : 'Chạy thử bộ hóa đơn mẫu XML / PDF / PNG trực tiếp',
         hash: 'demo',
-        keywords: 'sandbox demo ocr mau thu nghiem',
+        keywords: 'sandbox demo ocr mau thu nghiem sample',
         icon: 'sandbox',
       },
     );
@@ -194,22 +217,28 @@ export function CommandPalette({
 
     list.push(...actions.filter(matches));
 
-    // 2. Permitted navigation pages
     const navItems = getNavigationItemsForRole(session.role);
     for (const item of navItems) {
+      const itemLabel = getNavItemLabel(item, locale);
+      const itemGroup = getNavItemGroup(item, locale);
       const entry: PaletteEntry = {
         id: `nav-${item.key}`,
-        group: 'Trang chức năng',
-        label: item.label,
-        description: item.group ? `Nhóm ${item.group}` : 'Tài khoản & hệ thống',
+        group: grpPages,
+        label: itemLabel,
+        description: itemGroup
+          ? locale === 'en'
+            ? `${itemGroup} section`
+            : `Nhóm ${itemGroup}`
+          : locale === 'en'
+            ? 'Account & System'
+            : 'Tài khoản & hệ thống',
         hash: item.hash,
-        keywords: `${item.label} ${item.key} ${item.group ?? ''}`,
+        keywords: `${item.label} ${item.labelEn} ${item.key} ${item.group ?? ''} ${item.groupEn ?? ''}`,
         icon: 'nav',
       };
       if (matches(entry)) list.push(entry);
     }
 
-    // 3. Expenses
     const matchedExpenses = expenses
       .filter(exp => {
         if (!q) return true;
@@ -225,17 +254,18 @@ export function CommandPalette({
     for (const exp of matchedExpenses) {
       list.push({
         id: `exp-${exp.id}`,
-        group: 'Khoản chi phí',
+        group: grpExpenses,
         label: `${exp.code} · ${exp.title}`,
-        description: exp.vendorName ? `${exp.vendorName}${exp.vendorTaxCode ? ` · MST ${exp.vendorTaxCode}` : ''}` : undefined,
-        meta: formatVnd(exp.expectedTotalVnd),
+        description: exp.vendorName
+          ? `${exp.vendorName}${exp.vendorTaxCode ? ` · ${locale === 'en' ? 'Tax ID' : 'MST'} ${exp.vendorTaxCode}` : ''}`
+          : undefined,
+        meta: formatVnd(exp.expectedTotalVnd, locale),
         hash: `expenses/${exp.id}`,
         keywords: `${exp.code} ${exp.title} ${exp.vendorName ?? ''}`,
         icon: 'expense',
       });
     }
 
-    // 4. Vendors (staff only)
     if (isStaff) {
       const matchedVendors = vendors
         .filter(vendor => {
@@ -251,9 +281,12 @@ export function CommandPalette({
       for (const vendor of matchedVendors) {
         list.push({
           id: `ven-${vendor.id}`,
-          group: 'Nhà cung cấp',
+          group: grpVendors,
           label: vendor.name,
-          description: `Mã ${vendor.code} · MST ${vendor.taxCode}`,
+          description:
+            locale === 'en'
+              ? `Code ${vendor.code} · Tax ID ${vendor.taxCode}`
+              : `Mã ${vendor.code} · MST ${vendor.taxCode}`,
           hash: 'vendors',
           keywords: `${vendor.name} ${vendor.taxCode} ${vendor.code}`,
           icon: 'vendor',
@@ -262,7 +295,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [query, isStaff, session.role, expenses, vendors]);
+  }, [query, isStaff, session.role, expenses, vendors, locale]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -277,7 +310,7 @@ export function CommandPalette({
   );
 
   const grouped = useMemo(() => {
-    const map = new Map<PaletteEntry['group'], Array<PaletteEntry & { flatIndex: number }>>();
+    const map = new Map<string, Array<PaletteEntry & { flatIndex: number }>>();
     entries.forEach((entry, idx) => {
       const bucket = map.get(entry.group) ?? [];
       bucket.push({ ...entry, flatIndex: idx });
@@ -292,12 +325,15 @@ export function CommandPalette({
         <button
           type="button"
           data-testid="command-palette-trigger"
-          aria-label="Tìm nhanh mã chi phí, nhà cung cấp hoặc trang (Ctrl+K)"
+          aria-label={bi(
+            'Tìm nhanh mã chi phí, nhà cung cấp hoặc trang (Ctrl+K)',
+            'Quick search expenses, vendors or pages (Ctrl+K)',
+          )}
           className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border bg-muted/45 px-2.5 text-[13px] text-muted-foreground transition-[background-color,border-color,color] duration-150 hover:border-foreground/25 hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-64 lg:w-80 xl:w-96"
         >
           <Search className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="hidden min-w-0 flex-1 truncate text-left md:inline">
-            Tìm nhanh mã chi phí, NCC, trang…
+            {bi('Tìm nhanh mã chi phí, NCC, trang…', 'Quick search expenses, vendors, pages…')}
           </span>
           <kbd className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-muted-foreground md:inline-block">
             Ctrl K
@@ -326,7 +362,9 @@ export function CommandPalette({
             }
           }}
         >
-          <Dialog.Title className="sr-only">Tìm kiếm nhanh và điều hướng Verune</Dialog.Title>
+          <Dialog.Title className="sr-only">
+            {bi('Tìm kiếm nhanh và điều hướng Verune', 'Verune quick search and navigation')}
+          </Dialog.Title>
 
           <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
             <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -335,15 +373,18 @@ export function CommandPalette({
               type="text"
               value={query}
               onChange={event => setQuery(event.target.value)}
-              placeholder="Gõ mã EXP-..., tên khoản chi, MST nhà cung cấp hoặc tên trang..."
-              aria-label="Từ khóa tìm kiếm nhanh"
+              placeholder={bi(
+                'Gõ mã EXP-..., tên khoản chi, MST nhà cung cấp hoặc tên trang...',
+                'Type EXP-... code, expense title, vendor tax ID or page name...',
+              )}
+              aria-label={bi('Từ khóa tìm kiếm nhanh', 'Quick search query')}
               className="h-7 min-w-0 flex-1 bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
             {loadingData && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />}
             {query && (
               <button
                 type="button"
-                aria-label="Xóa từ khóa"
+                aria-label={bi('Xóa từ khóa', 'Clear query')}
                 onClick={() => setQuery('')}
                 className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -358,7 +399,8 @@ export function CommandPalette({
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {grouped.length === 0 ? (
               <div className="px-4 py-10 text-center text-[13.5px] text-muted-foreground">
-                Không tìm thấy kết quả phù hợp với <span className="font-medium text-foreground">“{query}”</span>.
+                {bi('Không tìm thấy kết quả phù hợp với', 'No matching results for')}{' '}
+                <span className="font-medium text-foreground">“{query}”</span>.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -417,10 +459,12 @@ export function CommandPalette({
             <div className="flex items-center gap-3">
               <span>
                 <kbd className="rounded border border-border bg-background px-1 font-mono text-[10.5px]">↑</kbd>{' '}
-                <kbd className="rounded border border-border bg-background px-1 font-mono text-[10.5px]">↓</kbd> Di chuyển
+                <kbd className="rounded border border-border bg-background px-1 font-mono text-[10.5px]">↓</kbd>{' '}
+                {bi('Di chuyển', 'Navigate')}
               </span>
               <span>
-                <kbd className="rounded border border-border bg-background px-1 font-mono text-[10.5px]">Enter</kbd> Mở mục
+                <kbd className="rounded border border-border bg-background px-1 font-mono text-[10.5px]">Enter</kbd>{' '}
+                {bi('Mở mục', 'Open')}
               </span>
             </div>
             <span>Verune Quick Jump</span>

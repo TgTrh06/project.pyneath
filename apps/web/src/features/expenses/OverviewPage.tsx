@@ -29,15 +29,17 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatCompactVnd, formatDateVi, formatVnd } from '../../shared/lib/format';
-import { EXPENSE_STATUS_META } from './expenseStatus';
+import { getExpenseStatusMeta } from './expenseStatus';
 
 type QueueTab = 'review' | 'awaiting';
 
 interface ApBucket {
   key: 'approved' | 'review' | 'attention' | 'awaiting';
   label: string;
+  shortLabel: string;
   helper: string;
   count: number;
   totalVnd: number;
@@ -60,6 +62,7 @@ export function OverviewPage({
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
+  const { locale, bi } = useI18n();
   const cacheOwner = `${session.organizationId}:${session.subject}`;
   const cachedSummary = readViewCache<DashboardSummary>(cacheOwner, 'overview');
   const [summary, setSummary] = useState<DashboardSummary | null>(cachedSummary ?? null);
@@ -95,14 +98,14 @@ export function OverviewPage({
         setQueueTab('awaiting');
       }
     } catch (err) {
-      const msg = (err as Error).message || 'Không thể tải dữ liệu tổng quan.';
+      const msg = (err as Error).message || bi('Không thể tải dữ liệu tổng quan.', 'Could not load overview data.');
       setError(msg);
       onNotice(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [cacheOwner, onNotice, userPickedTab]);
+  }, [cacheOwner, onNotice, userPickedTab, bi]);
 
   useEffect(() => {
     void load(Boolean(readViewCache(cacheOwner, 'overview')));
@@ -122,7 +125,6 @@ export function OverviewPage({
   const actionable = summary?.actionableExpenses ?? [];
   const awaitingInvoices = summary?.awaitingInvoiceExpenses ?? [];
 
-  // Map 5 backend pipeline stages into 4 Buyer Accounts Payable buckets
   const stageByKey = new Map((summary?.pipelineStages ?? []).map(s => [s.key, s]));
   const approvedStage = stageByKey.get('approved');
   const reviewStage = stageByKey.get('review');
@@ -133,8 +135,9 @@ export function OverviewPage({
   const apBuckets: ApBucket[] = [
     {
       key: 'approved',
-      label: 'Đã duyệt chi thanh toán',
-      helper: 'Đã đối chiếu NĐ123 & chốt lệnh chi trả cho NCC',
+      label: bi('Đã duyệt chi thanh toán', 'Approved for Payment'),
+      shortLabel: bi('Đã duyệt chi', 'Approved'),
+      helper: bi('Đã đối chiếu NĐ123 & chốt lệnh chi trả cho NCC', 'Verified under Decree 123 and cleared for vendor payout'),
       count: approvedStage?.count ?? approvedCount,
       totalVnd: approvedStage?.totalVnd ?? approvedTotalVnd,
       filterStatus: 'approved',
@@ -144,8 +147,9 @@ export function OverviewPage({
     },
     {
       key: 'review',
-      label: 'Hợp lệ · Chờ duyệt chi',
-      helper: 'Hóa đơn khớp 8 trường, chờ Kế toán đề xuất / QTV duyệt',
+      label: bi('Hợp lệ · Chờ duyệt chi', 'Valid · Awaiting Approval'),
+      shortLabel: bi('Hợp lệ · Chờ duyệt', 'Pending Approval'),
+      helper: bi('Hóa đơn khớp 8 trường, chờ Kế toán đề xuất / QTV duyệt', 'All 8 fields matched, awaiting proposal or Admin sign-off'),
       count: reviewStage?.count ?? ((statusCounts.matched ?? 0) + proposedCount),
       totalVnd: reviewStage?.totalVnd ?? 0,
       filterStatus: 'proposed',
@@ -155,8 +159,9 @@ export function OverviewPage({
     },
     {
       key: 'attention',
-      label: 'Tạm giữ · Lệch / Từ chối',
-      helper: 'Phát hiện lệch số tiền, lỗi OCR hoặc đã từ chối thanh toán',
+      label: bi('Tạm giữ · Lệch / Từ chối', 'On Hold · Mismatch / Rejected'),
+      shortLabel: bi('Tạm giữ', 'On Hold'),
+      helper: bi('Phát hiện lệch số tiền, lỗi OCR hoặc đã từ chối thanh toán', 'Amount discrepancy, OCR error or rejected payout'),
       count:
         attentionStage?.count ??
         ((statusCounts.mismatch ?? 0) + (statusCounts.rejected ?? 0) + (statusCounts.failed ?? 0)),
@@ -168,8 +173,9 @@ export function OverviewPage({
     },
     {
       key: 'awaiting',
-      label: 'Chờ NCC gửi hóa đơn / Đang OCR',
-      helper: 'Đã giao khoản chi, đang đợi NCC xuất hóa đơn đầu vào',
+      label: bi('Chờ NCC gửi hóa đơn / Đang OCR', 'Awaiting Vendor Invoice / OCR'),
+      shortLabel: bi('Chờ hóa đơn', 'Awaiting Invoice'),
+      helper: bi('Đã giao khoản chi, đang đợi NCC xuất hóa đơn đầu vào', 'Expense assigned, waiting for vendor to upload incoming invoice'),
       count:
         (assignedStage?.count ?? (statusCounts.assigned ?? 0)) +
         (processingStage?.count ?? (statusCounts.processing ?? 0)),
@@ -187,30 +193,39 @@ export function OverviewPage({
 
   const vatSubtext =
     approvedVatVnd > 0
-      ? `GTGT chốt khấu trừ: ${formatCompactVnd(approvedVatVnd)} · ${approvedCount} khoản`
-      : `GTGT chốt: 0 ₫ · Dự kiến ${formatCompactVnd(expectedVatTotalVnd)}`;
+      ? bi(
+          `GTGT chốt khấu trừ: ${formatCompactVnd(approvedVatVnd, locale)} · ${approvedCount} khoản`,
+          `Deductible VAT: ${formatCompactVnd(approvedVatVnd, locale)} · ${approvedCount} approved`,
+        )
+      : bi(
+          `GTGT chốt: 0 ₫ · Dự kiến ${formatCompactVnd(expectedVatTotalVnd, locale)}`,
+          `Confirmed VAT: 0 ₫ · Est. ${formatCompactVnd(expectedVatTotalVnd, locale)}`,
+        );
 
   return (
     <section className="flex min-w-0 flex-1 flex-col">
       <WorkspaceHeader
         icon="dashboard"
-        title="Tổng quan chi trả & đối chiếu"
-        subtitle={`${session.organizationName} · Quản lý công nợ phải trả NCC, hóa đơn đầu vào NĐ123 & Fraud Shield`}
+        title={bi('Tổng quan chi trả & đối chiếu', 'Payables & Verification Overview')}
+        subtitle={bi(
+          `${session.organizationName} · Quản lý công nợ phải trả NCC, hóa đơn đầu vào NĐ123 & Fraud Shield`,
+          `${session.organizationName} · Accounts payable control, Decree 123 incoming invoices & Fraud Shield`,
+        )}
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void load(Boolean(summary))} loading={loading || refreshing}>
               {!(loading || refreshing) && <RefreshCw className="size-3.5" aria-hidden="true" />}
-              <span>Làm mới</span>
+              <span>{bi('Làm mới', 'Refresh')}</span>
             </Button>
             <Button size="sm" onClick={() => onNavigate('expenses')}>
-              <span>Danh sách chi phí</span>
+              <span>{bi('Danh sách chi phí', 'All Expenses')}</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Button>
           </div>
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -233,9 +248,12 @@ export function OverviewPage({
                 tone="primary"
                 style={wsStagger(0)}
                 className="ws-stagger"
-                label="Tổng phải trả / Dự chi"
-                value={formatCompactVnd(totalExpectedVnd)}
-                subtext={`${summary?.totalExpenses ?? 0} khoản chi đã lập · ${formatCompactVnd(pendingTotalVnd)} chờ quyết toán`}
+                label={bi('Tổng phải trả / Dự chi', 'Total Payables / Planned')}
+                value={formatCompactVnd(totalExpectedVnd, locale)}
+                subtext={bi(
+                  `${summary?.totalExpenses ?? 0} khoản chi đã lập · ${formatCompactVnd(pendingTotalVnd, locale)} chờ quyết toán`,
+                  `${summary?.totalExpenses ?? 0} expenses · ${formatCompactVnd(pendingTotalVnd, locale)} outstanding`,
+                )}
                 icon={<Wallet className="size-4" />}
                 onClick={() => onNavigate('expenses')}
               />
@@ -244,9 +262,12 @@ export function OverviewPage({
                 tone="indigo"
                 style={wsStagger(40)}
                 className="ws-stagger"
-                label="Chờ duyệt chi & Rà soát"
-                value={formatCompactVnd(pendingReviewTotalVnd)}
-                subtext={`${summary?.pendingReview ?? 0} hồ sơ · ${proposedCount} chờ QTV duyệt chi`}
+                label={bi('Chờ duyệt chi & Rà soát', 'Pending Approval & Review')}
+                value={formatCompactVnd(pendingReviewTotalVnd, locale)}
+                subtext={bi(
+                  `${summary?.pendingReview ?? 0} hồ sơ · ${proposedCount} chờ QTV duyệt chi`,
+                  `${summary?.pendingReview ?? 0} records · ${proposedCount} awaiting Admin sign-off`,
+                )}
                 icon={<Clock className="size-4" />}
                 onClick={() => onNavigate('review-queue')}
               />
@@ -255,8 +276,8 @@ export function OverviewPage({
                 tone="amber"
                 style={wsStagger(80)}
                 className="ws-stagger"
-                label="Đã duyệt chi & GTGT khấu trừ"
-                value={formatCompactVnd(approvedTotalVnd)}
+                label={bi('Đã duyệt chi & GTGT khấu trừ', 'Approved Spend & Input VAT')}
+                value={formatCompactVnd(approvedTotalVnd, locale)}
                 subtext={vatSubtext}
                 icon={<ReceiptText className="size-4" />}
                 onClick={() => onNavigate('reports')}
@@ -266,12 +287,15 @@ export function OverviewPage({
                 tone="rose"
                 style={wsStagger(120)}
                 className="ws-stagger"
-                label="Tạm giữ rủi ro Fraud Shield"
+                label={bi('Tạm giữ rủi ro Fraud Shield', 'Held by Fraud Shield')}
                 value={fraudAlertCount}
                 subtext={
                   fraudAlertCount > 0
-                    ? `Đang chặn chi ${formatCompactVnd(fraudBlockedTotalVnd)}`
-                    : 'Chưa có khoản chi bị chặn'
+                    ? bi(
+                        `Đang chặn chi ${formatCompactVnd(fraudBlockedTotalVnd, locale)}`,
+                        `Blocking ${formatCompactVnd(fraudBlockedTotalVnd, locale)} in payouts`,
+                      )
+                    : bi('Chưa có khoản chi bị chặn', 'No payouts currently blocked')
                 }
                 icon={<ShieldAlert className="size-4" />}
                 onClick={() => onNavigate('fraud-center')}
@@ -288,18 +312,23 @@ export function OverviewPage({
                 <div className="flex items-center gap-2">
                   <Layers className="size-4 text-emerald" aria-hidden="true" />
                   <h2 className="m-0 text-[15.5px] font-semibold text-foreground">
-                    Tiến độ giải ngân &amp; Chứng từ đầu vào
+                    {bi('Tiến độ giải ngân & Chứng từ đầu vào', 'Disbursement Progress & Incoming Invoices')}
                   </h2>
                 </div>
                 <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
-                  Cơ cấu nghĩa vụ chi trả theo tình trạng hóa đơn đầu vào · Chọn từng nhóm để lọc danh sách.
+                  {bi(
+                    'Cơ cấu nghĩa vụ chi trả theo tình trạng hóa đơn đầu vào · Chọn từng nhóm để lọc danh sách.',
+                    'Breakdown of payment obligations by incoming invoice status · Select any stage to filter.',
+                  )}
                 </p>
               </div>
               {!loading && (
                 <div className="rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-right">
-                  <p className="m-0 text-[11px] text-muted-foreground">Tổng nghĩa vụ chi</p>
+                  <p className="m-0 text-[11px] text-muted-foreground">
+                    {bi('Tổng nghĩa vụ chi', 'Total Obligation')}
+                  </p>
                   <p className="m-0 font-mono text-[13.5px] font-semibold tabular-nums text-foreground">
-                    {formatVnd(totalExpectedVnd)}
+                    {formatVnd(totalExpectedVnd, locale)}
                   </p>
                 </div>
               )}
@@ -317,11 +346,13 @@ export function OverviewPage({
               </div>
             ) : (
               <>
-                {/* Stacked Cash-Outflow Composition Bar */}
                 <div className="mb-4">
                   <div
                     role="img"
-                    aria-label="Thanh tỷ trọng giải ngân theo trạng thái chứng từ đầu vào"
+                    aria-label={bi(
+                      'Thanh tỷ trọng giải ngân theo trạng thái chứng từ đầu vào',
+                      'Disbursement share bar by incoming invoice status',
+                    )}
                     className="flex h-3 w-full overflow-hidden rounded-full bg-muted"
                   >
                     {apBuckets.map(bucket => {
@@ -330,8 +361,11 @@ export function OverviewPage({
                       return (
                         <div
                           key={bucket.key}
-                          title={`${bucket.label}: ${formatVnd(bucket.totalVnd)} (${Math.round(ratio)}%)`}
-                          className={cn('h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full', bucket.bar)}
+                          title={`${bucket.label}: ${formatVnd(bucket.totalVnd, locale)} (${Math.round(ratio)}%)`}
+                          className={cn(
+                            'h-full transition-[width] duration-300 first:rounded-l-full last:rounded-r-full',
+                            bucket.bar,
+                          )}
                           style={{ width: `${Math.max(ratio, 3)}%` }}
                         />
                       );
@@ -343,7 +377,7 @@ export function OverviewPage({
                       return (
                         <span key={bucket.key} className="inline-flex items-center gap-1.5">
                           <span className={cn('size-2 rounded-full', bucket.dot)} aria-hidden="true" />
-                          <span>{bucket.label.split(' · ')[0]}:</span>
+                          <span>{bucket.shortLabel}:</span>
                           <strong className="font-mono font-semibold tabular-nums text-foreground">{pct}%</strong>
                         </span>
                       );
@@ -351,7 +385,6 @@ export function OverviewPage({
                   </div>
                 </div>
 
-                {/* 4 Clickable Document / Disbursement Status Rows */}
                 <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-muted/15">
                   {apBuckets.map(bucket => {
                     const pct = totalBucketVnd > 0 ? Math.round((bucket.totalVnd / totalBucketVnd) * 100) : 0;
@@ -374,10 +407,10 @@ export function OverviewPage({
 
                         <div className="flex shrink-0 items-center gap-3 font-mono text-[12.5px] tabular-nums">
                           <span className={cn('hidden font-semibold sm:inline', bucket.text)}>
-                            {bucket.count} hồ sơ ({pct}%)
+                            {bucket.count} {bi('hồ sơ', 'items')} ({pct}%)
                           </span>
                           <span className="min-w-[92px] text-right text-[13.5px] font-semibold text-foreground">
-                            {formatCompactVnd(bucket.totalVnd)}
+                            {formatCompactVnd(bucket.totalVnd, locale)}
                           </span>
                           <ArrowRight
                             className="size-3.5 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
@@ -399,11 +432,11 @@ export function OverviewPage({
                   <div className="flex items-center gap-2">
                     <Building2 className="size-4 text-[#4361ee] dark:text-[#8fa8ff]" aria-hidden="true" />
                     <h2 className="m-0 text-[15.5px] font-semibold text-foreground">
-                      Công nợ phải trả theo NCC
+                      {bi('Công nợ phải trả theo NCC', 'Payables by Vendor')}
                     </h2>
                   </div>
                   <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
-                    Đã duyệt chi so với phần còn phải trả / chờ HĐ.
+                    {bi('Đã duyệt chi so với phần còn phải trả / chờ HĐ.', 'Approved spend vs remaining payable balance.')}
                   </p>
                 </div>
                 <button
@@ -411,7 +444,7 @@ export function OverviewPage({
                   onClick={() => onNavigate('vendors')}
                   className="shrink-0 cursor-pointer text-[12.5px] font-medium text-emerald hover:underline"
                 >
-                  Danh mục →
+                  {bi('Danh mục →', 'Directory →')}
                 </button>
               </div>
 
@@ -426,7 +459,7 @@ export function OverviewPage({
                 </div>
               ) : vendorPayables.length === 0 ? (
                 <div className="mt-6 rounded-xl border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
-                  Chưa phát sinh nghĩa vụ chi trả với nhà cung cấp.
+                  {bi('Chưa phát sinh nghĩa vụ chi trả với nhà cung cấp.', 'No vendor payment obligations yet.')}
                 </div>
               ) : (
                 <div className="mt-4 space-y-3.5">
@@ -447,13 +480,13 @@ export function OverviewPage({
                               {vendor.vendorName}
                             </p>
                             <p className="m-0 mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                              {vendor.vendorTaxCode ? `MST ${vendor.vendorTaxCode} · ` : ''}
-                              {vendor.approvedCount}/{vendor.expenseCount} khoản đã duyệt chi
+                              {vendor.vendorTaxCode ? `${bi('MST', 'Tax ID')} ${vendor.vendorTaxCode} · ` : ''}
+                              {vendor.approvedCount}/{vendor.expenseCount} {bi('khoản đã duyệt chi', 'approved')}
                             </p>
                           </div>
                           <div className="shrink-0 text-right">
                             <p className="m-0 text-[10.5px] text-muted-foreground">
-                              {outstandingVnd > 0 ? 'Còn phải trả' : 'Trạng thái'}
+                              {outstandingVnd > 0 ? bi('Còn phải trả', 'Outstanding') : bi('Trạng thái', 'Status')}
                             </p>
                             <p
                               className={cn(
@@ -461,19 +494,21 @@ export function OverviewPage({
                                 outstandingVnd > 0 ? 'text-foreground' : 'text-emerald',
                               )}
                             >
-                              {outstandingVnd > 0 ? formatCompactVnd(outstandingVnd) : 'Đã duyệt đủ'}
+                              {outstandingVnd > 0 ? formatCompactVnd(outstandingVnd, locale) : bi('Đã duyệt đủ', 'Settled')}
                             </p>
                           </div>
                         </div>
 
                         <div className="mt-2.5 flex items-center justify-between text-[11.5px] text-muted-foreground">
                           <span>
-                            Đã duyệt chi:{' '}
+                            {bi('Đã duyệt chi:', 'Approved:')}{' '}
                             <strong className="font-mono font-medium text-emerald tabular-nums">
-                              {formatCompactVnd(approvedVnd)}
+                              {formatCompactVnd(approvedVnd, locale)}
                             </strong>
                           </span>
-                          <span className="font-mono tabular-nums">Tổng: {formatCompactVnd(vendor.totalVnd)}</span>
+                          <span className="font-mono tabular-nums">
+                            {bi('Tổng:', 'Total:')} {formatCompactVnd(vendor.totalVnd, locale)}
+                          </span>
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-amber/20 dark:bg-amber/15">
                           <div
@@ -490,22 +525,24 @@ export function OverviewPage({
 
             <div className="mt-5 grid grid-cols-2 gap-2 border-t border-border pt-3.5 text-[12.5px]">
               <div className="rounded-lg bg-emerald/10 px-2.5 py-2">
-                <p className="m-0 text-[11.5px] text-muted-foreground">Đã duyệt chi</p>
+                <p className="m-0 text-[11.5px] text-muted-foreground">{bi('Đã duyệt chi', 'Approved Spend')}</p>
                 {loading ? (
                   <Skeleton className="mt-1 h-4 w-16" />
                 ) : (
                   <p className="m-0 mt-0.5 font-mono font-semibold tabular-nums text-emerald">
-                    {formatCompactVnd(approvedTotalVnd)}
+                    {formatCompactVnd(approvedTotalVnd, locale)}
                   </p>
                 )}
               </div>
               <div className="rounded-lg bg-muted/60 px-2.5 py-2">
-                <p className="m-0 text-[11.5px] text-muted-foreground">Còn phải trả / Chờ HĐ</p>
+                <p className="m-0 text-[11.5px] text-muted-foreground">
+                  {bi('Còn phải trả / Chờ HĐ', 'Outstanding / Awaiting')}
+                </p>
                 {loading ? (
                   <Skeleton className="mt-1 h-4 w-16" />
                 ) : (
                   <p className="m-0 mt-0.5 font-mono font-semibold tabular-nums text-foreground">
-                    {formatCompactVnd(pendingTotalVnd)}
+                    {formatCompactVnd(pendingTotalVnd, locale)}
                   </p>
                 )}
               </div>
@@ -513,26 +550,30 @@ export function OverviewPage({
           </Card>
         </div>
 
-        {/* Dual-Tab Buyer AP Action Queue: Review/Approve + Awaiting Vendor Invoices */}
+        {/* Dual-Tab Buyer AP Action Queue */}
         <Card style={wsStagger(220)} className="ws-stagger overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
                 <h2 className="m-0 text-[15.5px] font-semibold text-foreground">
-                  Theo dõi duyệt chi &amp; Hóa đơn đầu vào
+                  {bi('Theo dõi duyệt chi & Hóa đơn đầu vào', 'Payout Approvals & Incoming Invoices')}
                 </h2>
               </div>
               <SlidingTabs<QueueTab>
-                ariaLabel="Chuyển danh sách cần xử lý"
+                ariaLabel={bi('Chuyển danh sách cần xử lý', 'Switch action queue tab')}
                 value={queueTab}
                 onChange={next => {
                   setUserPickedTab(true);
                   setQueueTab(next);
                 }}
                 items={[
-                  { value: 'review', label: 'Cần duyệt chi & Rà soát', count: actionable.length },
-                  { value: 'awaiting', label: 'Chờ NCC gửi hóa đơn đầu vào', count: awaitingInvoices.length },
+                  { value: 'review', label: bi('Cần duyệt chi & Rà soát', 'Needs Review & Approval'), count: actionable.length },
+                  {
+                    value: 'awaiting',
+                    label: bi('Chờ NCC gửi hóa đơn đầu vào', 'Awaiting Vendor Invoice'),
+                    count: awaitingInvoices.length,
+                  },
                 ]}
               />
             </div>
@@ -542,7 +583,11 @@ export function OverviewPage({
               onClick={() => onNavigate(queueTab === 'review' ? 'review-queue' : 'expenses?status=assigned')}
               className="group inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-emerald transition-colors hover:underline"
             >
-              <span>{queueTab === 'review' ? 'Mở hàng đợi rà soát' : 'Xem tất cả chờ hóa đơn'}</span>
+              <span>
+                {queueTab === 'review'
+                  ? bi('Mở hàng đợi rà soát', 'Open review queue')
+                  : bi('Xem tất cả chờ hóa đơn', 'View all awaiting')}
+              </span>
               <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
           </div>
@@ -553,15 +598,24 @@ export function OverviewPage({
             <EmptyState
               title={
                 queueTab === 'review'
-                  ? 'Chưa có hồ sơ chờ duyệt chi hoặc lệch dữ liệu'
-                  : 'Không có khoản chi nào đang thiếu hóa đơn đầu vào'
+                  ? bi('Chưa có hồ sơ chờ duyệt chi hoặc lệch dữ liệu', 'No invoices awaiting approval or review')
+                  : bi('Không có khoản chi nào đang thiếu hóa đơn đầu vào', 'No expenses awaiting vendor invoices')
               }
               description={
                 queueTab === 'review'
                   ? awaitingInvoices.length > 0
-                    ? `Hiện có ${awaitingInvoices.length} khoản chi đang chờ nhà cung cấp tải hóa đơn đầu vào. Chuyển sang tab bên cạnh để theo dõi.`
-                    : 'Mọi hóa đơn đầu vào đã được đối chiếu gọn gàng. Bạn có thể tạo thêm khoản chi mới trong danh sách.'
-                  : 'Toàn bộ khoản chi đã nhận được hóa đơn từ nhà cung cấp hoặc đã hoàn tất phê duyệt.'
+                    ? bi(
+                        `Hiện có ${awaitingInvoices.length} khoản chi đang chờ nhà cung cấp tải hóa đơn đầu vào. Chuyển sang tab bên cạnh để theo dõi.`,
+                        `${awaitingInvoices.length} expenses are waiting for vendors to submit incoming invoices. Switch tabs to track them.`,
+                      )
+                    : bi(
+                        'Mọi hóa đơn đầu vào đã được đối chiếu gọn gàng. Bạn có thể tạo thêm khoản chi mới trong danh sách.',
+                        'All incoming invoices are reconciled. You can create a new expense to get started.',
+                      )
+                  : bi(
+                      'Toàn bộ khoản chi đã nhận được hóa đơn từ nhà cung cấp hoặc đã hoàn tất phê duyệt.',
+                      'All expenses have received invoices or completed approval.',
+                    )
               }
               action={
                 queueTab === 'review' && awaitingInvoices.length > 0 ? (
@@ -573,12 +627,17 @@ export function OverviewPage({
                       setQueueTab('awaiting');
                     }}
                   >
-                    <span>Xem {awaitingInvoices.length} khoản chờ NCC gửi HĐ</span>
+                    <span>
+                      {bi(
+                        `Xem ${awaitingInvoices.length} khoản chờ NCC gửi HĐ`,
+                        `View ${awaitingInvoices.length} awaiting invoices`,
+                      )}
+                    </span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 ) : (
                   <Button size="sm" variant="outline" onClick={() => onNavigate('expenses?new=1')}>
-                    <span>Tạo khoản chi mới</span>
+                    <span>{bi('Tạo khoản chi mới', 'Create new expense')}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 )
@@ -589,18 +648,20 @@ export function OverviewPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Mã</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Khoản chi phí</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Nhà cung cấp</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hạn thanh toán</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Nghĩa vụ chi (VND)</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Cập nhật</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Mã', 'Code')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Khoản chi phí', 'Expense')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Nhà cung cấp', 'Vendor')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Hạn thanh toán', 'Due Date')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">
+                      {bi('Nghĩa vụ chi (VND)', 'Payable (VND)')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">{bi('Trạng thái', 'Status')}</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">{bi('Cập nhật', 'Updated')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {activeRows.map(exp => {
-                    const meta = EXPENSE_STATUS_META[exp.status];
+                    const meta = getExpenseStatusMeta(exp.status, locale);
                     return (
                       <tr
                         key={exp.id}
@@ -612,7 +673,7 @@ export function OverviewPage({
                         </td>
                         <td className="px-4 py-3">
                           <div
-                            className="max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                            className="max-w-[300px] truncate font-medium text-foreground xl:max-w-[420px] 2xl:max-w-[520px]"
                             title={exp.title}
                           >
                             {exp.title}
@@ -620,14 +681,14 @@ export function OverviewPage({
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           <span
-                            className="block max-w-[220px] truncate xl:max-w-[280px]"
+                            className="block max-w-[240px] truncate xl:max-w-[340px]"
                             title={exp.vendorName || exp.vendorId}
                           >
                             {exp.vendorName || exp.vendorId}
                           </span>
                           {exp.vendorTaxCode && (
                             <span className="block whitespace-nowrap font-mono text-[11.5px] text-muted-foreground/80">
-                              MST {exp.vendorTaxCode}
+                              {bi('MST', 'Tax ID')} {exp.vendorTaxCode}
                             </span>
                           )}
                         </td>
@@ -635,14 +696,14 @@ export function OverviewPage({
                           <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                          {formatVnd(exp.expectedTotalVnd)}
+                          {formatVnd(exp.expectedTotalVnd, locale)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
-                            <span>{formatDateVi(exp.updatedAt)}</span>
+                            <span>{formatDateVi(exp.updatedAt, locale)}</span>
                             <ArrowRight
                               className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
                               aria-hidden="true"
