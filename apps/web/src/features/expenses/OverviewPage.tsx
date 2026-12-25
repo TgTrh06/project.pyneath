@@ -21,9 +21,9 @@ import {
   DueDateIndicator,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   KpiCard,
   Skeleton,
-  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -550,38 +550,29 @@ export function OverviewPage({
           </Card>
         </div>
 
-        {/* Dual-Tab Buyer AP Action Queue */}
-        <Card style={wsStagger(220)} className="ws-stagger overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
-                <h2 className="m-0 text-[15.5px] font-semibold text-foreground">
-                  {bi('Theo dõi duyệt chi & Hóa đơn đầu vào', 'Payout Approvals & Incoming Invoices')}
-                </h2>
-              </div>
-              <SlidingTabs<QueueTab>
-                ariaLabel={bi('Chuyển danh sách cần xử lý', 'Switch action queue tab')}
-                value={queueTab}
-                onChange={next => {
-                  setUserPickedTab(true);
-                  setQueueTab(next);
-                }}
-                items={[
-                  { value: 'review', label: bi('Cần duyệt chi & Rà soát', 'Needs Review & Approval'), count: actionable.length },
-                  {
-                    value: 'awaiting',
-                    label: bi('Chờ NCC gửi hóa đơn đầu vào', 'Awaiting Vendor Invoice'),
-                    count: awaitingInvoices.length,
-                  },
-                ]}
-              />
-            </div>
-
+        {/* Dual-Tab Buyer AP Action Queue with Connected Folder-Tabs */}
+        <FolderTabsCard<QueueTab>
+          style={wsStagger(220)}
+          className="ws-stagger"
+          ariaLabel={bi('Chuyển danh sách cần xử lý', 'Switch action queue tab')}
+          value={queueTab}
+          onChange={next => {
+            setUserPickedTab(true);
+            setQueueTab(next);
+          }}
+          items={[
+            { value: 'review', label: bi('Cần duyệt chi & Rà soát', 'Needs Review & Approval'), count: actionable.length },
+            {
+              value: 'awaiting',
+              label: bi('Chờ NCC gửi hóa đơn đầu vào', 'Awaiting Vendor Invoice'),
+              count: awaitingInvoices.length,
+            },
+          ]}
+          headerRight={
             <button
               type="button"
               onClick={() => onNavigate(queueTab === 'review' ? 'review-queue' : 'expenses?status=assigned')}
-              className="group inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-emerald transition-colors hover:underline"
+              className="group inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary transition-colors hover:underline"
             >
               <span>
                 {queueTab === 'review'
@@ -590,7 +581,30 @@ export function OverviewPage({
               </span>
               <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
-          </div>
+          }
+          toolbar={
+            <>
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
+                <h2 className="m-0 text-[15px] font-semibold text-foreground">
+                  {bi('Theo dõi duyệt chi & Hóa đơn đầu vào', 'Payout Approvals & Incoming Invoices')}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate(queueTab === 'review' ? 'review-queue' : 'expenses?status=assigned')}
+                className="group inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary transition-colors hover:underline sm:hidden"
+              >
+                <span>
+                  {queueTab === 'review'
+                    ? bi('Mở hàng đợi rà soát', 'Open review queue')
+                    : bi('Xem tất cả chờ hóa đơn', 'View all awaiting')}
+                </span>
+                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+            </>
+          }
+        >
 
           {loading ? (
             <TableRowsSkeleton rows={4} columns={7} />
@@ -717,7 +731,7 @@ export function OverviewPage({
               </table>
             </div>
           )}
-        </Card>
+        </FolderTabsCard>
       </div>
     </section>
   );

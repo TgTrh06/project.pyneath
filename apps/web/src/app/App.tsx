@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { AuthLoading, AuthView } from '../features/auth/public-api';
 import { getPreferences } from '../shared/api/clients/preferences';
@@ -7,6 +7,7 @@ import { Button, Skeleton, TableRowsSkeleton } from '../shared/components/ui';
 import { biText, getLocale, localeKey, setLocale } from '../shared/i18n';
 import { AppLayout } from './AppLayout';
 import { getDefaultHashForRole } from './router';
+import { TvPortalTransition, type TvPortalDirection } from './TvPortalTransition';
 import { useAppSession } from './useAppSession';
 
 const loadExpensesFeature = () => import('../features/expenses/public-api');
@@ -158,8 +159,48 @@ export function App() {
   const { route, navigate, session, checking, notice, notify, signOut, retryConnection, authenticated } =
     useAppSession();
 
+  const [portal, setPortal] = useState<{
+    id: number;
+    direction: TvPortalDirection;
+    targetHash: string;
+    origin: { x: number; y: number } | null;
+  } | null>(null);
+
   const handlePrefetch = useCallback((hash: string) => prefetchRoute(hash), []);
   const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
+
+  // Intercept Auth <-> Demo transitions with the ~1.85s cinematic CRT TV camera portal.
+  const handleStageNavigate = useCallback(
+    (hash: string) => {
+      const clean = hash.replace(/^#/, '').replace(/^\/+/, '').split('?')[0];
+      const onAuth = !session && !checking && route.view !== 'demo';
+      const onDemo = route.view === 'demo' && !session;
+
+      if (onAuth && clean === 'demo') {
+        void loadShowcaseFeature();
+        let origin: { x: number; y: number } | null = null;
+        if (typeof document !== 'undefined') {
+          const glass = document.querySelector<HTMLElement>('[data-auth-tv-window="true"]');
+          if (glass) {
+            const box = glass.getBoundingClientRect();
+            if (box.width > 40 && box.height > 40) {
+              origin = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+            }
+          }
+        }
+        setPortal({ id: Date.now(), direction: 'to-demo', targetHash: hash, origin });
+        return;
+      }
+
+      if (onDemo && (clean === 'login' || clean === '')) {
+        setPortal({ id: Date.now(), direction: 'to-auth', targetHash: 'login', origin: null });
+        return;
+      }
+
+      navigate(hash);
+    },
+    [checking, navigate, route.view, session],
+  );
 
   // Hydrate locale from backend preferences on sign-in when browser has no explicit local override yet.
   useEffect(() => {
@@ -184,37 +225,52 @@ export function App() {
     };
   }, [session?.subject]);
 
-  if (route.view === 'demo') {
-    return (
-      <RouteErrorBoundary resetKey="demo">
-        <Suspense fallback={<AuthLoading />}>
-          <div className="shell-enter min-h-dvh">
-            <ShowcaseView
-              signedIn={Boolean(session)}
-              defaultSignedInHash={defaultSignedInHash}
-              onNotice={notify}
-              onSignedIn={authenticated}
-              onNavigate={navigate}
-            />
-          </div>
-        </Suspense>
-      </RouteErrorBoundary>
-    );
-  }
+  const portalOverlay = portal ? (
+    <TvPortalTransition
+      key={portal.id}
+      direction={portal.direction}
+      origin={portal.origin}
+      prepareTarget={portal.direction === 'to-demo' ? loadShowcaseFeature : undefined}
+      onSwapRoute={() => navigate(portal.targetHash)}
+      onComplete={() => setPortal(null)}
+    />
+  ) : null;
 
-  if (checking) return <AuthLoading />;
+  if (route.view === 'demo' || checking || !session) {
+    const publicStage =
+      route.view === 'demo' ? (
+        <RouteErrorBoundary resetKey="demo">
+          <Suspense fallback={<AuthLoading />}>
+            <div className={portal ? 'min-h-dvh' : 'shell-enter min-h-dvh'}>
+              <ShowcaseView
+                signedIn={Boolean(session)}
+                defaultSignedInHash={defaultSignedInHash}
+                onNotice={notify}
+                onSignedIn={authenticated}
+                onNavigate={handleStageNavigate}
+              />
+            </div>
+          </Suspense>
+        </RouteErrorBoundary>
+      ) : checking ? (
+        <AuthLoading />
+      ) : (
+        <div className={portal ? 'min-h-dvh' : 'shell-enter min-h-dvh'}>
+          <AuthView
+            connectionError={notice}
+            onRetry={retryConnection}
+            onSuccess={authenticated}
+            onNavigate={handleStageNavigate}
+            onPrefetch={handlePrefetch}
+          />
+        </div>
+      );
 
-  if (!session) {
     return (
-      <div className="shell-enter min-h-dvh">
-        <AuthView
-          connectionError={notice}
-          onRetry={retryConnection}
-          onSuccess={authenticated}
-          onNavigate={navigate}
-          onPrefetch={handlePrefetch}
-        />
-      </div>
+      <>
+        {publicStage}
+        {portalOverlay}
+      </>
     );
   }
 

@@ -15,6 +15,7 @@ import {
   EmptyState,
   ErrorMessage,
   FieldError,
+  FolderTabsCard,
   getDueDateMeta,
   Input,
   KpiCard,
@@ -223,5 +224,44 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('data-due-level="completed"');
     expect(html).toContain('Quá hạn 2 ngày');
     expect(html).toContain('Còn 3 ngày đến hạn');
+  });
+
+  it('renders connected FolderTabsCard with flush left corner on tab 0 and rounded corner on tab 1+', () => {
+    const firstHtml = renderToStaticMarkup(
+      <FolderTabsCard
+        ariaLabel="Settings tabs"
+        value="profile"
+        onChange={vi.fn()}
+        tabTestIdPrefix="demo-tab"
+        items={[
+          { value: 'profile', label: 'Profile', count: 2 },
+          { value: 'settings', label: 'Settings' },
+        ]}
+        toolbar={<span>Toolbar controls</span>}
+      >
+        <div>Panel body</div>
+      </FolderTabsCard>,
+    );
+    expect(firstHtml).toContain('data-folder-tabs-card="true"');
+    expect(firstHtml).toContain('data-testid="demo-tab-profile"');
+    expect(firstHtml).toContain('rounded-tl-none');
+    expect(firstHtml).toContain('Toolbar controls');
+    expect(firstHtml).toContain('Panel body');
+
+    const secondHtml = renderToStaticMarkup(
+      <FolderTabsCard
+        ariaLabel="Settings tabs"
+        value="settings"
+        onChange={vi.fn()}
+        items={[
+          { value: 'profile', label: 'Profile' },
+          { value: 'settings', label: 'Settings' },
+        ]}
+      >
+        <div>Second body</div>
+      </FolderTabsCard>,
+    );
+    expect(secondHtml).not.toContain('rounded-tl-none');
+    expect(secondHtml).toContain('Second body');
   });
 });

@@ -4,13 +4,17 @@ import { cn } from '../../lib/cn';
 
 export interface TableProps extends React.HTMLAttributes<HTMLTableElement> {
   density?: 'comfortable' | 'standard' | 'compact';
+  embedded?: boolean;
 }
 
 export const Table = React.forwardRef<HTMLTableElement, TableProps>(
-  ({ className, density = 'standard', ...props }, ref) => (
+  ({ className, density = 'standard', embedded = false, ...props }, ref) => (
     <div
       tabIndex={0}
-      className="w-full overflow-x-auto rounded-xl border border-border bg-card shadow-panel"
+      className={cn(
+        'w-full overflow-x-auto',
+        !embedded && 'rounded-xl border border-border bg-card shadow-panel',
+      )}
     >
       <table ref={ref} data-density={density} className={cn('w-full caption-bottom text-sm border-collapse', className)} {...props} />
     </div>

@@ -8,11 +8,10 @@ import {
   ActionMorphPill,
   Badge,
   Button,
-  Card,
   EmptyState,
   ErrorMessage,
+  FolderTabsCard,
   Input,
-  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -172,33 +171,37 @@ export function NotificationsInboxPage({
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SlidingTabs<InboxTab>
-            ariaLabel={bi('Lọc thông báo', 'Filter notifications')}
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: 'all', label: bi('Tất cả', 'All'), count: items.length },
-              { value: 'important', label: bi('Quan trọng', 'Important'), count: importantCount },
-              { value: 'unread', label: bi('Chưa đọc', 'Unread'), count: unreadCount },
-            ]}
-          />
-          <div className="w-full sm:w-72">
-            <Input
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder={bi('Tìm nội dung thông báo…', 'Search notifications…')}
-              startIcon={<Search className="size-4" aria-hidden="true" />}
-            />
-          </div>
-        </div>
-
-        {loading ? (
-          <Card className="overflow-hidden">
+        <FolderTabsCard<InboxTab>
+          ariaLabel={bi('Lọc thông báo', 'Filter notifications')}
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: 'all', label: bi('Tất cả', 'All'), count: items.length },
+            { value: 'important', label: bi('Quan trọng', 'Important'), count: importantCount },
+            { value: 'unread', label: bi('Chưa đọc', 'Unread'), count: unreadCount },
+          ]}
+          toolbar={
+            <>
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">{visible.length}</strong>{' '}
+                {bi('thông báo', 'notifications')}
+              </span>
+              <div className="w-full sm:w-80">
+                <Input
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder={bi('Tìm nội dung thông báo…', 'Search notifications…')}
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </>
+          }
+        >
+          {loading ? (
             <TableRowsSkeleton rows={5} columns={3} />
-          </Card>
-        ) : visible.length === 0 ? (
-          <Card>
+          ) : visible.length === 0 ? (
             <EmptyState
               title="Hộp thư thông báo trống"
               description="Các thông báo đẩy Quan trọng khi nộp hóa đơn, hoàn tất OCR hoặc phê duyệt sẽ được lưu đầy đủ tại đây."
@@ -209,9 +212,8 @@ export function NotificationsInboxPage({
                 </Button>
               }
             />
-          </Card>
-        ) : (
-          <Card className="divide-y divide-border overflow-hidden">
+          ) : (
+            <div className="divide-y divide-border">
             {visible.map(item => {
               const priority = isPriority(item);
               const fraudCount =
@@ -262,8 +264,9 @@ export function NotificationsInboxPage({
                 </button>
               );
             })}
-          </Card>
-        )}
+            </div>
+          )}
+        </FolderTabsCard>
       </div>
     </section>
   );

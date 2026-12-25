@@ -48,10 +48,10 @@
   --accent-foreground: #252827;
   --border: #e2e5de;
   --input: #c6cec9;
-  --primary: #252827;
-  --primary-hover: #3a3e3c;
+  --primary: #0f7655;
+  --primary-hover: #0b5d43;
   --primary-foreground: #ffffff;
-  --ring: #475d85;
+  --ring: #0f7655;
   --brass: #a58b58;
   --destructive: #ac303c;
   --destructive-foreground: #ffffff;
@@ -103,10 +103,10 @@
   --accent-foreground: #eeeae2;
   --border: #334139;
   --input: #4f6358;
-  --primary: #eeeae2;
-  --primary-hover: #d8d4cc;
-  --primary-foreground: #121816;
-  --ring: #bccdeb;
+  --primary: #34c38f;
+  --primary-hover: #4cd4a3;
+  --primary-foreground: #072219;
+  --ring: #34c38f;
   --brass: #d3b77a;
   --destructive: #ff9da1;
   --destructive-foreground: #271517;
@@ -233,32 +233,32 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Zero-JS GPU-composited spring & cohesive block transitions */
+/* Silky GPU-composited transitions (transform + opacity only, zero layout thrash) */
 @keyframes verune-page-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.994);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes verune-block-enter {
   from {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.992);
+    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes verune-header-fade {
   from {
-    opacity: 0.25;
+    opacity: 0.35;
   }
   to {
     opacity: 1;
@@ -268,7 +268,7 @@
 @keyframes verune-toast-spring {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.95);
+    transform: translate3d(0, 12px, 0) scale(0.96);
   }
   to {
     opacity: 1;
@@ -281,13 +281,13 @@
     transform: scale(1) rotate(0deg);
   }
   25% {
-    transform: scale(1.16) rotate(-10deg);
+    transform: scale(1.14) rotate(-9deg);
   }
   55% {
-    transform: scale(1.1) rotate(8deg);
+    transform: scale(1.08) rotate(7deg);
   }
   80% {
-    transform: scale(0.98) rotate(-3deg);
+    transform: scale(0.99) rotate(-2deg);
   }
   100% {
     transform: scale(1) rotate(0deg);
@@ -297,22 +297,29 @@
 @keyframes verune-shell-enter {
   from {
     opacity: 0;
-    transform: scale(0.995);
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
 @keyframes verune-auth-stagger {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.988);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes verune-crt-scan {
+  from {
+    transform: translate3d(0, -110%, 0);
+  }
+  to {
+    transform: translate3d(0, 110%, 0);
   }
 }
 
@@ -335,13 +342,11 @@
 }
 
 .page-enter {
-  transform-origin: 50% 18%;
-  animation: verune-page-enter 230ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+  animation: verune-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .page-block-enter {
-  transform-origin: 50% 12%;
-  animation: verune-block-enter 250ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  animation: verune-block-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .header-content-enter {
@@ -350,34 +355,48 @@
 
 .toast-spring-in {
   transform-origin: 90% 100%;
-  animation: verune-toast-spring 280ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+  animation: verune-toast-spring 260ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
 }
 
 .bell-pop {
-  animation: verune-bell-pop 440ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+  animation: verune-bell-pop 420ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
 }
 
 .shell-enter {
-  animation: verune-shell-enter 210ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+  animation: verune-shell-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .auth-stagger {
-  animation: verune-auth-stagger 420ms cubic-bezier(0.22, 1.22, 0.36, 1) both;
+  animation: verune-auth-stagger 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--stagger-delay, 0ms);
 }
 
 .ws-stagger {
-  animation: verune-block-enter 280ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+  animation: verune-block-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--stagger-delay, 0ms);
 }
 
+.crt-scan-beam {
+  animation: verune-crt-scan 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .card-interactive {
-  transition: transform 180ms cubic-bezier(0.22, 1.24, 0.36, 1), border-color 150ms ease, box-shadow 180ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, box-shadow 180ms ease;
 }
 
 .card-interactive:hover {
   transform: translate3d(0, -2px, 0);
-  border-color: color-mix(in srgb, var(--emerald) 38%, var(--border));
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
   box-shadow: 0 10px 26px -12px rgb(16 47 40 / 16%);
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { credentialsSchema, type DemoAccountDescriptor } from '@verune/contracts';
 import {
   AlertCircle,
@@ -34,6 +34,8 @@ import {
 import { LanguageControl, useI18n } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { getRoleLabel } from '../../shared/lib/format';
+import { SOFT_EASE } from '../../shared/lib/motion';
+import { computeStageBackdropRect, type StageBackdropRect } from '../../shared/lib/stageBackdrop';
 
 type AuthPanelMode = 'login' | 'forgot';
 type ForgotStage = 'email' | 'verify';
@@ -64,10 +66,8 @@ const STAGE_CHIPS = [
 ] as const;
 
 const PANEL_TRANSITION = {
-  type: 'spring' as const,
-  stiffness: 420,
-  damping: 32,
-  mass: 0.72,
+  duration: 0.22,
+  ease: SOFT_EASE,
 };
 
 function staggerStyle(ms: number): CSSProperties {
@@ -95,7 +95,7 @@ function validateNewPassword(raw: string): string {
 }
 
 const DARK_INPUT_BASE =
-  'h-11 w-full rounded-xl border bg-white/[0.045] text-[14px] text-[#f5faf7] placeholder:text-[#7f978c] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:bg-white/[0.065] disabled:cursor-not-allowed disabled:opacity-55';
+  'h-12 w-full rounded-xl border bg-white/[0.045] text-[14.5px] text-[#f5faf7] placeholder:text-[#7f978c] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:bg-white/[0.065] disabled:cursor-not-allowed disabled:opacity-55';
 
 const DARK_INPUT_VALID =
   'border-white/14 hover:border-white/24 focus-visible:border-[#89ddb4] focus-visible:ring-2 focus-visible:ring-[#89ddb4]/25';
@@ -118,7 +118,48 @@ export function AuthView({
 }) {
   const prefersReducedMotion = useReducedMotion();
   const { locale, bi } = useI18n();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const glassRef = useRef<HTMLElement | null>(null);
+  const [backdropRect, setBackdropRect] = useState<StageBackdropRect | null>(null);
   const [mode, setMode] = useState<AuthPanelMode>('login');
+
+  const syncBackdrop = useCallback(() => {
+    const stage = stageRef.current;
+    const glass = glassRef.current;
+    if (!stage || !glass) {
+      setBackdropRect(null);
+      return;
+    }
+    const stageBox = stage.getBoundingClientRect();
+    const glassBox = glass.getBoundingClientRect();
+    if (stageBox.width < 1 || stageBox.height < 1 || glassBox.width < 40 || glassBox.height < 40) {
+      setBackdropRect(null);
+      return;
+    }
+    const targetX = glassBox.left - stageBox.left + glassBox.width / 2;
+    const targetY = glassBox.top - stageBox.top + glassBox.height / 2;
+    setBackdropRect(computeStageBackdropRect(stageBox.width, stageBox.height, targetX, targetY));
+  }, []);
+
+  useLayoutEffect(() => {
+    syncBackdrop();
+  }, [syncBackdrop]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => syncBackdrop();
+    window.addEventListener('resize', onResize, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => syncBackdrop());
+      if (stageRef.current) ro.observe(stageRef.current);
+      if (glassRef.current) ro.observe(glassRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
+  }, [syncBackdrop]);
 
   // Login state
   const [email, setEmail] = useState('');
@@ -368,29 +409,58 @@ export function AuthView({
   ].filter(Boolean) as Array<{ id: string; text: string }>;
 
   return (
-    <div className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#071511] px-4 py-6 text-[#f5faf7] sm:px-6 lg:px-10">
-      {/* Full-Bleed Forest & Ink Atmospheric Stage Artwork */}
+    <div
+      ref={stageRef}
+      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#071511] px-4 py-6 text-[#f5faf7] sm:px-6 lg:px-10"
+    >
+      {/* Single Continuous Crisp Forest & Ink Stage Artwork — Locked Dead-Center Inside Right Glass Window */}
       <img
         src="/login-stage-vero.webp"
         alt=""
         aria-hidden="true"
         fetchPriority="high"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[66%_50%] select-none"
+        style={
+          backdropRect
+            ? {
+                position: 'absolute',
+                left: `${backdropRect.left}px`,
+                top: `${backdropRect.top}px`,
+                width: `${backdropRect.width}px`,
+                height: `${backdropRect.height}px`,
+                maxWidth: 'none',
+              }
+            : undefined
+        }
+        className={cn(
+          'pointer-events-none select-none',
+          !backdropRect && 'absolute inset-0 h-full w-full object-cover object-[68%_48%]',
+        )}
       />
-      {/* Subtle atmospheric cinema vignette so edges breathe on ultra-wide monitors */}
+      {/* Subtle outer cinema vignette leaving the centered Vero CRT TV crisp and bright */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_48%,rgba(16,47,40,0.06)_0%,rgba(6,17,14,0.52)_72%,rgba(4,12,10,0.78)_100%)]"
+        style={
+          backdropRect
+            ? {
+                background: `radial-gradient(ellipse at ${backdropRect.tvX}px ${backdropRect.tvY}px, rgba(16,47,40,0.03) 0%, rgba(6,17,14,0.44) 68%, rgba(4,12,10,0.74) 100%)`,
+              }
+            : undefined
+        }
+        className={cn(
+          'pointer-events-none absolute inset-0',
+          !backdropRect &&
+            'bg-[radial-gradient(ellipse_at_68%_48%,rgba(16,47,40,0.05)_0%,rgba(6,17,14,0.48)_70%,rgba(4,12,10,0.76)_100%)]',
+        )}
       />
 
-      {/* Centered Floating Split Glass Card (Video-inspired 46/54 split) */}
-      <main className="relative z-10 grid w-full max-w-[1040px] overflow-hidden rounded-[26px] border border-white/16 shadow-[0_32px_90px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.12)] lg:min-h-[640px] lg:grid-cols-[46%_54%]">
+      {/* Spacious Centered Floating Split Glass Card (45/55 split — 1260x720 desktop frame) */}
+      <main className="relative z-10 grid w-full max-w-[1260px] overflow-hidden rounded-[28px] border border-white/16 shadow-[0_36px_100px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.12)] lg:min-h-[720px] lg:grid-cols-[45%_55%]">
         {/* Mobile Compact Atmospheric Header Strip revealing the Vero & Verune monitor */}
-        <div className="relative h-32 overflow-hidden border-b border-white/12 sm:h-36 lg:hidden">
+        <div className="relative h-36 overflow-hidden border-b border-white/12 sm:h-40 lg:hidden">
           <img
             src="/login-stage-vero.webp"
             alt="Verune & Vero"
-            className="h-full w-full object-cover object-[66%_46%]"
+            className="h-full w-full object-cover object-[68%_46%]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0b1714]/92 via-[#0b1714]/35 to-transparent" />
           <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2">
@@ -401,11 +471,16 @@ export function AuthView({
           </div>
         </div>
 
-        {/* Left Column: Frosted Dark Forest Auth Surface */}
-        <section className="flex flex-col justify-between bg-[#0b1714]/88 px-6 py-7 backdrop-blur-xl sm:px-9 sm:py-9">
-          {/* Top Brand Bar */}
+        {/* Left Column: Frosted Dark Forest Auth Surface (static backdrop layer isolated for 60fps child motion) */}
+        <section className="relative flex flex-col justify-between px-7 py-8 sm:px-11 sm:py-10">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[#0b1714]/88 backdrop-blur-xl"
+          />
+
+          {/* Clean Top Brand Bar: Logo Left + VI/EN Switcher Right */}
           <header
-            className="auth-stagger flex items-center justify-between gap-3"
+            className="auth-stagger relative z-10 flex items-center justify-between gap-3"
             style={staggerStyle(0)}
           >
             <a
@@ -418,37 +493,31 @@ export function AuthView({
               className="inline-flex items-center text-[#f8f7f2] no-underline transition-opacity hover:opacity-90"
             >
               <VeruneLogo
-                iconClassName="size-7 rounded-lg ring-1 ring-white/15"
-                wordmarkClassName="h-[18px] w-auto text-[#f8f7f2]"
+                iconClassName="size-7.5 rounded-lg ring-1 ring-white/15"
+                wordmarkClassName="h-[19px] w-auto text-[#f8f7f2]"
               />
             </a>
-            <div className="flex items-center gap-2">
-              <LanguageControl variant="glass" />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#b7ccc1]">
-                <span className="size-1.5 rounded-full bg-[#89ddb4]" aria-hidden="true" />
-                <span>{bi('Cổng doanh nghiệp', 'Enterprise Portal')}</span>
-              </span>
-            </div>
+            <LanguageControl variant="glass" />
           </header>
 
-          {/* Center Form Area: Smooth in-place swap between Login <-> Forgot Password */}
-          <div className="my-auto py-7">
+          {/* Center Form Area: Spacious breathing room & smooth in-place swap */}
+          <div className="relative z-10 my-auto py-8">
             <AnimatePresence mode="wait" initial={false}>
               {mode === 'login' ? (
                 <motion.div
                   key="auth-mode-login"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                   transition={PANEL_TRANSITION}
-                  className="space-y-5"
+                  className="space-y-6"
                 >
                   {/* Heading & Concise Subtitle */}
-                  <div className="auth-stagger space-y-1.5" style={staggerStyle(65)}>
-                    <h1 className="m-0 text-[25px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
+                  <div className="auth-stagger space-y-2" style={staggerStyle(50)}>
+                    <h1 className="m-0 text-[28px] leading-[1.18] font-semibold tracking-tight text-balance text-[#f8f7f2]">
                       {bi('Đăng nhập Verune', 'Sign in to Verune')}
                     </h1>
-                    <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
+                    <p className="m-0 max-w-[40ch] text-[14px] leading-relaxed text-[#a8beb3]">
                       {bi(
                         'Đối chiếu hóa đơn tự động, Fraud Shield và sổ kiểm toán SHA-256 trong không gian doanh nghiệp.',
                         'Automated invoice verification, Fraud Shield, and SHA-256 audit ledger for your enterprise.',
@@ -533,12 +602,12 @@ export function AuthView({
                     </div>
                   )}
 
-                  <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
+                  <form onSubmit={handleLoginSubmit} className="space-y-5" noValidate>
                     {/* Email Field */}
-                    <div className="auth-stagger space-y-1.5" style={staggerStyle(140)}>
+                    <div className="auth-stagger space-y-2" style={staggerStyle(110)}>
                       <label
                         htmlFor="login-email"
-                        className="block text-[12.5px] font-medium text-[#ddeae3]"
+                        className="block text-[13px] font-medium text-[#ddeae3]"
                       >
                         {bi('Email doanh nghiệp', 'Work email')}
                       </label>
@@ -579,11 +648,11 @@ export function AuthView({
                     </div>
 
                     {/* Password Field + F-Scan Right-Aligned Forgot Password Link */}
-                    <div className="auth-stagger space-y-1.5" style={staggerStyle(210)}>
+                    <div className="auth-stagger space-y-2" style={staggerStyle(170)}>
                       <div className="flex items-center justify-between gap-2">
                         <label
                           htmlFor="login-password"
-                          className="text-[12.5px] font-medium text-[#ddeae3]"
+                          className="text-[13px] font-medium text-[#ddeae3]"
                         >
                           {bi('Mật khẩu', 'Password')}
                         </label>
@@ -591,7 +660,7 @@ export function AuthView({
                           type="button"
                           onClick={openForgotMode}
                           data-testid="forgot-password-btn"
-                          className="cursor-pointer rounded px-1 py-0.5 text-[12.5px] font-medium text-[#89ddb4] transition-colors hover:text-[#bdf0d5] hover:underline underline-offset-4"
+                          className="cursor-pointer rounded px-1 py-0.5 text-[13px] font-medium text-[#89ddb4] transition-colors hover:text-[#bdf0d5] hover:underline underline-offset-4"
                         >
                           {bi('Quên mật khẩu?', 'Forgot password?')}
                         </button>
@@ -645,12 +714,12 @@ export function AuthView({
                     </div>
 
                     {/* Primary High-Contrast Submit Button */}
-                    <div className="auth-stagger pt-1" style={staggerStyle(285)}>
+                    <div className="auth-stagger pt-1.5" style={staggerStyle(230)}>
                       <button
                         type="submit"
                         disabled={!isAuthConfigured || submitting}
                         data-testid="auth-submit-btn"
-                        className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-4 text-[14px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                        className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-5 text-[14.5px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         {submitting && (
                           <span
@@ -664,11 +733,11 @@ export function AuthView({
                     </div>
                   </form>
 
-                  {/* Bottom Divider + Sandbox Demo & Optional Quick Roles (Replaces OAuth row from video) */}
-                  <div className="auth-stagger space-y-3 pt-1" style={staggerStyle(360)}>
-                    <div className="flex items-center gap-3">
+                  {/* Bottom Divider + Sandbox Demo & Optional Quick Roles */}
+                  <div className="auth-stagger space-y-3.5 pt-1" style={staggerStyle(290)}>
+                    <div className="flex items-center gap-3.5">
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
-                      <span className="text-[11px] font-medium text-[#8ba398]">
+                      <span className="text-[11.5px] font-medium text-[#8ba398]">
                         {bi('hoặc trải nghiệm nhanh', 'or try instantly')}
                       </span>
                       <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
@@ -680,7 +749,7 @@ export function AuthView({
                       onMouseEnter={prefetchDemo}
                       onFocus={prefetchDemo}
                       data-testid="landing-demo-cta"
-                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.045] px-4 text-[13px] font-medium text-[#e9f4ee] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.09] active:scale-[0.985]"
+                      className="inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-white/14 bg-white/[0.045] px-5 text-[13.5px] font-medium text-[#e9f4ee] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.09] active:scale-[0.985]"
                     >
                       <FlaskConical className="size-4 text-[#89ddb4]" aria-hidden="true" />
                       <span>
@@ -1040,18 +1109,20 @@ export function AuthView({
 
           {/* Minimal Enterprise Security Footer */}
           <footer
-            className="auth-stagger flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-[#839b90]"
-            style={staggerStyle(430)}
+            className="auth-stagger relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-[11.5px] text-[#839b90]"
+            style={staggerStyle(340)}
           >
             <span>© 2026 Verune Enterprise</span>
             <span className="font-mono">HttpOnly · CSRF · RBAC</span>
           </footer>
         </section>
 
-        {/* Right Column: Clear Glass Window Framing the Glowing Vero & Verune Monitor */}
+        {/* Right Column: Clear Glass Window Framing the Centered Glowing Vero & Verune Monitor */}
         <aside
+          ref={glassRef}
+          data-auth-tv-window="true"
           aria-label="Giới thiệu ngắn Verune"
-          className="relative hidden flex-col justify-between bg-transparent p-7 ring-1 ring-inset ring-white/10 lg:flex"
+          className="relative hidden flex-col justify-between bg-transparent p-8 ring-1 ring-inset ring-white/10 lg:flex"
         >
           {/* Subtle top-right badge keeping the central monitor 100% unobstructed */}
           <div className="auth-stagger flex justify-end" style={staggerStyle(120)}>

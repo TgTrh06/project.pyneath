@@ -13,9 +13,9 @@ import {
   EmptyState,
   ErrorMessage,
   FieldError,
+  FolderTabsCard,
   Input,
   Label,
-  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -225,28 +225,33 @@ export function ExpensesListPage({
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
-        {/* Search + Sliding Spring Filter Pills */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SlidingTabs<ExpenseStatus | 'all'>
-            ariaLabel={bi('Lọc trạng thái chi phí', 'Filter expense status')}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            items={statusFilters}
-          />
-
-          <div className="w-full sm:w-72">
-            <Input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={bi('Tìm mã, tiêu đề, NCC, MST…', 'Search code, title, vendor, tax ID…')}
-              startIcon={<Search className="size-4" aria-hidden="true" />}
-              className="h-10 text-sm"
-            />
-          </div>
-        </div>
-
-        {/* Dense Mainline Table */}
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
+        {/* Connected Folder-Tabs + Sleek Top Toolbar + Dense Mainline Table */}
+        <FolderTabsCard<ExpenseStatus | 'all'>
+          ariaLabel={bi('Lọc trạng thái chi phí', 'Filter expense status')}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          items={statusFilters}
+          toolbar={
+            <>
+              <span className="text-[13px] text-muted-foreground">
+                {bi('Hiển thị', 'Showing')}{' '}
+                <strong className="font-semibold text-foreground tabular-nums">
+                  {loading ? '…' : filtered.length}
+                </strong>{' '}
+                {bi('khoản chi phí', 'expenses')}
+              </span>
+              <div className="w-full sm:w-80">
+                <Input
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder={bi('Tìm mã, tiêu đề, NCC, MST…', 'Search code, title, vendor, tax ID…')}
+                  startIcon={<Search className="size-4" aria-hidden="true" />}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </>
+          }
+        >
           {loading ? (
             <TableRowsSkeleton rows={6} columns={7} />
           ) : filtered.length === 0 ? (
@@ -377,7 +382,7 @@ export function ExpensesListPage({
               </table>
             </div>
           )}
-        </div>
+        </FolderTabsCard>
       </div>
 
       {creatingOpen && (
