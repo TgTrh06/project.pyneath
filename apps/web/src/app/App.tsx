@@ -1,34 +1,60 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { AuthLoading, AuthView } from '../features/auth/public-api';
+import {
+  loadAdminAuditPage,
+  loadAdminUsersPage,
+  loadVendorsWatchlistPage,
+} from '../features/admin/public-api';
+import {
+  loadExpenseDetailPage,
+  loadExpensesListPage,
+  loadFraudCenterPage,
+  loadGuidePage,
+  loadNotificationsInboxPage,
+  loadOverviewPage,
+  loadReportsPage,
+  loadReviewQueuePage,
+  loadVendorPortalPage,
+  loadVendorQuickSubmitPage,
+  loadVendorStatementsPage,
+} from '../features/expenses/public-api';
 import { getPreferences } from '../shared/api/clients/preferences';
 import { VeroMascot } from '../shared/components/brand/BrandMark';
-import { Button, Skeleton, TableRowsSkeleton } from '../shared/components/ui';
+import { ToastViewport } from '../shared/components/toast/ToastViewport';
+import { Skeleton, TableRowsSkeleton } from '../shared/components/ui/skeleton';
 import { biText, getLocale, localeKey, setLocale } from '../shared/i18n';
-import { AppLayout } from './AppLayout';
 import { PublicStageShell } from './PublicStageShell';
 import { getDefaultHashForRole } from './router';
 import { useAppSession } from './useAppSession';
 
-const loadExpensesFeature = () => import('../features/expenses/public-api');
-const loadAdminFeature = () => import('../features/admin/public-api');
+const loadAppLayout = () => import('./AppLayout');
 const loadSettingsFeature = () => import('../features/settings/public-api');
 const loadShowcaseFeature = () => import('../features/showcase/public-api');
 
-const OverviewPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.OverviewPage })));
-const ExpensesListPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ExpensesListPage })));
-const ExpenseDetailPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ExpenseDetailPage })));
-const ReviewQueuePage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ReviewQueuePage })));
-const FraudCenterPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.FraudCenterPage })));
-const ReportsPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ReportsPage })));
-const VendorPortalPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorPortalPage })));
-const VendorQuickSubmitPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorQuickSubmitPage })));
-const VendorStatementsPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorStatementsPage })));
-const NotificationsInboxPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.NotificationsInboxPage })));
-const GuidePage = lazy(() => loadExpensesFeature().then(m => ({ default: m.GuidePage })));
-const VendorsWatchlistPage = lazy(() => loadAdminFeature().then(m => ({ default: m.VendorsWatchlistPage })));
-const AdminAuditPage = lazy(() => loadAdminFeature().then(m => ({ default: m.AdminAuditPage })));
-const AdminUsersPage = lazy(() => loadAdminFeature().then(m => ({ default: m.AdminUsersPage })));
+const AppLayout = lazy(() => loadAppLayout().then(m => ({ default: m.AppLayout })));
+const OverviewPage = lazy(() => loadOverviewPage().then(m => ({ default: m.OverviewPage })));
+const ExpensesListPage = lazy(() => loadExpensesListPage().then(m => ({ default: m.ExpensesListPage })));
+const ExpenseDetailPage = lazy(() => loadExpenseDetailPage().then(m => ({ default: m.ExpenseDetailPage })));
+const ReviewQueuePage = lazy(() => loadReviewQueuePage().then(m => ({ default: m.ReviewQueuePage })));
+const FraudCenterPage = lazy(() => loadFraudCenterPage().then(m => ({ default: m.FraudCenterPage })));
+const ReportsPage = lazy(() => loadReportsPage().then(m => ({ default: m.ReportsPage })));
+const VendorPortalPage = lazy(() => loadVendorPortalPage().then(m => ({ default: m.VendorPortalPage })));
+const VendorQuickSubmitPage = lazy(() =>
+  loadVendorQuickSubmitPage().then(m => ({ default: m.VendorQuickSubmitPage })),
+);
+const VendorStatementsPage = lazy(() =>
+  loadVendorStatementsPage().then(m => ({ default: m.VendorStatementsPage })),
+);
+const NotificationsInboxPage = lazy(() =>
+  loadNotificationsInboxPage().then(m => ({ default: m.NotificationsInboxPage })),
+);
+const GuidePage = lazy(() => loadGuidePage().then(m => ({ default: m.GuidePage })));
+const VendorsWatchlistPage = lazy(() =>
+  loadVendorsWatchlistPage().then(m => ({ default: m.VendorsWatchlistPage })),
+);
+const AdminAuditPage = lazy(() => loadAdminAuditPage().then(m => ({ default: m.AdminAuditPage })));
+const AdminUsersPage = lazy(() => loadAdminUsersPage().then(m => ({ default: m.AdminUsersPage })));
 const CoreSettingsView = lazy(() => loadSettingsFeature().then(m => ({ default: m.CoreSettingsView })));
 const ShowcaseView = lazy(() => loadShowcaseFeature().then(m => ({ default: m.ShowcaseView })));
 
@@ -82,9 +108,9 @@ class RouteErrorBoundary extends Component<
                 'A new release was just deployed or your network connection flickered. Reload to continue.',
               )}
             </p>
-            <Button
-              size="sm"
-              className="mt-4"
+            <button
+              type="button"
+              className="mt-4 inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
               onClick={() => {
                 try {
                   window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
@@ -96,7 +122,7 @@ class RouteErrorBoundary extends Component<
             >
               <RefreshCw className="size-3.5" />
               <span>{biText(locale, 'Tải lại trang', 'Reload page')}</span>
-            </Button>
+            </button>
           </div>
         </section>
       );
@@ -106,22 +132,35 @@ class RouteErrorBoundary extends Component<
 }
 
 export function prefetchRoute(hash: string): void {
-  const clean = hash.replace(/^#/, '').replace(/^\/+/, '');
+  const clean = hash.replace(/^#/, '').replace(/^\/+/, '').split('?')[0];
   if (clean.startsWith('demo')) {
     void loadShowcaseFeature();
-  } else if (
-    clean.startsWith('overview') ||
-    clean.startsWith('expenses') ||
-    clean.startsWith('review-queue') ||
-    clean.startsWith('fraud-center') ||
-    clean.startsWith('reports') ||
-    clean.startsWith('vendor-') ||
-    clean.startsWith('notifications') ||
-    clean.startsWith('guide')
-  ) {
-    void loadExpensesFeature();
-  } else if (clean.startsWith('vendors') || clean.startsWith('audit') || clean.startsWith('users')) {
-    void loadAdminFeature();
+  } else if (clean.startsWith('overview') || clean.startsWith('dashboard')) {
+    void loadOverviewPage();
+  } else if (/^(?:vendor\/)?expenses\/.+/.test(clean)) {
+    void loadExpenseDetailPage();
+  } else if (clean.startsWith('expenses') || clean.startsWith('vendor/expenses')) {
+    void loadExpensesListPage();
+  } else if (clean.startsWith('review-queue')) {
+    void loadReviewQueuePage();
+  } else if (clean.startsWith('fraud-center')) {
+    void loadFraudCenterPage();
+  } else if (clean.startsWith('reports')) {
+    void loadReportsPage();
+  } else if (clean.startsWith('vendor-submit')) {
+    void loadVendorQuickSubmitPage();
+  } else if (clean.startsWith('vendor-statements')) {
+    void loadVendorStatementsPage();
+  } else if (clean.startsWith('notifications')) {
+    void loadNotificationsInboxPage();
+  } else if (clean.startsWith('guide')) {
+    void loadGuidePage();
+  } else if (clean.startsWith('vendors') || clean.startsWith('watchlist')) {
+    void loadVendorsWatchlistPage();
+  } else if (clean.startsWith('audit')) {
+    void loadAdminAuditPage();
+  } else if (clean.startsWith('users')) {
+    void loadAdminUsersPage();
   } else if (clean.startsWith('settings')) {
     void loadSettingsFeature();
   }
@@ -160,12 +199,17 @@ export function App() {
     useAppSession();
 
   const [stageDirection, setStageDirection] = useState<1 | -1>(1);
+  const [detailLabel, setDetailLabel] = useState<string | undefined>(undefined);
 
   const handlePrefetch = useCallback((hash: string) => prefetchRoute(hash), []);
   const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
 
+  // Clear breadcrumb detailLabel whenever navigating away from an expense detail ID
+  useEffect(() => {
+    setDetailLabel(undefined);
+  }, [route.view, route.id]);
+
   // Preload Showcase chunk before triggering the continuous Shared-Stage Parallax Slide
-  // so Auth <-> Demo glides cleanly with zero Suspense loading flash mid-transition.
   const handleStageNavigate = useCallback(
     (hash: string) => {
       const clean = hash.replace(/^#/, '').replace(/^\/+/, '').split('?')[0];
@@ -219,31 +263,34 @@ export function App() {
   if (route.view === 'demo' || !session) {
     const stageView = route.view === 'demo' ? 'demo' : 'login';
     return (
-      <PublicStageShell view={stageView} direction={stageDirection}>
-        {stageView === 'demo' ? (
-          <RouteErrorBoundary resetKey="demo">
-            <Suspense fallback={<AuthLoading />}>
-              <ShowcaseView
-                sharedStage
-                signedIn={Boolean(session)}
-                defaultSignedInHash={defaultSignedInHash}
-                onNotice={notify}
-                onSignedIn={authenticated}
-                onNavigate={handleStageNavigate}
-              />
-            </Suspense>
-          </RouteErrorBoundary>
-        ) : (
-          <AuthView
-            sharedStage
-            connectionError={notice}
-            onRetry={retryConnection}
-            onSuccess={authenticated}
-            onNavigate={handleStageNavigate}
-            onPrefetch={handlePrefetch}
-          />
-        )}
-      </PublicStageShell>
+      <>
+        <PublicStageShell view={stageView} direction={stageDirection}>
+          {stageView === 'demo' ? (
+            <RouteErrorBoundary resetKey="demo">
+              <Suspense fallback={<AuthLoading />}>
+                <ShowcaseView
+                  sharedStage
+                  signedIn={Boolean(session)}
+                  defaultSignedInHash={defaultSignedInHash}
+                  onNotice={notify}
+                  onSignedIn={authenticated}
+                  onNavigate={handleStageNavigate}
+                />
+              </Suspense>
+            </RouteErrorBoundary>
+          ) : (
+            <AuthView
+              sharedStage
+              connectionError={notice}
+              onRetry={retryConnection}
+              onSuccess={authenticated}
+              onNavigate={handleStageNavigate}
+              onPrefetch={handlePrefetch}
+            />
+          )}
+        </PublicStageShell>
+        <ToastViewport hasMobileBottomNav={false} />
+      </>
     );
   }
 
@@ -251,62 +298,71 @@ export function App() {
   const routeResetKey = `${activeView}:${route.section ?? ''}:${route.id ?? ''}`;
 
   return (
-    <AppLayout
-      key={JSON.stringify([session.organizationId, session.subject, session.role])}
-      route={route}
-      onNavigate={navigate}
-      onPrefetch={handlePrefetch}
-      session={session}
-      onLogout={signOut}
-    >
-      <RouteErrorBoundary resetKey={routeResetKey}>
-        <Suspense fallback={<WorkspaceRouteSkeleton />}>
-          {activeView === 'overview' ? (
-            session.role === 'vendor' ? (
-              <VendorPortalPage session={session} onNavigate={navigate} onNotice={notify} />
-            ) : (
-              <OverviewPage session={session} onNavigate={navigate} onNotice={notify} />
-            )
-          ) : activeView === 'expenses' ? (
-            route.id ? (
-              <ExpenseDetailPage session={session} expenseId={route.id} onNavigate={navigate} onNotice={notify} />
-            ) : (
-              <ExpensesListPage
+    <Suspense fallback={<AuthLoading />}>
+      <AppLayout
+        key={JSON.stringify([session.organizationId, session.subject, session.role])}
+        route={route}
+        detailLabel={detailLabel}
+        onNavigate={navigate}
+        onPrefetch={handlePrefetch}
+        session={session}
+        onLogout={signOut}
+      >
+        <RouteErrorBoundary resetKey={routeResetKey}>
+          <Suspense fallback={<WorkspaceRouteSkeleton />}>
+            {activeView === 'overview' ? (
+              session.role === 'vendor' ? (
+                <VendorPortalPage session={session} onNavigate={navigate} onNotice={notify} />
+              ) : (
+                <OverviewPage session={session} onNavigate={navigate} onNotice={notify} />
+              )
+            ) : activeView === 'expenses' ? (
+              route.id ? (
+                <ExpenseDetailPage
+                  session={session}
+                  expenseId={route.id}
+                  onDetailLabel={setDetailLabel}
+                  onNavigate={navigate}
+                  onNotice={notify}
+                />
+              ) : (
+                <ExpensesListPage
+                  session={session}
+                  initialSection={route.section}
+                  onNavigate={navigate}
+                  onNotice={notify}
+                />
+              )
+            ) : activeView === 'review-queue' ? (
+              <ReviewQueuePage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'fraud-center' ? (
+              <FraudCenterPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'reports' ? (
+              <ReportsPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'vendor-submit' ? (
+              <VendorQuickSubmitPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'vendor-statements' ? (
+              <VendorStatementsPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'notifications' ? (
+              <NotificationsInboxPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'guide' ? (
+              <GuidePage session={session} onNavigate={navigate} />
+            ) : activeView === 'vendors' ? (
+              <VendorsWatchlistPage
                 session={session}
-                initialSection={route.section}
-                onNavigate={navigate}
+                initialTab={route.section === 'watchlist' ? 'watchlist' : 'vendors'}
                 onNotice={notify}
               />
-            )
-          ) : activeView === 'review-queue' ? (
-            <ReviewQueuePage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'fraud-center' ? (
-            <FraudCenterPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'reports' ? (
-            <ReportsPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'vendor-submit' ? (
-            <VendorQuickSubmitPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'vendor-statements' ? (
-            <VendorStatementsPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'notifications' ? (
-            <NotificationsInboxPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'guide' ? (
-            <GuidePage session={session} onNavigate={navigate} />
-          ) : activeView === 'vendors' ? (
-            <VendorsWatchlistPage
-              session={session}
-              initialTab={route.section === 'watchlist' ? 'watchlist' : 'vendors'}
-              onNotice={notify}
-            />
-          ) : activeView === 'audit' ? (
-            <AdminAuditPage session={session} onNavigate={navigate} onNotice={notify} />
-          ) : activeView === 'users' ? (
-            <AdminUsersPage session={session} onNotice={notify} />
-          ) : (
-            <CoreSettingsView session={session} initialSection={route.section} onNotice={notify} />
-          )}
-        </Suspense>
-      </RouteErrorBoundary>
-    </AppLayout>
+            ) : activeView === 'audit' ? (
+              <AdminAuditPage session={session} onNavigate={navigate} onNotice={notify} />
+            ) : activeView === 'users' ? (
+              <AdminUsersPage session={session} onNotice={notify} />
+            ) : (
+              <CoreSettingsView session={session} initialSection={route.section} onNotice={notify} />
+            )}
+          </Suspense>
+        </RouteErrorBoundary>
+      </AppLayout>
+    </Suspense>
   );
 }

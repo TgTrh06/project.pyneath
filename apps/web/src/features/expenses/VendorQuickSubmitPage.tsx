@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expenses';
 import { invalidateViewCache } from '../../shared/api/viewCache';
@@ -286,7 +286,7 @@ export function VendorQuickSubmitPage({
 
               <AnimatePresence mode="wait" initial={false}>
                 {precheckResult ? (
-                  <motion.div
+                  <m.div
                     key={precheckResult.filename}
                     initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -369,9 +369,9 @@ export function VendorQuickSubmitPage({
                         </ul>
                       </div>
                     )}
-                  </motion.div>
+                  </m.div>
                 ) : (
-                  <motion.div
+                  <m.div
                     key="precheck-idle"
                     initial={prefersReducedMotion ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -395,7 +395,7 @@ export function VendorQuickSubmitPage({
                         <ArrowRight className="size-3.5" aria-hidden="true" />
                       </Button>
                     )}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </Card>

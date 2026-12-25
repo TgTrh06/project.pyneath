@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Check, Lock } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { cn } from '../../lib/cn';
 
 export type OtpMorphStatus = 'collapsed' | 'input' | 'verifying' | 'error' | 'verified';
@@ -237,7 +237,7 @@ export function OtpMorphPill({
 
   return (
     <div className={cn('flex flex-col items-center', className)} data-testid="otp-morph-pill" data-status={status}>
-      <motion.div
+      <m.div
         layout={!prefersReducedMotion}
         transition={PILL_SPRING}
         animate={
@@ -253,7 +253,7 @@ export function OtpMorphPill({
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {status === 'collapsed' && (
-            <motion.button
+            <m.button
               key="otp-collapsed"
               type="button"
               disabled={disabled}
@@ -273,11 +273,11 @@ export function OtpMorphPill({
             >
               <Lock className="size-3.5 text-[#7ce4ee]" aria-hidden="true" />
               <span>Nhập mã 6 số</span>
-            </motion.button>
+            </m.button>
           )}
 
           {isExpanded && (
-            <motion.div
+            <m.div
               key="otp-cells"
               role="group"
               aria-label={ariaLabel}
@@ -337,7 +337,7 @@ export function OtpMorphPill({
 
                     {/* Sliding layoutId focus outline mirroring exact edge/inner corner radius */}
                     {isActive && (
-                      <motion.span
+                      <m.span
                         layoutId={prefersReducedMotion ? undefined : ringLayoutId}
                         transition={RING_SPRING}
                         aria-hidden="true"
@@ -353,11 +353,11 @@ export function OtpMorphPill({
                   </div>
                 );
               })}
-            </motion.div>
+            </m.div>
           )}
 
           {status === 'verifying' && (
-            <motion.div
+            <m.div
               key="otp-verifying"
               role="status"
               aria-live="polite"
@@ -376,11 +376,11 @@ export function OtpMorphPill({
                 className="size-4 animate-spin rounded-full border-[2px] border-current/25 border-t-[#2ec4d6]"
               />
               <span>Đang xác thực…</span>
-            </motion.div>
+            </m.div>
           )}
 
           {isVerified && (
-            <motion.div
+            <m.div
               key="otp-verified"
               role="status"
               aria-live="polite"
@@ -394,7 +394,7 @@ export function OtpMorphPill({
                 compactInnerClass,
               )}
             >
-              <motion.span
+              <m.span
                 initial={prefersReducedMotion ? false : { scale: 0.4, rotate: -20 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={PILL_SPRING}
@@ -402,12 +402,12 @@ export function OtpMorphPill({
                 aria-hidden="true"
               >
                 <Check className="size-4 stroke-[2.6]" />
-              </motion.span>
+              </m.span>
               <span>Đã xác thực</span>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
-      </motion.div>
+      </m.div>
     </div>
   );
 }

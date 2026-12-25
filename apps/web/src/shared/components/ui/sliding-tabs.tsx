@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { cn } from '../../lib/cn';
 import { FOLDER_TAB_SPRING } from '../../lib/motion';
 
@@ -177,7 +177,7 @@ export function FolderTabs<T extends string>({
       >
         {/* Independent gliding hover pill peeking smoothly behind the active folder tab */}
         {hoverRect && (
-          <motion.span
+          <m.span
             aria-hidden="true"
             initial={false}
             animate={{
@@ -192,7 +192,7 @@ export function FolderTabs<T extends string>({
 
         {/* Spring-gliding connected folder ear with crisp non-distorting 12x12 concave fillets */}
         {activeRect && (
-          <motion.span
+          <m.span
             aria-hidden="true"
             data-folder-ear="true"
             initial={false}
@@ -207,18 +207,18 @@ export function FolderTabs<T extends string>({
             <span className="absolute inset-x-3 top-0 h-[2.5px] rounded-b-full bg-primary" />
 
             {/* Left concave fillet: hidden smoothly on tab 0 so left edge runs straight into card */}
-            <motion.span
+            <m.span
               initial={false}
               animate={{ opacity: isFirstActive ? 0 : 1 }}
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.16 }}
               className="pointer-events-none absolute inset-y-0 left-0"
             >
               <ConcaveFillet side="left" />
-            </motion.span>
+            </m.span>
 
             {/* Right concave fillet: always bridges seamlessly into the card's top border */}
             <ConcaveFillet side="right" />
-          </motion.span>
+          </m.span>
         )}
 
         {items.map((item, idx) => {
@@ -427,7 +427,7 @@ export function SlidingTabs<T extends string>({
             )}
           >
             {active && (
-              <motion.span
+              <m.span
                 layoutId={prefersReducedMotion ? undefined : groupId}
                 transition={FOLDER_TAB_SPRING}
                 aria-hidden="true"

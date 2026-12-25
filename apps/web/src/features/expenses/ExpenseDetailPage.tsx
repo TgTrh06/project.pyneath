@@ -49,7 +49,12 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { useI18n } from '../../shared/i18n';
+import {
+  getExtractionJobStatusLabel,
+  getFraudCodeLabel,
+  getFraudFlagMessage,
+  useI18n,
+} from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi, formatVnd, getFraudSeverityMeta, getRoleLabel } from '../../shared/lib/format';
 import { onNotificationArrived } from '../../shared/lib/notificationBus';
@@ -90,11 +95,13 @@ function buildDraft(invoice: ExpenseInvoiceRecord | null): InvoiceExtractedField
 export function ExpenseDetailPage({
   session,
   expenseId,
+  onDetailLabel,
   onNavigate,
   onNotice,
 }: {
   session: AuthSession;
   expenseId: string;
+  onDetailLabel?: (label: string) => void;
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
@@ -213,6 +220,12 @@ export function ExpenseDetailPage({
     }
     void load(true);
   }, [cacheKey, cacheOwner, load]);
+
+  useEffect(() => {
+    if (detail?.expense) {
+      onDetailLabel?.(`${detail.expense.code} · ${detail.expense.title}`);
+    }
+  }, [detail?.expense, onDetailLabel]);
 
   // Instant SSE refresh when OCR completes/fails or invoice/comment/decision updates for this expense
   useEffect(() => {
@@ -776,8 +789,10 @@ export function ExpenseDetailPage({
                       {sev.label}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <span className="font-semibold">{f.titleVi}:</span>{' '}
-                      <span className="text-muted-foreground">{f.detailVi}</span>
+                      <span className="font-semibold">
+                        {locale === 'en' ? getFraudCodeLabel(f.code, locale) : f.titleVi}:
+                      </span>{' '}
+                      <span className="text-muted-foreground">{getFraudFlagMessage(f, locale)}</span>
                     </div>
                   </li>
                 );
@@ -1323,7 +1338,7 @@ export function ExpenseDetailPage({
                               : 'secondary'
                         }
                       >
-                        {job.status}
+                        {getExtractionJobStatusLabel(job.status, locale)}
                       </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono tabular-nums">

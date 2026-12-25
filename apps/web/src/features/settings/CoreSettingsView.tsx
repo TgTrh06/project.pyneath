@@ -14,7 +14,7 @@ import {
   Terminal,
   UserCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import {
   changeMyPassword,
   getOrganization,
@@ -269,7 +269,7 @@ export function CoreSettingsView({
           tabTestIdPrefix="settings-tab"
         >
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div
+            <m.div
               key={activeTab}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -756,7 +756,7 @@ export function CoreSettingsView({
                   )}
                 </div>
               )}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </FolderTabsCard>
       </div>

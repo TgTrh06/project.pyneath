@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { credentialsSchema, type DemoAccountDescriptor } from '@verune/contracts';
+import type { DemoAccountDescriptor } from '@verune/contracts';
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,8 +17,8 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { expensesApi } from '../../shared/api/expenses';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { request } from '../../shared/api/transport';
 import {
   isAuthConfigured,
   login,
@@ -27,11 +27,8 @@ import {
   verifyPasswordResetCode,
 } from '../../shared/auth/auth';
 import { VeruneLogo } from '../../shared/components/brand/BrandMark';
-import {
-  OtpMorphPill,
-  type OtpMorphStatus,
-} from '../../shared/components/ui';
-import { LanguageControl, useI18n } from '../../shared/i18n';
+import { OtpMorphPill, type OtpMorphStatus } from '../../shared/components/ui/otp-morph-pill';
+import { LanguageControl, useI18n, type AppLocale } from '../../shared/i18n';
 import { cn } from '../../shared/lib/cn';
 import { getRoleLabel } from '../../shared/lib/format';
 import { SOFT_EASE } from '../../shared/lib/motion';
@@ -74,23 +71,31 @@ function staggerStyle(ms: number): CSSProperties {
   return { '--stagger-delay': `${ms}ms` } as CSSProperties;
 }
 
-function validateEmail(raw: string): string {
+function validateEmail(raw: string, locale: AppLocale): string {
   const trimmed = raw.trim();
-  if (!trimmed) return 'Vui lòng nhập email doanh nghiệp.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return 'Định dạng email chưa hợp lệ.';
+  if (!trimmed) return locale === 'en' ? 'Please enter your work email.' : 'Vui lòng nhập email doanh nghiệp.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return locale === 'en' ? 'Invalid email format.' : 'Định dạng email chưa hợp lệ.';
+  }
   return '';
 }
 
-function validateLoginPassword(raw: string): string {
-  if (!raw) return 'Vui lòng nhập mật khẩu.';
-  if (raw.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
+function validateLoginPassword(raw: string, locale: AppLocale): string {
+  if (!raw) return locale === 'en' ? 'Please enter your password.' : 'Vui lòng nhập mật khẩu.';
+  if (raw.length < 8) {
+    return locale === 'en' ? 'Password must be at least 8 characters.' : 'Mật khẩu cần tối thiểu 8 ký tự.';
+  }
   return '';
 }
 
-function validateNewPassword(raw: string): string {
-  if (!raw) return 'Vui lòng nhập mật khẩu mới.';
-  if (raw.length < 12) return 'Mật khẩu mới cần tối thiểu 12 ký tự.';
-  if (raw.length > 64) return 'Mật khẩu mới tối đa 64 ký tự.';
+function validateNewPassword(raw: string, locale: AppLocale): string {
+  if (!raw) return locale === 'en' ? 'Please enter a new password.' : 'Vui lòng nhập mật khẩu mới.';
+  if (raw.length < 12) {
+    return locale === 'en' ? 'New password must be at least 12 characters.' : 'Mật khẩu mới cần tối thiểu 12 ký tự.';
+  }
+  if (raw.length > 64) {
+    return locale === 'en' ? 'New password must be at most 64 characters.' : 'Mật khẩu mới tối đa 64 ký tự.';
+  }
   return '';
 }
 
@@ -205,8 +210,7 @@ export function AuthView({
 
   useEffect(() => {
     let active = true;
-    expensesApi
-      .getDemoConfig()
+    request<{ demoMode: boolean; accounts: DemoAccountDescriptor[] }>('/demo/config')
       .then(cfg => {
         if (active && cfg.demoMode && Array.isArray(cfg.accounts)) {
           setDemoAccounts(cfg.accounts);
@@ -238,30 +242,34 @@ export function AuthView({
     return undefined;
   }, [otpStatus]);
 
-  const emailError = touched.email ? validateEmail(email) : '';
-  const passwordError = touched.password ? validateLoginPassword(password) : '';
-  const forgotEmailError = forgotEmailTouched ? validateEmail(forgotEmail) : '';
-  const newPasswordError = resetTouched.newPassword ? validateNewPassword(newPassword) : '';
+  const emailError = touched.email ? validateEmail(email, locale) : '';
+  const passwordError = touched.password ? validateLoginPassword(password, locale) : '';
+  const forgotEmailError = forgotEmailTouched ? validateEmail(forgotEmail, locale) : '';
+  const newPasswordError = resetTouched.newPassword ? validateNewPassword(newPassword, locale) : '';
   const confirmPasswordError =
     resetTouched.confirmPassword && confirmPassword !== newPassword
-      ? 'Mật khẩu xác nhận chưa trùng khớp.'
+      ? bi('Mật khẩu xác nhận chưa trùng khớp.', 'Passwords do not match.')
       : '';
 
   const performLogin = async (creds: { email: string; password: string }) => {
     setError('');
     setSuccessNotice('');
-    const parsed = credentialsSchema.safeParse(creds);
-    if (!parsed.success) {
+    const cleanEmail = creds.email.trim().toLowerCase();
+    if (validateEmail(cleanEmail, locale) || validateLoginPassword(creds.password, locale)) {
       setTouched({ email: true, password: true });
       requestAnimationFrame(() => loginErrorRef.current?.focus());
       return;
     }
     setSubmitting(true);
     try {
-      await login(parsed.data);
+      await login({ email: cleanEmail, password: creds.password });
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể đăng nhập lúc này.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : bi('Không thể đăng nhập lúc này.', 'Unable to sign in right now.'),
+      );
       requestAnimationFrame(() => loginErrorRef.current?.focus());
     } finally {
       setSubmitting(false);
@@ -271,8 +279,8 @@ export function AuthView({
   const handleLoginSubmit = (event: FormEvent) => {
     event.preventDefault();
     setTouched({ email: true, password: true });
-    const eErr = validateEmail(email);
-    const pErr = validateLoginPassword(password);
+    const eErr = validateEmail(email, locale);
+    const pErr = validateLoginPassword(password, locale);
     if (eErr || pErr) {
       requestAnimationFrame(() => loginErrorRef.current?.focus());
       return;
@@ -343,7 +351,7 @@ export function AuthView({
   const handleRequestCodeSubmit = (event: FormEvent) => {
     event.preventDefault();
     setForgotEmailTouched(true);
-    const err = validateEmail(forgotEmail);
+    const err = validateEmail(forgotEmail, locale);
     if (err) {
       requestAnimationFrame(() => forgotErrorRef.current?.focus());
       return;
@@ -360,13 +368,22 @@ export function AuthView({
       if (result.ok) {
         setResetToken(result.resetToken);
         setOtpStatus('verified');
-        setOtpMessage('Mã xác nhận hợp lệ. Thiết lập mật khẩu mới ngay bên dưới.');
+        setOtpMessage(
+          bi(
+            'Mã xác nhận hợp lệ. Thiết lập mật khẩu mới ngay bên dưới.',
+            'Code verified. Set your new password below.',
+          ),
+        );
       } else {
         setOtpError(result.message);
         setOtpStatus('error');
       }
     } catch (err) {
-      setOtpError(err instanceof Error ? err.message : 'Không thể xác thực mã lúc này.');
+      setOtpError(
+        err instanceof Error
+          ? err.message
+          : bi('Không thể xác thực mã lúc này.', 'Unable to verify code right now.'),
+      );
       setOtpStatus('error');
     }
   };
@@ -375,8 +392,11 @@ export function AuthView({
     event.preventDefault();
     setResetTouched({ newPassword: true, confirmPassword: true });
     setForgotError('');
-    const pwErr = validateNewPassword(newPassword);
-    const cfErr = confirmPassword !== newPassword ? 'Mật khẩu xác nhận chưa trùng khớp.' : '';
+    const pwErr = validateNewPassword(newPassword, locale);
+    const cfErr =
+      confirmPassword !== newPassword
+        ? bi('Mật khẩu xác nhận chưa trùng khớp.', 'Passwords do not match.')
+        : '';
     if (pwErr || cfErr || !resetToken) {
       requestAnimationFrame(() => forgotErrorRef.current?.focus());
       return;
@@ -392,10 +412,17 @@ export function AuthView({
       });
       returnToLogin(
         normalized,
-        'Đã cập nhật mật khẩu mới thành công. Mọi phiên cũ đã được đăng xuất — mời bạn đăng nhập lại.',
+        bi(
+          'Đã cập nhật mật khẩu mới thành công. Mọi phiên cũ đã được đăng xuất — mời bạn đăng nhập lại.',
+          'Password updated successfully. All older sessions have been revoked — please sign in again.',
+        ),
       );
     } catch (err) {
-      setForgotError(err instanceof Error ? err.message : 'Không thể cập nhật mật khẩu lúc này.');
+      setForgotError(
+        err instanceof Error
+          ? err.message
+          : bi('Không thể cập nhật mật khẩu lúc này.', 'Unable to update password right now.'),
+      );
       requestAnimationFrame(() => forgotErrorRef.current?.focus());
     } finally {
       setResettingPassword(false);
@@ -512,7 +539,7 @@ export function AuthView({
           <div className="relative z-10 my-auto py-8">
             <AnimatePresence mode="wait" initial={false}>
               {mode === 'login' ? (
-                <motion.div
+                <m.div
                   key="auth-mode-login"
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -786,9 +813,9 @@ export function AuthView({
                       </div>
                     )}
                   </div>
-                </motion.div>
+                </m.div>
               ) : (
-                <motion.div
+                <m.div
                   key={`auth-mode-forgot-${forgotStage}`}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -966,7 +993,7 @@ export function AuthView({
                       {/* Smoothly revealed New Password Form once OTP Pill turns Verified */}
                       <AnimatePresence initial={false}>
                         {otpStatus === 'verified' && (
-                          <motion.form
+                          <m.form
                             key="reset-new-password-form"
                             initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -1103,14 +1130,18 @@ export function AuthView({
                                   className="size-4 animate-spin rounded-full border-2 border-[#052026]/25 border-t-[#052026]"
                                 />
                               )}
-                              <span>{resettingPassword ? 'Đang cập nhật…' : 'Cập nhật mật khẩu mới'}</span>
+                              <span>
+                                {resettingPassword
+                                  ? bi('Đang cập nhật…', 'Updating…')
+                                  : bi('Cập nhật mật khẩu mới', 'Update New Password')}
+                              </span>
                             </button>
-                          </motion.form>
+                          </m.form>
                         )}
                       </AnimatePresence>
                     </>
                   )}
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

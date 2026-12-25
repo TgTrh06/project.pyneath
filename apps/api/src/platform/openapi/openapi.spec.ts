@@ -411,6 +411,13 @@ export function buildOpenApiSpec(serverUrl = '') {
           responses: { '200': { description: 'Evaluation result' } },
         },
       },
+      '/api/v1/demo/evaluate-upload': {
+        post: {
+          tags: ['Demo Sandbox'],
+          summary: 'Tải lên hóa đơn XML/PDF/Ảnh thực tế để kiểm tra tạm thời OCR NĐ123 & Fraud Shield 5 luật (không lưu trữ)',
+          responses: { '200': { description: 'Ephemeral uploaded invoice evaluation result' } },
+        },
+      },
     },
   };
 }

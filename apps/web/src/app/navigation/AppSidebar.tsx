@@ -1,5 +1,5 @@
 import { Building2, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { VeroIcon, VeruneLogo } from '../../shared/components/brand/BrandMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../shared/components/ui';
@@ -85,7 +85,7 @@ export function AppSidebar({
         )}
       >
         {active && (
-          <motion.span
+          <m.span
             layoutId={prefersReducedMotion ? undefined : layoutId}
             transition={NAV_PILL_SPRING}
             aria-hidden="true"
@@ -97,7 +97,7 @@ export function AppSidebar({
               data-sidebar-accent-bar="true"
               className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-[#2ec4d6]"
             />
-          </motion.span>
+          </m.span>
         )}
         <Icon
           size={17}

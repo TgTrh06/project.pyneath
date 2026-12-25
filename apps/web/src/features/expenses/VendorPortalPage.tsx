@@ -180,13 +180,18 @@ export function VendorPortalPage({
           <Card style={wsStagger(140)} className="ws-stagger flex flex-col p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
-                <h2 className="m-0 text-[16px] font-semibold text-foreground">Việc cần nộp ngay</h2>
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                  {bi('Việc cần nộp ngay', 'Urgent Submissions')}
+                </h2>
                 <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
-                  Ưu tiên các hồ sơ bị từ chối cần nộp lại và các khoản sắp tới hạn
+                  {bi(
+                    'Ưu tiên các hồ sơ bị từ chối cần nộp lại và các khoản sắp tới hạn',
+                    'Prioritizes rejected records needing re-upload and upcoming due dates',
+                  )}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => onNavigate('expenses')}>
-                <span>Xem tất cả</span>
+                <span>{bi('Xem tất cả', 'View all')}</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
@@ -205,11 +210,14 @@ export function VendorPortalPage({
               </div>
             ) : urgent.length === 0 ? (
               <EmptyState
-                title="Bạn đã nộp đủ toàn bộ hóa đơn được giao"
-                description="Khi doanh nghiệp giao khoản chi mới hoặc yêu cầu bổ sung, hệ thống sẽ đẩy thông báo Quan trọng ngay lập tức."
+                title={bi('Bạn đã nộp đủ toàn bộ hóa đơn được giao', 'All assigned invoices have been submitted')}
+                description={bi(
+                  'Khi doanh nghiệp giao khoản chi mới hoặc yêu cầu bổ sung, hệ thống sẽ đẩy thông báo Quan trọng ngay lập tức.',
+                  'When the buyer assigns a new expense or requests a re-upload, an important alert will arrive immediately.',
+                )}
                 action={
                   <Button variant="outline" size="sm" onClick={() => onNavigate('vendor-statements')}>
-                    <span>Xem lịch sử đối soát</span>
+                    <span>{bi('Xem lịch sử đối soát', 'View statement history')}</span>
                   </Button>
                 }
               />
@@ -220,8 +228,7 @@ export function VendorPortalPage({
                   return (
                     <div
                       key={exp.id}
-                      onClick={() => onNavigate(`expenses/${exp.id}`)}
-                      className="group flex cursor-pointer items-center justify-between gap-3 py-3.5 transition-colors hover:bg-muted/40 first:pt-0 last:pb-0"
+                      className="group flex items-center justify-between gap-3 py-3.5 transition-colors hover:bg-muted/40 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -233,22 +240,32 @@ export function VendorPortalPage({
                         <div className="truncate text-[14px] font-medium text-foreground">{exp.title}</div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted-foreground">
                           <span>
-                            Dự kiến <strong className="font-mono text-foreground">{formatVnd(exp.expectedTotalVnd)}</strong>
+                            {bi('Dự kiến', 'Expected')}{' '}
+                            <strong className="font-mono text-foreground">
+                              {formatVnd(exp.expectedTotalVnd, locale)}
+                            </strong>
                           </span>
                           {exp.dueDate && (
                             <span className="inline-flex items-center gap-1">
                               <span aria-hidden="true">·</span>
-                              <span>Hạn nộp</span>
+                              <span>{bi('Hạn nộp', 'Due')}</span>
                               <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
                             </span>
                           )}
                         </div>
                         {exp.decisionReason && (
-                          <div className="text-[12.5px] text-rose">Lý do yêu cầu nộp lại: {exp.decisionReason}</div>
+                          <div className="text-[12.5px] text-rose">
+                            {bi('Lý do yêu cầu nộp lại:', 'Re-upload reason:')} {exp.decisionReason}
+                          </div>
                         )}
                       </div>
-                      <Button variant="outline" size="sm" className="shrink-0 gap-1">
-                        <span>Nộp HĐ</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 gap-1"
+                        onClick={() => onNavigate(`expenses/${exp.id}`)}
+                      >
+                        <span>{bi('Nộp HĐ', 'Submit')}</span>
                         <ArrowRight
                           className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                           aria-hidden="true"
@@ -265,13 +282,18 @@ export function VendorPortalPage({
           <Card style={wsStagger(180)} className="ws-stagger flex flex-col p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
-                <h2 className="m-0 text-[16px] font-semibold text-foreground">Hóa đơn nộp gần đây</h2>
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                  {bi('Hóa đơn nộp gần đây', 'Recent Submissions')}
+                </h2>
                 <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
-                  Theo dõi kết quả đối chiếu từng phiên bản v1, v2
+                  {bi(
+                    'Theo dõi kết quả đối chiếu từng phiên bản v1, v2',
+                    'Track verification status across invoice versions v1, v2',
+                  )}
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => onNavigate('vendor-statements')}>
-                <span>Đối soát</span>
+                <span>{bi('Đối soát', 'Statements')}</span>
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Button>
             </div>
@@ -291,17 +313,18 @@ export function VendorPortalPage({
             ) : recentHistory.length === 0 ? (
               <div className="my-auto flex flex-col items-center py-8 text-center text-[13.5px] text-muted-foreground">
                 <Building2 className="mb-2 size-8 opacity-40" aria-hidden="true" />
-                <span>Chưa có phiên bản hóa đơn nào được tải lên.</span>
+                <span>{bi('Chưa có phiên bản hóa đơn nào được tải lên.', 'No invoice versions uploaded yet.')}</span>
               </div>
             ) : (
               <div className="divide-y divide-border">
                 {recentHistory.map(item => {
                   const meta = getExpenseStatusMeta(item.expenseStatus, locale);
                   return (
-                    <div
+                    <button
                       key={item.invoiceId}
+                      type="button"
                       onClick={() => onNavigate(`expenses/${item.expenseId}`)}
-                      className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/40 first:pt-0 last:pb-0"
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-foreground">
@@ -315,10 +338,10 @@ export function VendorPortalPage({
                       <div className="flex shrink-0 flex-col items-end gap-1">
                         <Badge variant={meta.variant}>{meta.label}</Badge>
                         <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                          {formatVnd(item.extractedTotalVnd ?? item.expectedTotalVnd)}
+                          {formatVnd(item.extractedTotalVnd ?? item.expectedTotalVnd, locale)}
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

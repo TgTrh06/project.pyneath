@@ -192,8 +192,11 @@ export function VendorStatementsPage({
             <TableRowsSkeleton rows={5} columns={6} />
           ) : rows.length === 0 ? (
             <EmptyState
-              title="Chưa có dữ liệu hóa đơn phù hợp"
-              description="Khi bạn nộp hóa đơn cho doanh nghiệp, toàn bộ lịch sử phiên bản và giá trị đối soát sẽ lưu tại đây."
+              title={bi('Chưa có dữ liệu hóa đơn phù hợp', 'No matching invoice records')}
+              description={bi(
+                'Khi bạn nộp hóa đơn cho doanh nghiệp, toàn bộ lịch sử phiên bản và giá trị đối soát sẽ lưu tại đây.',
+                'Once you submit invoices to the enterprise, all version history and reconciliation totals will appear here.',
+              )}
             />
           ) : (
             <Table embedded>
@@ -213,7 +216,14 @@ export function VendorStatementsPage({
                 return (
                   <TableRow
                     key={row.invoiceId}
+                    tabIndex={0}
                     onClick={() => onNavigate(`expenses/${row.expenseId}`)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onNavigate(`expenses/${row.expenseId}`);
+                      }
+                    }}
                     className="cursor-pointer"
                   >
                     <TableCell>
@@ -242,16 +252,16 @@ export function VendorStatementsPage({
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
-                      {formatVnd(row.expectedTotalVnd)}
+                      {formatVnd(row.expectedTotalVnd, locale)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
-                      {row.extractedTotalVnd !== null ? formatVnd(row.extractedTotalVnd) : '—'}
+                      {row.extractedTotalVnd !== null ? formatVnd(row.extractedTotalVnd, locale) : '—'}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <Badge variant={meta.variant}>{meta.label}</Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap font-mono text-[12.5px] text-muted-foreground tabular-nums">
-                      {formatDateTimeVi(row.createdAt)}
+                      {formatDateTimeVi(row.createdAt, locale)}
                     </TableCell>
                   </TableRow>
                 );

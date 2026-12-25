@@ -2,7 +2,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '../../shared/auth/auth';
 import { TooltipProvider, FileDropzone } from '../../shared/components/ui';
-import { setLocale } from '../../shared/i18n';
+import {
+  getExtractionJobStatusLabel,
+  getFraudCodeLabel,
+  getMismatchReasonMessage,
+  setLocale,
+} from '../../shared/i18n';
 import { ExpensesListPage } from './ExpensesListPage';
 import { FraudCenterPage } from './FraudCenterPage';
 import { GuidePage } from './GuidePage';
@@ -214,5 +219,15 @@ describe('ExpensesListPage & OverviewPage', () => {
     expect(xmlViewerHtml).toContain('0312456782');
     expect(xmlViewerHtml).toContain('Chữ ký số hợp lệ');
     expect(xmlViewerHtml).toContain('M1-26-ABCDE-000012');
+
+    // Verify EN domain labels dictionary for Fraud Shield, mismatch reasons, and job statuses
+    expect(getFraudCodeLabel('MST_WATCHLIST_HIT', 'en')).toBe('Tax ID Watchlist Hit');
+    expect(getExtractionJobStatusLabel('completed', 'en')).toBe('Completed');
+    expect(
+      getMismatchReasonMessage(
+        { code: 'TOTAL_MISMATCH', field: 'totalVnd', deltaVnd: 500000, messageVi: 'Lệch tổng tiền' },
+        'en',
+      ),
+    ).toContain('+500,000 VND');
   });
 });

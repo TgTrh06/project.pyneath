@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { expensesApi } from '../shared/api/expenses';
 import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
+import { TooltipProvider } from '../shared/components/ui/tooltip';
 import { useI18n } from '../shared/i18n';
 import { cn } from '../shared/lib/cn';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
@@ -84,6 +85,7 @@ export function AppLayout({
   }, [title, importantUnread]);
 
   return (
+    <TooltipProvider delayDuration={180}>
     <div className="shell-enter flex h-svh w-full overflow-hidden bg-sidebar text-foreground">
       <a
         href="#main-content"
@@ -246,7 +248,8 @@ export function AppLayout({
           })}
         </nav>
       )}
-      <ToastViewport />
+      <ToastViewport hasMobileBottomNav={vendor} />
     </div>
+    </TooltipProvider>
   );
 }

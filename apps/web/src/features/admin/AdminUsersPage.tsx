@@ -73,8 +73,11 @@ export function AdminUsersPage({
   const [resetError, setResetError] = useState('');
   const [resetting, setResetting] = useState(false);
 
-  // Inline action busy state
+  // Inline action busy state + confirmation dialogs for destructive actions
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    { kind: 'status' | 'role'; user: AdminUserSummary } | null
+  >(null);
 
   const load = useCallback(async (background = false) => {
     if (background) setRefreshing(true);
@@ -366,7 +369,7 @@ export function AdminUsersPage({
                               size="sm"
                               variant="ghost"
                               disabled={busy}
-                              onClick={() => void handleToggleRole(user)}
+                              onClick={() => setConfirmAction({ kind: 'role', user })}
                               title={bi('Chuyển đổi quyền Admin ↔ Kế toán', 'Switch Admin ↔ Accountant role')}
                             >
                               <Shield className="size-3.5" aria-hidden="true" />
@@ -396,7 +399,7 @@ export function AdminUsersPage({
                               size="sm"
                               variant="ghost"
                               loading={busy}
-                              onClick={() => void handleToggleStatus(user)}
+                              onClick={() => setConfirmAction({ kind: 'status', user })}
                             >
                               {!busy &&
                                 (user.status === 'active' ? (
@@ -585,6 +588,59 @@ export function AdminUsersPage({
               </Button>
             </div>
           </form>
+        </Dialog>
+      )}
+      {/* Destructive Action Confirmation Dialog (Lock/Unlock or Role Switch) */}
+      {confirmAction && (
+        <Dialog
+          title={
+            confirmAction.kind === 'role'
+              ? bi('Xác nhận thay đổi vai trò', 'Confirm Role Change')
+              : confirmAction.user.status === 'active'
+                ? bi('Xác nhận khóa tài khoản', 'Confirm Account Lock')
+                : bi('Xác nhận mở khóa tài khoản', 'Confirm Account Unlock')
+          }
+          description={
+            confirmAction.kind === 'role'
+              ? bi(
+                  `Chuyển quyền của ${confirmAction.user.fullName} (${confirmAction.user.email}) từ ${getRoleLabel(confirmAction.user.role, locale)} sang ${getRoleLabel(confirmAction.user.role === 'admin' ? 'accountant' : 'admin', locale)}? Thao tác sẽ được ghi vào sổ kiểm toán SHA-256.`,
+                  `Switch ${confirmAction.user.fullName} (${confirmAction.user.email}) from ${getRoleLabel(confirmAction.user.role, locale)} to ${getRoleLabel(confirmAction.user.role === 'admin' ? 'accountant' : 'admin', locale)}? This will be recorded in the SHA-256 audit log.`,
+                )
+              : confirmAction.user.status === 'active'
+                ? bi(
+                    `Khóa tài khoản ${confirmAction.user.email}? Mọi phiên đăng nhập hiện tại của người dùng này sẽ bị thu hồi ngay lập tức.`,
+                    `Disable ${confirmAction.user.email}? All active sessions for this user will be revoked immediately.`,
+                  )
+                : bi(
+                    `Mở khóa tài khoản ${confirmAction.user.email} để cho phép đăng nhập trở lại?`,
+                    `Re-enable ${confirmAction.user.email} so they can sign in again?`,
+                  )
+          }
+          onClose={() => setConfirmAction(null)}
+        >
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmAction(null)}>
+              {bi('Hủy', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={
+                confirmAction.kind === 'status' && confirmAction.user.status === 'active'
+                  ? 'destructive'
+                  : 'default'
+              }
+              loading={busyUserId === confirmAction.user.id}
+              onClick={async () => {
+                const target = confirmAction;
+                setConfirmAction(null);
+                if (target.kind === 'role') await handleToggleRole(target.user);
+                else await handleToggleStatus(target.user);
+              }}
+            >
+              {bi('Xác nhận', 'Confirm')}
+            </Button>
+          </div>
         </Dialog>
       )}
     </section>

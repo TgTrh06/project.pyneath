@@ -155,9 +155,6 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.2.8(react@19.2.8)
-      react-useanimations:
-        specifier: 3.1.1
-        version: 3.1.1(react@19.2.8)
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
@@ -3139,11 +3136,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  react-useanimations@3.1.1:
-    resolution: {integrity: sha512-hq5ItlbkHk1ztmAxFvWTMX9ZTpPdT9ZTvRpvoakrdsvDNRtUl6Yf5IUPGxP+bxVidgKXUeDhBioQE8g/8jsYMQ==}
-    peerDependencies:
-      react: '>=18'
 
   react@19.2.8:
     resolution: {integrity: sha512-PWaYA1L/q9u2u7xYQi+Y3L3Yfnie7XyLeaJICV1MGD6LprsBxcAqGjYyr0eY3p+QdsA+x/Irkt4Qif8D63+Sbw==}
@@ -6367,10 +6359,6 @@ snapshots:
       tslib: 2.9.1
     optionalDependencies:
       '@types/react': 19.2.18
-
-  react-useanimations@3.1.1(react@19.2.8):
-    dependencies:
-      react: 19.2.8
 
   react@19.2.8: {}
 
