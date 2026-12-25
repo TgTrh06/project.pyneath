@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
 import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
@@ -31,7 +31,7 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { useI18n } from '../../shared/i18n';
+import { getFraudCodeLabel, getFraudFlagMessage, useI18n } from '../../shared/i18n';
 import { formatDateTimeVi, formatVnd, getFraudSeverityMeta } from '../../shared/lib/format';
 import { VIEW_TRANSITION } from '../../shared/lib/motion';
 
@@ -244,7 +244,7 @@ export function FraudCenterPage({
         >
           <AnimatePresence mode="wait" initial={false}>
             {tab === 'watchlist' ? (
-              <motion.div
+              <m.div
                 key="fraud-watchlist-panel"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -297,9 +297,9 @@ export function FraudCenterPage({
                     </TableBody>
                   </Table>
                 )}
-              </motion.div>
+              </m.div>
             ) : (
-              <motion.div
+              <m.div
                 key={`fraud-alerts-${tab}`}
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -375,13 +375,13 @@ export function FraudCenterPage({
                                   <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden="true" />
                                   <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
-                                      <span>{flag.titleVi}</span>
+                                      <span>{locale === 'en' ? getFraudCodeLabel(flag.code, locale) : flag.titleVi}</span>
                                       <Badge variant="outline" className={`text-[11px] ${fMeta.className}`}>
                                         {flag.code}
                                       </Badge>
                                     </div>
                                     <p className="m-0 mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                                      {flag.detailVi}
+                                      {getFraudFlagMessage(flag, locale)}
                                     </p>
                                   </div>
                                 </div>
@@ -393,7 +393,7 @@ export function FraudCenterPage({
                     })}
                   </div>
                 )}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </FolderTabsCard>

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, Check } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { cn } from '../../lib/cn';
 
 export type ActionMorphStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -69,7 +69,7 @@ export function ActionMorphPill({
       : 'h-9 px-3.5 text-[13.5px]';
 
   return (
-    <motion.button
+    <m.button
       type={type}
       layout={!prefersReducedMotion}
       transition={MORPH_SPRING}
@@ -91,7 +91,7 @@ export function ActionMorphPill({
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {status === 'idle' && (
-          <motion.span
+          <m.span
             key="morph-idle"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -101,11 +101,11 @@ export function ActionMorphPill({
           >
             {idleIcon}
             <span>{idleLabel}</span>
-          </motion.span>
+          </m.span>
         )}
 
         {status === 'loading' && (
-          <motion.span
+          <m.span
             key="morph-loading"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -118,11 +118,11 @@ export function ActionMorphPill({
               className="size-3.5 animate-spin rounded-full border-2 border-current/25 border-t-current"
             />
             <span>{loadingLabel}</span>
-          </motion.span>
+          </m.span>
         )}
 
         {status === 'success' && (
-          <motion.span
+          <m.span
             key="morph-success"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.86 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -132,11 +132,11 @@ export function ActionMorphPill({
           >
             <Check className="size-4 stroke-[2.6]" aria-hidden="true" />
             <span>{successLabel}</span>
-          </motion.span>
+          </m.span>
         )}
 
         {status === 'error' && (
-          <motion.span
+          <m.span
             key="morph-error"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -146,9 +146,9 @@ export function ActionMorphPill({
           >
             <AlertCircle className="size-4" aria-hidden="true" />
             <span>{errorLabel}</span>
-          </motion.span>
+          </m.span>
         )}
       </AnimatePresence>
-    </motion.button>
+    </m.button>
   );
 }

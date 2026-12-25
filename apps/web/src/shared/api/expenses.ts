@@ -185,6 +185,14 @@ export const expensesApi = {
   downloadDemoSampleUrl: (sampleId: string) => `${apiUrl}/demo/samples/${encodeURIComponent(sampleId)}/download`,
   evaluateDemoSample: (sampleId: string) =>
     request<DemoEvaluateResponse>(`/demo/samples/${encodeURIComponent(sampleId)}/evaluate`, { method: 'POST' }),
+  evaluateDemoUpload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<DemoEvaluateResponse>('/demo/evaluate-upload', {
+      method: 'POST',
+      body: form,
+    });
+  },
 };
 
 const INVOICE_EXT_MIME_MAP: Record<string, string> = {

@@ -14,7 +14,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
 import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
@@ -400,7 +400,7 @@ export function ReportsPage({
                 <TableRowsSkeleton rows={5} columns={7} />
               </div>
             ) : tab === 'vat' ? (
-              <motion.div
+              <m.div
                 key="rep-vat"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -502,9 +502,9 @@ export function ReportsPage({
                     </TableBody>
                   </Table>
                 )}
-              </motion.div>
+              </m.div>
             ) : tab === 'aging' ? (
-              <motion.div
+              <m.div
                 key="rep-aging"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -612,9 +612,9 @@ export function ReportsPage({
                     </TableBody>
                   </Table>
                 )}
-              </motion.div>
+              </m.div>
             ) : tab === 'cashflow' ? (
-              <motion.div
+              <m.div
                 key="rep-cashflow"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -672,9 +672,9 @@ export function ReportsPage({
                     );
                   })}
                 </div>
-              </motion.div>
+              </m.div>
             ) : (
-              <motion.div
+              <m.div
                 key="rep-vendor"
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -730,7 +730,7 @@ export function ReportsPage({
                     })}
                   </div>
                 )}
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </FolderTabsCard>

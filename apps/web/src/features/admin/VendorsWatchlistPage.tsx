@@ -79,6 +79,7 @@ export function VendorsWatchlistPage({
   const [wErrors, setWErrors] = useState<{ taxCode?: string; reason?: string }>({});
   const [savingWatch, setSavingWatch] = useState(false);
   const [deletingWatchId, setDeletingWatchId] = useState<string | null>(null);
+  const [confirmRemoveWatch, setConfirmRemoveWatch] = useState<WatchlistEntry | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
@@ -499,7 +500,7 @@ export function VendorsWatchlistPage({
                             size="sm"
                             variant="ghost"
                             loading={deletingWatchId === w.id}
-                            onClick={() => void handleDeleteWatchlist(w)}
+                            onClick={() => setConfirmRemoveWatch(w)}
                           >
                             {deletingWatchId !== w.id && <Trash2 className="size-3.5 text-rose" aria-hidden="true" />}
                             <span>{bi('Gỡ', 'Remove')}</span>
@@ -760,6 +761,35 @@ export function VendorsWatchlistPage({
               </Button>
             </div>
           </form>
+        </Dialog>
+      )}
+      {confirmRemoveWatch && (
+        <Dialog
+          title={bi('Xác nhận gỡ MST khỏi Watchlist', 'Confirm Watchlist Removal')}
+          description={bi(
+            `Gỡ mã số thuế ${confirmRemoveWatch.taxCode}${confirmRemoveWatch.companyName ? ` (${confirmRemoveWatch.companyName})` : ''} khỏi Watchlist Fraud Shield? Các hóa đơn mới mang MST này sẽ không còn bị cảnh báo tự động.`,
+            `Remove Tax ID ${confirmRemoveWatch.taxCode}${confirmRemoveWatch.companyName ? ` (${confirmRemoveWatch.companyName})` : ''} from the Fraud Shield watchlist? Future invoices from this Tax ID will no longer trigger watchlist alerts.`,
+          )}
+          onClose={() => setConfirmRemoveWatch(null)}
+        >
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmRemoveWatch(null)}>
+              {bi('Hủy', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              loading={deletingWatchId === confirmRemoveWatch.id}
+              onClick={async () => {
+                const target = confirmRemoveWatch;
+                setConfirmRemoveWatch(null);
+                await handleDeleteWatchlist(target);
+              }}
+            >
+              {bi('Gỡ khỏi Watchlist', 'Remove from Watchlist')}
+            </Button>
+          </div>
         </Dialog>
       )}
     </section>

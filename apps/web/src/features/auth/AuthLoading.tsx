@@ -1,7 +1,9 @@
 import { VeroMascot } from '../../shared/components/brand/BrandMark';
-import { useSlowLoading } from '../../shared/components/ui';
+import { useSlowLoading } from '../../shared/components/ui/loading-feedback';
+import { useI18n } from '../../shared/i18n';
 
 export function AuthLoading() {
+  const { bi } = useI18n();
   const slow = useSlowLoading(true, 4000);
 
   return (
@@ -16,16 +18,25 @@ export function AuthLoading() {
         aria-live="polite"
       >
         <div className="relative grid size-20 place-items-center rounded-2xl border border-white/14 bg-[#0b2025]/88 shadow-[0_16px_44px_rgba(0,0,0,0.45)] backdrop-blur-md">
-          <VeroMascot className="size-14 animate-pulse drop-shadow-sm" alt="Vero đang kiểm tra phiên" />
+          <VeroMascot
+            className="size-14 animate-pulse drop-shadow-sm"
+            alt={bi('Vero đang kiểm tra phiên', 'Vero checking session')}
+          />
         </div>
         <div className="space-y-1.5">
           <p className="m-0 text-[15px] font-semibold tracking-tight text-[#f6fafb]">
-            Đang khởi tạo không gian Verune…
+            {bi('Đang khởi tạo không gian Verune…', 'Initializing Verune Workspace…')}
           </p>
           <p className="m-0 text-[13px] leading-relaxed text-[#9cbac1]">
             {slow
-              ? 'Máy chủ đang khởi động hoặc đồng bộ phiên doanh nghiệp, vui lòng đợi thêm giây lát.'
-              : 'Đang kiểm tra trạng thái phiên đăng nhập của bạn.'}
+              ? bi(
+                  'Máy chủ đang khởi động hoặc đồng bộ phiên doanh nghiệp, vui lòng đợi thêm giây lát.',
+                  'Server is warming up or syncing your enterprise session, please wait a moment.',
+                )
+              : bi(
+                  'Đang kiểm tra trạng thái phiên đăng nhập của bạn.',
+                  'Checking your authentication session status.',
+                )}
           </p>
         </div>
         <div className="mt-1 h-1.5 w-44 overflow-hidden rounded-full bg-white/10">

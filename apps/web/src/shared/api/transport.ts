@@ -1,4 +1,5 @@
 import { expireSession, getCsrfToken } from '../auth/auth';
+import { biText, getLocale } from '../i18n/i18n';
 import { logFrontendError } from '../logging/logger';
 import { apiUrl } from './config';
 
@@ -12,19 +13,30 @@ export class ApiRequestError extends Error {
   }
 }
 
+function t(vi: string, en: string): string {
+  return biText(getLocale(), vi, en);
+}
+
 function mapStatusMessage(status: number, serverMessage?: string): string {
-  if ((status === 400 || status === 403 || status === 409) && serverMessage && !/^(The request|Access is not allowed)/i.test(serverMessage)) {
+  if (
+    (status === 400 || status === 403 || status === 409) &&
+    serverMessage &&
+    !/^(The request|Access is not allowed)/i.test(serverMessage)
+  ) {
     return serverMessage;
   }
   const messages: Record<number, string> = {
-    400: 'Kiểm tra lại thông tin bạn vừa nhập.',
-    401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-    403: 'Bạn không có quyền thực hiện thao tác này.',
-    404: 'Không tìm thấy nội dung hoặc bạn không có quyền truy cập.',
-    409: 'Trạng thái đã thay đổi hoặc dữ liệu bị trùng. Hãy tải lại để kiểm tra.',
-    429: 'Bạn thao tác hơi nhanh. Vui lòng thử lại sau.',
+    400: t('Kiểm tra lại thông tin bạn vừa nhập.', 'Please check the information you entered.'),
+    401: t('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'Session expired. Please sign in again.'),
+    403: t('Bạn không có quyền thực hiện thao tác này.', 'You do not have permission to perform this action.'),
+    404: t('Không tìm thấy nội dung hoặc bạn không có quyền truy cập.', 'Resource not found or access denied.'),
+    409: t(
+      'Trạng thái đã thay đổi hoặc dữ liệu bị trùng. Hãy tải lại để kiểm tra.',
+      'State has changed or data conflicts. Refresh to inspect the latest status.',
+    ),
+    429: t('Bạn thao tác hơi nhanh. Vui lòng thử lại sau.', 'Too many requests. Please try again shortly.'),
   };
-  return messages[status] ?? 'Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.';
+  return messages[status] ?? t('Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.', 'Unable to complete the request. Please try again.');
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -79,7 +91,10 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     }
     return result;
   } catch (error) {
-    const failure = error instanceof ApiRequestError ? error : new ApiRequestError('Không thể kết nối API.');
+    const failure =
+      error instanceof ApiRequestError
+        ? error
+        : new ApiRequestError(t('Không thể kết nối API.', 'Unable to connect to the API.'));
     logFrontendError({
       event: 'api_request_failed',
       area: 'api',
@@ -118,7 +133,10 @@ export async function downloadText(path: string): Promise<string> {
     }
     return await response.text();
   } catch (error) {
-    const failure = error instanceof ApiRequestError ? error : new ApiRequestError('Không thể tải tệp xuất dữ liệu.');
+    const failure =
+      error instanceof ApiRequestError
+        ? error
+        : new ApiRequestError(t('Không thể tải tệp xuất dữ liệu.', 'Unable to download exported file.'));
     logFrontendError({
       event: 'api_download_failed',
       area: 'api',
@@ -143,7 +161,10 @@ export async function downloadArrayBuffer(path: string): Promise<ArrayBuffer> {
     }
     return await response.arrayBuffer();
   } catch (error) {
-    const failure = error instanceof ApiRequestError ? error : new ApiRequestError('Không thể tải tệp chứng từ.');
+    const failure =
+      error instanceof ApiRequestError
+        ? error
+        : new ApiRequestError(t('Không thể tải tệp chứng từ.', 'Unable to download document file.'));
     logFrontendError({
       event: 'api_download_failed',
       area: 'api',

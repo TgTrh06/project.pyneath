@@ -1,3 +1,3 @@
-export { AdminAuditPage } from './AdminAuditPage';
-export { AdminUsersPage } from './AdminUsersPage';
-export { VendorsWatchlistPage } from './VendorsWatchlistPage';
+export const loadAdminAuditPage = () => import('./AdminAuditPage');
+export const loadAdminUsersPage = () => import('./AdminUsersPage');
+export const loadVendorsWatchlistPage = () => import('./VendorsWatchlistPage');

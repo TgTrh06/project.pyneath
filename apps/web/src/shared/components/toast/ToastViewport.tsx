@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BellRing, X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { dismissToast, useToasts, type ToastItem, type ToastTone } from './toastStore';
 
@@ -39,6 +40,7 @@ const toneAccentVar: Record<ToastTone, string> = {
 };
 
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: string) => void }) {
+  const { bi } = useI18n();
   const [paused, setPaused] = useState(false);
   const remainingRef = useRef(item.durationMs);
   const startedAtRef = useRef(Date.now());
@@ -140,10 +142,12 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
                 className="inline-flex items-center gap-1 rounded-md border border-amber/30 bg-amber-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber"
               >
                 <span className="size-1.5 rounded-full bg-amber animate-pulse" aria-hidden="true" />
-                {item.badgeLabel ?? 'Quan trọng'}
+                {item.badgeLabel ?? bi('Quan trọng', 'Important')}
               </span>
               {paused && (
-                <span className="text-[10px] text-muted-foreground">Đang giữ hiển thị</span>
+                <span className="text-[10px] text-muted-foreground">
+                  {bi('Đang giữ hiển thị', 'Paused')}
+                </span>
               )}
             </div>
           )}
@@ -170,7 +174,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
                 onClick={handleAction}
                 className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md bg-primary px-2.5 text-[11px] font-semibold text-primary-foreground transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.98]"
               >
-                <span>{item.actionLabel ?? 'Xem ngay'}</span>
+                <span>{item.actionLabel ?? bi('Xem ngay', 'View now')}</span>
                 <ArrowRight className="size-3" aria-hidden="true" />
               </button>
               <button
@@ -178,7 +182,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
                 onClick={() => onDismiss(item.id)}
                 className="inline-flex h-7 cursor-pointer items-center rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                Để sau
+                {bi('Để sau', 'Later')}
               </button>
             </div>
           )}
@@ -187,7 +191,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
         <button
           type="button"
           className="-my-0.5 -mr-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-          aria-label="Đóng thông báo"
+          aria-label={bi('Đóng thông báo', 'Dismiss notification')}
           onClick={() => onDismiss(item.id)}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -197,14 +201,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: strin
   );
 }
 
-export function ToastViewport() {
+export function ToastViewport({ hasMobileBottomNav = true }: { hasMobileBottomNav?: boolean }) {
+  const { bi } = useI18n();
   const items = useToasts();
   if (items.length === 0) return null;
 
   return (
     <section
-      className="toast-viewport pointer-events-none fixed right-3 bottom-20 left-3 z-[90] grid gap-2.5 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[372px]"
-      aria-label="Thông báo hệ thống"
+      className={cn(
+        'toast-viewport pointer-events-none fixed right-3 left-3 z-[90] grid gap-2.5 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[372px]',
+        hasMobileBottomNav ? 'bottom-20 lg:bottom-4' : 'bottom-4',
+      )}
+      aria-label={bi('Thông báo hệ thống', 'System notifications')}
     >
       {items.map(item => (
         <ToastCard key={item.id} item={item} onDismiss={dismissToast} />

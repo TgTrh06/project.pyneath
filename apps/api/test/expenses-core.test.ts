@@ -769,13 +769,43 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.equal(evaluated.sample.id, DEMO_SAMPLE.id);
     assert.equal(evaluated.fraudFindings.length, 1);
 
-    // Isolated demo sandbox provisioning & IP rate limit
+    // Ephemeral user invoice upload evaluation on #demo (never persisted to DB)
+    const uploadEval = await h.demo.evaluateUpload(
+      {
+        originalname: 'custom-invoice.xml',
+        mimetype: 'application/xml',
+        size: 32,
+        buffer: Buffer.from('<HDon><SHDon>0001</SHDon></HDon>'),
+      },
+      '198.51.100.11',
+    );
+    assert.equal(uploadEval.sample.id, 'user-upload');
+    assert.equal(uploadEval.extractedFields.invoiceNumber, 'INV-001');
+    await assert.rejects(() =>
+      h.demo.evaluateUpload(
+        {
+          originalname: 'malicious.xml',
+          mimetype: 'application/xml',
+          size: 20,
+          buffer: Buffer.from('<!DOCTYPE foo><html/>'),
+        },
+        '198.51.100.11',
+      ),
+    );
+
+    // Isolated demo sandbox provisioning (6 rich multi-status expenses) & IP rate limit
     const sandbox = await h.demo.createSandboxOrganization('198.51.100.10');
     assert.equal(sandbox.accounts.length, 3);
     assert.equal(sandbox.seededVendorsCount, 2);
-    assert.equal(sandbox.seededExpensesCount, 3);
+    assert.equal(sandbox.seededExpensesCount, 6);
     assert.equal((await h.repo.listVendors(sandbox.organizationId)).length, 2);
-    assert.equal((await h.repo.listExpenses(sandbox.organizationId)).length, 3);
+    const seededExpenses = await h.repo.listExpenses(sandbox.organizationId);
+    assert.equal(seededExpenses.length, 6);
+    assert.ok(seededExpenses.some(e => e.status === 'approved'));
+    assert.ok(seededExpenses.some(e => e.status === 'proposed'));
+    assert.ok(seededExpenses.some(e => e.status === 'mismatch'));
+    assert.ok(seededExpenses.some(e => e.status === 'assigned'));
+    assert.equal((await h.repo.listAllOrgInvoices(sandbox.organizationId)).length, 4);
     assert.equal((await h.repo.listWatchlist(sandbox.organizationId)).length, 1);
     assert.equal((await h.repo.listAuditEvents(sandbox.organizationId)).length, 1);
     await h.demo.createSandboxOrganization('198.51.100.10');

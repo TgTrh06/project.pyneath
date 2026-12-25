@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { cn } from '../shared/lib/cn';
 import { CINEMATIC_EASE, SOFT_EASE } from '../shared/lib/motion';
 import {
@@ -102,7 +102,7 @@ export function PublicStageShell({
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        <motion.div
+        <m.div
           initial={false}
           animate={
             prefersReducedMotion
@@ -136,7 +136,7 @@ export function PublicStageShell({
               !backdropRect && 'absolute inset-0 h-full w-full object-cover object-[68%_48%]',
             )}
           />
-        </motion.div>
+        </m.div>
 
         {/* Crisp outer cinema vignette leaving the centered TV bright on Auth */}
         <div
@@ -155,7 +155,7 @@ export function PublicStageShell({
         />
 
         {/* Smooth atmospheric Ocean Teal deepening scrim for Demo Bento readability */}
-        <motion.div
+        <m.div
           initial={false}
           animate={{ opacity: isDemo ? 1 : 0 }}
           transition={{ duration: prefersReducedMotion ? 0.14 : 1.12, ease: CINEMATIC_EASE }}
@@ -167,7 +167,7 @@ export function PublicStageShell({
       {/* Overlapping Directional Spatial Slide between Login and Demo */}
       <div className="relative z-10 min-h-dvh w-full">
         <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-          <motion.div
+          <m.div
             key={view}
             custom={direction}
             variants={prefersReducedMotion ? REDUCED_MOTION_VARIANTS : STAGE_SLIDE_VARIANTS}
@@ -177,7 +177,7 @@ export function PublicStageShell({
             className="min-h-dvh w-full"
           >
             {children}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
     </div>

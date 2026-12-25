@@ -1,5 +1,18 @@
-import { Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
+import { memoryStorage } from 'multer';
 import { Public } from '../../../platform/security/public.decorator';
 import { DemoService } from '../application/demo.service';
 
@@ -43,5 +56,19 @@ export class DemoController {
   @HttpCode(200)
   async evaluateSample(@Param('sampleId') sampleId: string, @Req() req: Request) {
     return this.demo.evaluateSample(sampleId, req.ip ?? 'unknown');
+  }
+
+  @Public()
+  @Post('evaluate-upload')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async evaluateUpload(@Req() req: Request, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException();
+    return this.demo.evaluateUpload(file, req.ip ?? 'unknown');
   }
 }

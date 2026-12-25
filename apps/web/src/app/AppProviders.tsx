@@ -1,17 +1,16 @@
-import { useEffect, type ReactNode } from "react";
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
-import { TooltipProvider } from "../shared/components/ui";
-import { ErrorBoundary } from "../shared/errors/ErrorBoundary";
-import { installGlobalErrorLogging } from "../shared/logging/logger";
+import { useEffect, type ReactNode } from 'react';
+import { LazyMotion, MotionConfig } from 'motion/react';
+import { ErrorBoundary } from '../shared/errors/ErrorBoundary';
+import { installGlobalErrorLogging } from '../shared/logging/logger';
+
+const loadMotionFeatures = () => import('./motionFeatures').then(m => m.default);
 
 export function AppProviders({ children }: { children: ReactNode }) {
   useEffect(() => installGlobalErrorLogging(), []);
   return (
-    <LazyMotion features={domMax}>
+    <LazyMotion features={loadMotionFeatures}>
       <MotionConfig reducedMotion="user">
-        <TooltipProvider delayDuration={180}>
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </TooltipProvider>
+        <ErrorBoundary>{children}</ErrorBoundary>
       </MotionConfig>
     </LazyMotion>
   );
