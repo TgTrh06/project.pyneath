@@ -217,15 +217,23 @@ export function FraudCenterPage({
                       const sev = FRAUD_SEVERITY_META[entry.riskLevel];
                       return (
                         <TableRow key={entry.id}>
-                          <TableCell className="font-mono font-semibold">{entry.taxCode}</TableCell>
-                          <TableCell className="font-medium">{entry.companyName || '—'}</TableCell>
+                          <TableCell className="whitespace-nowrap font-mono font-semibold">{entry.taxCode}</TableCell>
                           <TableCell>
+                            <div className="max-w-[240px] truncate font-medium" title={entry.companyName || undefined}>
+                              {entry.companyName || '—'}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
                             <Badge variant="outline" className={sev.className}>
                               {sev.label}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">{entry.reason}</TableCell>
-                          <TableCell className="font-mono text-[12.5px] text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
+                            <div className="max-w-[320px] truncate" title={entry.reason}>
+                              {entry.reason}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap font-mono text-[12.5px] text-muted-foreground">
                             {formatDateTimeVi(entry.createdAt)}
                           </TableCell>
                         </TableRow>

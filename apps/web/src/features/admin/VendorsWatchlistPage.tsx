@@ -320,33 +320,37 @@ export function VendorsWatchlistPage({
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                      <th className="px-4 py-3 font-medium">Mã NCC</th>
-                      <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
-                      <th className="px-4 py-3 font-medium">Mã số thuế</th>
-                      <th className="px-4 py-3 font-medium">Email liên hệ</th>
-                      <th className="px-4 py-3 font-medium">Trạng thái</th>
-                      {isAdmin && <th className="px-4 py-3 text-right font-medium">Thao tác</th>}
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Mã NCC</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Nhà cung cấp</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Mã số thuế</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Email liên hệ</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                      {isAdmin && <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {filteredVendors.map(v => (
                       <tr key={v.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3 font-mono text-muted-foreground">{v.code}</td>
-                        <td className="px-4 py-3 font-medium text-foreground">{v.name}</td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground">{v.code}</td>
+                        <td className="px-4 py-3 font-medium text-foreground">
+                          <div className="max-w-[280px] truncate" title={v.name}>
+                            {v.name}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="inline-flex items-center gap-1.5">
                             <span className="font-mono text-foreground">{v.taxCode}</span>
                             <CopyButton value={v.taxCode} label={`Sao chép MST ${v.taxCode}`} compact />
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">{v.email}</td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{v.email}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={v.status === 'active' ? 'success' : 'outline'}>
                             {v.status === 'active' ? 'Hoạt động' : 'Tạm ngưng'}
                           </Badge>
                         </td>
                         {isAdmin && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
                             <Button size="sm" variant="ghost" onClick={() => openEditVendor(v)}>
                               <Pencil className="size-3.5" aria-hidden="true" />
                               <span>Sửa</span>
@@ -390,25 +394,29 @@ export function VendorsWatchlistPage({
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                      <th className="px-4 py-3 font-medium">Mã số thuế</th>
-                      <th className="px-4 py-3 font-medium">Tên đơn vị</th>
-                      <th className="px-4 py-3 font-medium">Mức rủi ro</th>
-                      <th className="px-4 py-3 font-medium">Lý do cảnh báo</th>
-                      <th className="px-4 py-3 font-medium">Ngày thêm</th>
-                      {isAdmin && <th className="px-4 py-3 text-right font-medium">Thao tác</th>}
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Mã số thuế</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Tên đơn vị</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Mức rủi ro</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Lý do cảnh báo</th>
+                      <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày thêm</th>
+                      {isAdmin && <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {filteredWatchlist.map(w => (
                       <tr key={w.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="inline-flex items-center gap-1.5">
                             <span className="font-mono font-semibold text-foreground">{w.taxCode}</span>
                             <CopyButton value={w.taxCode} label={`Sao chép MST ${w.taxCode}`} compact />
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-foreground">{w.companyName || '—'}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 text-foreground">
+                          <div className="max-w-[240px] truncate" title={w.companyName || undefined}>
+                            {w.companyName || '—'}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={w.riskLevel === 'medium' ? 'chestnut' : 'destructive'}>
                             {w.riskLevel === 'critical'
                               ? 'Nghiêm trọng'
@@ -417,12 +425,16 @@ export function VendorsWatchlistPage({
                                 : 'Trung bình'}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-muted-foreground">{w.reason}</td>
-                        <td className="px-4 py-3 font-mono text-muted-foreground tabular-nums">
+                        <td className="px-4 py-3 text-muted-foreground">
+                          <div className="max-w-[300px] truncate" title={w.reason}>
+                            {w.reason}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
                           {formatDateVi(w.createdAt)}
                         </td>
                         {isAdmin && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
                             <Button
                               size="sm"
                               variant="ghost"

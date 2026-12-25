@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   Label,
@@ -28,7 +29,7 @@ import {
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
-import { formatDateVi, formatVnd } from '../../shared/lib/format';
+import { formatVnd } from '../../shared/lib/format';
 import { VIEW_TRANSITION } from '../../shared/lib/motion';
 import { EXPENSE_STATUS_META } from './expenseStatus';
 
@@ -196,11 +197,13 @@ export function VendorQuickSubmitPage({
                           {formatVnd(selectedExpense.expectedTotalVnd)}
                         </strong>
                       </div>
-                      <div>
-                        Hạn nộp:{' '}
-                        <strong className="text-foreground">
-                          {selectedExpense.dueDate ? formatDateVi(selectedExpense.dueDate) : 'Chưa đặt'}
-                        </strong>
+                      <div className="flex items-center gap-1.5">
+                        <span>Hạn nộp:</span>
+                        <DueDateIndicator
+                          dueDate={selectedExpense.dueDate}
+                          completed={selectedExpense.status === 'approved'}
+                          emptyLabel="Chưa đặt"
+                        />
                       </div>
                     </div>
                   </div>

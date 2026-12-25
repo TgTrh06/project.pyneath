@@ -5,6 +5,7 @@ export * from './card';
 export * from './checkbox';
 export * from './copy-button';
 export * from './dialog';
+export * from './due-date-indicator';
 export * from './empty-state';
 export * from './error-message';
 export * from './field-error';

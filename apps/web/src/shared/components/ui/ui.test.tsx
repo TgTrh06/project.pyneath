@@ -11,9 +11,11 @@ import {
   CardHeader,
   CardTitle,
   CopyButton,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   FieldError,
+  getDueDateMeta,
   Input,
   KpiCard,
   Sheet,
@@ -191,5 +193,35 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('data-kpi-tone="rose"');
     expect(html).toContain('Tổng khoản chi');
     expect(html).toContain('Cảnh báo Fraud');
+  });
+
+  it('keeps Badge single-line and color-codes DueDateIndicator strictly by remaining days', () => {
+    const refNow = new Date(2026, 11, 25); // 2026-12-25
+    expect(getDueDateMeta('2026-12-23', { now: refNow }).level).toBe('overdue');
+    expect(getDueDateMeta('2026-12-25', { now: refNow }).level).toBe('today');
+    expect(getDueDateMeta('2026-12-26', { now: refNow }).level).toBe('soon');
+    expect(getDueDateMeta('2026-12-30', { now: refNow }).level).toBe('soon');
+    expect(getDueDateMeta('2026-12-31', { now: refNow }).level).toBe('normal');
+    expect(getDueDateMeta('2026-12-20', { now: refNow, completed: true }).level).toBe('completed');
+    expect(getDueDateMeta(null, { now: refNow }).level).toBe('none');
+
+    const html = renderToStaticMarkup(
+      <div>
+        <Badge variant="chestnut">Lệch dữ liệu</Badge>
+        <DueDateIndicator dueDate="2026-12-23" now={refNow} />
+        <DueDateIndicator dueDate="2026-12-28" now={refNow} />
+        <DueDateIndicator dueDate="2027-01-05" now={refNow} />
+        <DueDateIndicator dueDate="2026-12-23" completed now={refNow} />
+      </div>,
+    );
+    expect(html).toContain('whitespace-nowrap');
+    expect(html).toContain('data-due-level="overdue"');
+    expect(html).toContain('text-rose');
+    expect(html).toContain('data-due-level="soon"');
+    expect(html).toContain('text-amber');
+    expect(html).toContain('data-due-level="normal"');
+    expect(html).toContain('data-due-level="completed"');
+    expect(html).toContain('Quá hạn 2 ngày');
+    expect(html).toContain('Còn 3 ngày đến hạn');
   });
 });

@@ -9,6 +9,7 @@ import {
   Button,
   CopyButton,
   Dialog,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   FieldError,
@@ -235,7 +236,7 @@ export function ExpensesListPage({
         {/* Dense Mainline Table */}
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
           {loading ? (
-            <TableRowsSkeleton rows={6} columns={6} />
+            <TableRowsSkeleton rows={6} columns={7} />
           ) : filtered.length === 0 ? (
             hasFilters ? (
               <EmptyState
@@ -286,12 +287,13 @@ export function ExpensesListPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Mã</th>
-                    <th className="px-4 py-3 font-medium">Khoản chi phí</th>
-                    <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
-                    <th className="px-4 py-3 text-right font-medium">Tổng dự kiến</th>
-                    <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-4 py-3 text-right font-medium">Cập nhật</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Mã</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Khoản chi phí</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Nhà cung cấp</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hạn thanh toán</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Tổng dự kiến</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Cập nhật</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -303,31 +305,51 @@ export function ExpensesListPage({
                         onClick={() => onNavigate(`expenses/${item.id}`)}
                         className="group cursor-pointer transition-colors hover:bg-muted/50"
                       >
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <div className="inline-flex items-center gap-1.5">
                             <span className="font-mono text-[13px] font-semibold text-foreground">{item.code}</span>
                             <CopyButton value={item.code} label={`Sao chép mã ${item.code}`} compact />
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-foreground">{item.title}</div>
+                          <div
+                            className="max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                            title={item.title}
+                          >
+                            {item.title}
+                          </div>
                           {item.description && (
-                            <div className="mt-0.5 line-clamp-1 text-[12.5px] text-muted-foreground">{item.description}</div>
+                            <div
+                              className="mt-0.5 max-w-[260px] truncate text-[12.5px] text-muted-foreground xl:max-w-[340px]"
+                              title={item.description}
+                            >
+                              {item.description}
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="text-foreground">{item.vendorName || item.vendorId}</div>
+                          <div
+                            className="max-w-[210px] truncate text-foreground xl:max-w-[260px]"
+                            title={item.vendorName || item.vendorId}
+                          >
+                            {item.vendorName || item.vendorId}
+                          </div>
                           {item.vendorTaxCode && (
-                            <div className="font-mono text-[12px] text-muted-foreground">MST: {item.vendorTaxCode}</div>
+                            <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
+                              MST: {item.vendorTaxCode}
+                            </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <DueDateIndicator dueDate={item.dueDate} completed={item.status === 'approved'} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                           {formatVnd(item.expectedTotalVnd)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
                             <span>{formatDateVi(item.updatedAt)}</span>
                             <ArrowRight
