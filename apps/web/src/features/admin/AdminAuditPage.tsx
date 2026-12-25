@@ -199,27 +199,29 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">#</th>
-                    <th className="px-4 py-3 font-medium">Thời điểm</th>
-                    <th className="px-4 py-3 font-medium">Hành động</th>
-                    <th className="px-4 py-3 font-medium">Đối tượng</th>
-                    <th className="px-4 py-3 font-medium">Tác nhân</th>
-                    <th className="px-4 py-3 font-medium">Liên kết băm (prev → event)</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">#</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thời điểm</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hành động</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Đối tượng</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Tác nhân</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Liên kết băm (prev → event)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map(ev => (
                     <tr key={ev.id} className="hover:bg-muted/40">
-                      <td className="px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">#{ev.seq}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">
+                        #{ev.seq}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">
                         {formatDateTimeVi(ev.createdAt)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <Badge variant="secondary" className="font-mono text-[12px]">
                           {ev.action}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-foreground">
+                      <td className="whitespace-nowrap px-4 py-3 text-foreground">
                         <span>{ev.targetType}</span>
                         {ev.targetId && (
                           <span className="ml-1.5 font-mono text-[12px] text-muted-foreground">
@@ -227,13 +229,13 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
                         <span>{ev.actorRole}</span>
                         {ev.actorId && (
                           <span className="ml-1.5 font-mono text-[12px]">{ev.actorId.slice(0, 8)}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[12.5px] text-muted-foreground">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[12.5px] text-muted-foreground">
                         <div className="inline-flex items-center gap-1.5">
                           <span>{ev.prevHash.slice(0, 8)}</span>
                           <span className="text-foreground">→</span>

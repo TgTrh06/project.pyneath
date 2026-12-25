@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   Card,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   KpiCard,
@@ -25,7 +26,7 @@ import {
   useSlowLoading,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { formatCompactVnd, formatDateVi, formatVnd } from '../../shared/lib/format';
+import { formatCompactVnd, formatVnd } from '../../shared/lib/format';
 import { EXPENSE_STATUS_META } from './expenseStatus';
 
 function wsStagger(ms: number): CSSProperties {
@@ -214,9 +215,17 @@ export function VendorPortalPage({
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </div>
                         <div className="truncate text-[14px] font-medium text-foreground">{exp.title}</div>
-                        <div className="text-[12.5px] text-muted-foreground">
-                          Dự kiến <strong className="font-mono text-foreground">{formatVnd(exp.expectedTotalVnd)}</strong>
-                          {exp.dueDate ? ` · Hạn nộp ${formatDateVi(exp.dueDate)}` : ''}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12.5px] text-muted-foreground">
+                          <span>
+                            Dự kiến <strong className="font-mono text-foreground">{formatVnd(exp.expectedTotalVnd)}</strong>
+                          </span>
+                          {exp.dueDate && (
+                            <span className="inline-flex items-center gap-1">
+                              <span aria-hidden="true">·</span>
+                              <span>Hạn nộp</span>
+                              <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
+                            </span>
+                          )}
                         </div>
                         {exp.decisionReason && (
                           <div className="text-[12.5px] text-rose">Lý do yêu cầu nộp lại: {exp.decisionReason}</div>

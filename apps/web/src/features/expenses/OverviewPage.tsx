@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
-  CalendarClock,
   Clock,
   Layers,
   ReceiptText,
@@ -19,6 +18,7 @@ import {
   Badge,
   Button,
   Card,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   KpiCard,
@@ -49,15 +49,6 @@ interface ApBucket {
 
 function wsStagger(ms: number): CSSProperties {
   return { '--stagger-delay': `${ms}ms` } as CSSProperties;
-}
-
-function isPastDue(dueDate: string | null | undefined): boolean {
-  if (!dueDate) return false;
-  const parsed = new Date(dueDate);
-  if (Number.isNaN(parsed.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return parsed.getTime() < today.getTime();
 }
 
 export function OverviewPage({
@@ -598,57 +589,58 @@ export function OverviewPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Mã</th>
-                    <th className="px-4 py-3 font-medium">Khoản chi phí</th>
-                    <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
-                    <th className="px-4 py-3 font-medium">Hạn thanh toán</th>
-                    <th className="px-4 py-3 text-right font-medium">Nghĩa vụ chi (VND)</th>
-                    <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-4 py-3 text-right font-medium">Cập nhật</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Mã</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Khoản chi phí</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Nhà cung cấp</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hạn thanh toán</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Nghĩa vụ chi (VND)</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Cập nhật</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {activeRows.map(exp => {
                     const meta = EXPENSE_STATUS_META[exp.status];
-                    const overdue = exp.status !== 'approved' && isPastDue(exp.dueDate);
                     return (
                       <tr
                         key={exp.id}
                         onClick={() => onNavigate(`expenses/${exp.id}`)}
                         className="group cursor-pointer transition-colors hover:bg-muted/50"
                       >
-                        <td className="px-4 py-3 font-mono text-[13px] font-semibold text-foreground">{exp.code}</td>
-                        <td className="px-4 py-3 font-medium text-foreground">{exp.title}</td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] font-semibold text-foreground">
+                          {exp.code}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div
+                            className="max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                            title={exp.title}
+                          >
+                            {exp.title}
+                          </div>
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground">
-                          <span className="block truncate">{exp.vendorName || exp.vendorId}</span>
+                          <span
+                            className="block max-w-[220px] truncate xl:max-w-[280px]"
+                            title={exp.vendorName || exp.vendorId}
+                          >
+                            {exp.vendorName || exp.vendorId}
+                          </span>
                           {exp.vendorTaxCode && (
-                            <span className="block font-mono text-[11.5px] text-muted-foreground/80">
+                            <span className="block whitespace-nowrap font-mono text-[11.5px] text-muted-foreground/80">
                               MST {exp.vendorTaxCode}
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 font-mono text-[12.5px] tabular-nums">
-                          {exp.dueDate ? (
-                            <span
-                              className={cn(
-                                'inline-flex items-center gap-1',
-                                overdue ? 'font-semibold text-rose' : 'text-muted-foreground',
-                              )}
-                            >
-                              <CalendarClock className="size-3.5" aria-hidden="true" />
-                              <span>{formatDateVi(exp.dueDate)}</span>
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/70">Chưa đặt hạn</span>
-                          )}
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} />
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                           {formatVnd(exp.expectedTotalVnd)}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
                           <span className="inline-flex items-center gap-1.5">
                             <span>{formatDateVi(exp.updatedAt)}</span>
                             <ArrowRight

@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   Card,
+  DueDateIndicator,
   EmptyState,
   ErrorMessage,
   KpiCard,
@@ -33,7 +34,7 @@ import {
   type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
-import { formatDateVi, formatVnd } from '../../shared/lib/format';
+import { formatVnd } from '../../shared/lib/format';
 import { EXPENSE_STATUS_META } from './expenseStatus';
 
 type QueueTab = 'all' | 'attention' | 'ready' | 'proposed';
@@ -232,25 +233,39 @@ export function ReviewQueuePage({
                     className="group cursor-pointer"
                   >
                     <TableCell>
-                      <div className="font-mono text-[12.5px] font-semibold text-foreground">{exp.code}</div>
-                      <div className="mt-0.5 font-medium text-foreground">{exp.title}</div>
+                      <div className="whitespace-nowrap font-mono text-[12.5px] font-semibold text-foreground">
+                        {exp.code}
+                      </div>
+                      <div
+                        className="mt-0.5 max-w-[260px] truncate font-medium text-foreground xl:max-w-[340px]"
+                        title={exp.title}
+                      >
+                        {exp.title}
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium text-foreground">{exp.vendorName ?? '—'}</div>
+                      <div
+                        className="max-w-[210px] truncate font-medium text-foreground xl:max-w-[260px]"
+                        title={exp.vendorName ?? '—'}
+                      >
+                        {exp.vendorName ?? '—'}
+                      </div>
                       {exp.vendorTaxCode && (
-                        <div className="font-mono text-[12px] text-muted-foreground">MST {exp.vendorTaxCode}</div>
+                        <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
+                          MST {exp.vendorTaxCode}
+                        </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
                       {formatVnd(exp.expectedTotalVnd)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
-                      {exp.dueDate ? formatDateVi(exp.dueDate) : '—'}
+                    <TableCell className="whitespace-nowrap">
+                      <DueDateIndicator dueDate={exp.dueDate} completed={exp.status === 'approved'} emptyLabel="—" />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <Badge variant={meta.variant}>{meta.label}</Badge>
                     </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                    <TableCell className="whitespace-nowrap text-right" onClick={e => e.stopPropagation()}>
                       <div className="inline-flex items-center justify-end gap-2">
                         {canQuickPropose && (
                           <ActionMorphPill

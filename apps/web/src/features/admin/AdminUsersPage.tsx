@@ -284,11 +284,11 @@ export function AdminUsersPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Thành viên</th>
-                    <th className="px-4 py-3 font-medium">Vai trò</th>
-                    <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-4 py-3 font-medium">Ngày tạo</th>
-                    <th className="px-4 py-3 text-right font-medium">Thao tác</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thành viên</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Vai trò</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày tạo</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -301,36 +301,40 @@ export function AdminUsersPage({
                     return (
                       <tr key={user.id} className="hover:bg-muted/40">
                         <td className="px-4 py-3">
-                          <div className="font-medium text-foreground">
-                            {user.fullName}
+                          <div className="flex items-center gap-1.5 font-medium text-foreground">
+                            <span className="max-w-[240px] truncate" title={user.fullName}>
+                              {user.fullName}
+                            </span>
                             {isSelf && (
-                              <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              <span className="shrink-0 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                 Bạn
                               </span>
                             )}
                           </div>
-                          <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                          <div className="mt-0.5 inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
                             <span>{user.email}</span>
                             <CopyButton value={user.email} label={`Sao chép email ${user.email}`} compact />
                           </div>
                           {linkedVendor && (
-                            <div className="mt-0.5 text-[11px] text-muted-foreground">NCC: {linkedVendor}</div>
+                            <div className="mt-0.5 max-w-[260px] truncate text-[11px] text-muted-foreground" title={linkedVendor}>
+                              NCC: {linkedVendor}
+                            </div>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={user.role === 'admin' ? 'default' : 'secondary'}>
                             {ROLE_LABELS[user.role]}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="whitespace-nowrap px-4 py-3">
                           <Badge variant={user.status === 'active' ? 'success' : 'destructive'}>
                             {USER_STATUS_LABELS[user.status]}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 font-mono text-muted-foreground tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-muted-foreground tabular-nums">
                           {formatDateVi(user.createdAt)}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
                           <div className="inline-flex flex-wrap items-center justify-end gap-1">
                             {!isSelf && user.role !== 'vendor' && (
                               <Button

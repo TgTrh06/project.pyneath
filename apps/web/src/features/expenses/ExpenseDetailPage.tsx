@@ -706,19 +706,19 @@ export function ExpenseDetailPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Mã Job</th>
-                    <th className="px-4 py-3 font-medium">Trạng thái</th>
-                    <th className="px-4 py-3 font-medium">Lần thử</th>
-                    <th className="px-4 py-3 font-medium">Cập nhật</th>
-                    <th className="px-4 py-3 font-medium">Lỗi gần nhất</th>
-                    <th className="px-4 py-3 text-right font-medium">Thao tác</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Mã Job</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Lần thử</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Cập nhật</th>
+                    <th className="whitespace-nowrap px-4 py-3 font-medium">Lỗi gần nhất</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {jobs.map(job => (
                     <tr key={job.id}>
-                      <td className="px-4 py-2.5 font-mono text-foreground">{job.id.slice(0, 8)}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-foreground">{job.id.slice(0, 8)}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5">
                         <Badge
                           variant={
                             job.status === 'failed'
@@ -731,14 +731,18 @@ export function ExpenseDetailPage({
                           {job.status}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 font-mono tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono tabular-nums">
                         {job.attempts}/{job.maxAttempts}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-muted-foreground tabular-nums">
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-muted-foreground tabular-nums">
                         {formatDateTimeVi(job.updatedAt)}
                       </td>
-                      <td className="px-4 py-2.5 text-rose">{job.lastError || '—'}</td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-rose">
+                        <div className="max-w-[280px] truncate" title={job.lastError || undefined}>
+                          {job.lastError || '—'}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right">
                         {isStaff && job.status === 'failed' && (
                           <Button
                             size="sm"

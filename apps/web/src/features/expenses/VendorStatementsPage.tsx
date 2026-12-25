@@ -210,28 +210,40 @@ export function VendorStatementsPage({
                     className="cursor-pointer"
                   >
                     <TableCell>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
                         <span className="font-mono text-[12.5px] font-semibold">{row.expenseCode}</span>
                         <Badge variant={row.isActive ? 'secondary' : 'outline'}>v{row.version}</Badge>
                       </div>
-                      <div className="mt-0.5 text-[13.5px] font-medium text-foreground">{row.expenseTitle}</div>
+                      <div
+                        className="mt-0.5 max-w-[260px] truncate text-[13.5px] font-medium text-foreground xl:max-w-[340px]"
+                        title={row.expenseTitle}
+                      >
+                        {row.expenseTitle}
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-mono text-[13px] text-foreground">{row.filename}</div>
+                      <div
+                        className="max-w-[220px] truncate font-mono text-[13px] text-foreground xl:max-w-[280px]"
+                        title={row.filename}
+                      >
+                        {row.filename}
+                      </div>
                       {row.decisionReason && (
-                        <div className="mt-0.5 text-[12px] text-rose">{row.decisionReason}</div>
+                        <div className="mt-0.5 max-w-[220px] truncate text-[12px] text-rose xl:max-w-[280px]" title={row.decisionReason}>
+                          {row.decisionReason}
+                        </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
                       {formatVnd(row.expectedTotalVnd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
                       {row.extractedTotalVnd !== null ? formatVnd(row.extractedTotalVnd) : '—'}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <Badge variant={meta.variant}>{meta.label}</Badge>
                     </TableCell>
-                    <TableCell className="font-mono text-[12.5px] text-muted-foreground tabular-nums">
+                    <TableCell className="whitespace-nowrap font-mono text-[12.5px] text-muted-foreground tabular-nums">
                       {formatDateTimeVi(row.createdAt)}
                     </TableCell>
                   </TableRow>

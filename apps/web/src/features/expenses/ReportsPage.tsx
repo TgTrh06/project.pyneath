@@ -303,25 +303,41 @@ export function ReportsPage({
                           className="cursor-pointer"
                         >
                           <TableCell>
-                            <div className="font-mono text-[12.5px] font-semibold text-foreground">{row.expenseCode}</div>
-                            <div className="text-[12.5px] text-muted-foreground">
+                            <div className="whitespace-nowrap font-mono text-[12.5px] font-semibold text-foreground">
+                              {row.expenseCode}
+                            </div>
+                            <div
+                              className="max-w-[240px] truncate text-[12.5px] text-muted-foreground xl:max-w-[300px]"
+                              title={row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
+                            >
                               {row.invoiceNumber ? `${row.invoiceSeries || 'HĐ'} · ${row.invoiceNumber}` : row.expenseTitle}
                             </div>
                           </TableCell>
                           <TableCell>
-                            <div className="font-medium text-foreground">{row.vendorName}</div>
-                            <div className="font-mono text-[12px] text-muted-foreground">{row.vendorTaxCode || '—'}</div>
+                            <div
+                              className="max-w-[220px] truncate font-medium text-foreground xl:max-w-[280px]"
+                              title={row.vendorName}
+                            >
+                              {row.vendorName}
+                            </div>
+                            <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">
+                              {row.vendorTaxCode || '—'}
+                            </div>
                           </TableCell>
-                          <TableCell className="font-mono text-[13px] text-muted-foreground tabular-nums">
+                          <TableCell className="whitespace-nowrap font-mono text-[13px] text-muted-foreground tabular-nums">
                             {row.issueDate}
                           </TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">{formatVnd(row.subtotalVnd)}</TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">{formatVnd(row.vatAmountVnd)}</TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums">
+                          <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+                            {formatVnd(row.subtotalVnd)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+                            {formatVnd(row.vatAmountVnd)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right font-mono font-semibold tabular-nums">
                             {formatVnd(row.totalVnd)}
                           </TableCell>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-1.5">
+                          <TableCell className="whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
                               <Badge variant={meta.variant}>{meta.label}</Badge>
                               {row.fraudCount > 0 && (
                                 <Badge variant="destructive">{row.fraudCount} Fraud</Badge>
