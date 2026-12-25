@@ -1136,77 +1136,100 @@ export function ExpenseDetailPage({
 
             {/* Approval / Proposal / Request Re-upload Panel */}
             {isStaff && !locked && (
-              <div className="mt-auto space-y-2.5 border-t border-border pt-4">
-                <div>
-                  <Input
-                    placeholder={
-                      isAdmin
-                        ? bi(
-                            'Ghi chú duyệt hoặc lý do từ chối (bắt buộc khi từ chối / duyệt ngoại lệ)',
-                            'Approval note or rejection reason (mandatory on reject / flagged approval)',
-                          )
-                        : bi(
-                            'Ghi chú đề xuất duyệt hoặc lý do yêu cầu NCC nộp lại hóa đơn',
-                            'Proposal note for Admin, or reason to request Vendor re-upload',
-                          )
-                    }
-                    value={decisionReason}
-                    onChange={e => {
-                      setDecisionReason(e.target.value);
-                      if (decisionError) setDecisionError('');
-                    }}
-                    aria-invalid={Boolean(decisionError) || undefined}
-                    aria-describedby={decisionError ? 'decision-reason-err' : undefined}
-                  />
-                  <FieldError id="decision-reason-err" message={decisionError} />
+              expense.status === 'assigned' && !activeInvoice ? (
+                <div
+                  data-testid="awaiting-invoice-callout"
+                  className="mt-auto flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-muted/25 px-4 py-3.5 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-semibold text-foreground">
+                      {bi('Đang chờ hóa đơn đầu vào để đối chiếu', 'Awaiting incoming invoice for verification')}
+                    </div>
+                    <p className="m-0 text-muted-foreground">
+                      {bi(
+                        'Chức năng đề xuất & phê duyệt sẽ tự mở sau khi nhà cung cấp hoặc nhân sự tải hóa đơn XML/PDF/ảnh lên.',
+                        'Proposal and approval actions unlock automatically once an XML/PDF/image invoice is uploaded.',
+                      )}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setShowUploadPanel(true)}>
+                    <FileUp className="size-3.5" aria-hidden="true" />
+                    <span>{bi('Tải hóa đơn ngay', 'Upload invoice now')}</span>
+                  </Button>
                 </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                  {session.role === 'accountant' && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={requestingReupload}
-                        disabled={processing || proposing}
-                        data-testid="request-reupload-btn"
-                        onClick={() => void handleRequestReupload()}
-                      >
-                        {bi('Yêu cầu NCC nộp lại', 'Request Re-upload')}
-                      </Button>
-                      <ActionMorphPill
-                        size="sm"
-                        status={proposing ? 'loading' : 'idle'}
-                        disabled={processing || requestingReupload}
-                        idleLabel={bi('Đề xuất phê duyệt', 'Propose Approval')}
-                        loadingLabel={bi('Đang gửi đề xuất…', 'Submitting…')}
-                        onClick={() => void handlePropose()}
-                      />
-                    </>
-                  )}
-                  {isAdmin && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        loading={deciding === 'rejected'}
-                        disabled={processing || deciding !== null}
-                        onClick={() => void handleDecision('rejected')}
-                      >
-                        {bi('Từ chối (yêu cầu nộp lại)', 'Reject & Request Re-upload')}
-                      </Button>
-                      <ActionMorphPill
-                        size="sm"
-                        status={deciding === 'approved' ? 'loading' : 'idle'}
-                        disabled={processing || deciding !== null}
-                        idleLabel={bi('Phê duyệt chi phí', 'Approve Expense')}
-                        loadingLabel={bi('Đang phê duyệt…', 'Approving…')}
-                        idleIcon={<CheckCircle2 className="size-3.5" aria-hidden="true" />}
-                        onClick={() => void handleDecision('approved')}
-                      />
-                    </>
-                  )}
+              ) : (
+                <div className="mt-auto space-y-2.5 border-t border-border pt-4">
+                  <div>
+                    <Input
+                      placeholder={
+                        isAdmin
+                          ? bi(
+                              'Ghi chú duyệt hoặc lý do từ chối (bắt buộc khi từ chối / duyệt ngoại lệ)',
+                              'Approval note or rejection reason (mandatory on reject / flagged approval)',
+                            )
+                          : bi(
+                              'Ghi chú đề xuất duyệt hoặc lý do yêu cầu NCC nộp lại hóa đơn',
+                              'Proposal note for Admin, or reason to request Vendor re-upload',
+                            )
+                      }
+                      value={decisionReason}
+                      onChange={e => {
+                        setDecisionReason(e.target.value);
+                        if (decisionError) setDecisionError('');
+                      }}
+                      aria-invalid={Boolean(decisionError) || undefined}
+                      aria-describedby={decisionError ? 'decision-reason-err' : undefined}
+                    />
+                    <FieldError id="decision-reason-err" message={decisionError} />
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {session.role === 'accountant' && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          loading={requestingReupload}
+                          disabled={processing || proposing}
+                          data-testid="request-reupload-btn"
+                          onClick={() => void handleRequestReupload()}
+                        >
+                          {bi('Yêu cầu NCC nộp lại', 'Request Re-upload')}
+                        </Button>
+                        <ActionMorphPill
+                          size="sm"
+                          status={proposing ? 'loading' : 'idle'}
+                          disabled={processing || requestingReupload}
+                          idleLabel={bi('Đề xuất phê duyệt', 'Propose Approval')}
+                          loadingLabel={bi('Đang gửi đề xuất…', 'Submitting…')}
+                          onClick={() => void handlePropose()}
+                        />
+                      </>
+                    )}
+                    {isAdmin && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          loading={deciding === 'rejected'}
+                          disabled={processing || deciding !== null}
+                          onClick={() => void handleDecision('rejected')}
+                        >
+                          {bi('Từ chối (yêu cầu nộp lại)', 'Reject & Request Re-upload')}
+                        </Button>
+                        <ActionMorphPill
+                          size="sm"
+                          status={deciding === 'approved' ? 'loading' : 'idle'}
+                          disabled={processing || deciding !== null}
+                          idleLabel={bi('Phê duyệt chi phí', 'Approve Expense')}
+                          loadingLabel={bi('Đang phê duyệt…', 'Approving…')}
+                          idleIcon={<CheckCircle2 className="size-3.5" aria-hidden="true" />}
+                          onClick={() => void handleDecision('approved')}
+                        />
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )
             )}
 
             {expense.proposalNote && (

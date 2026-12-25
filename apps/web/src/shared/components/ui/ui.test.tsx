@@ -29,6 +29,7 @@ import {
   TableCell,
   TableHeader,
   TableRow,
+  VerticalFolderTabsCard,
 } from './index';
 
 describe('shadcn/ui shared primitives', () => {
@@ -266,5 +267,48 @@ describe('shadcn/ui shared primitives', () => {
     );
     expect(secondHtml).not.toContain('rounded-tl-none');
     expect(secondHtml).toContain('Second body');
+  });
+
+  it('renders VerticalFolderTabsCard with vertical rail, group headers, connected corner, and mobile fallback', () => {
+    const items = [
+      { value: 'account', label: 'Tài khoản & Bảo mật', group: 'Cá nhân' },
+      { value: 'appearance', label: 'Giao diện & Ngôn ngữ', group: 'Cá nhân' },
+      { value: 'enterprise', label: 'Thông tin doanh nghiệp', group: 'Doanh nghiệp' },
+    ];
+    const firstHtml = renderToStaticMarkup(
+      <VerticalFolderTabsCard
+        ariaLabel="Settings sections"
+        value="account"
+        onChange={vi.fn()}
+        tabTestIdPrefix="settings-tab"
+        items={items}
+      >
+        <div>Account panel</div>
+      </VerticalFolderTabsCard>,
+    );
+    expect(firstHtml).toContain('data-vertical-folder-tabs-card="true"');
+    expect(firstHtml).toContain('aria-orientation="vertical"');
+    expect(firstHtml).toContain('data-testid="settings-tab-account"');
+    expect(firstHtml).toContain('aria-selected="true"');
+    expect(firstHtml).toContain('Cá nhân');
+    expect(firstHtml).toContain('Doanh nghiệp');
+    expect(firstHtml).toContain('rounded-tl-none lg:rounded-tl-xl');
+    expect(firstHtml).toContain('Account panel');
+
+    const ungroupedHtml = renderToStaticMarkup(
+      <VerticalFolderTabsCard
+        ariaLabel="Vendor settings"
+        value="account"
+        onChange={vi.fn()}
+        items={[
+          { value: 'account', label: 'Tài khoản & Bảo mật' },
+          { value: 'appearance', label: 'Giao diện & Ngôn ngữ' },
+        ]}
+      >
+        <div>Ungrouped panel</div>
+      </VerticalFolderTabsCard>,
+    );
+    expect(ungroupedHtml).toContain('lg:rounded-tl-none');
+    expect(ungroupedHtml).toContain('Ungrouped panel');
   });
 });

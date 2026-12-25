@@ -227,37 +227,8 @@ export async function computeFileSha256Hex(file: File): Promise<string> {
 }
 
 export async function uploadExpenseInvoiceSmart(expenseId: string, file: File) {
-  const mimeType = inferInvoiceMimeType(file);
-  let presign: PresignUploadResponse | null = null;
-  try {
-    presign = await expensesApi.presignUpload(expenseId, {
-      filename: file.name,
-      mimeType,
-      byteSize: file.size,
-    });
-  } catch {
-    return expensesApi.uploadMultipart(expenseId, file);
-  }
-  if (presign.mode === 'presigned_put' && presign.uploadUrl) {
-    try {
-      const sha256 = await computeFileSha256Hex(file);
-      const putRes = await fetch(presign.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': mimeType },
-        body: file,
-      });
-      if (putRes.ok) {
-        return await expensesApi.confirmUpload(expenseId, {
-          storageKey: presign.storageKey,
-          filename: file.name,
-          mimeType,
-          byteSize: file.size,
-          ...(sha256 ? { sha256 } : {}),
-        });
-      }
-    } catch {
-      // Fall back to multipart API upload when browser cannot reach presigned endpoint.
-    }
-  }
+  // Always stream through the authenticated multipart API endpoint so browser uploads
+  // never hit third-party S3 CORS restrictions; the API handles S3 persistence, magic-byte
+  // validation, and server-side SHA-256 hashing cleanly.
   return expensesApi.uploadMultipart(expenseId, file);
 }

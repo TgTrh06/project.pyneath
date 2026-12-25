@@ -75,13 +75,21 @@ import { VendorsAuditController } from './presentation/vendors-audit.controller'
     },
     {
       provide: DemoService,
-      inject: [EXPENSE_AGENT, API_CONFIG, ACCOUNT_PROVISIONING, EXPENSES_REPOSITORY, UNIT_OF_WORK],
+      inject: [
+        EXPENSE_AGENT,
+        API_CONFIG,
+        ACCOUNT_PROVISIONING,
+        EXPENSES_REPOSITORY,
+        UNIT_OF_WORK,
+        DOCUMENT_STORAGE,
+      ],
       useFactory: (
         agent: ExpenseAgentPort,
         config: ApiConfig,
         accounts: AccountProvisioning,
         repo: ExpensesRepository,
         uow: UnitOfWork,
+        storage: DocumentStoragePort,
       ) =>
         new DemoService(
           agent,
@@ -90,7 +98,7 @@ import { VendorsAuditController } from './presentation/vendors-audit.controller'
             adminEmail: config.BOOTSTRAP_ADMIN_EMAIL,
             adminPassword: config.BOOTSTRAP_ADMIN_PASSWORD,
           },
-          { accounts, repo, uow },
+          { accounts, repo, uow, storage },
         ),
     },
   ],
