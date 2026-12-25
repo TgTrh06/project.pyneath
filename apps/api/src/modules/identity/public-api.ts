@@ -11,6 +11,8 @@ export type {
   AccountIdentity,
   AccountRole,
   AccountStatus,
+  ApprovalPolicyConfig,
+  IdentityAuditEvent,
   OrganizationEntity,
   PasswordResetRequestedEvent,
   SessionIdentity,

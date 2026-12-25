@@ -11,6 +11,8 @@ import {
   type AccountRole,
   type AccountStatus,
   type AdminUserRecord,
+  type ApprovalPolicyConfig,
+  type IdentityAuditEvent,
   type OrganizationEntity,
   type PasswordResetRequestedEvent,
   type VerifyPasswordResetCodeResult,
@@ -96,6 +98,7 @@ export class IdentityService implements IdentityAccess {
   readonly revokedSessions;
   readonly deletedAccounts;
   readonly passwordResetRequested;
+  readonly auditEvents;
 
   constructor(
     private readonly repository: IdentityRepository,
@@ -112,6 +115,30 @@ export class IdentityService implements IdentityAccess {
           ? events.passwordResetRequested.subscribe(observer)
           : { unsubscribe: () => undefined },
     };
+    this.auditEvents = {
+      subscribe: (observer: (value: IdentityAuditEvent) => void) =>
+        events.auditEvents
+          ? events.auditEvents.subscribe(observer)
+          : { unsubscribe: () => undefined },
+    };
+  }
+
+  private emitAudit(
+    actor: AccountIdentity,
+    action: string,
+    targetType: string,
+    targetId: string,
+    payload: Record<string, unknown>,
+  ) {
+    this.events.auditEvents?.next({
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorRole: actor.role,
+      action,
+      targetType,
+      targetId,
+      payload,
+    });
   }
 
   hashToken(token: string) {
@@ -148,14 +175,20 @@ export class IdentityService implements IdentityAccess {
 
   async updateOrganization(
     actor: AccountIdentity,
-    input: { name: string; taxCode: string },
+    input: { name: string; taxCode: string; approvalPolicy?: Partial<ApprovalPolicyConfig> },
   ): Promise<OrganizationEntity> {
     if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
     const updated = await this.repository.updateOrganization(actor.organizationId, {
       name: input.name.trim(),
       taxCode: input.taxCode.trim(),
+      ...(input.approvalPolicy ? { approvalPolicy: input.approvalPolicy } : {}),
     });
     if (!updated) throw new BusinessError('NOT_FOUND');
+    this.emitAudit(actor, 'organization.updated', 'organization', updated.id, {
+      name: updated.name,
+      taxCode: updated.taxCode,
+      ...(input.approvalPolicy ? { approvalPolicy: updated.approvalPolicy } : {}),
+    });
     return updated;
   }
 
@@ -208,6 +241,11 @@ export class IdentityService implements IdentityAccess {
       vendorId,
     });
     if (!created) throw new BusinessError('STATE_CONFLICT');
+    this.emitAudit(actor, 'user.created', 'user', created.id, {
+      email: created.email,
+      role: created.role,
+      vendorId: created.vendorId,
+    });
     return created;
   }
 
@@ -223,6 +261,10 @@ export class IdentityService implements IdentityAccess {
     if (status === 'disabled') {
       await this.repository.revokeUserSessions(userId);
     }
+    this.emitAudit(actor, 'user.status_updated', 'user', updated.id, {
+      email: updated.email,
+      status,
+    });
     return updated;
   }
 
@@ -239,6 +281,11 @@ export class IdentityService implements IdentityAccess {
     if (target.role === 'vendor') throw new BusinessError('STATE_CONFLICT');
     const updated = await this.repository.updateOrgUserRole(actor.organizationId, userId, role);
     if (!updated) throw new BusinessError('NOT_FOUND');
+    this.emitAudit(actor, 'user.role_updated', 'user', updated.id, {
+      email: updated.email,
+      fromRole: target.role,
+      toRole: role,
+    });
     return updated;
   }
 
@@ -252,6 +299,7 @@ export class IdentityService implements IdentityAccess {
     const ok = await this.repository.updateUserPasswordHash(actor.organizationId, userId, nextHash);
     if (!ok) throw new BusinessError('NOT_FOUND');
     await this.repository.revokeUserSessions(userId);
+    this.emitAudit(actor, 'user.password_reset', 'user', userId, {});
   }
 
   async requestPasswordReset(email: string): Promise<{

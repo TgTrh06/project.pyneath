@@ -98,6 +98,7 @@ import { VendorsAuditController } from './presentation/vendors-audit.controller'
 })
 export class ExpensesModule implements OnModuleInit, OnModuleDestroy {
   private resetSub?: { unsubscribe(): void };
+  private auditSub?: { unsubscribe(): void };
 
   constructor(
     private readonly queue: ExtractionQueueService,
@@ -110,9 +111,13 @@ export class ExpensesModule implements OnModuleInit, OnModuleDestroy {
     this.resetSub = this.identity.passwordResetRequested.subscribe(event => {
       void this.expenses.notifyAdminsPasswordResetRequested(event);
     });
+    this.auditSub = this.identity.auditEvents?.subscribe(event => {
+      void this.expenses.recordExternalAudit(event);
+    });
   }
 
   onModuleDestroy(): void {
     this.resetSub?.unsubscribe();
+    this.auditSub?.unsubscribe();
   }
 }

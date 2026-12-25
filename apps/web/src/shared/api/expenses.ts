@@ -23,6 +23,7 @@ import type {
   FraudAlertsResponse,
   InvoicePrecheckResponse,
   NotificationRecord,
+  ParseExpenseDraftResponse,
   PresignExpenseUploadInput,
   ProposeExpenseInput,
   ReopenExpenseInput,
@@ -36,7 +37,7 @@ import type {
   WatchlistEntry,
 } from '@verune/contracts';
 import { apiUrl } from './config';
-import { mutation, request } from './transport';
+import { downloadArrayBuffer, downloadText, mutation, request } from './transport';
 
 export interface PresignUploadResponse {
   mode: 'presigned_put' | 'multipart_fallback';
@@ -74,6 +75,14 @@ export const expensesApi = {
       `/expenses/${encodeURIComponent(expenseId)}/invoices/precheck`,
       { method: 'POST', body: form },
     );
+  },
+  parseExpenseDraft: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<ParseExpenseDraftResponse>('/expenses/parse-draft', {
+      method: 'POST',
+      body: form,
+    });
   },
 
   listVendors: () => request<{ vendors: VendorRecord[] }>('/vendors'),
@@ -120,6 +129,10 @@ export const expensesApi = {
 
   invoiceFileUrl: (expenseId: string, invoiceId: string) =>
     `${apiUrl}/expenses/${encodeURIComponent(expenseId)}/invoices/${encodeURIComponent(invoiceId)}/file`,
+  fetchInvoiceText: (expenseId: string, invoiceId: string) =>
+    downloadText(`/expenses/${encodeURIComponent(expenseId)}/invoices/${encodeURIComponent(invoiceId)}/file`),
+  fetchInvoiceBuffer: (expenseId: string, invoiceId: string) =>
+    downloadArrayBuffer(`/expenses/${encodeURIComponent(expenseId)}/invoices/${encodeURIComponent(invoiceId)}/file`),
 
   editFields: (expenseId: string, invoiceId: string, edits: EditExpenseInvoiceFieldsInput) =>
     mutation<{ expense: ExpenseRecord; invoice: ExpenseInvoiceRecord }>(

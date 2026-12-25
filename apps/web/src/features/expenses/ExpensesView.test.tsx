@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuthSession } from '../../shared/auth/auth';
-import { TooltipProvider } from '../../shared/components/ui';
+import { TooltipProvider, FileDropzone } from '../../shared/components/ui';
 import { setLocale } from '../../shared/i18n';
 import { ExpensesListPage } from './ExpensesListPage';
 import { FraudCenterPage } from './FraudCenterPage';
 import { GuidePage } from './GuidePage';
+import { InvoiceDocumentViewer } from './InvoiceDocumentViewer';
 import { NotificationsInboxPage } from './NotificationsInboxPage';
 import { OverviewPage } from './OverviewPage';
 import { ReportsPage } from './ReportsPage';
@@ -128,5 +129,86 @@ describe('ExpensesListPage & OverviewPage', () => {
     expect(enOverviewHtml).toContain('Payables &amp; Verification Overview');
     expect(enOverviewHtml).toContain('Disbursement Progress &amp; Incoming Invoices');
     expect(enOverviewHtml).toContain('Payables by Vendor');
+  });
+
+  it('renders FileDropzone and Decree 123 formatted XML InvoiceDocumentViewer', () => {
+    const dropzoneHtml = renderToStaticMarkup(
+      <FileDropzone onFileSelect={vi.fn()} title="Kéo thả hóa đơn vào đây" />,
+    );
+    expect(dropzoneHtml).toContain('Kéo thả hóa đơn vào đây');
+    expect(dropzoneHtml).toContain('role="button"');
+
+    const xmlViewerHtml = renderToStaticMarkup(
+      <InvoiceDocumentViewer
+        expenseId="exp-1"
+        vendorName="Công ty TNHH Thiết Bị Văn Phòng Minh An"
+        organizationName="Verune Corp"
+        invoice={{
+          id: 'inv-1',
+          organizationId: adminSession.organizationId,
+          expenseId: 'exp-1',
+          version: 1,
+          isActive: true,
+          filename: 'HD-001.xml',
+          mimeType: 'application/xml',
+          byteSize: 2048,
+          sha256: 'a'.repeat(64),
+          storageKey: 'org/exp-1/HD-001.xml',
+          storageBackend: 'local',
+          extractedFields: {
+            invoiceNumber: '00001234',
+            invoiceSeries: '1C26TMA',
+            issueDate: '2026-12-20',
+            sellerTaxCode: '0312456782',
+            buyerTaxCode: '0101245486',
+            subtotalVnd: 10000000,
+            vatAmountVnd: 1000000,
+            totalVnd: 11000000,
+          },
+          editedFields: {},
+          templateCode: '1',
+          taxAuthorityCode: 'M1-26-ABCDE-00001234',
+          sellerBankAccount: '19036512345678',
+          sellerBankName: 'Techcombank',
+          hasDigitalSignature: true,
+          signatureValid: true,
+          signatureDetails: {
+            sellerSigned: true,
+            cqtSigned: true,
+            signatureValid: true,
+            subject: 'CN=Minh An Co',
+          },
+          lineItems: [
+            {
+              lineNo: 1,
+              sku: 'PRN-01',
+              description: 'Máy in laser màu',
+              unit: 'Cái',
+              quantity: 2,
+              unitPriceVnd: 5000000,
+              vatRate: 10,
+              vatAmountVnd: 1000000,
+              lineTotalVnd: 10000000,
+              confidence: 0.99,
+            },
+          ],
+          fieldConfidences: {},
+          overrideHistory: [],
+          matchStatus: 'matched',
+          mismatchReasons: [],
+          fraudFindings: [],
+          extractionProvider: 'xml_parser',
+          submittedBy: adminSession.subject,
+          createdAt: '2026-12-20T09:00:00.000Z',
+          updatedAt: '2026-12-20T09:00:00.000Z',
+        }}
+      />,
+    );
+    expect(xmlViewerHtml).toContain('data-testid="decree123-xml-viewer"');
+    expect(xmlViewerHtml).toContain('HÓA ĐƠN GIÁ TRỊ GIA TĂNG (NĐ123)');
+    expect(xmlViewerHtml).toContain('Máy in laser màu');
+    expect(xmlViewerHtml).toContain('0312456782');
+    expect(xmlViewerHtml).toContain('Chữ ký số hợp lệ');
+    expect(xmlViewerHtml).toContain('M1-26-ABCDE-000012');
   });
 });

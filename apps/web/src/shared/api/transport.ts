@@ -13,7 +13,9 @@ export class ApiRequestError extends Error {
 }
 
 function mapStatusMessage(status: number, serverMessage?: string): string {
-  if (status === 400 && serverMessage) return serverMessage;
+  if ((status === 400 || status === 403 || status === 409) && serverMessage && !/^(The request|Access is not allowed)/i.test(serverMessage)) {
+    return serverMessage;
+  }
   const messages: Record<number, string> = {
     400: 'Kiểm tra lại thông tin bạn vừa nhập.',
     401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
@@ -117,6 +119,31 @@ export async function downloadText(path: string): Promise<string> {
     return await response.text();
   } catch (error) {
     const failure = error instanceof ApiRequestError ? error : new ApiRequestError('Không thể tải tệp xuất dữ liệu.');
+    logFrontendError({
+      event: 'api_download_failed',
+      area: 'api',
+      method: 'GET',
+      path,
+      status: failure.status,
+      code: failure.code,
+    });
+    throw failure;
+  }
+}
+
+export async function downloadArrayBuffer(path: string): Promise<ArrayBuffer> {
+  try {
+    const response = await fetch(`${apiUrl}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (response.status === 401) expireSession();
+    if (!response.ok) {
+      throw new ApiRequestError(mapStatusMessage(response.status), response.status);
+    }
+    return await response.arrayBuffer();
+  } catch (error) {
+    const failure = error instanceof ApiRequestError ? error : new ApiRequestError('Không thể tải tệp chứng từ.');
     logFrontendError({
       event: 'api_download_failed',
       area: 'api',

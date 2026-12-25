@@ -9,6 +9,7 @@ import {
   Globe,
   KeyRound,
   Palette,
+  ShieldCheck,
   SlidersHorizontal,
   Terminal,
   UserCheck,
@@ -82,8 +83,13 @@ export function CoreSettingsView({
   const [loadingOrg, setLoadingOrg] = useState(isStaff);
   const [orgName, setOrgName] = useState(session.organizationName);
   const [orgTaxCode, setOrgTaxCode] = useState('');
+  const [tolerancePct, setTolerancePct] = useState('2');
+  const [toleranceVnd, setToleranceVnd] = useState('50000');
+  const [selfApproveMaxVnd, setSelfApproveMaxVnd] = useState('0');
+  const [enforceSoD, setEnforceSoD] = useState(false);
   const [orgErrors, setOrgErrors] = useState<{ name?: string; taxCode?: string }>({});
   const [savingOrg, setSavingOrg] = useState(false);
+  const [savingPolicy, setSavingPolicy] = useState(false);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -103,6 +109,13 @@ export function CoreSettingsView({
       setOrg(res.organization);
       setOrgName(res.organization.name);
       setOrgTaxCode(res.organization.taxCode ?? '');
+      const pol = res.organization.approvalPolicy;
+      if (pol) {
+        setTolerancePct(String(pol.tolerancePct ?? 2));
+        setToleranceVnd(String(pol.toleranceVnd ?? 50000));
+        setSelfApproveMaxVnd(String(pol.accountantSelfApproveMaxVnd ?? 0));
+        setEnforceSoD(Boolean(pol.enforceSeparationOfDuties));
+      }
     } catch {
       // Fall back to session organizationName
     } finally {
@@ -146,6 +159,33 @@ export function CoreSettingsView({
       );
     } finally {
       setSavingOrg(false);
+    }
+  };
+
+  const handleSavePolicy = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setSavingPolicy(true);
+    try {
+      const res = await updateOrganization({
+        name: orgName.trim() || session.organizationName,
+        taxCode: orgTaxCode.trim() || org?.taxCode || '0101245486',
+        approvalPolicy: {
+          tolerancePct: Math.max(0, Math.min(20, Number.parseFloat(tolerancePct) || 0)),
+          toleranceVnd: Math.max(0, Math.min(10_000_000, Number.parseInt(toleranceVnd, 10) || 0)),
+          accountantSelfApproveMaxVnd: Math.max(0, Number.parseInt(selfApproveMaxVnd, 10) || 0),
+          enforceSeparationOfDuties: enforceSoD,
+        },
+      });
+      setOrg(res.organization);
+      onNotice(bi('Đã lưu chính sách phê duyệt & dung sai đối chiếu.', 'Approval policy & tolerances saved.'));
+    } catch (err) {
+      onNotice(
+        (err as Error).message ||
+          bi('Không thể lưu chính sách phê duyệt.', 'Could not save approval policy.'),
+      );
+    } finally {
+      setSavingPolicy(false);
     }
   };
 
@@ -580,6 +620,107 @@ export function CoreSettingsView({
                       </div>
                       <PreferencesSettings onNotice={onNotice} />
                     </div>
+                  </div>
+
+                  {/* Approval Policy & Separation of Duties (SoD) */}
+                  <div className="p-6 sm:p-8" data-testid="approval-policy-section">
+                    <div className="mb-5 flex items-start gap-2.5">
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+                        <ShieldCheck className="size-4" aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h2 className="m-0 text-[16px] font-semibold text-foreground">
+                          {bi('Chính sách Phê duyệt & Phân tách nhiệm vụ (SoD)', 'Approval Policy & Separation of Duties')}
+                        </h2>
+                        <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                          {bi(
+                            'Cấu hình ngưỡng dung sai đối chiếu tiền (áp dụng đồng thời MIN(% , VND)), hạn mức Kế toán tự duyệt và chế độ kiểm soát nội bộ SoD.',
+                            'Configure invoice matching tolerance (strict MIN(% , VND) cap), Accountant self-approval ceiling, and internal SoD enforcement.',
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <form onSubmit={handleSavePolicy} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pol-pct" className="text-[13px]">
+                          {bi('Dung sai phần trăm tối đa (%)', 'Max percentage tolerance (%)')}
+                        </Label>
+                        <Input
+                          id="pol-pct"
+                          type="number"
+                          min={0}
+                          max={20}
+                          step="0.5"
+                          value={tolerancePct}
+                          onChange={e => setTolerancePct(e.target.value)}
+                          disabled={!isAdmin || savingPolicy}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pol-vnd" className="text-[13px]">
+                          {bi('Dung sai tuyệt đối tối đa (VND)', 'Max absolute tolerance (VND)')}
+                        </Label>
+                        <Input
+                          id="pol-vnd"
+                          type="number"
+                          min={0}
+                          max={10000000}
+                          step={1000}
+                          value={toleranceVnd}
+                          onChange={e => setToleranceVnd(e.target.value)}
+                          disabled={!isAdmin || savingPolicy}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="pol-self" className="text-[13px]">
+                          {bi('Hạn mức Kế toán tự duyệt (VND · 0 = tắt)', 'Accountant self-approve cap (VND · 0 = off)')}
+                        </Label>
+                        <Input
+                          id="pol-self"
+                          type="number"
+                          min={0}
+                          step={100000}
+                          value={selfApproveMaxVnd}
+                          onChange={e => setSelfApproveMaxVnd(e.target.value)}
+                          disabled={!isAdmin || savingPolicy}
+                          className="font-mono tabular-nums"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-background/60 p-4 sm:col-span-2 lg:col-span-3">
+                        <label className="flex cursor-pointer items-start gap-3">
+                          <input
+                            type="checkbox"
+                            checked={enforceSoD}
+                            onChange={e => setEnforceSoD(e.target.checked)}
+                            disabled={!isAdmin || savingPolicy}
+                            className="mt-1 size-4 cursor-pointer accent-[var(--primary)]"
+                          />
+                          <span className="text-[13px]">
+                            <strong className="block font-semibold text-foreground">
+                              {bi(
+                                'Bật Phân tách nhiệm vụ (Separation of Duties)',
+                                'Enforce Separation of Duties (SoD)',
+                              )}
+                            </strong>
+                            <span className="text-muted-foreground">
+                              {bi(
+                                'Chặn người gửi đề xuất phê duyệt tự phê duyệt cùng khoản chi đó. Mặc định tắt ở chế độ Demo 1 quản trị viên.',
+                                'Blocks the proposer from approving the same expense. Disabled by default for single-admin Demo convenience.',
+                              )}
+                            </span>
+                          </span>
+                        </label>
+                        {isAdmin && (
+                          <Button type="submit" size="sm" loading={savingPolicy}>
+                            {savingPolicy ? bi('Đang lưu…', 'Saving…') : bi('Lưu chính sách', 'Save policy')}
+                          </Button>
+                        )}
+                      </div>
+                    </form>
                   </div>
 
                   {/* Admin-only OpenAPI Integration Footer Row */}

@@ -2,14 +2,16 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { and, asc, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import type { CreateOrgUserInput, IdentityRepository } from '../application/identity.ports';
-import type {
-  AccountRecord,
-  AccountRole,
-  AccountStatus,
-  AdminUserRecord,
-  OrganizationEntity,
-  PasswordResetCodeRecord,
-  SessionRecord,
+import {
+  normalizeApprovalPolicy,
+  type AccountRecord,
+  type AccountRole,
+  type AccountStatus,
+  type AdminUserRecord,
+  type ApprovalPolicyConfig,
+  type OrganizationEntity,
+  type PasswordResetCodeRecord,
+  type SessionRecord,
 } from '../domain/identity';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
 import { organizations, passwordResetCodes, sessions, users } from './identity.schema';
@@ -109,6 +111,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         name: row.name,
         taxCode: row.taxCode,
         status: normalizeStatus(row.status),
+        approvalPolicy: normalizeApprovalPolicy(row.approvalPolicy),
         createdAt: row.createdAt,
       };
     });
@@ -116,13 +119,30 @@ export class DrizzleIdentityRepository implements IdentityRepository {
 
   updateOrganization(
     organizationId: string,
-    input: { name: string; taxCode: string },
+    input: { name: string; taxCode: string; approvalPolicy?: Partial<ApprovalPolicyConfig> },
   ): Promise<OrganizationEntity | undefined> {
     return this.run(async () => {
+      const existing = input.approvalPolicy
+        ? (
+            await this.transactions
+              .reader()
+              .select({ approvalPolicy: organizations.approvalPolicy })
+              .from(organizations)
+              .where(eq(organizations.id, organizationId))
+          )[0]
+        : undefined;
+      const mergedPolicy = input.approvalPolicy
+        ? normalizeApprovalPolicy({ ...(existing?.approvalPolicy ?? {}), ...input.approvalPolicy })
+        : undefined;
+
       const [row] = await this.transactions
         .reader()
         .update(organizations)
-        .set({ name: input.name, taxCode: input.taxCode })
+        .set({
+          name: input.name,
+          taxCode: input.taxCode,
+          ...(mergedPolicy ? { approvalPolicy: mergedPolicy } : {}),
+        })
         .where(eq(organizations.id, organizationId))
         .returning();
       if (!row) return undefined;
@@ -131,6 +151,7 @@ export class DrizzleIdentityRepository implements IdentityRepository {
         name: row.name,
         taxCode: row.taxCode,
         status: normalizeStatus(row.status),
+        approvalPolicy: normalizeApprovalPolicy(row.approvalPolicy),
         createdAt: row.createdAt,
       };
     });

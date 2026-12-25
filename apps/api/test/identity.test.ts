@@ -71,11 +71,22 @@ class MemoryIdentityStore implements IdentityRepository {
     return this.orgs.get(organizationId);
   }
 
-  async updateOrganization(organizationId: string, input: { name: string; taxCode: string }) {
+  async updateOrganization(
+    organizationId: string,
+    input: { name: string; taxCode: string; approvalPolicy?: OrganizationEntity['approvalPolicy'] },
+  ) {
     const org = this.orgs.get(organizationId);
     if (!org) return undefined;
     org.name = input.name;
     org.taxCode = input.taxCode;
+    if (input.approvalPolicy) {
+      org.approvalPolicy = {
+        tolerancePct: input.approvalPolicy.tolerancePct ?? 2,
+        toleranceVnd: input.approvalPolicy.toleranceVnd ?? 50000,
+        accountantSelfApproveMaxVnd: input.approvalPolicy.accountantSelfApproveMaxVnd ?? 0,
+        enforceSeparationOfDuties: input.approvalPolicy.enforceSeparationOfDuties ?? false,
+      };
+    }
     for (const u of this.users) {
       if (u.organizationId === organizationId) u.organizationName = input.name;
     }

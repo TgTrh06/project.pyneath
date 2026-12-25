@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type {
+  ApprovalPolicy,
   CancelExpenseInput,
   ChainVerifyResult,
   CreateExpenseCommentInput,
@@ -18,6 +19,7 @@ import type {
   InvoiceOverrideRecord,
   InvoicePrecheckResponse,
   NotificationType,
+  ParseExpenseDraftResponse,
   ProposeExpenseInput,
   ReopenExpenseInput,
   ReportsSummaryResponse,
@@ -31,7 +33,7 @@ import type {
   VendorPortalResponse,
 } from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
-import type { PasswordResetRequestedEvent } from '../../identity/public-api';
+import type { IdentityAuditEvent, PasswordResetRequestedEvent } from '../../identity/public-api';
 import {
   inferAllowedExpenseMimeType,
   inferExpenseDocType,
@@ -132,6 +134,26 @@ export class ExpensesService {
       targetId,
       payload,
     });
+  }
+
+  async recordExternalAudit(event: IdentityAuditEvent): Promise<void> {
+    try {
+      await this.repo.appendAuditEvent(event);
+    } catch {
+      // Never block secondary identity event observers on transient audit append errors.
+    }
+  }
+
+  private async getApprovalPolicy(organizationId: string): Promise<ApprovalPolicy> {
+    if (this.repo.getOrganizationApprovalPolicy) {
+      return this.repo.getOrganizationApprovalPolicy(organizationId);
+    }
+    return {
+      tolerancePct: 2,
+      toleranceVnd: 50000,
+      accountantSelfApproveMaxVnd: 0,
+      enforceSeparationOfDuties: false,
+    };
   }
 
   private async notifyUser(input: {
@@ -809,10 +831,11 @@ export class ExpensesService {
       content: file.buffer,
     });
 
-    const [buyerTaxCode, watchlist, existing] = await Promise.all([
+    const [buyerTaxCode, watchlist, existing, policy] = await Promise.all([
       this.repo.getOrganizationTaxCode(actor.organizationId),
       this.repo.listWatchlistTaxCodes(actor.organizationId),
       this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
+      this.getApprovalPolicy(actor.organizationId),
     ]);
 
     const match = await this.agent.match({
@@ -826,6 +849,8 @@ export class ExpensesService {
         currency: expense.currency,
       },
       extracted: extracted.fields,
+      tolerancePct: policy.tolerancePct,
+      toleranceVnd: policy.toleranceVnd,
       runFraudShield: true,
       sha256: file.sha256,
       existingDocHashes: existing.hashes,
@@ -850,6 +875,75 @@ export class ExpensesService {
       fraudFindings: match.fraudFindings,
       withinTolerance: match.withinTolerance,
       deltaTotalVnd: match.deltaTotalVnd,
+    };
+  }
+
+  async parseExpenseDraft(
+    actor: ExpensesPrincipal,
+    file: { originalname: string; mimetype: string; size: number; buffer: Buffer },
+  ): Promise<ParseExpenseDraftResponse> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    this.enforceRateLimit('parse-draft', `${actor.organizationId}:${actor.id}`, 20, 60_000);
+
+    const safeMime = inferAllowedExpenseMimeType(file.originalname, file.mimetype);
+    if (!safeMime) throw new BusinessError('VALIDATION_FAILED');
+    if (file.size <= 0 || file.size > 25 * 1024 * 1024) throw new BusinessError('VALIDATION_FAILED');
+    if (!validateMagicBytes(safeMime, file.buffer)) {
+      throw new BusinessError('VALIDATION_FAILED', {
+        message: 'Nội dung tệp không khớp định dạng XML/PDF/JPG/PNG hợp lệ.',
+      });
+    }
+
+    const docType = inferExpenseDocType(file.originalname, safeMime);
+    const [extracted, vendors] = await Promise.all([
+      this.agent.extract({
+        filename: file.originalname,
+        mimeType: safeMime,
+        docType,
+        content: file.buffer,
+      }),
+      this.repo.listVendors(actor.organizationId),
+    ]);
+
+    const sellerMst = extracted.fields.sellerTaxCode.trim();
+    const matchedVendor = sellerMst
+      ? vendors.find(v => v.status === 'active' && v.taxCode.trim() === sellerMst) ?? null
+      : null;
+
+    let suggestedVatRatePct: number | null = null;
+    if (extracted.lineItems && extracted.lineItems.length > 0) {
+      suggestedVatRatePct = Math.round(extracted.lineItems[0].vatRate);
+    } else if (extracted.fields.subtotalVnd > 0) {
+      const ratio = (extracted.fields.vatAmountVnd / extracted.fields.subtotalVnd) * 100;
+      const standardRates = [0, 5, 8, 10];
+      const closest = standardRates.reduce((best, r) =>
+        Math.abs(r - ratio) < Math.abs(best - ratio) ? r : best,
+      );
+      if (Math.abs(closest - ratio) <= 1.2) suggestedVatRatePct = closest;
+    }
+
+    const firstDesc = extracted.lineItems?.[0]?.description?.trim();
+    const suggestedTitle =
+      firstDesc ||
+      (extracted.fields.invoiceNumber
+        ? `Hóa đơn ${extracted.fields.invoiceSeries ? `${extracted.fields.invoiceSeries}-` : ''}${extracted.fields.invoiceNumber}${matchedVendor ? ` · ${matchedVendor.name}` : ''}`.slice(0, 140)
+        : file.originalname.replace(/\.[^.]+$/, '').slice(0, 140));
+
+    return {
+      filename: file.originalname,
+      extractionProvider: extracted.provider,
+      suggestedTitle,
+      suggestedVatRatePct,
+      matchedVendorId: matchedVendor?.id ?? null,
+      matchedVendorName: matchedVendor?.name ?? null,
+      templateCode: extracted.templateCode ?? null,
+      taxAuthorityCode: extracted.taxAuthorityCode ?? null,
+      hasDigitalSignature: extracted.hasDigitalSignature,
+      signatureValid: extracted.signatureValid ?? null,
+      signatureDetails: extracted.signatureDetails ?? null,
+      lineItems: extracted.lineItems ?? [],
+      fieldConfidences: extracted.fieldConfidences ?? {},
+      extractedFields: extracted.fields,
     };
   }
 
@@ -1138,10 +1232,11 @@ export class ExpensesService {
       );
       if (activeInvoice && (activeInvoice.extractedFields || activeInvoice.editedFields)) {
         const effective = mergeExtractedFields(activeInvoice.extractedFields, activeInvoice.editedFields);
-        const [buyerTaxCode, watchlist, existing] = await Promise.all([
+        const [buyerTaxCode, watchlist, existing, policy] = await Promise.all([
           this.repo.getOrganizationTaxCode(actor.organizationId),
           this.repo.listWatchlistTaxCodes(actor.organizationId),
           this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
+          this.getApprovalPolicy(actor.organizationId),
         ]);
         const match = await this.agent.match({
           expected: {
@@ -1154,6 +1249,8 @@ export class ExpensesService {
             currency: updated.currency,
           },
           extracted: effective,
+          tolerancePct: policy.tolerancePct,
+          toleranceVnd: policy.toleranceVnd,
           runFraudShield: true,
           sha256: activeInvoice.sha256,
           existingDocHashes: existing.hashes,
@@ -1460,10 +1557,11 @@ export class ExpensesService {
           content: buffer,
         });
 
-        const [buyerTaxCode, watchlist, existing] = await Promise.all([
+        const [buyerTaxCode, watchlist, existing, policy] = await Promise.all([
           this.repo.getOrganizationTaxCode(organizationId),
           this.repo.listWatchlistTaxCodes(organizationId),
           this.repo.listExistingHashesAndKeys(organizationId, { excludeExpenseId: expense.id }),
+          this.getApprovalPolicy(organizationId),
         ]);
 
         const match = await this.agent.match({
@@ -1477,6 +1575,8 @@ export class ExpensesService {
             currency: expense.currency,
           },
           extracted: extracted.fields,
+          tolerancePct: policy.tolerancePct,
+          toleranceVnd: policy.toleranceVnd,
           runFraudShield: true,
           sha256: invoice.sha256,
           existingDocHashes: existing.hashes,
@@ -1667,10 +1767,11 @@ export class ExpensesService {
           ]
         : (invoice.overrideHistory ?? []);
 
-    const [buyerTaxCode, watchlist, existing] = await Promise.all([
+    const [buyerTaxCode, watchlist, existing, policy] = await Promise.all([
       this.repo.getOrganizationTaxCode(actor.organizationId),
       this.repo.listWatchlistTaxCodes(actor.organizationId),
       this.repo.listExistingHashesAndKeys(actor.organizationId, { excludeExpenseId: expense.id }),
+      this.getApprovalPolicy(actor.organizationId),
     ]);
 
     const docType = inferExpenseDocType(invoice.filename, invoice.mimeType);
@@ -1695,6 +1796,8 @@ export class ExpensesService {
         currency: expense.currency,
       },
       extracted: effective,
+      tolerancePct: policy.tolerancePct,
+      toleranceVnd: policy.toleranceVnd,
       runFraudShield: true,
       sha256: invoice.sha256,
       existingDocHashes: existing.hashes,
@@ -1819,9 +1922,43 @@ export class ExpensesService {
   }
 
   async decideExpense(actor: ExpensesPrincipal, expenseId: string, input: ExpenseDecisionInput) {
-    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
-    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const [expense, policy] = await Promise.all([
+      this.repo.getExpense(actor.organizationId, expenseId),
+      this.getApprovalPolicy(actor.organizationId),
+    ]);
     if (!expense) throw new BusinessError('NOT_FOUND');
+
+    const activeInvoice = expense.activeInvoiceId
+      ? await this.repo.getInvoice(actor.organizationId, expense.id, expense.activeInvoiceId)
+      : undefined;
+
+    if (actor.role === 'accountant') {
+      const eligibleForSelfApprove =
+        input.decision === 'approved' &&
+        policy.accountantSelfApproveMaxVnd > 0 &&
+        expense.expectedTotalVnd <= policy.accountantSelfApproveMaxVnd &&
+        expense.status === 'matched' &&
+        activeInvoice?.matchStatus === 'matched' &&
+        (activeInvoice?.fraudFindings.length ?? 0) === 0;
+      if (!eligibleForSelfApprove) {
+        throw new BusinessError('FORBIDDEN', {
+          message: 'Kế toán chỉ có thể tự phê duyệt các hồ sơ khớp sạch dưới hạn mức tự duyệt doanh nghiệp.',
+        });
+      }
+    }
+
+    if (
+      policy.enforceSeparationOfDuties &&
+      input.decision === 'approved' &&
+      expense.proposedBy &&
+      expense.proposedBy === actor.id
+    ) {
+      throw new BusinessError('FORBIDDEN', {
+        message: 'Chính sách phân tách nhiệm vụ (SoD) không cho phép người đề xuất tự phê duyệt khoản chi này.',
+      });
+    }
+
     const allowedStatuses =
       input.decision === 'approved'
         ? ['matched', 'mismatch', 'proposed']
@@ -1838,9 +1975,6 @@ export class ExpensesService {
     }
 
     if (input.decision === 'approved') {
-      const activeInvoice = expense.activeInvoiceId
-        ? await this.repo.getInvoice(actor.organizationId, expense.id, expense.activeInvoiceId)
-        : undefined;
       const hasRiskOrMismatch =
         expense.status === 'mismatch' ||
         activeInvoice?.matchStatus === 'mismatch' ||

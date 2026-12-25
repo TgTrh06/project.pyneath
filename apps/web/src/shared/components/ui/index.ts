@@ -9,6 +9,7 @@ export * from './due-date-indicator';
 export * from './empty-state';
 export * from './error-message';
 export * from './field-error';
+export * from './file-dropzone';
 export * from './input';
 export * from './kpi-card';
 export * from './label';

@@ -105,6 +105,19 @@ export class ExpensesController {
     return { vendors };
   }
 
+  @Post('parse-draft')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async parseDraft(@Req() req: Request, @UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException();
+    return this.expenses.parseExpenseDraft(principal(req), file);
+  }
+
   @Get()
   async list(@Req() req: Request, @Query('status') statusRaw?: string) {
     const status = statusRaw ? expenseStatusSchema.safeParse(statusRaw).data : undefined;
