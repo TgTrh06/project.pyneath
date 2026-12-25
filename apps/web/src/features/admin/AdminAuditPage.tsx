@@ -4,6 +4,7 @@ import { CheckCircle2, Download, RefreshCw, Search, ShieldAlert, ShieldCheck } f
 import { expensesApi } from '../../shared/api/expenses';
 import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
+  ActionMorphPill,
   Badge,
   Button,
   Card,
@@ -14,6 +15,7 @@ import {
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
+  type ActionMorphStatus,
 } from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { formatDateTimeVi } from '../../shared/lib/format';
@@ -24,7 +26,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [verifying, setVerifying] = useState(false);
+  const [verifyStatus, setVerifyStatus] = useState<ActionMorphStatus>('idle');
   const [verification, setVerification] = useState<ChainVerifyResult | null>(null);
   const [query, setQuery] = useState('');
   const slow = useSlowLoading(loading, 4000);
@@ -52,19 +54,21 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
   }, [load]);
 
   const handleVerify = async () => {
-    setVerifying(true);
+    setVerifyStatus('loading');
     try {
       const result = await expensesApi.verifyAuditChain();
       setVerification(result);
+      setVerifyStatus(result.valid ? 'success' : 'error');
       onNotice(
         result.valid
           ? `Chuỗi băm SHA-256 toàn vẹn (${result.checkedCount} bản ghi hợp lệ).`
           : `Phát hiện sai lệch toàn vẹn tại sự kiện #${result.brokenAtSeq ?? 'không xác định'}!`,
       );
+      setTimeout(() => setVerifyStatus('idle'), 3000);
     } catch (err) {
+      setVerifyStatus('error');
       onNotice((err as Error).message || 'Không thể xác minh chuỗi băm.');
-    } finally {
-      setVerifying(false);
+      setTimeout(() => setVerifyStatus('idle'), 2200);
     }
   };
 
@@ -110,10 +114,16 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                 <span>Xuất JSON</span>
               </a>
             </Button>
-            <Button size="sm" onClick={() => void handleVerify()} loading={verifying}>
-              {!verifying && <ShieldCheck className="size-3.5" aria-hidden="true" />}
-              <span>{verifying ? 'Đang kiểm tra…' : 'Xác minh chuỗi băm'}</span>
-            </Button>
+            <ActionMorphPill
+              size="sm"
+              status={verifyStatus}
+              idleLabel="Xác minh chuỗi băm"
+              loadingLabel="Đang kiểm tra…"
+              successLabel="Toàn vẹn 100%"
+              errorLabel="Phát hiện sai lệch!"
+              idleIcon={<ShieldCheck className="size-3.5" aria-hidden="true" />}
+              onClick={() => void handleVerify()}
+            />
           </div>
         }
       />
@@ -126,8 +136,8 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
           <Card
             className={
               verification.valid
-                ? 'page-enter border-emerald/35 bg-emerald-soft/60 p-4 text-xs'
-                : 'page-enter border-rose/40 bg-rose-soft/75 p-4 text-xs'
+                ? 'page-enter border-emerald/35 bg-emerald-soft/60 p-4 text-[13.5px]'
+                : 'page-enter border-rose/40 bg-rose-soft/75 p-4 text-[13.5px]'
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -144,7 +154,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                 </span>
               </div>
               {verification.headHash && (
-                <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-1.5 font-mono text-[12.5px] text-muted-foreground">
                   <span>Head: {verification.headHash.slice(0, 16)}…</span>
                   <CopyButton value={verification.headHash} label="Sao chép Head Hash" compact />
                 </div>
@@ -154,13 +164,13 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         )}
 
         <div className="flex items-center justify-between gap-3">
-          <div className="w-full sm:w-80">
+          <div className="w-full sm:w-88">
             <Input
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Lọc theo hành động, đối tượng, vai trò, mã băm…"
-              startIcon={<Search className="size-3.5" aria-hidden="true" />}
-              className="h-8 text-xs"
+              startIcon={<Search className="size-4" aria-hidden="true" />}
+              className="h-10 text-sm"
             />
           </div>
         </div>
@@ -186,44 +196,44 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-medium">#</th>
-                    <th className="px-4 py-2.5 font-medium">Thời điểm</th>
-                    <th className="px-4 py-2.5 font-medium">Hành động</th>
-                    <th className="px-4 py-2.5 font-medium">Đối tượng</th>
-                    <th className="px-4 py-2.5 font-medium">Tác nhân</th>
-                    <th className="px-4 py-2.5 font-medium">Liên kết băm (prev → event)</th>
+                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">#</th>
+                    <th className="px-4 py-3 font-medium">Thời điểm</th>
+                    <th className="px-4 py-3 font-medium">Hành động</th>
+                    <th className="px-4 py-3 font-medium">Đối tượng</th>
+                    <th className="px-4 py-3 font-medium">Tác nhân</th>
+                    <th className="px-4 py-3 font-medium">Liên kết băm (prev → event)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filtered.map(ev => (
                     <tr key={ev.id} className="hover:bg-muted/40">
-                      <td className="px-4 py-2.5 font-mono text-muted-foreground tabular-nums">#{ev.seq}</td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-muted-foreground tabular-nums">
+                      <td className="px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">#{ev.seq}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px] text-muted-foreground tabular-nums">
                         {formatDateTimeVi(ev.createdAt)}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant="secondary" className="font-mono text-[11px]">
+                      <td className="px-4 py-3">
+                        <Badge variant="secondary" className="font-mono text-[12px]">
                           {ev.action}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-foreground">
+                      <td className="px-4 py-3 text-foreground">
                         <span>{ev.targetType}</span>
                         {ev.targetId && (
-                          <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                          <span className="ml-1.5 font-mono text-[12px] text-muted-foreground">
                             {ev.targetId.slice(0, 8)}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-muted-foreground">
+                      <td className="px-4 py-3 text-muted-foreground">
                         <span>{ev.actorRole}</span>
                         {ev.actorId && (
-                          <span className="ml-1.5 font-mono text-[11px]">{ev.actorId.slice(0, 8)}</span>
+                          <span className="ml-1.5 font-mono text-[12px]">{ev.actorId.slice(0, 8)}</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
+                      <td className="px-4 py-3 font-mono text-[12.5px] text-muted-foreground">
                         <div className="inline-flex items-center gap-1.5">
                           <span>{ev.prevHash.slice(0, 8)}</span>
                           <span className="text-foreground">→</span>

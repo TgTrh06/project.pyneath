@@ -14,6 +14,7 @@ import {
   FieldError,
   Input,
   Label,
+  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -258,50 +259,33 @@ export function VendorsWatchlistPage({
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div
-            role="tablist"
-            aria-label="Danh mục quản lý đối tác"
-            className="inline-flex rounded-lg border border-border bg-muted/60 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'vendors'}
-              onClick={() => setTab('vendors')}
-              className={cn(
-                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
-                tab === 'vendors'
-                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Building2 className="size-3.5" aria-hidden="true" />
-              <span>Nhà cung cấp ({loading ? '…' : vendors.length})</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'watchlist'}
-              onClick={() => setTab('watchlist')}
-              className={cn(
-                'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
-                tab === 'watchlist'
-                  ? 'border border-border/70 bg-card text-foreground shadow-xs'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <ShieldAlert className="size-3.5" aria-hidden="true" />
-              <span>Watchlist MST rủi ro ({loading ? '…' : watchlist.length})</span>
-            </button>
-          </div>
+          <SlidingTabs<'vendors' | 'watchlist'>
+            ariaLabel="Danh mục quản lý đối tác"
+            value={tab}
+            onChange={setTab}
+            items={[
+              {
+                value: 'vendors',
+                label: 'Nhà cung cấp',
+                count: loading ? undefined : vendors.length,
+                icon: <Building2 className="size-3.5" aria-hidden="true" />,
+              },
+              {
+                value: 'watchlist',
+                label: 'Watchlist MST rủi ro',
+                count: loading ? undefined : watchlist.length,
+                icon: <ShieldAlert className="size-3.5" aria-hidden="true" />,
+              },
+            ]}
+          />
 
-          <div className="w-full sm:w-64">
+          <div className="w-full sm:w-72">
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder={tab === 'vendors' ? 'Tìm mã, tên NCC, MST, email…' : 'Tìm MST, đơn vị hoặc lý do…'}
-              startIcon={<Search className="size-3.5" aria-hidden="true" />}
-              className="h-8 text-xs"
+              startIcon={<Search className="size-4" aria-hidden="true" />}
+              className="h-10 text-sm"
             />
           </div>
         </div>
@@ -333,15 +317,15 @@ export function VendorsWatchlistPage({
               />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
+                <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                      <th className="px-4 py-2.5 font-medium">Mã NCC</th>
-                      <th className="px-4 py-2.5 font-medium">Nhà cung cấp</th>
-                      <th className="px-4 py-2.5 font-medium">Mã số thuế</th>
-                      <th className="px-4 py-2.5 font-medium">Email liên hệ</th>
-                      <th className="px-4 py-2.5 font-medium">Trạng thái</th>
-                      {isAdmin && <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>}
+                    <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                      <th className="px-4 py-3 font-medium">Mã NCC</th>
+                      <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
+                      <th className="px-4 py-3 font-medium">Mã số thuế</th>
+                      <th className="px-4 py-3 font-medium">Email liên hệ</th>
+                      <th className="px-4 py-3 font-medium">Trạng thái</th>
+                      {isAdmin && <th className="px-4 py-3 text-right font-medium">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -403,15 +387,15 @@ export function VendorsWatchlistPage({
               />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
+                <table className="w-full border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                      <th className="px-4 py-2.5 font-medium">Mã số thuế</th>
-                      <th className="px-4 py-2.5 font-medium">Tên đơn vị</th>
-                      <th className="px-4 py-2.5 font-medium">Mức rủi ro</th>
-                      <th className="px-4 py-2.5 font-medium">Lý do cảnh báo</th>
-                      <th className="px-4 py-2.5 font-medium">Ngày thêm</th>
-                      {isAdmin && <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>}
+                    <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                      <th className="px-4 py-3 font-medium">Mã số thuế</th>
+                      <th className="px-4 py-3 font-medium">Tên đơn vị</th>
+                      <th className="px-4 py-3 font-medium">Mức rủi ro</th>
+                      <th className="px-4 py-3 font-medium">Lý do cảnh báo</th>
+                      <th className="px-4 py-3 font-medium">Ngày thêm</th>
+                      {isAdmin && <th className="px-4 py-3 text-right font-medium">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">

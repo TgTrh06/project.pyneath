@@ -358,3 +358,142 @@ export const demoSandboxResponseSchema = z.object({
   seededExpensesCount: z.number().int().nonnegative(),
 });
 export type DemoSandboxResponse = z.infer<typeof demoSandboxResponseSchema>;
+
+export const sidebarCountsResponseSchema = z.object({
+  reviewQueueCount: z.number().int().nonnegative(),
+  fraudAlertCount: z.number().int().nonnegative(),
+  vendorActionCount: z.number().int().nonnegative(),
+  unreadNotifications: z.number().int().nonnegative(),
+});
+export type SidebarCountsResponse = z.infer<typeof sidebarCountsResponseSchema>;
+
+export const fraudAlertItemSchema = z.object({
+  invoiceId: idSchema,
+  expenseId: idSchema,
+  expenseCode: z.string(),
+  expenseTitle: z.string(),
+  expenseStatus: expenseStatusSchema,
+  vendorId: idSchema,
+  vendorName: z.string(),
+  vendorTaxCode: z.string(),
+  filename: z.string(),
+  version: z.number().int().positive(),
+  matchStatus: expenseMatchStatusSchema,
+  expectedTotalVnd: vndAmountSchema,
+  updatedAt: dateTimeSchema,
+  highestSeverity: fraudSeveritySchema,
+  findings: z.array(fraudFlagSchema),
+});
+export type FraudAlertItem = z.infer<typeof fraudAlertItemSchema>;
+
+export const fraudAlertsResponseSchema = z.object({
+  items: z.array(fraudAlertItemSchema),
+  counts: z.object({
+    total: z.number().int().nonnegative(),
+    critical: z.number().int().nonnegative(),
+    high: z.number().int().nonnegative(),
+    medium: z.number().int().nonnegative(),
+    low: z.number().int().nonnegative(),
+  }),
+});
+export type FraudAlertsResponse = z.infer<typeof fraudAlertsResponseSchema>;
+
+export const reportVendorBreakdownSchema = z.object({
+  vendorId: idSchema,
+  vendorName: z.string(),
+  vendorTaxCode: z.string(),
+  expenseCount: z.number().int().nonnegative(),
+  approvedCount: z.number().int().nonnegative(),
+  totalSubtotalVnd: vndAmountSchema,
+  totalVatVnd: vndAmountSchema,
+  totalVnd: vndAmountSchema,
+  fraudCount: z.number().int().nonnegative(),
+});
+export type ReportVendorBreakdown = z.infer<typeof reportVendorBreakdownSchema>;
+
+export const reportVatEntrySchema = z.object({
+  expenseId: idSchema,
+  expenseCode: z.string(),
+  expenseTitle: z.string(),
+  expenseStatus: expenseStatusSchema,
+  vendorName: z.string(),
+  vendorTaxCode: z.string(),
+  invoiceNumber: z.string(),
+  invoiceSeries: z.string(),
+  issueDate: z.string(),
+  subtotalVnd: vndAmountSchema,
+  vatAmountVnd: vndAmountSchema,
+  totalVnd: vndAmountSchema,
+  matchStatus: expenseMatchStatusSchema,
+  fraudCount: z.number().int().nonnegative(),
+});
+export type ReportVatEntry = z.infer<typeof reportVatEntrySchema>;
+
+export const reportsSummaryResponseSchema = z.object({
+  period: z.object({
+    from: z.string().nullable(),
+    to: z.string().nullable(),
+  }),
+  totals: z.object({
+    expenseCount: z.number().int().nonnegative(),
+    approvedCount: z.number().int().nonnegative(),
+    pendingCount: z.number().int().nonnegative(),
+    matchedRatePct: z.number().min(0).max(100),
+    fraudCount: z.number().int().nonnegative(),
+    subtotalVnd: vndAmountSchema,
+    vatVnd: vndAmountSchema,
+    totalVnd: vndAmountSchema,
+  }),
+  byVendor: z.array(reportVendorBreakdownSchema),
+  vatRegister: z.array(reportVatEntrySchema),
+});
+export type ReportsSummaryResponse = z.infer<typeof reportsSummaryResponseSchema>;
+
+export const vendorInvoiceHistoryItemSchema = z.object({
+  invoiceId: idSchema,
+  expenseId: idSchema,
+  expenseCode: z.string(),
+  expenseTitle: z.string(),
+  expenseStatus: expenseStatusSchema,
+  decisionReason: z.string().nullable(),
+  dueDate: z.string().nullable(),
+  version: z.number().int().positive(),
+  isActive: z.boolean(),
+  filename: z.string(),
+  matchStatus: expenseMatchStatusSchema,
+  mismatchCount: z.number().int().nonnegative(),
+  fraudCount: z.number().int().nonnegative(),
+  expectedTotalVnd: vndAmountSchema,
+  extractedTotalVnd: vndAmountSchema.nullable(),
+  createdAt: dateTimeSchema,
+});
+export type VendorInvoiceHistoryItem = z.infer<typeof vendorInvoiceHistoryItemSchema>;
+
+export const vendorPortalResponseSchema = z.object({
+  vendor: vendorSchema.nullable(),
+  kpis: z.object({
+    totalAssigned: z.number().int().nonnegative(),
+    urgentActionCount: z.number().int().nonnegative(),
+    processingCount: z.number().int().nonnegative(),
+    approvedCount: z.number().int().nonnegative(),
+    approvedTotalVnd: vndAmountSchema,
+    pendingTotalVnd: vndAmountSchema,
+    firstPassRatePct: z.number().min(0).max(100),
+  }),
+  urgentExpenses: z.array(expenseSchema),
+  invoiceHistory: z.array(vendorInvoiceHistoryItemSchema),
+});
+export type VendorPortalResponse = z.infer<typeof vendorPortalResponseSchema>;
+
+export const invoicePrecheckResponseSchema = z.object({
+  filename: z.string(),
+  extractionProvider: z.string(),
+  hasDigitalSignature: z.boolean().nullable(),
+  extractedFields: invoiceExtractedFieldsSchema,
+  matchStatus: z.enum(['matched', 'mismatch']),
+  mismatchReasons: z.array(expenseMismatchReasonSchema),
+  fraudFindings: z.array(fraudFlagSchema),
+  withinTolerance: z.boolean(),
+  deltaTotalVnd: z.number().int(),
+});
+export type InvoicePrecheckResponse = z.infer<typeof invoicePrecheckResponseSchema>;

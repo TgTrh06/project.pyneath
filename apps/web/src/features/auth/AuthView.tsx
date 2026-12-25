@@ -38,9 +38,25 @@ type AuthPanelMode = 'login' | 'forgot';
 type ForgotStage = 'email' | 'verify';
 
 const STAGE_CHIPS = [
-  { icon: FileScan, label: 'Đối chiếu 8 trường NĐ123' },
-  { icon: ShieldAlert, label: 'Fraud Shield 7 luật' },
-  { icon: KeyRound, label: 'Audit Chain SHA-256' },
+  {
+    icon: ShieldAlert,
+    label: 'Fraud Shield 7 luật',
+    delay: 340,
+    tierClass: 'border-white/12 bg-[#0a1915]/58 px-3 py-1 text-[11px] font-medium text-[#cfe2d8]',
+  },
+  {
+    icon: KeyRound,
+    label: 'Audit Chain SHA-256',
+    delay: 395,
+    tierClass: 'border-white/15 bg-[#0a1915]/68 px-3.5 py-1.5 text-[11.5px] font-medium text-[#e1efe8]',
+  },
+  {
+    icon: FileScan,
+    label: 'Đối chiếu 8 trường NĐ123',
+    delay: 450,
+    tierClass:
+      'border-[#89ddb4]/28 bg-[#0a1915]/82 px-4 py-1.5 text-[12px] font-semibold text-[#f4faf6] shadow-[0_8px_22px_rgba(0,0,0,0.34)]',
+  },
 ] as const;
 
 const PANEL_TRANSITION = {
@@ -1026,14 +1042,18 @@ export function AuthView({
             </span>
           </div>
 
-          {/* 3 Compact Frosted Glass Capability Chips anchored cleanly at bottom */}
-          <div className="auth-stagger flex flex-wrap items-center justify-end gap-2" style={staggerStyle(380)}>
+          {/* 3 Ascending Right-Aligned Staircase Chips anchored cleanly at bottom-right */}
+          <div className="flex flex-col items-end gap-2">
             {STAGE_CHIPS.map(chip => {
               const Icon = chip.icon;
               return (
                 <span
                   key={chip.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1915]/68 px-3 py-1.5 text-[11.5px] font-medium text-[#e4f1ea] shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md"
+                  style={staggerStyle(chip.delay)}
+                  className={cn(
+                    'auth-stagger inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:-translate-x-0.5 hover:border-[#89ddb4]/45 hover:bg-[#0d221c]/88',
+                    chip.tierClass,
+                  )}
                 >
                   <Icon className="size-3.5 shrink-0 text-[#89ddb4]" aria-hidden="true" />
                   <span>{chip.label}</span>

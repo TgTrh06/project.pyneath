@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ExpenseRecord, ExpenseStatus, VendorRecord } from '@verune/contracts';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Plus, RefreshCw, Search } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
 import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
@@ -14,6 +14,7 @@ import {
   FieldError,
   Input,
   Label,
+  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -192,38 +193,22 @@ export function ExpensesListPage({
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
-        {/* Search + Mainline Filter Pills */}
+        {/* Search + Sliding Spring Filter Pills */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lọc trạng thái chi phí">
-            {STATUS_FILTERS.map(f => {
-              const active = statusFilter === f.value;
-              return (
-                <button
-                  key={f.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setStatusFilter(f.value)}
-                  className={cn(
-                    'h-8 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors',
-                    active
-                      ? 'bg-primary text-primary-foreground'
-                      : 'border border-border bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-                  )}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
+          <SlidingTabs<ExpenseStatus | 'all'>
+            ariaLabel="Lọc trạng thái chi phí"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            items={STATUS_FILTERS}
+          />
 
-          <div className="w-full sm:w-64">
+          <div className="w-full sm:w-72">
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Tìm mã, tiêu đề, NCC, MST…"
-              startIcon={<Search className="size-3.5" aria-hidden="true" />}
-              className="h-8 text-xs"
+              startIcon={<Search className="size-4" aria-hidden="true" />}
+              className="h-10 text-sm"
             />
           </div>
         </div>
@@ -279,15 +264,15 @@ export function ExpensesListPage({
             )
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-medium">Mã</th>
-                    <th className="px-4 py-2.5 font-medium">Khoản chi phí</th>
-                    <th className="px-4 py-2.5 font-medium">Nhà cung cấp</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Tổng dự kiến</th>
-                    <th className="px-4 py-2.5 font-medium">Trạng thái</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Cập nhật</th>
+                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">Mã</th>
+                    <th className="px-4 py-3 font-medium">Khoản chi phí</th>
+                    <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
+                    <th className="px-4 py-3 text-right font-medium">Tổng dự kiến</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 text-right font-medium">Cập nhật</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -297,34 +282,40 @@ export function ExpensesListPage({
                       <tr
                         key={item.id}
                         onClick={() => onNavigate(`expenses/${item.id}`)}
-                        className="cursor-pointer transition-colors hover:bg-muted/50"
+                        className="group cursor-pointer transition-colors hover:bg-muted/50"
                       >
                         <td className="px-4 py-3">
                           <div className="inline-flex items-center gap-1.5">
-                            <span className="font-mono font-medium text-foreground">{item.code}</span>
+                            <span className="font-mono text-[13px] font-semibold text-foreground">{item.code}</span>
                             <CopyButton value={item.code} label={`Sao chép mã ${item.code}`} compact />
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-medium text-foreground">{item.title}</div>
                           {item.description && (
-                            <div className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</div>
+                            <div className="mt-0.5 line-clamp-1 text-[12.5px] text-muted-foreground">{item.description}</div>
                           )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="text-foreground">{item.vendorName || item.vendorId}</div>
                           {item.vendorTaxCode && (
-                            <div className="font-mono text-[11px] text-muted-foreground">MST: {item.vendorTaxCode}</div>
+                            <div className="font-mono text-[12px] text-muted-foreground">MST: {item.vendorTaxCode}</div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-foreground">
+                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                           {formatVnd(item.expectedTotalVnd)}
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono text-muted-foreground tabular-nums">
-                          {formatDateVi(item.updatedAt)}
+                        <td className="px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{formatDateVi(item.updatedAt)}</span>
+                            <ArrowRight
+                              className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+                              aria-hidden="true"
+                            />
+                          </span>
                         </td>
                       </tr>
                     );

@@ -366,6 +366,25 @@
   animation-delay: var(--stagger-delay, 0ms);
 }
 
+.ws-stagger {
+  animation: verune-block-enter 280ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+.card-interactive {
+  transition: transform 180ms cubic-bezier(0.22, 1.24, 0.36, 1), border-color 150ms ease, box-shadow 180ms ease;
+}
+
+.card-interactive:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in srgb, var(--emerald) 38%, var(--border));
+  box-shadow: 0 10px 26px -12px rgb(16 47 40 / 16%);
+}
+
+.card-interactive:active {
+  transform: translate3d(0, 0, 0) scale(0.992);
+}
+
 .otp-caret-blink {
   animation: verune-otp-caret 1s steps(1, end) infinite;
 }

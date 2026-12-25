@@ -153,6 +153,63 @@ export function buildOpenApiSpec(serverUrl = '') {
           responses: { '200': { description: 'Dashboard summary' } },
         },
       },
+      '/api/v1/expenses/sidebar-counts': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Số đếm việc cần xử lý & thông báo chưa đọc cho Sidebar',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Sidebar badge counts' } },
+        },
+      },
+      '/api/v1/expenses/fraud-alerts': {
+        get: {
+          tags: ['Vendors & Fraud Shield'],
+          summary: 'Tổng hợp toàn bộ cảnh báo Fraud Shield trên các hóa đơn đang hoạt động',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Aggregated fraud alerts' } },
+        },
+      },
+      '/api/v1/expenses/reports/summary': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Báo cáo tổng hợp & bảng kê hóa đơn đầu vào GTGT theo kỳ',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Reports summary' } },
+        },
+      },
+      '/api/v1/expenses/reports/export': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Xuất CSV bảng kê hóa đơn GTGT hoặc tổng hợp nhà cung cấp (UTF-8 BOM)',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'CSV download' } },
+        },
+      },
+      '/api/v1/expenses/vendor/portal': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Tổng quan đối tác & lịch sử hóa đơn đa phiên bản cho Nhà cung cấp',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Vendor portal data' } },
+        },
+      },
+      '/api/v1/expenses/vendor/statements/export': {
+        get: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Xuất bảng kê đối soát công nợ CSV cho Nhà cung cấp',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'CSV statement download' } },
+        },
+      },
+      '/api/v1/expenses/{id}/invoices/precheck': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Kiểm tra trước hóa đơn (dry-run OCR & Fraud Shield NĐ123 không lưu nháp)',
+          security: [{ cookieAuth: [] }],
+          parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+          responses: { '200': { description: 'Precheck OCR & match result' } },
+        },
+      },
       '/api/v1/expenses': {
         get: {
           tags: ['Expenses & Invoices'],

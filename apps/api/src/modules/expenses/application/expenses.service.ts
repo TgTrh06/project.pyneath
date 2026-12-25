@@ -5,10 +5,20 @@ import type {
   CreateWatchlistInput,
   DashboardSummary,
   ExpenseDecisionInput,
+  FraudAlertItem,
+  FraudAlertsResponse,
+  FraudSeverity,
   InvoiceExtractedFields,
+  InvoicePrecheckResponse,
   NotificationType,
+  ReportsSummaryResponse,
+  ReportVatEntry,
+  ReportVendorBreakdown,
+  SidebarCountsResponse,
   UpdateExpenseInput,
   UpdateVendorInput,
+  VendorInvoiceHistoryItem,
+  VendorPortalResponse,
 } from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { PasswordResetRequestedEvent } from '../../identity/public-api';
@@ -221,6 +231,475 @@ export class ExpensesService {
       statusCounts,
       activityDays,
       actionableExpenses,
+    };
+  }
+
+  async getSidebarCounts(actor: ExpensesPrincipal): Promise<SidebarCountsResponse> {
+    const unreadNotifications = await this.repo.countUnreadNotifications(actor.organizationId, actor.id);
+    if (actor.role === 'vendor') {
+      const expenses = actor.vendorId
+        ? await this.repo.listExpenses(actor.organizationId, { vendorId: actor.vendorId })
+        : [];
+      const vendorActionCount = expenses.filter(
+        e => e.status === 'assigned' || e.status === 'rejected' || e.status === 'failed',
+      ).length;
+      return {
+        reviewQueueCount: 0,
+        fraudAlertCount: 0,
+        vendorActionCount,
+        unreadNotifications,
+      };
+    }
+
+    const [expenses, fraudInvoices] = await Promise.all([
+      this.repo.listExpenses(actor.organizationId),
+      this.repo.listActiveInvoicesWithFraud(actor.organizationId),
+    ]);
+    const reviewQueueCount = expenses.filter(
+      e => e.status === 'mismatch' || e.status === 'failed' || e.status === 'matched' || e.status === 'proposed',
+    ).length;
+    return {
+      reviewQueueCount,
+      fraudAlertCount: fraudInvoices.length,
+      vendorActionCount: 0,
+      unreadNotifications,
+    };
+  }
+
+  async listFraudAlerts(actor: ExpensesPrincipal): Promise<FraudAlertsResponse> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const [expenses, fraudInvoices] = await Promise.all([
+      this.repo.listExpenses(actor.organizationId),
+      this.repo.listActiveInvoicesWithFraud(actor.organizationId),
+    ]);
+    const expenseById = new Map(expenses.map(e => [e.id, e]));
+    const severityRank: Record<FraudSeverity, number> = {
+      critical: 4,
+      high: 3,
+      medium: 2,
+      low: 1,
+    };
+
+    const counts = { total: 0, critical: 0, high: 0, medium: 0, low: 0 };
+    const items: FraudAlertItem[] = [];
+
+    for (const inv of fraudInvoices) {
+      const exp = expenseById.get(inv.expenseId);
+      if (!exp || inv.fraudFindings.length === 0) continue;
+      let highest: FraudSeverity = 'low';
+      for (const f of inv.fraudFindings) {
+        if (severityRank[f.severity] > severityRank[highest]) highest = f.severity;
+      }
+      counts.total += 1;
+      counts[highest] += 1;
+      items.push({
+        invoiceId: inv.id,
+        expenseId: exp.id,
+        expenseCode: exp.code,
+        expenseTitle: exp.title,
+        expenseStatus: exp.status,
+        vendorId: exp.vendorId,
+        vendorName: exp.vendorName ?? 'Nhà cung cấp',
+        vendorTaxCode: exp.vendorTaxCode ?? '',
+        filename: inv.filename,
+        version: inv.version,
+        matchStatus: inv.matchStatus,
+        expectedTotalVnd: exp.expectedTotalVnd,
+        updatedAt: inv.updatedAt.toISOString(),
+        highestSeverity: highest,
+        findings: inv.fraudFindings,
+      });
+    }
+
+    items.sort((a, b) => {
+      const rankDelta = severityRank[b.highestSeverity] - severityRank[a.highestSeverity];
+      if (rankDelta !== 0) return rankDelta;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+
+    return { items, counts };
+  }
+
+  async getReportsSummary(
+    actor: ExpensesPrincipal,
+    range?: { from?: string; to?: string },
+  ): Promise<ReportsSummaryResponse> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const fromIso = range?.from && /^\d{4}-\d{2}-\d{2}$/.test(range.from) ? range.from : null;
+    const toIso = range?.to && /^\d{4}-\d{2}-\d{2}$/.test(range.to) ? range.to : null;
+
+    const [allExpenses, allInvoices] = await Promise.all([
+      this.repo.listExpenses(actor.organizationId),
+      this.repo.listAllOrgInvoices(actor.organizationId),
+    ]);
+
+    const filteredExpenses = allExpenses.filter(exp => {
+      const day = exp.createdAt.toISOString().slice(0, 10);
+      if (fromIso && day < fromIso) return false;
+      if (toIso && day > toIso) return false;
+      return true;
+    });
+
+    const activeInvoiceByExpense = new Map<string, ExpenseInvoiceEntity>();
+    for (const inv of allInvoices) {
+      if (inv.isActive && !activeInvoiceByExpense.has(inv.expenseId)) {
+        activeInvoiceByExpense.set(inv.expenseId, inv);
+      }
+    }
+
+    let approvedCount = 0;
+    let pendingCount = 0;
+    let evaluatedCount = 0;
+    let cleanCount = 0;
+    let fraudCount = 0;
+    let subtotalVnd = 0;
+    let vatVnd = 0;
+    let totalVnd = 0;
+
+    const vendorMap = new Map<string, ReportVendorBreakdown>();
+    const vatRegister: ReportVatEntry[] = [];
+
+    for (const exp of filteredExpenses) {
+      const inv = activeInvoiceByExpense.get(exp.id);
+      const merged = inv ? mergeExtractedFields(inv.extractedFields, inv.editedFields) : null;
+      const lineSub = merged && merged.totalVnd > 0 ? merged.subtotalVnd : exp.expectedSubtotalVnd;
+      const lineVat = merged && merged.totalVnd > 0 ? merged.vatAmountVnd : exp.expectedVatVnd;
+      const lineTotal = merged && merged.totalVnd > 0 ? merged.totalVnd : exp.expectedTotalVnd;
+      const invFraudCount = inv?.fraudFindings.length ?? 0;
+
+      subtotalVnd += lineSub;
+      vatVnd += lineVat;
+      totalVnd += lineTotal;
+      if (invFraudCount > 0) fraudCount += 1;
+
+      if (exp.status === 'approved') approvedCount += 1;
+      if (exp.status === 'assigned' || exp.status === 'processing' || exp.status === 'mismatch' || exp.status === 'matched' || exp.status === 'proposed') {
+        pendingCount += 1;
+      }
+      if (['matched', 'mismatch', 'proposed', 'approved', 'rejected'].includes(exp.status)) {
+        evaluatedCount += 1;
+        if (['matched', 'proposed', 'approved'].includes(exp.status)) cleanCount += 1;
+      }
+
+      const vName = exp.vendorName ?? 'Nhà cung cấp';
+      const vTax = exp.vendorTaxCode ?? '';
+      const existingVendor = vendorMap.get(exp.vendorId) ?? {
+        vendorId: exp.vendorId,
+        vendorName: vName,
+        vendorTaxCode: vTax,
+        expenseCount: 0,
+        approvedCount: 0,
+        totalSubtotalVnd: 0,
+        totalVatVnd: 0,
+        totalVnd: 0,
+        fraudCount: 0,
+      };
+      existingVendor.expenseCount += 1;
+      if (exp.status === 'approved') existingVendor.approvedCount += 1;
+      existingVendor.totalSubtotalVnd += lineSub;
+      existingVendor.totalVatVnd += lineVat;
+      existingVendor.totalVnd += lineTotal;
+      if (invFraudCount > 0) existingVendor.fraudCount += 1;
+      vendorMap.set(exp.vendorId, existingVendor);
+
+      vatRegister.push({
+        expenseId: exp.id,
+        expenseCode: exp.code,
+        expenseTitle: exp.title,
+        expenseStatus: exp.status,
+        vendorName: vName,
+        vendorTaxCode: vTax,
+        invoiceNumber: merged?.invoiceNumber ?? '',
+        invoiceSeries: merged?.invoiceSeries ?? '',
+        issueDate: merged?.issueDate ?? exp.createdAt.toISOString().slice(0, 10),
+        subtotalVnd: lineSub,
+        vatAmountVnd: lineVat,
+        totalVnd: lineTotal,
+        matchStatus: inv?.matchStatus ?? 'pending',
+        fraudCount: invFraudCount,
+      });
+    }
+
+    const byVendor = [...vendorMap.values()].sort((a, b) => b.totalVnd - a.totalVnd);
+
+    return {
+      period: { from: fromIso, to: toIso },
+      totals: {
+        expenseCount: filteredExpenses.length,
+        approvedCount,
+        pendingCount,
+        matchedRatePct: evaluatedCount > 0 ? Math.round((cleanCount / evaluatedCount) * 100) : 0,
+        fraudCount,
+        subtotalVnd,
+        vatVnd,
+        totalVnd,
+      },
+      byVendor,
+      vatRegister,
+    };
+  }
+
+  async exportReportsCsv(
+    actor: ExpensesPrincipal,
+    format: 'vat_csv' | 'vendor_csv',
+    range?: { from?: string; to?: string },
+  ): Promise<string> {
+    const summary = await this.getReportsSummary(actor, range);
+    if (format === 'vendor_csv') {
+      const header = [
+        'Mã số thuế',
+        'Nhà cung cấp',
+        'Số khoản chi',
+        'Đã duyệt',
+        'Tiền trước thuế (VND)',
+        'Thuế GTGT (VND)',
+        'Tổng thanh toán (VND)',
+        'Số hồ sơ cảnh báo Fraud',
+      ];
+      const rows = summary.byVendor.map(v =>
+        [
+          v.vendorTaxCode,
+          v.vendorName,
+          v.expenseCount,
+          v.approvedCount,
+          v.totalSubtotalVnd,
+          v.totalVatVnd,
+          v.totalVnd,
+          v.fraudCount,
+        ]
+          .map(escapeCsvCell)
+          .join(','),
+      );
+      return `\uFEFF${[header.map(escapeCsvCell).join(','), ...rows].join('\r\n')}\r\n`;
+    }
+
+    const header = [
+      'Mã chi phí',
+      'Nội dung',
+      'Trạng thái',
+      'Nhà cung cấp',
+      'MST bên bán',
+      'Ký hiệu HĐ',
+      'Số hóa đơn',
+      'Ngày lập',
+      'Tiền trước thuế (VND)',
+      'Thuế GTGT (VND)',
+      'Tổng cộng (VND)',
+      'Đối chiếu OCR',
+      'Cảnh báo Fraud',
+    ];
+    const rows = summary.vatRegister.map(r =>
+      [
+        r.expenseCode,
+        r.expenseTitle,
+        r.expenseStatus,
+        r.vendorName,
+        r.vendorTaxCode,
+        r.invoiceSeries,
+        r.invoiceNumber,
+        r.issueDate,
+        r.subtotalVnd,
+        r.vatAmountVnd,
+        r.totalVnd,
+        r.matchStatus,
+        r.fraudCount,
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+    return `\uFEFF${[header.map(escapeCsvCell).join(','), ...rows].join('\r\n')}\r\n`;
+  }
+
+  async getVendorPortal(actor: ExpensesPrincipal): Promise<VendorPortalResponse> {
+    if (actor.role !== 'vendor' || !actor.vendorId) throw new BusinessError('FORBIDDEN');
+    const [vendor, expenses, orgInvoices] = await Promise.all([
+      this.repo.getVendor(actor.organizationId, actor.vendorId),
+      this.repo.listExpenses(actor.organizationId, { vendorId: actor.vendorId }),
+      this.repo.listAllOrgInvoices(actor.organizationId),
+    ]);
+
+    const expenseById = new Map(expenses.map(e => [e.id, e]));
+    const vendorInvoices = orgInvoices.filter(inv => expenseById.has(inv.expenseId));
+
+    const urgentStatuses = new Set(['assigned', 'rejected', 'failed']);
+    const processingStatuses = new Set(['processing', 'matched', 'mismatch', 'proposed']);
+
+    const urgentExpenses = expenses
+      .filter(e => urgentStatuses.has(e.status))
+      .sort((a, b) => {
+        // Rejected / failed first, then earliest dueDate
+        const pa = a.status === 'rejected' || a.status === 'failed' ? 0 : 1;
+        const pb = b.status === 'rejected' || b.status === 'failed' ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return (a.dueDate ?? '9999-12-31').localeCompare(b.dueDate ?? '9999-12-31');
+      });
+
+    let processingCount = 0;
+    let approvedCount = 0;
+    let approvedTotalVnd = 0;
+    let pendingTotalVnd = 0;
+    let submittedExpensesCount = 0;
+    let firstPassCleanCount = 0;
+
+    const invoicesByExpense = new Map<string, ExpenseInvoiceEntity[]>();
+    for (const inv of vendorInvoices) {
+      const list = invoicesByExpense.get(inv.expenseId) ?? [];
+      list.push(inv);
+      invoicesByExpense.set(inv.expenseId, list);
+    }
+
+    for (const exp of expenses) {
+      if (processingStatuses.has(exp.status)) {
+        processingCount += 1;
+        pendingTotalVnd += exp.expectedTotalVnd;
+      } else if (exp.status === 'approved') {
+        approvedCount += 1;
+        approvedTotalVnd += exp.expectedTotalVnd;
+      } else if (urgentStatuses.has(exp.status)) {
+        pendingTotalVnd += exp.expectedTotalVnd;
+      }
+
+      const versions = invoicesByExpense.get(exp.id) ?? [];
+      if (versions.length > 0) {
+        submittedExpensesCount += 1;
+        const v1 = versions.find(v => v.version === 1);
+        if (v1 && v1.matchStatus === 'matched' && v1.fraudFindings.length === 0) {
+          firstPassCleanCount += 1;
+        }
+      }
+    }
+
+    const invoiceHistory: VendorInvoiceHistoryItem[] = vendorInvoices.map(inv => {
+      const exp = expenseById.get(inv.expenseId)!;
+      const merged = mergeExtractedFields(inv.extractedFields, inv.editedFields);
+      return {
+        invoiceId: inv.id,
+        expenseId: exp.id,
+        expenseCode: exp.code,
+        expenseTitle: exp.title,
+        expenseStatus: exp.status,
+        decisionReason: exp.decisionReason,
+        dueDate: exp.dueDate,
+        version: inv.version,
+        isActive: inv.isActive,
+        filename: inv.filename,
+        matchStatus: inv.matchStatus,
+        mismatchCount: inv.mismatchReasons.length,
+        fraudCount: inv.fraudFindings.length,
+        expectedTotalVnd: exp.expectedTotalVnd,
+        extractedTotalVnd: merged ? merged.totalVnd : null,
+        createdAt: inv.createdAt.toISOString(),
+      };
+    });
+
+    return {
+      vendor: vendor ? toVendorRecord(vendor) : null,
+      kpis: {
+        totalAssigned: expenses.length,
+        urgentActionCount: urgentExpenses.length,
+        processingCount,
+        approvedCount,
+        approvedTotalVnd,
+        pendingTotalVnd,
+        firstPassRatePct:
+          submittedExpensesCount > 0 ? Math.round((firstPassCleanCount / submittedExpensesCount) * 100) : 100,
+      },
+      urgentExpenses: urgentExpenses.map(toExpenseRecord),
+      invoiceHistory,
+    };
+  }
+
+  async exportVendorStatementsCsv(actor: ExpensesPrincipal): Promise<string> {
+    const portal = await this.getVendorPortal(actor);
+    const header = [
+      'Mã chi phí',
+      'Nội dung',
+      'Phiên bản HĐ',
+      'Tệp hóa đơn',
+      'Trạng thái hồ sơ',
+      'Kết quả đối chiếu',
+      'Giá trị dự kiến (VND)',
+      'Giá trị trích xuất (VND)',
+      'Hạn nộp',
+      'Ngày tải lên',
+      'Ghi chú duyệt/từ chối',
+    ];
+    const rows = portal.invoiceHistory.map(row =>
+      [
+        row.expenseCode,
+        row.expenseTitle,
+        `v${row.version}`,
+        row.filename,
+        row.expenseStatus,
+        row.matchStatus,
+        row.expectedTotalVnd,
+        row.extractedTotalVnd ?? '',
+        row.dueDate ?? '',
+        row.createdAt.slice(0, 10),
+        row.decisionReason ?? '',
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+    return `\uFEFF${[header.map(escapeCsvCell).join(','), ...rows].join('\r\n')}\r\n`;
+  }
+
+  async precheckInvoice(
+    actor: ExpensesPrincipal,
+    expenseId: string,
+    file: { originalname: string; mimetype: string; size: number; buffer: Buffer; sha256: string },
+  ): Promise<InvoicePrecheckResponse> {
+    const expense = await this.repo.getExpense(actor.organizationId, expenseId);
+    if (!expense) throw new BusinessError('NOT_FOUND');
+    this.ensureCanAccessExpense(actor, expense);
+
+    const safeMime = inferAllowedExpenseMimeType(file.originalname, file.mimetype);
+    if (!safeMime) throw new BusinessError('VALIDATION_FAILED');
+    if (file.size <= 0 || file.size > 25 * 1024 * 1024) throw new BusinessError('VALIDATION_FAILED');
+
+    const docType = inferExpenseDocType(file.originalname, safeMime);
+    const extracted = await this.agent.extract({
+      filename: file.originalname,
+      mimeType: safeMime,
+      docType,
+      content: file.buffer,
+    });
+
+    const [buyerTaxCode, watchlist, existing] = await Promise.all([
+      this.repo.getOrganizationTaxCode(actor.organizationId),
+      this.repo.listWatchlistTaxCodes(actor.organizationId),
+      this.repo.listExistingHashesAndKeys(actor.organizationId),
+    ]);
+
+    const match = await this.agent.match({
+      expected: {
+        code: expense.code,
+        expectedSubtotalVnd: expense.expectedSubtotalVnd,
+        expectedVatVnd: expense.expectedVatVnd,
+        expectedTotalVnd: expense.expectedTotalVnd,
+        vendorTaxCode: expense.vendorTaxCode ?? '',
+        buyerTaxCode,
+        currency: expense.currency,
+      },
+      extracted: extracted.fields,
+      runFraudShield: true,
+      sha256: file.sha256,
+      existingDocHashes: existing.hashes,
+      existingInvoiceKeys: existing.invoiceKeys,
+      hasDigitalSignature: extracted.hasDigitalSignature,
+      watchlistTaxCodes: watchlist,
+    });
+
+    return {
+      filename: file.originalname,
+      extractionProvider: extracted.provider,
+      hasDigitalSignature: extracted.hasDigitalSignature,
+      extractedFields: extracted.fields,
+      matchStatus: match.matchStatus,
+      mismatchReasons: match.mismatchReasons,
+      fraudFindings: match.fraudFindings,
+      withinTolerance: match.withinTolerance,
+      deltaTotalVnd: match.deltaTotalVnd,
     };
   }
 

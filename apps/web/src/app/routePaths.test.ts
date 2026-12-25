@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { resolveHashRoute, resolveHashView } from './routePaths';
 
 describe('routePaths single-enterprise routing', () => {
-  it('resolves public, auth, demo, and settings routes', () => {
+  it('resolves public, auth, demo, expanded staff/vendor modules, and settings routes', () => {
     expect(resolveHashView('')).toBe('login');
     expect(resolveHashView('#login')).toBe('login');
     expect(resolveHashView('#demo')).toBe('demo');
     expect(resolveHashView('#overview')).toBe('overview');
+    expect(resolveHashView('#vendor-home')).toBe('overview');
     expect(resolveHashView('#expenses')).toBe('expenses');
+    expect(resolveHashView('#review-queue')).toBe('review-queue');
+    expect(resolveHashView('#fraud-center')).toBe('fraud-center');
+    expect(resolveHashView('#reports')).toBe('reports');
+    expect(resolveHashView('#vendor-submit')).toBe('vendor-submit');
+    expect(resolveHashView('#vendor-statements')).toBe('vendor-statements');
+    expect(resolveHashView('#notifications')).toBe('notifications');
     expect(resolveHashView('#vendors')).toBe('vendors');
     expect(resolveHashView('#audit')).toBe('audit');
     expect(resolveHashView('#users')).toBe('users');

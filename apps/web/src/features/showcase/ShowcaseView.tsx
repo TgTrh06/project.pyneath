@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type {
   DemoAccountDescriptor,
   DemoEvaluateResponse,
@@ -21,37 +21,55 @@ import {
   Play,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { expensesApi } from '../../shared/api/expenses';
 import { login } from '../../shared/auth/auth';
 import { VeruneLogo } from '../../shared/components/brand/BrandMark';
 import {
-  Badge,
-  Button,
-  Card,
+  ActionMorphPill,
   CopyButton,
-  EmptyState,
-  ErrorMessage,
-  Skeleton,
   SlowLoadingNotice,
   useSlowLoading,
+  type ActionMorphStatus,
 } from '../../shared/components/ui';
-import { formatVnd, FRAUD_SEVERITY_META, ROLE_LABELS } from '../../shared/lib/format';
-import { ThemeToggle } from '../../shared/theme/ThemeSelect';
+import { cn } from '../../shared/lib/cn';
+import { formatVnd, ROLE_LABELS } from '../../shared/lib/format';
 
 const CATEGORY_META: Record<
   DemoSampleDescriptor['category'],
-  { label: string; variant: 'success' | 'chestnut' | 'destructive' }
+  { label: string; className: string }
 > = {
-  clean: { label: 'Khớp chuẩn', variant: 'success' },
-  mismatch: { label: 'Lệch số tiền', variant: 'chestnut' },
-  fraud: { label: 'Cảnh báo gian lận', variant: 'destructive' },
+  clean: {
+    label: 'Khớp chuẩn',
+    className: 'border-[#89ddb4]/30 bg-[#143528]/85 text-[#9ee7c3]',
+  },
+  mismatch: {
+    label: 'Lệch số tiền',
+    className: 'border-[#d3b77a]/35 bg-[#3c2d17]/80 text-[#ffce86]',
+  },
+  fraud: {
+    label: 'Cảnh báo gian lận',
+    className: 'border-[#ff9da1]/35 bg-[#49252a]/85 text-[#ffadb4]',
+  },
 };
 
+const LAB_SPRING = {
+  type: 'spring' as const,
+  stiffness: 430,
+  damping: 32,
+  mass: 0.72,
+};
+
+function staggerStyle(ms: number): CSSProperties {
+  return { '--stagger-delay': `${ms}ms` } as CSSProperties;
+}
+
 function SampleIcon({ mimeType }: { mimeType: string }) {
-  if (mimeType.includes('xml')) return <FileCode2 className="size-4 text-emerald" aria-hidden="true" />;
-  if (mimeType.startsWith('image/')) return <FileImage className="size-4 text-amber" aria-hidden="true" />;
-  return <FileText className="size-4 text-pending" aria-hidden="true" />;
+  if (mimeType.includes('xml')) return <FileCode2 className="size-4 text-[#89ddb4]" aria-hidden="true" />;
+  if (mimeType.startsWith('image/')) return <FileImage className="size-4 text-[#d3b77a]" aria-hidden="true" />;
+  return <FileText className="size-4 text-[#bccdeb]" aria-hidden="true" />;
 }
 
 function formatLabel(mimeType: string): string {
@@ -74,6 +92,7 @@ export function ShowcaseView({
   onSignedIn?: () => void;
   onNavigate?: (hash: string) => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const [samples, setSamples] = useState<DemoSampleDescriptor[]>([]);
   const [presetAccounts, setPresetAccounts] = useState<DemoAccountDescriptor[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,16 +100,17 @@ export function ShowcaseView({
 
   // Isolated sandbox provisioning
   const [sandbox, setSandbox] = useState<DemoSandboxResponse | null>(null);
-  const [creatingSandbox, setCreatingSandbox] = useState(false);
+  const [sandboxStatus, setSandboxStatus] = useState<ActionMorphStatus>('idle');
   const [sandboxError, setSandboxError] = useState('');
   const [loggingInEmail, setLoggingInEmail] = useState<string | null>(null);
 
-  // Sample OCR & Fraud evaluation
+  // Interactive 2-column OCR & Fraud lab
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [result, setResult] = useState<DemoEvaluateResponse | null>(null);
 
   const slowInitial = useSlowLoading(loading, 4000);
-  const slowSandbox = useSlowLoading(creatingSandbox, 4000);
+  const slowSandbox = useSlowLoading(sandboxStatus === 'loading', 4000);
   const slowEval = useSlowLoading(runningId !== null, 4000);
 
   const loadSamples = useCallback(async () => {
@@ -102,6 +122,9 @@ export function ShowcaseView({
         expensesApi.getDemoConfig().catch(() => ({ demoMode: false, accounts: [] })),
       ]);
       setSamples(sampleRes.samples);
+      if (sampleRes.samples.length > 0) {
+        setSelectedId(prev => prev ?? sampleRes.samples[0].id);
+      }
       setPresetAccounts(cfgRes.demoMode ? cfgRes.accounts : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tải danh sách hóa đơn mẫu.');
@@ -116,44 +139,30 @@ export function ShowcaseView({
   }, [loadSamples]);
 
   const handleCreateSandbox = async () => {
-    if (creatingSandbox) return;
-    setCreatingSandbox(true);
+    if (sandboxStatus === 'loading') return;
+    setSandboxStatus('loading');
     setSandboxError('');
     try {
       const created = await expensesApi.createDemoSandbox();
       setSandbox(created);
-      onNotice?.(`Đã tạo không gian ${created.organizationName} kèm 3 tài khoản và dữ liệu mẫu.`);
+      setSandboxStatus('success');
+      onNotice?.('Đã khởi tạo không gian Demo độc lập với 3 tài khoản vai trò.');
+      setTimeout(() => setSandboxStatus('idle'), 2600);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Chưa thể khởi tạo không gian demo lúc này.';
+      const msg = err instanceof Error ? err.message : 'Không thể tạo tài khoản Demo lúc này.';
       setSandboxError(msg);
+      setSandboxStatus('error');
       onNotice?.(msg);
-    } finally {
-      setCreatingSandbox(false);
+      setTimeout(() => setSandboxStatus('idle'), 2200);
     }
   };
 
-  const handleEvaluate = async (sample: DemoSampleDescriptor) => {
-    setRunningId(sample.id);
-    setError('');
-    try {
-      const res = await expensesApi.evaluateDemoSample(sample.id);
-      setResult(res);
-      onNotice?.(`Đã trích xuất & quét Fraud Shield xong cho ${sample.titleVi}.`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể đánh giá mẫu hóa đơn.';
-      setError(msg);
-      onNotice?.(msg);
-    } finally {
-      setRunningId(null);
-    }
-  };
-
-  const handleQuickLogin = async (acc: DemoAccountDescriptor) => {
+  const handleQuickSignIn = async (acc: DemoAccountDescriptor) => {
     setLoggingInEmail(acc.email);
     try {
       await login({ email: acc.email, password: acc.password });
+      onNotice?.(`Đã đăng nhập ${ROLE_LABELS[acc.role] ?? acc.labelVi}.`);
       onSignedIn?.();
-      onNavigate?.(acc.role === 'vendor' ? 'expenses' : 'overview');
     } catch (err) {
       onNotice?.(err instanceof Error ? err.message : 'Đăng nhập nhanh thất bại.');
     } finally {
@@ -161,398 +170,533 @@ export function ShowcaseView({
     }
   };
 
+  const handleEvaluate = async (sampleId: string) => {
+    setSelectedId(sampleId);
+    setRunningId(sampleId);
+    try {
+      const evaluated = await expensesApi.evaluateDemoSample(sampleId);
+      setResult(evaluated);
+    } catch (err) {
+      onNotice?.(err instanceof Error ? err.message : 'Không thể chạy trích xuất hóa đơn mẫu.');
+    } finally {
+      setRunningId(null);
+    }
+  };
+
+  const go = (hash: string) => {
+    if (onNavigate) onNavigate(hash);
+    else location.hash = hash.startsWith('#') ? hash : `#${hash}`;
+  };
+
+  const activeSample = samples.find(s => s.id === selectedId) ?? samples[0] ?? null;
+
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xs sm:px-8">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <a
-              href="#login"
-              onClick={e => {
-                e.preventDefault();
-                onNavigate?.(signedIn ? defaultSignedInHash.replace(/^#/, '') : 'login');
-              }}
-              className="inline-flex items-center text-foreground no-underline"
-            >
-              <VeruneLogo
-                iconClassName="size-6 rounded-md"
-                wordmarkClassName="h-3.5 w-auto text-foreground"
-              />
-            </a>
-            <span className="hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
-              <FlaskConical className="size-3.5 text-emerald" aria-hidden="true" />
-              <span>Sandbox OCR &amp; Tài khoản Demo</span>
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <Button
-              size="sm"
-              variant={signedIn ? 'default' : 'outline'}
-              onClick={() => onNavigate?.(signedIn ? defaultSignedInHash.replace(/^#/, '') : 'login')}
-            >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              <span>{signedIn ? 'Quay lại ứng dụng' : 'Đăng nhập doanh nghiệp'}</span>
-            </Button>
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#071511] text-[#f5faf7]">
+      {/* Shared Atmospheric Forest & Ink Stage Backdrop (continuous with #login) */}
+      <img
+        src="/login-stage-vero.webp"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-[70%_40%] opacity-40 select-none"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(16,47,40,0.45)_0%,rgba(7,21,17,0.88)_58%,rgba(5,14,11,0.96)_100%)]"
+      />
+
+      {/* Frosted Glass Topbar */}
+      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/78 backdrop-blur-xl">
+        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <a
+            href="#login"
+            onClick={e => {
+              e.preventDefault();
+              go(signedIn ? defaultSignedInHash : 'login');
+            }}
+            className="inline-flex items-center text-[#f8f7f2] no-underline transition-opacity hover:opacity-90"
+          >
+            <VeruneLogo
+              iconClassName="size-7 rounded-lg ring-1 ring-white/15"
+              wordmarkClassName="h-3.5 w-auto text-[#f8f7f2]"
+            />
+          </a>
+
+          <div className="flex items-center gap-2.5">
+            {signedIn ? (
+              <button
+                type="button"
+                onClick={() => go(defaultSignedInHash)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#f8f7f2] px-4 text-[13.5px] font-semibold text-[#102f28] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985]"
+              >
+                <span>Vào không gian làm việc</span>
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => go('login')}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-[13.5px] font-medium text-[#f4faf6] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.11] active:scale-[0.985]"
+              >
+                <ArrowLeft className="size-3.5" aria-hidden="true" />
+                <span>Đăng nhập doanh nghiệp</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-7 sm:px-8">
-        {/* Sandbox Account Creation Hero Card */}
-        <Card className="overflow-hidden border-border">
-          <div className="bg-sidebar px-5 py-6 text-sidebar-foreground sm:px-7">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <div className="max-w-2xl space-y-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-hover/80 px-2.5 py-0.5 font-mono text-[11px] text-brass">
-                  <ShieldCheck className="size-3.5" aria-hidden="true" />
-                  <span>Không gian trải nghiệm độc lập</span>
-                </span>
-                <h1 className="m-0 text-xl font-semibold tracking-tight text-sidebar-foreground sm:text-2xl">
-                  Tạo tài khoản Demo &amp; Thử nghiệm OCR 8 trường
-                </h1>
-                <p className="m-0 text-xs leading-relaxed text-sidebar-muted sm:text-[13px]">
-                  Khởi tạo ngay một doanh nghiệp mẫu cô lập gồm 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), 2 đối tác, danh sách Watchlist MST rủi ro và 3 khoản chi phí sẵn sàng kiểm thử — hoàn toàn tách biệt với dữ liệu sản xuất.
-                </p>
+      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        {/* Bento Section 1: Hero + 1-Click Isolated 3-Role Sandbox Generator */}
+        <section
+          className="auth-stagger rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-8"
+          style={staggerStyle(40)}
+        >
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#89ddb4]/28 bg-[#123026]/80 px-3 py-1 font-mono text-[11.5px] font-medium text-[#89ddb4]">
+                <FlaskConical className="size-3.5" aria-hidden="true" />
+                <span>Sandbox trực tuyến · Không cần đăng ký</span>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  type="button"
-                  size="lg"
-                  loading={creatingSandbox}
-                  onClick={() => void handleCreateSandbox()}
-                  data-testid="create-demo-sandbox-btn"
-                  className="bg-[#f8f7f2] text-[#102f28] hover:bg-[#e9efeb]"
-                >
-                  {!creatingSandbox && <Building2 className="size-4" aria-hidden="true" />}
-                  <span>
-                    {creatingSandbox
-                      ? 'Đang khởi tạo tài khoản…'
-                      : sandbox
-                        ? 'Tạo bộ tài khoản demo mới'
-                        : 'Tạo không gian & tài khoản demo'}
-                  </span>
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {(sandboxError || slowSandbox || sandbox) && (
-            <div className="space-y-4 bg-card p-5 sm:px-7">
-              <SlowLoadingNotice
-                visible={slowSandbox}
-                message="Đang khởi tạo doanh nghiệp mẫu và mã hóa mật khẩu an toàn, vui lòng đợi thêm giây lát…"
-              />
-
-              {sandboxError && <ErrorMessage message={sandboxError} retry={() => void handleCreateSandbox()} />}
-
-              {sandbox && (
-                <div className="page-enter space-y-4" data-testid="demo-sandbox-credentials">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
-                      <span>Đã khởi tạo: {sandbox.organizationName}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                      <span>MST: {sandbox.taxCode}</span>
-                      <span>·</span>
-                      <span>
-                        {sandbox.seededVendorsCount} NCC · {sandbox.seededExpensesCount} khoản chi mẫu
-                      </span>
-                    </div>
-                  </div>
-
-                  {signedIn && (
-                    <p className="m-0 rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                      Bạn đang đăng nhập phiên khác. Nhấn <strong>Đăng nhập ngay</strong> sẽ chuyển sang tài khoản demo bạn chọn.
-                    </p>
-                  )}
-
-                  <div className="grid gap-3 md:grid-cols-3">
-                    {sandbox.accounts.map(acc => {
-                      const isSigning = loggingInEmail === acc.email;
-                      return (
-                        <div
-                          key={acc.email}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background p-4"
-                        >
-                          <div className="space-y-2.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-foreground">
-                                {ROLE_LABELS[acc.role] ?? acc.labelVi}
-                              </span>
-                              <Badge variant={acc.role === 'admin' ? 'default' : 'secondary'}>
-                                {acc.role}
-                              </Badge>
-                            </div>
-
-                            <div className="space-y-1.5 text-xs">
-                              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5">
-                                <span className="truncate font-mono text-[11px] text-foreground">{acc.email}</span>
-                                <CopyButton value={acc.email} label="Sao chép email" compact />
-                              </div>
-                              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5">
-                                <span className="truncate font-mono text-[11px] text-muted-foreground">{acc.password}</span>
-                                <CopyButton value={acc.password} label="Sao chép mật khẩu" compact />
-                              </div>
-                            </div>
-                          </div>
-
-                          <Button
-                            size="sm"
-                            className="w-full"
-                            loading={isSigning}
-                            disabled={loggingInEmail !== null && !isSigning}
-                            onClick={() => void handleQuickLogin(acc)}
-                            data-testid={`sandbox-login-${acc.role}`}
-                          >
-                            {!isSigning && <LogIn className="size-3.5" aria-hidden="true" />}
-                            <span>{isSigning ? 'Đang đăng nhập…' : 'Đăng nhập ngay'}</span>
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-
-        {/* Section 2: 4 Live Sample Invoices */}
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <h2 className="m-0 text-base font-semibold tracking-tight text-foreground">
-              Chạy thử trực tiếp OCR 8 trường &amp; Fraud Shield trên 4 hóa đơn mẫu
-            </h2>
-            <p className="m-0 text-xs text-muted-foreground">
-              Chạy phân tích trực tiếp không cần đăng nhập hoặc tải tệp mẫu về để tự nộp trong luồng Nhà cung cấp.
-            </p>
-          </div>
-
-          <SlowLoadingNotice
-            visible={slowInitial}
-            onRetry={() => void loadSamples()}
-            message="Đang tải bộ hóa đơn mẫu từ dịch vụ OCR, vui lòng đợi thêm giây lát…"
-          />
-
-          <SlowLoadingNotice
-            visible={slowEval}
-            message="Dịch vụ Python OCR đang trích xuất 8 trường và quét Fraud Shield, vui lòng chờ thêm vài giây…"
-          />
-
-          {error && <ErrorMessage message={error} retry={() => void loadSamples()} />}
-
-          <div className="grid gap-4 md:grid-cols-2" data-testid="demo-samples-grid">
-            {loading ? (
-              Array.from({ length: 4 }).map((_, idx) => (
-                <Card key={idx} className="space-y-3 p-5">
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-5 w-24 rounded-md" />
-                  </div>
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-9 w-full rounded-lg" />
-                  <div className="flex gap-2 pt-1">
-                    <Skeleton className="h-8 w-44 rounded-lg" />
-                    <Skeleton className="h-8 w-28 rounded-lg" />
-                  </div>
-                </Card>
-              ))
-            ) : samples.length === 0 ? (
-              <Card className="md:col-span-2">
-                <EmptyState
-                  title="Chưa tải được bộ hóa đơn mẫu"
-                  description="Dịch vụ trích xuất hiện chưa phản hồi danh sách chứng từ mẫu. Bạn có thể nhấn thử lại."
-                  action={
-                    <Button size="sm" variant="outline" onClick={() => void loadSamples()}>
-                      Tải lại mẫu hóa đơn
-                    </Button>
-                  }
-                />
-              </Card>
-            ) : (
-              samples.map(sample => {
-                const cat = CATEGORY_META[sample.category];
-                const isRunning = runningId === sample.id;
-                const isSelected = result?.sample.id === sample.id;
-                return (
-                  <Card
-                    key={sample.id}
-                    className={
-                      isSelected
-                        ? 'border-emerald p-5 ring-1 ring-emerald/25 transition-colors'
-                        : 'p-5 transition-colors hover:border-foreground/25'
-                    }
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <SampleIcon mimeType={sample.mimeType} />
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {formatLabel(sample.mimeType)} · {sample.filename}
-                        </span>
-                      </div>
-                      <Badge variant={cat.variant}>{cat.label}</Badge>
-                    </div>
-
-                    <h3 className="mt-3 mb-1 text-sm font-semibold text-foreground">{sample.titleVi}</h3>
-                    <p className="m-0 text-xs leading-relaxed text-muted-foreground">{sample.subtitleVi}</p>
-
-                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-[11px] text-muted-foreground">
-                      <span>MST bán: {sample.vendorTaxCode}</span>
-                      <span>Tổng dự kiến: {formatVnd(sample.expectedTotalVnd)}</span>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <Button
-                        size="sm"
-                        loading={isRunning}
-                        disabled={runningId !== null && !isRunning}
-                        onClick={() => void handleEvaluate(sample)}
-                        data-testid={`demo-run-${sample.id}`}
-                      >
-                        {!isRunning && <Play className="size-3.5" aria-hidden="true" />}
-                        <span>{isRunning ? 'Đang chạy OCR…' : 'Chạy thử OCR & Fraud Shield'}</span>
-                      </Button>
-                      <Button size="sm" variant="outline" asChild>
-                        <a href={expensesApi.downloadDemoSampleUrl(sample.id)} download={sample.filename}>
-                          <Download className="size-3.5" aria-hidden="true" />
-                          <span>Tải tệp mẫu</span>
-                        </a>
-                      </Button>
-                    </div>
-                  </Card>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Live Evaluation Progress Placeholder */}
-        {runningId && (
-          <Card className="page-enter flex items-center gap-3 border-emerald/35 bg-emerald-soft/40 p-4 text-xs">
-            <Loader2 className="size-4 shrink-0 animate-spin text-emerald" aria-hidden="true" />
-            <span>
-              Đang trích xuất 8 trường hóa đơn và chạy bộ kiểm tra gian lận Fraud Shield cho mẫu{' '}
-              <strong className="font-mono">{runningId}</strong>…
-            </span>
-          </Card>
-        )}
-
-        {/* Live Evaluation Output */}
-        {result && (
-          <Card className="page-enter p-5" data-testid="demo-evaluation-result">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div>
-                <h2 className="m-0 text-sm font-semibold text-foreground">
-                  Kết quả trích xuất: {result.sample.titleVi}
-                </h2>
-                <p className="m-0 mt-0.5 font-mono text-[11px] text-muted-foreground">
-                  Provider: {result.extractionProvider} · Chênh lệch tổng tiền: {formatVnd(result.deltaTotalVnd)}
-                </p>
-              </div>
-              <Badge variant={result.matchStatus === 'matched' ? 'success' : 'chestnut'}>
-                {result.matchStatus === 'matched' ? (
-                  <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="size-3" aria-hidden="true" /> Khớp 8 trường
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1">
-                    <AlertTriangle className="size-3" aria-hidden="true" /> Lệch dữ liệu
-                  </span>
-                )}
-              </Badge>
-            </div>
-
-            {result.fraudFindings.length > 0 && (
-              <div className="mt-4 rounded-lg border border-rose/35 bg-rose-soft/70 p-3.5 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-rose">
-                  <ShieldAlert className="size-4" aria-hidden="true" />
-                  <span>Cảnh báo Fraud Shield ({result.fraudFindings.length})</span>
-                </div>
-                <ul className="mt-2 mb-0 list-none space-y-1.5 pl-0">
-                  {result.fraudFindings.map((f, idx) => {
-                    const sev = FRAUD_SEVERITY_META[f.severity];
-                    return (
-                      <li key={`${f.code}-${idx}`} className="flex flex-wrap items-start gap-2">
-                        <span className={`rounded border px-1.5 py-0.5 text-[10px] ${sev.className}`}>
-                          {sev.label}
-                        </span>
-                        <span>
-                          <strong>{f.titleVi}:</strong> {f.detailVi}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {result.mismatchReasons.length > 0 && (
-              <div className="mt-4 rounded-lg border border-amber/30 bg-amber-soft/75 p-3.5 text-xs">
-                <div className="font-semibold text-amber">Điểm lệch phát hiện:</div>
-                <ul className="mt-1 mb-0 list-disc space-y-1 pl-5">
-                  {result.mismatchReasons.map((r, i) => (
-                    <li key={`${r.code}-${i}`}>{r.messageVi}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <dl className="mt-4 mb-0 grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: 'Số hóa đơn', val: result.extractedFields.invoiceNumber || '—', copy: result.extractedFields.invoiceNumber },
-                { label: 'Ký hiệu', val: result.extractedFields.invoiceSeries || '—' },
-                { label: 'Ngày lập', val: result.extractedFields.issueDate || '—' },
-                { label: 'MST bên bán', val: result.extractedFields.sellerTaxCode || '—', copy: result.extractedFields.sellerTaxCode },
-                { label: 'MST bên mua', val: result.extractedFields.buyerTaxCode || '—' },
-                { label: 'Tiền trước thuế', val: formatVnd(result.extractedFields.subtotalVnd) },
-                { label: 'Thuế GTGT', val: formatVnd(result.extractedFields.vatAmountVnd) },
-                { label: 'Tổng thanh toán', val: formatVnd(result.extractedFields.totalVnd) },
-              ].map(field => (
-                <div key={field.label} className="rounded-lg border border-border bg-background p-3">
-                  <div className="flex items-center justify-between gap-1">
-                    <dt className="text-[11px] text-muted-foreground">{field.label}</dt>
-                    {field.copy && <CopyButton value={field.copy} label={`Sao chép ${field.label}`} compact />}
-                  </div>
-                  <dd className="m-0 mt-1 font-mono font-medium text-foreground tabular-nums">{field.val}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-        )}
-
-        {/* Preset local demo quick-login cards if DEMO_MODE=true and no sandbox created yet */}
-        {!signedIn && !sandbox && presetAccounts.length > 0 && (
-          <Card className="p-5">
-            <div className="mb-3">
-              <h2 className="m-0 text-sm font-semibold text-foreground">Tài khoản Demo dựng sẵn trên máy chủ cục bộ</h2>
-              <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-                Hoặc nhấn nút <strong>Tạo không gian &amp; tài khoản demo</strong> ở trên để khởi tạo dữ liệu mới hoàn toàn.
+              <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-balance text-[#f8f7f2] sm:text-[28px]">
+                Tạo tài khoản Demo &amp; Thử nghiệm OCR 8 trường
+              </h1>
+              <p className="m-0 text-[14px] leading-relaxed text-[#a8beb3]">
+                Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 7 luật.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {presetAccounts.map(acc => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={loggingInEmail !== null}
-                  onClick={() => void handleQuickLogin(acc)}
-                  className="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-background p-3.5 text-left text-xs transition-colors hover:bg-muted/70 disabled:opacity-50"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-foreground">{ROLE_LABELS[acc.role] ?? acc.labelVi}</div>
-                    <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{acc.email}</div>
-                  </div>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
-              ))}
+
+            <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+              <ActionMorphPill
+                surface="forest"
+                size="md"
+                status={sandboxStatus}
+                idleLabel={sandbox ? 'Tạo bộ tài khoản Demo mới' : 'Tạo tài khoản Demo 1 chạm'}
+                loadingLabel="Đang khởi tạo doanh nghiệp…"
+                successLabel="Đã tạo 3 tài khoản!"
+                errorLabel="Khởi tạo thất bại · Thử lại"
+                idleIcon={<Sparkles className="size-4 text-[#196343]" aria-hidden="true" />}
+                onClick={() => void handleCreateSandbox()}
+                data-testid="create-demo-sandbox-btn"
+              />
+              <span className="text-[12px] text-[#8da59a]">
+                Mật khẩu ngẫu nhiên bảo mật · Đăng nhập 1 chạm ngay bên dưới
+              </span>
             </div>
-          </Card>
-        )}
+          </div>
+
+          {slowSandbox && (
+            <div className="mt-4">
+              <SlowLoadingNotice visible={slowSandbox} />
+            </div>
+          )}
+
+          {sandboxError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-[#ff9da1]/35 bg-[#49252a]/75 px-4 py-3 text-[13.5px] text-[#ffd2d6]"
+            >
+              {sandboxError}
+            </div>
+          )}
+
+          {/* Provisioned Isolated 3-Role Sandbox Cards */}
+          <AnimatePresence initial={false}>
+            {sandbox && (
+              <motion.div
+                key={sandbox.organizationId}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                transition={LAB_SPRING}
+                data-testid="demo-sandbox-credentials"
+                className="mt-6 space-y-4 border-t border-white/12 pt-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
+                  <div className="flex items-center gap-2 font-semibold text-[#f4faf6]">
+                    <Building2 className="size-4 text-[#89ddb4]" aria-hidden="true" />
+                    <span>{sandbox.organizationName}</span>
+                    <span className="rounded-md border border-white/14 bg-white/[0.05] px-2 py-0.5 font-mono text-[12px] text-[#d3b77a]">
+                      MST {sandbox.taxCode}
+                    </span>
+                  </div>
+                  <span className="text-[12.5px] text-[#9eb6aa]">
+                    Sẵn {sandbox.seededVendorsCount} nhà cung cấp · {sandbox.seededExpensesCount} khoản chi phí mẫu
+                  </span>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3">
+                  {sandbox.accounts.map(acc => {
+                    const busy = loggingInEmail === acc.email;
+                    return (
+                      <div
+                        key={acc.email}
+                        className="flex flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.04] p-4 transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-[#89ddb4]/40 hover:bg-white/[0.07]"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold text-[#f8f7f2]">
+                              {ROLE_LABELS[acc.role] ?? acc.labelVi}
+                            </span>
+                            <span className="rounded-md border border-[#89ddb4]/28 bg-[#143528]/80 px-2 py-0.5 font-mono text-[11px] uppercase text-[#89ddb4]">
+                              {acc.role}
+                            </span>
+                          </div>
+                          <div className="space-y-1.5 font-mono text-[12px]">
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#071511]/70 px-2.5 py-1.5">
+                              <span className="truncate text-[#e2eee8]">{acc.email}</span>
+                              <CopyButton value={acc.email} label="Sao chép email" compact />
+                            </div>
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#071511]/70 px-2.5 py-1.5">
+                              <span className="truncate text-[#b7ccc1]">{acc.password}</span>
+                              <CopyButton value={acc.password} label="Sao chép mật khẩu" compact />
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={loggingInEmail !== null}
+                          onClick={() => void handleQuickSignIn(acc)}
+                          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-3 text-[13.5px] font-semibold text-[#102f28] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:opacity-55"
+                        >
+                          {busy ? (
+                            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <LogIn className="size-4" aria-hidden="true" />
+                          )}
+                          <span>{busy ? 'Đang đăng nhập…' : 'Đăng nhập vai trò này'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Optional Preset Demo Accounts when DEMO_MODE is active */}
+          {!sandbox && presetAccounts.length > 0 && (
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="m-0 mb-2.5 text-[12px] font-medium uppercase tracking-wider text-[#9bb3a7]">
+                Hoặc đăng nhập nhanh tài khoản Demo dùng chung
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {presetAccounts.map(acc => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    disabled={loggingInEmail !== null}
+                    onClick={() => void handleQuickSignIn(acc)}
+                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/14 bg-white/[0.05] px-3.5 text-[13px] font-medium text-[#e8f4ee] transition-[border-color,background-color] hover:border-[#89ddb4]/45 hover:bg-white/[0.1] disabled:opacity-55"
+                  >
+                    <LogIn className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
+                    <span>{ROLE_LABELS[acc.role] ?? acc.labelVi}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Bento Section 2: Interactive 2-Column OCR & Fraud Shield Lab */}
+        <section
+          className="auth-stagger grid gap-5 lg:grid-cols-[44%_minmax(0,1fr)]"
+          style={staggerStyle(140)}
+        >
+          {/* Left Column: 4 Sample Invoices Selector with Sliding Active Highlight */}
+          <div
+            data-testid="demo-samples-grid"
+            className="flex flex-col gap-3 rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="m-0 text-[17px] font-semibold tracking-tight text-[#f8f7f2]">
+                  Phòng Lab OCR &amp; Fraud Shield
+                </h2>
+                <p className="m-0 mt-0.5 text-[13px] text-[#9eb6aa]">
+                  Chọn 1 trong 4 hóa đơn mẫu để quét thực tế qua Python OCR Agent.
+                </p>
+              </div>
+            </div>
+
+            {slowInitial && <SlowLoadingNotice visible={slowInitial} onRetry={() => void loadSamples()} />}
+            {error && (
+              <div role="alert" className="rounded-xl border border-[#ff9da1]/35 bg-[#49252a]/75 p-3.5 text-[13px] text-[#ffd2d6]">
+                {error}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <div className="skeleton-shimmer h-4 w-40 rounded-md bg-white/10" />
+                    <div className="skeleton-shimmer mt-2 h-3 w-full rounded-md bg-white/10" />
+                    <div className="skeleton-shimmer mt-3 h-8 w-32 rounded-lg bg-white/10" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {samples.map(sample => {
+                  const cat = CATEGORY_META[sample.category];
+                  const isSelected = activeSample?.id === sample.id;
+                  const isRunning = runningId === sample.id;
+                  return (
+                    <div
+                      key={sample.id}
+                      onClick={() => setSelectedId(sample.id)}
+                      className={cn(
+                        'relative cursor-pointer rounded-2xl border p-4 transition-colors',
+                        isSelected
+                          ? 'border-[#89ddb4]/45 bg-white/[0.08]'
+                          : 'border-white/10 bg-white/[0.03] hover:border-white/22 hover:bg-white/[0.055]',
+                      )}
+                    >
+                      {isSelected && (
+                        <motion.span
+                          layoutId={prefersReducedMotion ? undefined : 'demo-sample-highlight'}
+                          transition={LAB_SPRING}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#89ddb4]/50"
+                        />
+                      )}
+                      <div className="relative z-10 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-[#f8f7f2]">
+                            <SampleIcon mimeType={sample.mimeType} />
+                            <span>{sample.titleVi}</span>
+                          </span>
+                          <span
+                            className={cn(
+                              'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium',
+                              cat.className,
+                            )}
+                          >
+                            {cat.label}
+                          </span>
+                        </div>
+                        <p className="m-0 text-[13px] leading-relaxed text-[#a8beb3]">{sample.subtitleVi}</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="font-mono text-[12px] text-[#d3b77a] tabular-nums">
+                            {formatLabel(sample.mimeType)} · {formatVnd(sample.expectedTotalVnd)}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={expensesApi.downloadDemoSampleUrl(sample.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 text-[12px] font-medium text-[#cfe2d8] no-underline hover:border-white/25 hover:text-white"
+                            >
+                              <Download className="size-3.5" aria-hidden="true" />
+                              <span>Tải tệp</span>
+                            </a>
+                            <button
+                              type="button"
+                              disabled={runningId !== null}
+                              onClick={e => {
+                                e.stopPropagation();
+                                void handleEvaluate(sample.id);
+                              }}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#89ddb4] px-3 text-[12.5px] font-semibold text-[#0b211b] transition-[background-color,transform] duration-150 hover:bg-[#9ee7c3] active:scale-[0.98] disabled:opacity-55"
+                            >
+                              {isRunning ? (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Play className="size-3.5" aria-hidden="true" />
+                              )}
+                              <span>{isRunning ? 'Đang quét…' : 'Chạy OCR'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Right Column: Live OCR 8-Field & Fraud Shield Result Panel */}
+          <div className="flex flex-col rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="size-4.5 text-[#89ddb4]" aria-hidden="true" />
+                <h2 className="m-0 text-[17px] font-semibold tracking-tight text-[#f8f7f2]">
+                  Kết quả trích xuất 8 trường &amp; Fraud Shield
+                </h2>
+              </div>
+              {result && (
+                <span className="rounded-full border border-white/14 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11.5px] text-[#d3b77a]">
+                  {result.extractionProvider}
+                </span>
+              )}
+            </div>
+
+            {slowEval && (
+              <div className="mb-4">
+                <SlowLoadingNotice visible={slowEval} />
+              </div>
+            )}
+
+            <AnimatePresence mode="wait" initial={false}>
+              {runningId ? (
+                <motion.div
+                  key="eval-loading"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={LAB_SPRING}
+                  className="my-auto space-y-4 py-8"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <div className="flex items-center justify-center gap-2.5 text-[14px] font-medium text-[#89ddb4]">
+                    <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+                    <span>Đang trích xuất 8 trường NĐ123 &amp; quét 7 luật Fraud Shield…</span>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="skeleton-shimmer h-14 rounded-xl bg-white/[0.06]" />
+                    ))}
+                  </div>
+                </motion.div>
+              ) : result ? (
+                <motion.div
+                  key={`eval-${result.sample.id}`}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={LAB_SPRING}
+                  className="space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/12 bg-white/[0.04] px-4 py-3">
+                    <div>
+                      <div className="text-[14px] font-semibold text-[#f8f7f2]">{result.sample.titleVi}</div>
+                      <div className="font-mono text-[12px] text-[#9eb6aa]">{result.sample.filename}</div>
+                    </div>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-semibold',
+                        result.matchStatus === 'matched' && result.fraudFindings.length === 0
+                          ? 'border-[#89ddb4]/40 bg-[#143528] text-[#9ee7c3]'
+                          : 'border-[#ff9da1]/40 bg-[#49252a] text-[#ffadb4]',
+                      )}
+                    >
+                      {result.matchStatus === 'matched' && result.fraudFindings.length === 0 ? (
+                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                      ) : (
+                        <ShieldAlert className="size-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {result.fraudFindings.length > 0
+                          ? `${result.fraudFindings.length} cảnh báo Fraud Shield`
+                          : result.matchStatus === 'matched'
+                            ? 'Khớp toàn bộ 8 trường'
+                            : `Lệch ${result.mismatchReasons.length} trường`}
+                      </span>
+                    </span>
+                  </div>
+
+                  {/* 8 Extracted Fields Grid */}
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {[
+                      { label: 'Số hóa đơn', value: result.extractedFields.invoiceNumber || '—' },
+                      { label: 'Ký hiệu hóa đơn', value: result.extractedFields.invoiceSeries || '—' },
+                      { label: 'Ngày lập', value: result.extractedFields.issueDate || '—' },
+                      { label: 'MST bên bán', value: result.extractedFields.sellerTaxCode || '—' },
+                      { label: 'MST bên mua', value: result.extractedFields.buyerTaxCode || '—' },
+                      { label: 'Tiền trước thuế', value: formatVnd(result.extractedFields.subtotalVnd) },
+                      { label: 'Thuế GTGT', value: formatVnd(result.extractedFields.vatAmountVnd) },
+                      { label: 'Tổng thanh toán', value: formatVnd(result.extractedFields.totalVnd) },
+                    ].map(row => (
+                      <div
+                        key={row.label}
+                        className="rounded-xl border border-white/10 bg-white/[0.035] px-3.5 py-2.5"
+                      >
+                        <div className="text-[12px] text-[#9bb3a7]">{row.label}</div>
+                        <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-[#f4faf6] tabular-nums">
+                          {row.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Mismatch Reasons */}
+                  {result.mismatchReasons.length > 0 && (
+                    <div className="space-y-2 rounded-2xl border border-[#d3b77a]/35 bg-[#3c2d17]/45 p-4">
+                      <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#ffce86]">
+                        <AlertTriangle className="size-4" aria-hidden="true" />
+                        <span>Điểm lệch dữ liệu ({result.mismatchReasons.length})</span>
+                      </div>
+                      <ul className="m-0 list-disc space-y-1 pl-5 text-[13px] text-[#f4dfc0]">
+                        {result.mismatchReasons.map((reason, idx) => (
+                          <li key={`${reason.code}-${idx}`}>{reason.messageVi}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Fraud Shield Findings */}
+                  {result.fraudFindings.length > 0 && (
+                    <div className="space-y-2 rounded-2xl border border-[#ff9da1]/35 bg-[#49252a]/55 p-4">
+                      <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#ffadb4]">
+                        <ShieldAlert className="size-4" aria-hidden="true" />
+                        <span>Cảnh báo Fraud Shield ({result.fraudFindings.length})</span>
+                      </div>
+                      <div className="space-y-2">
+                        {result.fraudFindings.map((flag, idx) => (
+                          <div
+                            key={`${flag.code}-${idx}`}
+                            className="rounded-xl border border-white/10 bg-[#0b1714]/70 px-3.5 py-2.5 text-[13px]"
+                          >
+                            <div className="flex items-center justify-between gap-2 font-semibold text-[#ffd2d6]">
+                              <span>{flag.titleVi}</span>
+                              <span className="font-mono text-[11px] uppercase text-[#ffadb4]">
+                                {flag.severity}
+                              </span>
+                            </div>
+                            <p className="m-0 mt-1 text-[#d8b8bc]">{flag.detailVi}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="eval-empty"
+                  initial={prefersReducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="my-auto flex flex-col items-center justify-center gap-3 py-12 text-center"
+                >
+                  <div className="grid size-14 place-items-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#89ddb4]">
+                    <FlaskConical className="size-6" aria-hidden="true" />
+                  </div>
+                  <div className="max-w-sm space-y-1">
+                    <p className="m-0 text-[15px] font-semibold text-[#f8f7f2]">
+                      Sẵn sàng chạy thử OCR &amp; Fraud Shield
+                    </p>
+                    <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
+                      Bấm nút <strong className="text-[#89ddb4]">Chạy OCR</strong> trên bất kỳ hóa đơn mẫu nào bên trái để xem hệ thống trích xuất 8 trường NĐ123 và phát hiện gian lận theo thời gian thực.
+                    </p>
+                  </div>
+                  {activeSample && (
+                    <button
+                      type="button"
+                      onClick={() => void handleEvaluate(activeSample.id)}
+                      className="mt-1 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#89ddb4] px-5 text-[13.5px] font-semibold text-[#0b211b] transition-[background-color,transform] hover:bg-[#9ee7c3] active:scale-[0.985]"
+                    >
+                      <Play className="size-3.5" aria-hidden="true" />
+                      <span>Chạy thử mẫu đầu tiên</span>
+                    </button>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </section>
       </main>
     </div>
   );

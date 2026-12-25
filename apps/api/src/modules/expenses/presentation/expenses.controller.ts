@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   Controller,
@@ -42,6 +43,55 @@ export class ExpensesController {
   @Get('dashboard')
   async dashboard(@Req() req: Request) {
     return this.expenses.getDashboardSummary(principal(req));
+  }
+
+  @Get('sidebar-counts')
+  async sidebarCounts(@Req() req: Request) {
+    return this.expenses.getSidebarCounts(principal(req));
+  }
+
+  @Get('fraud-alerts')
+  async fraudAlerts(@Req() req: Request) {
+    return this.expenses.listFraudAlerts(principal(req));
+  }
+
+  @Get('reports/summary')
+  async reportsSummary(
+    @Req() req: Request,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.expenses.getReportsSummary(principal(req), { from, to });
+  }
+
+  @Get('reports/export')
+  async reportsExport(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Query('format') formatRaw?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const format = formatRaw === 'vendor_csv' ? 'vendor_csv' : 'vat_csv';
+    const csv = await this.expenses.exportReportsCsv(principal(req), format, { from, to });
+    const filename =
+      format === 'vendor_csv' ? 'verune-bao-cao-nha-cung-cap.csv' : 'verune-bang-ke-hoa-don-gtgt.csv';
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(csv);
+  }
+
+  @Get('vendor/portal')
+  async vendorPortal(@Req() req: Request) {
+    return this.expenses.getVendorPortal(principal(req));
+  }
+
+  @Get('vendor/statements/export')
+  async vendorStatementsExport(@Req() req: Request, @Res() res: Response) {
+    const csv = await this.expenses.exportVendorStatementsCsv(principal(req));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="verune-doi-soat-cong-no-ncc.csv"');
+    res.send(csv);
   }
 
   @Get('vendors')
@@ -100,6 +150,30 @@ export class ExpensesController {
   ) {
     if (!file) throw new BadRequestException();
     return this.expenses.uploadMultipartInvoice(principal(req), uuid(id), file);
+  }
+
+  @Post(':id/invoices/precheck')
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async precheck(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException();
+    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    return this.expenses.precheckInvoice(principal(req), uuid(id), {
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      size: file.size,
+      buffer: file.buffer,
+      sha256,
+    });
   }
 
   @Get(':id/invoices/:invoiceId/file')

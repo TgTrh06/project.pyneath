@@ -1,3 +1,4 @@
+export * from './action-morph-pill';
 export * from './badge';
 export * from './button';
 export * from './card';
@@ -15,6 +16,7 @@ export * from './popover';
 export * from './select';
 export * from './sheet';
 export * from './skeleton';
+export * from './sliding-tabs';
 export * from './table';
 export * from './textarea';
 export * from './tooltip';

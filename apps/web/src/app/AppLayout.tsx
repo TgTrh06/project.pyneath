@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { expensesApi } from '../shared/api/expenses';
 import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { cn } from '../shared/lib/cn';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
 import type { AppRoute } from '../shared/types/domain';
-import { AppSidebar } from './navigation/AppSidebar';
+import { AppSidebar, type SidebarBadges } from './navigation/AppSidebar';
 import { useSidebarState } from './navigation/useSidebarState';
 import { NotificationBell } from './NotificationBell';
 import { getNavigationItemsForRole, isNavItemActive } from './router';
@@ -31,13 +32,33 @@ export function AppLayout({
 }) {
   const main = useRef<HTMLElement>(null);
   const [importantUnread, setImportantUnread] = useState(0);
+  const [badges, setBadges] = useState<SidebarBadges>({});
   const { compact, toggle, mobileOpen, setMobileOpen } = useSidebarState(session, route.id);
   const items = getNavigationItemsForRole(session.role);
   const current = items.find(item => isNavItemActive(item, route)) ?? items[0];
   const section = current.group ?? 'Tài khoản';
   const title = route.id ? detailLabel ?? 'Chi tiết khoản chi phí' : current.label;
   const vendor = session.role === 'vendor';
+  const mobileBottomItems = items.slice(0, 5);
   const leavingMenu = useRef(false);
+
+  const refreshSidebarCounts = useCallback(async () => {
+    try {
+      const counts = await expensesApi.getSidebarCounts();
+      setBadges({
+        reviewQueue: counts.reviewQueueCount,
+        fraudAlerts: counts.fraudAlertCount,
+        vendorActions: counts.vendorActionCount,
+        notifications: counts.unreadNotifications,
+      });
+    } catch {
+      // Quietly ignore transient count refresh failure.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSidebarCounts();
+  }, [route.view, route.id, refreshSidebarCounts]);
 
   useEffect(() => {
     if (mobileOpen) leavingMenu.current = true;
@@ -77,6 +98,7 @@ export function AppLayout({
           session={session}
           items={items}
           compact={compact}
+          badges={badges}
           toggle={toggle}
           navigate={onNavigate}
           onPrefetch={onPrefetch}
@@ -123,6 +145,7 @@ export function AppLayout({
                       items={items}
                       mobile
                       compact={false}
+                      badges={badges}
                       toggle={() => setMobileOpen(false)}
                       onPrefetch={onPrefetch}
                       navigate={hash => {
@@ -135,7 +158,7 @@ export function AppLayout({
                 </Dialog.Portal>
               </Dialog.Root>
 
-              <nav aria-label="Đường dẫn trang" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              <nav aria-label="Đường dẫn trang" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
                 {route.id ? (
                   <button
                     type="button"
@@ -160,6 +183,12 @@ export function AppLayout({
               <NotificationBell
                 onNavigate={onNavigate}
                 onImportantCountChange={setImportantUnread}
+                onUnreadChange={count => {
+                  setBadges(prev => ({ ...prev, notifications: count }));
+                }}
+                onActivity={() => {
+                  void refreshSidebarCounts();
+                }}
               />
               <ThemeToggle />
               <UserMenuPopover session={session} activeView={route.view} onNavigate={onNavigate} onLogout={onLogout} />
@@ -180,11 +209,12 @@ export function AppLayout({
       {vendor && (
         <nav
           aria-label="Tác vụ nhà cung cấp"
-          style={{ gridTemplateColumns: `repeat(${Math.max(1, items.length)}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, mobileBottomItems.length)}, minmax(0, 1fr))` }}
           className="no-print fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         >
-          {items.map(item => {
+          {mobileBottomItems.map(item => {
             const Icon = item.icon;
+            const shortLabel = item.label.split(' & ')[0].split(' đối tác')[0];
             return (
               <button
                 key={item.key}
@@ -192,10 +222,10 @@ export function AppLayout({
                 onClick={() => onNavigate(item.hash)}
                 onMouseEnter={() => onPrefetch?.(item.hash)}
                 aria-current={isNavItemActive(item, route) ? 'page' : undefined}
-                className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs text-muted-foreground aria-[current=page]:border-emerald aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+                className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent px-1 text-[11.5px] text-muted-foreground aria-[current=page]:border-emerald aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
               >
                 <Icon size={17} aria-hidden="true" />
-                {item.label}
+                <span className="truncate">{shortLabel}</span>
               </button>
             );
           })}

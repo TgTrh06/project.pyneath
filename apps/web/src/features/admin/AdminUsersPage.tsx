@@ -21,6 +21,7 @@ import {
   FieldError,
   Input,
   Label,
+  SlidingTabs,
   SlowLoadingNotice,
   TableRowsSkeleton,
   useSlowLoading,
@@ -228,36 +229,25 @@ export function AdminUsersPage({
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lọc theo vai trò">
-            {(['all', 'admin', 'accountant', 'vendor'] as const).map(r => {
-              const active = roleFilter === r;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setRoleFilter(r)}
-                  className={cn(
-                    'h-8 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors',
-                    active
-                      ? 'bg-primary text-primary-foreground'
-                      : 'border border-border bg-card text-muted-foreground hover:bg-muted/70 hover:text-foreground',
-                  )}
-                >
-                  {r === 'all' ? 'Tất cả' : ROLE_LABELS[r]}
-                </button>
-              );
-            })}
-          </div>
+          <SlidingTabs<'all' | 'admin' | 'accountant' | 'vendor'>
+            ariaLabel="Lọc theo vai trò"
+            value={roleFilter}
+            onChange={setRoleFilter}
+            items={[
+              { value: 'all', label: 'Tất cả' },
+              { value: 'admin', label: ROLE_LABELS.admin },
+              { value: 'accountant', label: ROLE_LABELS.accountant },
+              { value: 'vendor', label: ROLE_LABELS.vendor },
+            ]}
+          />
 
-          <div className="w-full sm:w-64">
+          <div className="w-full sm:w-72">
             <Input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Tìm họ tên, email…"
-              startIcon={<Search className="size-3.5" aria-hidden="true" />}
-              className="h-8 text-xs"
+              startIcon={<Search className="size-4" aria-hidden="true" />}
+              className="h-10 text-sm"
             />
           </div>
         </div>
@@ -291,14 +281,14 @@ export function AdminUsersPage({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-medium">Thành viên</th>
-                    <th className="px-4 py-2.5 font-medium">Vai trò</th>
-                    <th className="px-4 py-2.5 font-medium">Trạng thái</th>
-                    <th className="px-4 py-2.5 font-medium">Ngày tạo</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>
+                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">Thành viên</th>
+                    <th className="px-4 py-3 font-medium">Vai trò</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 font-medium">Ngày tạo</th>
+                    <th className="px-4 py-3 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

@@ -1,23 +1,47 @@
-import { Building2, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Building2, PanelLeftClose, PanelLeftOpen, ShieldCheck, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { VeroIcon, VeruneLogo } from '../../shared/components/brand/BrandMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import type { AppRoute } from '../../shared/types/domain';
-import { getDefaultHashForRole, isNavItemActive, type NavItem } from '../router';
+import { getDefaultHashForRole, isNavItemActive, type NavItem, type SidebarBadgeKey } from '../router';
+
+export type SidebarBadges = Partial<Record<SidebarBadgeKey, number>>;
+
+const NAV_PILL_SPRING = {
+  type: 'spring' as const,
+  stiffness: 480,
+  damping: 34,
+  mass: 0.65,
+};
 
 type Props = {
   session: AuthSession;
   items: NavItem[];
   route: AppRoute;
   compact: boolean;
+  badges?: SidebarBadges;
   toggle: () => void;
   navigate: (hash: string) => void;
   onPrefetch?: (hash: string) => void;
   mobile?: boolean;
 };
 
-export function AppSidebar({ session, items, route, compact, toggle, navigate, onPrefetch, mobile }: Props) {
+export function AppSidebar({
+  session,
+  items,
+  route,
+  compact,
+  badges,
+  toggle,
+  navigate,
+  onPrefetch,
+  mobile,
+}: Props) {
+  const prefersReducedMotion = useReducedMotion();
+  const layoutId = mobile ? 'sidebar-active-pill-mobile' : 'sidebar-active-pill-desktop';
+
   const roleLabel = {
     admin: 'Quản trị viên',
     accountant: 'Kế toán',
@@ -34,44 +58,83 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, o
   const renderLink = (item: NavItem) => {
     const Icon = item.icon;
     const active = isNavItemActive(item, route);
+    const badgeCount = item.badgeKey ? badges?.[item.badgeKey] ?? 0 : 0;
+    const isDangerBadge = item.badgeKey === 'fraudAlerts';
+
     const button = (
       <button
         type="button"
         data-testid={`nav-tab-${item.key}`}
-        aria-label={item.label}
+        aria-label={badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
         aria-current={active ? 'page' : undefined}
         onClick={() => navigate(item.hash)}
         onMouseEnter={() => onPrefetch?.(item.hash)}
         onFocus={() => onPrefetch?.(item.hash)}
         className={cn(
-          'relative flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors duration-150',
+          'relative flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-colors duration-150',
           active
-            ? 'bg-sidebar-active text-sidebar-active-foreground font-semibold shadow-xs'
-            : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-foreground',
+            ? 'text-sidebar-active-foreground font-semibold'
+            : 'text-sidebar-muted hover:bg-sidebar-hover/80 hover:text-sidebar-foreground',
           compact && 'justify-center px-0',
         )}
       >
-        <Icon size={16} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
-        {!compact && <span className="truncate">{item.label}</span>}
+        {active && (
+          <motion.span
+            layoutId={prefersReducedMotion ? undefined : layoutId}
+            transition={NAV_PILL_SPRING}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-lg bg-sidebar-active shadow-xs ring-1 ring-white/10"
+          />
+        )}
+        <Icon size={17} strokeWidth={1.85} className="relative z-10 shrink-0" aria-hidden="true" />
+        {!compact && <span className="relative z-10 min-w-0 flex-1 truncate">{item.label}</span>}
+        {!compact && badgeCount > 0 && (
+          <span
+            data-testid={`nav-badge-${item.key}`}
+            className={cn(
+              'relative z-10 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums',
+              isDangerBadge
+                ? 'bg-[#c93b47] text-white'
+                : active
+                  ? 'bg-[#89ddb4] text-[#0b211b]'
+                  : 'bg-white/14 text-[#e9f4ee]',
+            )}
+          >
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
+        {compact && badgeCount > 0 && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute top-1.5 right-1.5 z-10 size-2 rounded-full',
+              isDangerBadge ? 'bg-[#ff8d96]' : 'bg-[#89ddb4]',
+            )}
+          />
+        )}
       </button>
     );
 
     return compact ? (
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent side="right">{item.label}</TooltipContent>
+        <TooltipContent side="right">
+          {badgeCount > 0 ? `${item.label} (${badgeCount})` : item.label}
+        </TooltipContent>
       </Tooltip>
     ) : (
       button
     );
   };
 
+  const firstBottomIdx = items.findIndex(item => !item.group);
+
   return (
     <div className="flex h-full flex-col text-sidebar-foreground">
       <div
         className={cn(
           'flex shrink-0 items-center justify-between px-3',
-          compact ? 'flex-col gap-2 py-3' : 'h-13',
+          compact ? 'flex-col gap-2 py-3' : 'h-14',
         )}
       >
         <button
@@ -103,15 +166,15 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, o
       </div>
 
       {!compact && (
-        <div className="mx-3 mt-1 mb-2 flex items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-hover/70 px-2.5 py-2">
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-sidebar-active/90 text-brass">
-            <Building2 aria-hidden="true" size={14} strokeWidth={1.8} />
+        <div className="mx-3 mt-1 mb-2 flex items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-hover/70 px-3 py-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-active/90 text-brass">
+            <Building2 aria-hidden="true" size={15} strokeWidth={1.85} />
           </span>
           <div className="min-w-0">
-            <p className="m-0 truncate text-xs font-semibold text-sidebar-foreground">
+            <p className="m-0 truncate text-[13px] font-semibold text-sidebar-foreground">
               {session.organizationName}
             </p>
-            <p className="m-0 truncate text-[11px] text-sidebar-muted">{roleLabel}</p>
+            <p className="m-0 truncate text-[12px] text-sidebar-muted">{roleLabel}</p>
           </div>
         </div>
       )}
@@ -120,13 +183,13 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, o
         {items.map((item, i) => (
           <div
             key={item.key}
-            className={cn(!item.group && 'mt-auto border-t border-sidebar-border pt-2.5')}
+            className={cn(i === firstBottomIdx && 'mt-auto border-t border-sidebar-border pt-2.5')}
           >
             {item.group && item.group !== items[i - 1]?.group && (
               compact ? (
                 i > 0 && <div className="mx-1.5 my-2 border-t border-sidebar-border" />
               ) : (
-                <p className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-sidebar-muted/85">
+                <p className="mt-3 mb-1 px-3 text-[11.5px] font-semibold tracking-wide text-sidebar-muted/80 uppercase">
                   {item.group}
                 </p>
               )
@@ -135,6 +198,13 @@ export function AppSidebar({ session, items, route, compact, toggle, navigate, o
           </div>
         ))}
       </nav>
+
+      {!compact && (
+        <div className="mx-3 mb-3 flex items-center gap-2 rounded-xl border border-sidebar-border/80 bg-sidebar-hover/45 px-3 py-2 text-[11.5px] text-sidebar-muted">
+          <ShieldCheck className="size-4 shrink-0 text-[#89ddb4]" aria-hidden="true" />
+          <span className="truncate">Fraud Shield &amp; NĐ123 sẵn sàng</span>
+        </div>
+      )}
     </div>
   );
 }

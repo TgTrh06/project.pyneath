@@ -28,9 +28,13 @@ export function isImportantNotification(item: NotificationRecord): boolean {
 export function NotificationBell({
   onNavigate,
   onImportantCountChange,
+  onUnreadChange,
+  onActivity,
 }: {
   onNavigate: (hash: string) => void;
   onImportantCountChange?: (count: number) => void;
+  onUnreadChange?: (count: number) => void;
+  onActivity?: () => void;
 }) {
   const [items, setItems] = useState<NotificationRecord[]>([]);
   const [unread, setUnread] = useState(0);
@@ -77,6 +81,10 @@ export function NotificationBell({
   }, [items, onImportantCountChange]);
 
   useEffect(() => {
+    onUnreadChange?.(unread);
+  }, [unread, onUnreadChange]);
+
+  useEffect(() => {
     void load();
     let source: EventSource | null = null;
     try {
@@ -90,6 +98,7 @@ export function NotificationBell({
 
           // Invalidate cached lists/dashboard so opening the notification shows fresh state immediately.
           invalidateViewCache();
+          onActivity?.();
 
           if (isImportantNotification(payload)) {
             const fraudCount =
@@ -164,22 +173,22 @@ export function NotificationBell({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[340px] p-0">
-        <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
-          <span className="text-xs font-semibold text-foreground">Thông báo ({unread} chưa đọc)</span>
+      <PopoverContent align="end" className="w-[360px] p-0">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <span className="text-[13.5px] font-semibold text-foreground">Thông báo ({unread} chưa đọc)</span>
           {unread > 0 && (
             <button
               type="button"
               onClick={() => void handleReadAll()}
-              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-emerald hover:underline"
+              className="flex cursor-pointer items-center gap-1 text-[12.5px] font-medium text-emerald hover:underline"
             >
-              <CheckCheck size={13} /> Đọc tất cả
+              <CheckCheck size={14} /> Đọc tất cả
             </button>
           )}
         </div>
         <div className="max-h-96 divide-y divide-border overflow-y-auto">
           {items.length === 0 ? (
-            <p className="m-0 px-4 py-8 text-center text-xs text-muted-foreground">
+            <p className="m-0 px-4 py-8 text-center text-[13.5px] text-muted-foreground">
               Chưa có thông báo mới.
             </p>
           ) : (
@@ -193,7 +202,7 @@ export function NotificationBell({
                   type="button"
                   onClick={() => void handleOpenItem(item)}
                   className={cn(
-                    'block w-full cursor-pointer px-3.5 py-3 text-left text-xs transition-colors hover:bg-muted/60',
+                    'block w-full cursor-pointer px-4 py-3 text-left text-[13px] transition-colors hover:bg-muted/60',
                     item.readAt ? 'opacity-70' : important ? 'bg-amber-soft/35' : 'bg-muted/30',
                   )}
                 >
@@ -205,7 +214,7 @@ export function NotificationBell({
                       {important && (
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold',
+                            'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold',
                             fraudCount > 0 || item.type === 'EXTRACTION_FAILED'
                               ? 'border-rose/30 bg-rose-soft text-rose'
                               : 'border-amber/30 bg-amber-soft text-amber',
@@ -222,16 +231,28 @@ export function NotificationBell({
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                       {formatDateTimeVi(item.createdAt)}
                     </span>
                   </div>
-                  <div className="font-semibold text-foreground">{item.title}</div>
-                  <div className="mt-0.5 line-clamp-2 text-muted-foreground">{item.body}</div>
+                  <div className="text-[13.5px] font-semibold text-foreground">{item.title}</div>
+                  <div className="mt-0.5 line-clamp-2 text-[12.5px] text-muted-foreground">{item.body}</div>
                 </button>
               );
             })
           )}
+        </div>
+        <div className="border-t border-border px-3 py-2 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onNavigate('notifications');
+            }}
+            className="w-full cursor-pointer rounded-md py-1.5 text-[12.5px] font-semibold text-emerald transition-colors hover:bg-muted"
+          >
+            Mở hộp thư thông báo đầy đủ
+          </button>
         </div>
       </PopoverContent>
     </Popover>
