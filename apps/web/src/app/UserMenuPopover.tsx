@@ -28,10 +28,10 @@ export function UserMenuPopover({
           title={bi('Tài khoản', 'Account')}
           aria-label={bi(`Tài khoản của ${displayName}`, `${displayName}'s account`)}
           data-testid="user-menu-trigger"
-          className="inline-flex h-9 max-w-[216px] cursor-pointer items-center gap-2 rounded-lg border border-border/95 bg-secondary/85 pr-2.5 pl-1.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 hover:border-foreground/25 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#2c423b] dark:bg-[#192823] dark:hover:border-[#3e5d52] dark:hover:bg-[#20332d]"
+          className="inline-flex h-9 max-w-[216px] cursor-pointer items-center gap-2 rounded-lg border border-border/95 bg-secondary/85 pr-2.5 pl-1.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 hover:border-foreground/25 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#244147] dark:bg-[#14262a] dark:hover:border-[#325962] dark:hover:bg-[#193036]"
         >
           <span
-            className="inline-flex size-6.5 shrink-0 items-center justify-center rounded-full bg-[#102f28] text-[11px] font-semibold text-[#f8f7f2] ring-1 ring-[#89ddb4]/30 dark:bg-[#174035] dark:text-[#eef7f2]"
+            className="inline-flex size-6.5 shrink-0 items-center justify-center rounded-full bg-[#0c2b30] text-[11px] font-semibold text-[#f7fbfc] ring-1 ring-[#2ec4d6]/35 dark:bg-[#133c44] dark:text-[#eef8fa]"
             aria-hidden="true"
           >
             {initial}
@@ -54,7 +54,7 @@ export function UserMenuPopover({
         <div className="rounded-xl border border-border/80 bg-muted/30 p-3">
           <div className="flex items-start gap-2.5">
             <span
-              className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#102f28] text-[13px] font-semibold text-[#f8f7f2] ring-1 ring-[#89ddb4]/30 dark:bg-[#174035]"
+              className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0c2b30] text-[13px] font-semibold text-[#f7fbfc] ring-1 ring-[#2ec4d6]/35 dark:bg-[#133c44]"
               aria-hidden="true"
             >
               {initial}

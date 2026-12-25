@@ -419,10 +419,10 @@ export function SlidingTabs<T extends string>({
               'relative inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.985]',
               active
                 ? isForest
-                  ? 'font-semibold text-[#0b211b]'
+                  ? 'font-semibold text-[#052026]'
                   : 'font-semibold text-primary-foreground'
                 : isForest
-                  ? 'text-[#b7ccc1] hover:text-[#f8f7f2]'
+                  ? 'text-[#a9c7cc] hover:text-[#f6fafb]'
                   : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -433,7 +433,7 @@ export function SlidingTabs<T extends string>({
                 aria-hidden="true"
                 className={cn(
                   'absolute inset-0 rounded-lg shadow-sm',
-                  isForest ? 'bg-[#89ddb4]' : 'bg-primary',
+                  isForest ? 'bg-[#2ec4d6]' : 'bg-primary',
                 )}
               />
             )}
@@ -446,10 +446,10 @@ export function SlidingTabs<T extends string>({
                     'rounded-full px-1.5 py-0.5 font-mono text-[11.5px] leading-none tabular-nums',
                     active
                       ? isForest
-                        ? 'bg-[#102f28]/15 text-[#0b211b]'
+                        ? 'bg-[#052026]/16 text-[#052026]'
                         : 'bg-primary-foreground/18 text-primary-foreground'
                       : isForest
-                        ? 'bg-white/10 text-[#cfe2d8]'
+                        ? 'bg-white/10 text-[#c5dfe4]'
                         : 'bg-background/80 text-muted-foreground',
                   )}
                 >

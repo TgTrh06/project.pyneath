@@ -54,13 +54,13 @@ export function ActionMorphPill({
 
   const toneClass =
     status === 'success'
-      ? 'bg-[#196343] text-[#f8f7f2] border-[#89ddb4]/45 shadow-[0_6px_20px_rgba(25,99,67,0.34)]'
+      ? 'bg-[#157a4c] text-[#f7fbfc] border-[#6ee7b7]/45 shadow-[0_6px_20px_rgba(21,122,76,0.34)]'
       : status === 'error'
         ? isForest
           ? 'bg-[#49252a] text-[#ffadb4] border-[#ff9da1]/45'
           : 'bg-rose-soft text-rose border-rose/35'
         : isForest
-          ? 'bg-[#f8f7f2] text-[#102f28] border-white/25 hover:bg-[#e5f5ec] shadow-[0_8px_24px_rgba(0,0,0,0.28)]'
+          ? 'bg-[#f6fafb] text-[#0c2b30] border-white/25 hover:bg-[#dff6f9] shadow-[0_8px_24px_rgba(0,0,0,0.28)]'
           : 'bg-primary text-primary-foreground border-transparent hover:bg-primary-hover shadow-xs';
 
   const sizeClass =

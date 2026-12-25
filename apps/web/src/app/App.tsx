@@ -6,8 +6,8 @@ import { VeroMascot } from '../shared/components/brand/BrandMark';
 import { Button, Skeleton, TableRowsSkeleton } from '../shared/components/ui';
 import { biText, getLocale, localeKey, setLocale } from '../shared/i18n';
 import { AppLayout } from './AppLayout';
+import { PublicStageShell } from './PublicStageShell';
 import { getDefaultHashForRole } from './router';
-import { TvPortalTransition, type TvPortalDirection } from './TvPortalTransition';
 import { useAppSession } from './useAppSession';
 
 const loadExpensesFeature = () => import('../features/expenses/public-api');
@@ -159,17 +159,13 @@ export function App() {
   const { route, navigate, session, checking, notice, notify, signOut, retryConnection, authenticated } =
     useAppSession();
 
-  const [portal, setPortal] = useState<{
-    id: number;
-    direction: TvPortalDirection;
-    targetHash: string;
-    origin: { x: number; y: number } | null;
-  } | null>(null);
+  const [stageDirection, setStageDirection] = useState<1 | -1>(1);
 
   const handlePrefetch = useCallback((hash: string) => prefetchRoute(hash), []);
   const defaultSignedInHash = `#${getDefaultHashForRole(session?.role)}`;
 
-  // Intercept Auth <-> Demo transitions with the ~1.85s cinematic CRT TV camera portal.
+  // Preload Showcase chunk before triggering the continuous Shared-Stage Parallax Slide
+  // so Auth <-> Demo glides cleanly with zero Suspense loading flash mid-transition.
   const handleStageNavigate = useCallback(
     (hash: string) => {
       const clean = hash.replace(/^#/, '').replace(/^\/+/, '').split('?')[0];
@@ -177,23 +173,16 @@ export function App() {
       const onDemo = route.view === 'demo' && !session;
 
       if (onAuth && clean === 'demo') {
-        void loadShowcaseFeature();
-        let origin: { x: number; y: number } | null = null;
-        if (typeof document !== 'undefined') {
-          const glass = document.querySelector<HTMLElement>('[data-auth-tv-window="true"]');
-          if (glass) {
-            const box = glass.getBoundingClientRect();
-            if (box.width > 40 && box.height > 40) {
-              origin = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-            }
-          }
-        }
-        setPortal({ id: Date.now(), direction: 'to-demo', targetHash: hash, origin });
+        setStageDirection(1);
+        void loadShowcaseFeature()
+          .catch(() => undefined)
+          .finally(() => navigate(hash));
         return;
       }
 
       if (onDemo && (clean === 'login' || clean === '')) {
-        setPortal({ id: Date.now(), direction: 'to-auth', targetHash: 'login', origin: null });
+        setStageDirection(-1);
+        navigate('login');
         return;
       }
 
@@ -225,52 +214,36 @@ export function App() {
     };
   }, [session?.subject]);
 
-  const portalOverlay = portal ? (
-    <TvPortalTransition
-      key={portal.id}
-      direction={portal.direction}
-      origin={portal.origin}
-      prepareTarget={portal.direction === 'to-demo' ? loadShowcaseFeature : undefined}
-      onSwapRoute={() => navigate(portal.targetHash)}
-      onComplete={() => setPortal(null)}
-    />
-  ) : null;
+  if (checking && route.view !== 'demo') return <AuthLoading />;
 
-  if (route.view === 'demo' || checking || !session) {
-    const publicStage =
-      route.view === 'demo' ? (
-        <RouteErrorBoundary resetKey="demo">
-          <Suspense fallback={<AuthLoading />}>
-            <div className={portal ? 'min-h-dvh' : 'shell-enter min-h-dvh'}>
+  if (route.view === 'demo' || !session) {
+    const stageView = route.view === 'demo' ? 'demo' : 'login';
+    return (
+      <PublicStageShell view={stageView} direction={stageDirection}>
+        {stageView === 'demo' ? (
+          <RouteErrorBoundary resetKey="demo">
+            <Suspense fallback={<AuthLoading />}>
               <ShowcaseView
+                sharedStage
                 signedIn={Boolean(session)}
                 defaultSignedInHash={defaultSignedInHash}
                 onNotice={notify}
                 onSignedIn={authenticated}
                 onNavigate={handleStageNavigate}
               />
-            </div>
-          </Suspense>
-        </RouteErrorBoundary>
-      ) : checking ? (
-        <AuthLoading />
-      ) : (
-        <div className={portal ? 'min-h-dvh' : 'shell-enter min-h-dvh'}>
+            </Suspense>
+          </RouteErrorBoundary>
+        ) : (
           <AuthView
+            sharedStage
             connectionError={notice}
             onRetry={retryConnection}
             onSuccess={authenticated}
             onNavigate={handleStageNavigate}
             onPrefetch={handlePrefetch}
           />
-        </div>
-      );
-
-    return (
-      <>
-        {publicStage}
-        {portalOverlay}
-      </>
+        )}
+      </PublicStageShell>
     );
   }
 

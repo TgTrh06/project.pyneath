@@ -67,7 +67,7 @@ function staggerStyle(ms: number): CSSProperties {
 }
 
 function SampleIcon({ mimeType }: { mimeType: string }) {
-  if (mimeType.includes('xml')) return <FileCode2 className="size-4 text-[#89ddb4]" aria-hidden="true" />;
+  if (mimeType.includes('xml')) return <FileCode2 className="size-4 text-[#7ce4ee]" aria-hidden="true" />;
   if (mimeType.startsWith('image/')) return <FileImage className="size-4 text-[#d3b77a]" aria-hidden="true" />;
   return <FileText className="size-4 text-[#bccdeb]" aria-hidden="true" />;
 }
@@ -85,12 +85,14 @@ export function ShowcaseView({
   onNotice,
   onSignedIn,
   onNavigate,
+  sharedStage = false,
 }: {
   signedIn: boolean;
   defaultSignedInHash?: string;
   onNotice?: (text: string) => void;
   onSignedIn?: () => void;
   onNavigate?: (hash: string) => void;
+  sharedStage?: boolean;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const { locale, bi } = useI18n();
@@ -197,21 +199,30 @@ export function ShowcaseView({
   const activeSample = samples.find(s => s.id === selectedId) ?? samples[0] ?? null;
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#071511] text-[#f5faf7]">
-      {/* Shared Atmospheric Forest & Ink Stage Backdrop (continuous with #login) */}
-      <img
-        src="/login-stage-vero.webp"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full object-cover object-[70%_40%] opacity-40 select-none"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(16,47,40,0.45)_0%,rgba(7,21,17,0.88)_58%,rgba(5,14,11,0.96)_100%)]"
-      />
+    <div
+      className={cn(
+        'relative min-h-dvh w-full overflow-x-hidden text-[#f4fafb]',
+        !sharedStage && 'bg-[#061417]',
+      )}
+    >
+      {/* Shared Atmospheric Deep Ocean Teal Stage Backdrop (rendered standalone when not inside PublicStageShell) */}
+      {!sharedStage && (
+        <>
+          <img
+            src="/login-stage-vero.webp"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 h-full w-full object-cover object-[70%_40%] opacity-42 select-none"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_75%_20%,rgba(12,43,48,0.48)_0%,rgba(6,20,23,0.88)_58%,rgba(4,13,16,0.96)_100%)]"
+          />
+        </>
+      )}
 
       {/* Frosted Glass Topbar */}
-      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/88 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#08191e]/88 backdrop-blur-md">
         <div className="mx-auto flex h-15 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <a
             href="#login"
@@ -219,11 +230,11 @@ export function ShowcaseView({
               e.preventDefault();
               go(signedIn ? defaultSignedInHash : 'login');
             }}
-            className="inline-flex items-center text-[#f8f7f2] no-underline transition-opacity hover:opacity-90"
+            className="inline-flex items-center text-[#f6fafb] no-underline transition-opacity hover:opacity-90"
           >
             <VeruneLogo
               iconClassName="size-7 rounded-lg ring-1 ring-white/15"
-              wordmarkClassName="h-[18px] w-auto text-[#f8f7f2]"
+              wordmarkClassName="h-[18px] w-auto text-[#f6fafb]"
             />
           </a>
 
@@ -233,7 +244,7 @@ export function ShowcaseView({
               <button
                 type="button"
                 onClick={() => go(defaultSignedInHash)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#f8f7f2] px-4 text-[13.5px] font-semibold text-[#102f28] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985]"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-[#f6fafb] px-4 text-[13.5px] font-semibold text-[#0c2b30] transition-[background-color,transform] duration-150 hover:bg-[#dff6f9] active:scale-[0.985]"
               >
                 <span>{bi('Vào không gian làm việc', 'Open Workspace')}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -242,7 +253,7 @@ export function ShowcaseView({
               <button
                 type="button"
                 onClick={() => go('login')}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-[13.5px] font-medium text-[#f4faf6] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.11] active:scale-[0.985]"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-white/16 bg-white/[0.06] px-4 text-[13.5px] font-medium text-[#f2fafb] transition-[background-color,border-color,transform] duration-150 hover:border-[#2ec4d6]/55 hover:bg-white/[0.11] active:scale-[0.985]"
               >
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
                 <span>{bi('Đăng nhập doanh nghiệp', 'Enterprise Sign In')}</span>
@@ -258,18 +269,18 @@ export function ShowcaseView({
           className="auth-stagger relative overflow-hidden rounded-[24px] border border-white/14 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)]"
           style={staggerStyle(30)}
         >
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0b1815]/88 backdrop-blur-lg" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#09181c]/88 backdrop-blur-lg" />
           <div className="relative z-10 p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div className="max-w-2xl space-y-2.5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#89ddb4]/28 bg-[#123026]/80 px-3 py-1 font-mono text-[11.5px] font-medium text-[#89ddb4]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#2ec4d6]/34 bg-[#0d2e35]/85 px-3 py-1 font-mono text-[11.5px] font-medium text-[#7ce4ee]">
                 <FlaskConical className="size-3.5" aria-hidden="true" />
                 <span>{bi('Sandbox trực tuyến · Không cần đăng ký', 'Live Sandbox · No sign-up required')}</span>
               </div>
-              <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-balance text-[#f8f7f2] sm:text-[28px]">
+              <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-balance text-[#f6fafb] sm:text-[28px]">
                 {bi('Tạo tài khoản Demo & Thử nghiệm OCR 8 trường', 'Instant Demo Sandbox & 8-Field OCR Lab')}
               </h1>
-              <p className="m-0 text-[14px] leading-relaxed text-[#a8beb3]">
+              <p className="m-0 text-[14px] leading-relaxed text-[#9cbac1]">
                 {bi(
                   'Khởi tạo ngay một doanh nghiệp mẫu tách biệt kèm đầy đủ 3 vai trò (Quản trị viên, Kế toán, Nhà cung cấp), dữ liệu chi phí sẵn có và thử nghiệm trực tiếp bộ trích xuất NĐ123 + Fraud Shield 7 luật.',
                   'Provision an isolated demo enterprise with all 3 roles (Admin, Accountant, Vendor), seeded payables data, and test Decree 123 OCR + 7-rule Fraud Shield live.',
@@ -290,11 +301,11 @@ export function ShowcaseView({
                 loadingLabel={bi('Đang khởi tạo doanh nghiệp…', 'Provisioning enterprise…')}
                 successLabel={bi('Đã tạo 3 tài khoản!', 'Created 3 accounts!')}
                 errorLabel={bi('Khởi tạo thất bại · Thử lại', 'Failed · Try again')}
-                idleIcon={<Sparkles className="size-4 text-[#196343]" aria-hidden="true" />}
+                idleIcon={<Sparkles className="size-4 text-[#0c6b78]" aria-hidden="true" />}
                 onClick={() => void handleCreateSandbox()}
                 data-testid="create-demo-sandbox-btn"
               />
-              <span className="text-[12px] text-[#8da59a]">
+              <span className="text-[12px] text-[#84a6ae]">
                 {bi('Mật khẩu ngẫu nhiên bảo mật · Đăng nhập 1 chạm ngay bên dưới', 'Secure random passwords · 1-click sign-in below')}
               </span>
             </div>
@@ -328,14 +339,14 @@ export function ShowcaseView({
                 className="mt-6 space-y-4 border-t border-white/12 pt-6"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
-                  <div className="flex items-center gap-2 font-semibold text-[#f4faf6]">
-                    <Building2 className="size-4 text-[#89ddb4]" aria-hidden="true" />
+                  <div className="flex items-center gap-2 font-semibold text-[#f4fafb]">
+                    <Building2 className="size-4 text-[#7ce4ee]" aria-hidden="true" />
                     <span>{sandbox.organizationName}</span>
                     <span className="rounded-md border border-white/14 bg-white/[0.05] px-2 py-0.5 font-mono text-[12px] text-[#d3b77a]">
                       MST {sandbox.taxCode}
                     </span>
                   </div>
-                  <span className="text-[12.5px] text-[#9eb6aa]">
+                  <span className="text-[12.5px] text-[#92b4bc]">
                     Sẵn {sandbox.seededVendorsCount} nhà cung cấp · {sandbox.seededExpensesCount} khoản chi phí mẫu
                   </span>
                 </div>
@@ -346,24 +357,24 @@ export function ShowcaseView({
                     return (
                       <div
                         key={acc.email}
-                        className="flex flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.04] p-4 transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-[#89ddb4]/40 hover:bg-white/[0.07]"
+                        className="flex flex-col justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.04] p-4 transition-[border-color,background-color,transform] duration-150 hover:-translate-y-0.5 hover:border-[#2ec4d6]/45 hover:bg-white/[0.07]"
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[14px] font-semibold text-[#f8f7f2]">
+                            <span className="text-[14px] font-semibold text-[#f6fafb]">
                               {getRoleLabel(acc.role, locale)}
                             </span>
-                            <span className="rounded-md border border-[#89ddb4]/28 bg-[#143528]/80 px-2 py-0.5 font-mono text-[11px] uppercase text-[#89ddb4]">
+                            <span className="rounded-md border border-[#2ec4d6]/34 bg-[#0d2e35]/85 px-2 py-0.5 font-mono text-[11px] uppercase text-[#7ce4ee]">
                               {acc.role}
                             </span>
                           </div>
                           <div className="space-y-1.5 font-mono text-[12px]">
-                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#071511]/70 px-2.5 py-1.5">
-                              <span className="truncate text-[#e2eee8]">{acc.email}</span>
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#061417]/75 px-2.5 py-1.5">
+                              <span className="truncate text-[#e2f1f4]">{acc.email}</span>
                               <CopyButton value={acc.email} label="Sao chép email" compact />
                             </div>
-                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#071511]/70 px-2.5 py-1.5">
-                              <span className="truncate text-[#b7ccc1]">{acc.password}</span>
+                            <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#061417]/75 px-2.5 py-1.5">
+                              <span className="truncate text-[#a9c7cc]">{acc.password}</span>
                               <CopyButton value={acc.password} label="Sao chép mật khẩu" compact />
                             </div>
                           </div>
@@ -373,7 +384,7 @@ export function ShowcaseView({
                           type="button"
                           disabled={loggingInEmail !== null}
                           onClick={() => void handleQuickSignIn(acc)}
-                          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-3 text-[13.5px] font-semibold text-[#102f28] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:opacity-55"
+                          className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f6fafb] px-3 text-[13.5px] font-semibold text-[#0c2b30] transition-[background-color,transform] duration-150 hover:bg-[#dff6f9] active:scale-[0.985] disabled:opacity-55"
                         >
                           {busy ? (
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -403,9 +414,9 @@ export function ShowcaseView({
                     type="button"
                     disabled={loggingInEmail !== null}
                     onClick={() => void handleQuickSignIn(acc)}
-                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/14 bg-white/[0.05] px-3.5 text-[13px] font-medium text-[#e8f4ee] transition-[border-color,background-color] hover:border-[#89ddb4]/45 hover:bg-white/[0.1] disabled:opacity-55"
+                    className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-white/14 bg-white/[0.05] px-3.5 text-[13px] font-medium text-[#e6f4f7] transition-[border-color,background-color] hover:border-[#2ec4d6]/55 hover:bg-white/[0.1] disabled:opacity-55"
                   >
-                    <LogIn className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
+                    <LogIn className="size-3.5 text-[#7ce4ee]" aria-hidden="true" />
                     <span>{getRoleLabel(acc.role, locale)}</span>
                   </button>
                 ))}
@@ -423,7 +434,7 @@ export function ShowcaseView({
           {/* Left Column: 4 Sample Invoices Selector with Sliding Active Highlight */}
           <div
             data-testid="demo-samples-grid"
-            className="flex flex-col gap-3 rounded-[24px] border border-white/14 bg-[#0b1815]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6"
+            className="flex flex-col gap-3 rounded-[24px] border border-white/14 bg-[#09181c]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -469,7 +480,7 @@ export function ShowcaseView({
                       className={cn(
                         'relative cursor-pointer rounded-2xl border p-4 transition-colors',
                         isSelected
-                          ? 'border-[#89ddb4]/45 bg-white/[0.08]'
+                          ? 'border-[#2ec4d6]/50 bg-white/[0.08]'
                           : 'border-white/10 bg-white/[0.03] hover:border-white/22 hover:bg-white/[0.055]',
                       )}
                     >
@@ -478,7 +489,7 @@ export function ShowcaseView({
                           layoutId={prefersReducedMotion ? undefined : 'demo-sample-highlight'}
                           transition={LAB_SPRING}
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#89ddb4]/50"
+                          className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[#2ec4d6]/55"
                         />
                       )}
                       <div className="relative z-10 space-y-2.5">
@@ -519,7 +530,7 @@ export function ShowcaseView({
                                 e.stopPropagation();
                                 void handleEvaluate(sample.id);
                               }}
-                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#89ddb4] px-3 text-[12.5px] font-semibold text-[#0b211b] transition-[background-color,transform] duration-150 hover:bg-[#9ee7c3] active:scale-[0.98] disabled:opacity-55"
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#2ec4d6] px-3 text-[12.5px] font-semibold text-[#052026] transition-[background-color,transform] duration-150 hover:bg-[#4dd2e2] active:scale-[0.98] disabled:opacity-55"
                             >
                               {isRunning ? (
                                 <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -539,10 +550,10 @@ export function ShowcaseView({
           </div>
 
           {/* Right Column: Live OCR 8-Field & Fraud Shield Result Panel */}
-          <div className="flex flex-col rounded-[24px] border border-white/14 bg-[#0b1815]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6">
+          <div className="flex flex-col rounded-[24px] border border-white/14 bg-[#09181c]/92 p-5 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="size-4.5 text-[#89ddb4]" aria-hidden="true" />
+                <ShieldCheck className="size-4.5 text-[#7ce4ee]" aria-hidden="true" />
                 <h2 className="m-0 text-[17px] font-semibold tracking-tight text-[#f8f7f2]">
                   {bi('Kết quả trích xuất 8 trường & Fraud Shield', '8-Field Extraction & Fraud Shield Results')}
                 </h2>
@@ -572,7 +583,7 @@ export function ShowcaseView({
                   role="status"
                   aria-live="polite"
                 >
-                  <div className="flex items-center justify-center gap-2.5 text-[14px] font-medium text-[#89ddb4]">
+                  <div className="flex items-center justify-center gap-2.5 text-[14px] font-medium text-[#7ce4ee]">
                     <Loader2 className="size-5 animate-spin" aria-hidden="true" />
                     <span>Đang trích xuất 8 trường NĐ123 &amp; quét 7 luật Fraud Shield…</span>
                   </div>
@@ -669,7 +680,7 @@ export function ShowcaseView({
                         {result.fraudFindings.map((flag, idx) => (
                           <div
                             key={`${flag.code}-${idx}`}
-                            className="rounded-xl border border-white/10 bg-[#0b1714]/70 px-3.5 py-2.5 text-[13px]"
+                            className="rounded-xl border border-white/10 bg-[#07161a]/75 px-3.5 py-2.5 text-[13px]"
                           >
                             <div className="flex items-center justify-between gap-2 font-semibold text-[#ffd2d6]">
                               <span>{flag.titleVi}</span>
@@ -691,14 +702,14 @@ export function ShowcaseView({
                   animate={{ opacity: 1 }}
                   className="my-auto flex flex-col items-center justify-center gap-3 py-12 text-center"
                 >
-                  <div className="grid size-14 place-items-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#89ddb4]">
+                  <div className="grid size-14 place-items-center rounded-2xl border border-white/12 bg-white/[0.04] text-[#7ce4ee]">
                     <FlaskConical className="size-6" aria-hidden="true" />
                   </div>
                   <div className="max-w-sm space-y-1">
-                    <p className="m-0 text-[15px] font-semibold text-[#f8f7f2]">
+                    <p className="m-0 text-[15px] font-semibold text-[#f6fafb]">
                       {bi('Sẵn sàng chạy thử OCR & Fraud Shield', 'Ready to test OCR & Fraud Shield')}
                     </p>
-                    <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
+                    <p className="m-0 text-[13.5px] leading-relaxed text-[#9cbac1]">
                       {bi(
                         'Bấm nút Chạy OCR trên bất kỳ hóa đơn mẫu nào bên trái để xem hệ thống trích xuất 8 trường NĐ123 và phát hiện gian lận theo thời gian thực.',
                         'Click Run OCR on any sample invoice on the left to extract 8 Decree 123 fields and detect fraud in real time.',
@@ -709,7 +720,7 @@ export function ShowcaseView({
                     <button
                       type="button"
                       onClick={() => void handleEvaluate(activeSample.id)}
-                      className="mt-1 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#89ddb4] px-5 text-[13.5px] font-semibold text-[#0b211b] transition-[background-color,transform] hover:bg-[#9ee7c3] active:scale-[0.985]"
+                      className="mt-1 inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-[#2ec4d6] px-5 text-[13.5px] font-semibold text-[#052026] transition-[background-color,transform] hover:bg-[#4dd2e2] active:scale-[0.985]"
                     >
                       <Play className="size-3.5" aria-hidden="true" />
                       <span>{bi('Chạy thử mẫu đầu tiên', 'Run first sample')}</span>

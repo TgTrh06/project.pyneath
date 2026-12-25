@@ -52,8 +52,8 @@ export function LanguageControl({
               className={cn(
                 'h-7 cursor-pointer rounded-full px-2.5 font-mono text-[11px] font-semibold uppercase transition-colors',
                 active
-                  ? 'bg-[#f8f7f2] text-[#102f28] shadow-xs'
-                  : 'text-[#b7ccc1] hover:text-[#f8f7f2]',
+                  ? 'bg-[#f6fafb] text-[#0c2b30] shadow-xs'
+                  : 'text-[#a9c7cc] hover:text-[#f6fafb]',
               )}
             >
               {code}

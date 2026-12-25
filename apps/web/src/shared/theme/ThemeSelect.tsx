@@ -26,32 +26,32 @@ export function ThemeSettingsSection({
     {
       value: 'light',
       label: bi('Sáng', 'Light'),
-      desc: bi('Forest & Ink sáng rõ cho làm việc ban ngày', 'Crisp Forest & Ink daylight surface'),
+      desc: bi('Ocean Teal & Ink sáng rõ cho làm việc ban ngày', 'Crisp Ocean Teal & Ink daylight surface'),
       icon: Sun,
       previewBg: 'bg-[#f8f7f2]',
-      previewSidebar: 'bg-[#102f28]',
+      previewSidebar: 'bg-[#0c2b30]',
       previewCard: 'bg-white border-[#e2e1da]',
-      previewLine: 'bg-[#102f28]/25',
+      previewLine: 'bg-[#0c6b78]/30',
     },
     {
       value: 'dark',
       label: bi('Tối', 'Dark'),
-      desc: bi('Forest Graphite dịu mắt trong môi trường tối', 'Low-glare Forest Graphite dark canvas'),
+      desc: bi('Deep Teal Graphite dịu mắt trong môi trường tối', 'Low-glare Deep Teal Graphite dark canvas'),
       icon: Moon,
-      previewBg: 'bg-[#0e1513]',
-      previewSidebar: 'bg-[#081713]',
-      previewCard: 'bg-[#15201c] border-[#253630]',
-      previewLine: 'bg-[#89ddb4]/45',
+      previewBg: 'bg-[#0e1516]',
+      previewSidebar: 'bg-[#081e22]',
+      previewCard: 'bg-[#152224] border-[#24393d]',
+      previewLine: 'bg-[#2ec4d6]/55',
     },
     {
       value: 'system',
       label: bi('Hệ thống', 'System'),
       desc: bi('Tự động đồng bộ theo cài đặt hệ điều hành', 'Follow your OS appearance automatically'),
       icon: Monitor,
-      previewBg: 'bg-gradient-to-r from-[#f8f7f2] 50% to-[#0e1513] 50%',
-      previewSidebar: 'bg-[#102f28]',
-      previewCard: 'bg-[#1b2b25]/80 border-[#2f473e]',
-      previewLine: 'bg-[#89ddb4]/55',
+      previewBg: 'bg-gradient-to-r from-[#f8f7f2] 50% to-[#0e1516] 50%',
+      previewSidebar: 'bg-[#0c2b30]',
+      previewCard: 'bg-[#172b2f]/80 border-[#28474e]',
+      previewLine: 'bg-[#2ec4d6]/60',
     },
   ];
 
@@ -88,13 +88,13 @@ export function ThemeSettingsSection({
                 )}
               >
                 <div className={cn('h-full w-6 shrink-0 p-1.5', opt.previewSidebar)}>
-                  <div className="size-2.5 rounded-sm bg-[#89ddb4]/75" />
+                  <div className="size-2.5 rounded-sm bg-[#7ce4ee]/80" />
                   <div className="mt-2 h-1 w-full rounded bg-white/25" />
                   <div className="mt-1 h-1 w-2/3 rounded bg-white/15" />
                 </div>
                 <div className="flex flex-1 flex-col gap-1.5 p-2">
                   <div className="grid grid-cols-3 gap-1">
-                    <div className="h-3.5 rounded bg-[#102f28]" />
+                    <div className="h-3.5 rounded bg-[#0c2b30]" />
                     <div className={cn('h-3.5 rounded border', opt.previewCard)} />
                     <div className={cn('h-3.5 rounded border', opt.previewCard)} />
                   </div>
