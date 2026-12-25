@@ -8,16 +8,21 @@ import {
   demoSampleDescriptorSchema,
   expenseDecisionSchema,
   forgotPasswordRequestSchema,
+  fraudAlertsResponseSchema,
   fraudFlagSchema,
   idSchema,
   invoiceExtractedFieldsSchema,
+  invoicePrecheckResponseSchema,
   notificationTypeSchema,
   organizationSchema,
   preferencesSchema,
+  reportsSummaryResponseSchema,
   resetPasswordWithTokenSchema,
   resetUserPasswordSchema,
+  sidebarCountsResponseSchema,
   updateOrganizationSchema,
   utcDateTimeSchema,
+  vendorPortalResponseSchema,
   verifyResetCodeSchema,
 } from '@verune/contracts';
 
@@ -129,6 +134,80 @@ describe('Verune Single-Enterprise Expense & Invoice OCR contracts', () => {
         newPassword: 'NewStrongPassword@2026',
       }).success,
     ).toBe(false);
+
+    expect(
+      sidebarCountsResponseSchema.safeParse({
+        reviewQueueCount: 2,
+        fraudAlertCount: 1,
+        vendorActionCount: 0,
+        unreadNotifications: 4,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      fraudAlertsResponseSchema.safeParse({
+        items: [],
+        counts: { total: 0, critical: 0, high: 0, medium: 0, low: 0 },
+      }).success,
+    ).toBe(true);
+
+    expect(
+      reportsSummaryResponseSchema.safeParse({
+        period: { from: null, to: null },
+        totals: {
+          expenseCount: 0,
+          approvedCount: 0,
+          pendingCount: 0,
+          matchedRatePct: 0,
+          fraudCount: 0,
+          subtotalVnd: 0,
+          vatVnd: 0,
+          totalVnd: 0,
+        },
+        byVendor: [],
+        vatRegister: [],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      vendorPortalResponseSchema.safeParse({
+        vendor: null,
+        kpis: {
+          totalAssigned: 0,
+          urgentActionCount: 0,
+          processingCount: 0,
+          approvedCount: 0,
+          approvedTotalVnd: 0,
+          pendingTotalVnd: 0,
+          firstPassRatePct: 100,
+        },
+        urgentExpenses: [],
+        invoiceHistory: [],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      invoicePrecheckResponseSchema.safeParse({
+        filename: 'test.xml',
+        extractionProvider: 'xml_parser',
+        hasDigitalSignature: true,
+        extractedFields: {
+          invoiceNumber: '001',
+          invoiceSeries: '1C26',
+          issueDate: '2026-12-25',
+          sellerTaxCode: '0312456782',
+          buyerTaxCode: '0109998888',
+          subtotalVnd: 1000000,
+          vatAmountVnd: 100000,
+          totalVnd: 1100000,
+        },
+        matchStatus: 'matched',
+        mismatchReasons: [],
+        fraudFindings: [],
+        withinTolerance: true,
+        deltaTotalVnd: 0,
+      }).success,
+    ).toBe(true);
 
     expect(
       dashboardSummarySchema.safeParse({

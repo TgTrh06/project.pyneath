@@ -69,7 +69,7 @@ it('keeps a permitted deep link in the URL and redirects a switched account to d
   render();
   h.listener?.({ ...admin, subject: 'two', role: 'vendor', vendorId: 'v-1' });
   expect(render().checking).toBe(true);
-  expect(h.navigate).toHaveBeenLastCalledWith('expenses', true);
+  expect(h.navigate).toHaveBeenLastCalledWith('overview', true);
 });
 
 it('renders initialization errors, retries, and redirects denied routes for vendor', async () => {

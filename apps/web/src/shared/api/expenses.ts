@@ -17,10 +17,15 @@ import type {
   ExpenseRecord,
   ExpenseStatus,
   ExtractionJobRecord,
+  FraudAlertsResponse,
+  InvoicePrecheckResponse,
   NotificationRecord,
   PresignExpenseUploadInput,
+  ReportsSummaryResponse,
+  SidebarCountsResponse,
   UpdateExpenseInput,
   UpdateVendorInput,
+  VendorPortalResponse,
   VendorRecord,
   WatchlistEntry,
 } from '@verune/contracts';
@@ -39,6 +44,31 @@ export const openApiDocsUrl = `${apiUrl.replace(/\/api\/v1\/?$/, '')}/api/docs`;
 
 export const expensesApi = {
   getDashboard: () => request<DashboardSummary>('/expenses/dashboard'),
+  getSidebarCounts: () => request<SidebarCountsResponse>('/expenses/sidebar-counts'),
+  listFraudAlerts: () => request<FraudAlertsResponse>('/expenses/fraud-alerts'),
+  getReportsSummary: (range?: { from?: string; to?: string }) => {
+    const params = new URLSearchParams();
+    if (range?.from) params.set('from', range.from);
+    if (range?.to) params.set('to', range.to);
+    const qs = params.toString();
+    return request<ReportsSummaryResponse>(qs ? `/expenses/reports/summary?${qs}` : '/expenses/reports/summary');
+  },
+  reportsExportUrl: (format: 'vat_csv' | 'vendor_csv', range?: { from?: string; to?: string }) => {
+    const params = new URLSearchParams({ format });
+    if (range?.from) params.set('from', range.from);
+    if (range?.to) params.set('to', range.to);
+    return `${apiUrl}/expenses/reports/export?${params.toString()}`;
+  },
+  getVendorPortal: () => request<VendorPortalResponse>('/expenses/vendor/portal'),
+  vendorStatementsExportUrl: () => `${apiUrl}/expenses/vendor/statements/export`,
+  precheckInvoice: (expenseId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<InvoicePrecheckResponse>(
+      `/expenses/${encodeURIComponent(expenseId)}/invoices/precheck`,
+      { method: 'POST', body: form },
+    );
+  },
 
   listVendors: () => request<{ vendors: VendorRecord[] }>('/vendors'),
   createVendor: (input: CreateVendorInput) =>

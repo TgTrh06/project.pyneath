@@ -199,6 +199,11 @@ class MemoryExpensesRepo implements ExpensesRepository {
   async listActiveInvoicesWithFraud(orgId: string) {
     return this.invoices.filter(i => i.organizationId === orgId && i.isActive && i.fraudFindings.length > 0);
   }
+  async listAllOrgInvoices(orgId: string) {
+    return this.invoices
+      .filter(i => i.organizationId === orgId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
   async getExpense(orgId: string, id: string) {
     return this.expenses.find(e => e.organizationId === orgId && e.id === id);
   }
@@ -846,5 +851,78 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.equal(adminNotifs[0].metadata.priority, 'important');
     assert.equal(adminNotifs[0].metadata.badgeLabel, 'Quan trọng · Bảo mật');
     assert.ok(h.published.some(n => n.recipientUserId === admin.id && n.type === 'PASSWORD_RESET_REQUESTED'));
+  });
+
+  it('powers Fraud Center, VAT/Vendor Reports CSV (UTF-8 BOM), Vendor Portal, Sidebar Counts, and dry-run Precheck', async () => {
+    const h = makeHarness();
+    const created = await h.service.createExpense(admin, {
+      vendorId: vendorA.vendorId!,
+      title: 'Dịch vụ hạ tầng Cloud Q4',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+      expectedTotalVnd: 11000000,
+      dueDate: '2026-12-31',
+    });
+
+    // Dry-run precheck by Vendor returns OCR/Fraud analysis WITHOUT mutating expense status or saving invoices
+    const precheck = await h.service.precheckInvoice(vendorA, created.id, {
+      originalname: 'draft-invoice.xml',
+      mimetype: 'application/xml',
+      size: 16,
+      buffer: Buffer.from('<HDon>draft</HDon>'),
+      sha256: 'precheck-sha256',
+    });
+    assert.equal(precheck.filename, 'draft-invoice.xml');
+    assert.equal(precheck.extractedFields.invoiceNumber, 'INV-001');
+    assert.equal(h.repo.invoices.length, 0);
+    assert.equal((await h.repo.getExpense(ORG, created.id))?.status, 'assigned');
+
+    // Sidebar counts for Vendor shows 1 urgent action
+    const vendorCounts = await h.service.getSidebarCounts(vendorA);
+    assert.equal(vendorCounts.vendorActionCount, 1);
+
+    // Upload real invoice & process extraction (produces 1 fraud finding + mismatch)
+    await h.service.uploadMultipartInvoice(vendorA, created.id, {
+      originalname: 'official-v1.xml',
+      mimetype: 'application/xml',
+      size: 20,
+      buffer: Buffer.from('<HDon>official</HDon>'),
+    });
+    await h.service.processExtractionJob(h.queuedPayloads[0]);
+
+    // Fraud Center aggregates active fraud findings for Admin/Accountant and rejects Vendor
+    const fraudRes = await h.service.listFraudAlerts(accountant);
+    assert.equal(fraudRes.counts.total, 1);
+    assert.equal(fraudRes.counts.critical, 1);
+    assert.equal(fraudRes.items[0].expenseCode, created.code);
+    await assert.rejects(() => h.service.listFraudAlerts(vendorA));
+
+    // Staff sidebar counts reflect review queue & fraud alerts
+    const staffCounts = await h.service.getSidebarCounts(accountant);
+    assert.equal(staffCounts.reviewQueueCount, 1);
+    assert.equal(staffCounts.fraudAlertCount, 1);
+
+    // Reports summary + UTF-8 BOM CSV exports
+    const report = await h.service.getReportsSummary(accountant);
+    assert.equal(report.totals.expenseCount, 1);
+    assert.equal(report.totals.fraudCount, 1);
+    assert.equal(report.byVendor.length, 1);
+    const vatCsv = await h.service.exportReportsCsv(accountant, 'vat_csv');
+    assert.ok(vatCsv.startsWith('\uFEFF'));
+    assert.ok(vatCsv.includes(created.code));
+    const vendorCsv = await h.service.exportReportsCsv(accountant, 'vendor_csv');
+    assert.ok(vendorCsv.startsWith('\uFEFF'));
+
+    // Vendor Portal & Settlement CSV (and FORBIDDEN for staff)
+    const portal = await h.service.getVendorPortal(vendorA);
+    assert.equal(portal.kpis.totalAssigned, 1);
+    assert.equal(portal.invoiceHistory.length, 1);
+    assert.equal(portal.invoiceHistory[0].filename, 'official-v1.xml');
+    const stmtCsv = await h.service.exportVendorStatementsCsv(vendorA);
+    assert.ok(stmtCsv.startsWith('\uFEFF'));
+    assert.ok(stmtCsv.includes('official-v1.xml'));
+    await assert.rejects(() => h.service.getVendorPortal(accountant));
   });
 });

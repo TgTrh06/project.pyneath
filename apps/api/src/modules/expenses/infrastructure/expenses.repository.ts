@@ -506,6 +506,16 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
     return rows.map(mapInvoice).filter(inv => inv.fraudFindings.length > 0);
   }
 
+  async listAllOrgInvoices(organizationId: string): Promise<ExpenseInvoiceEntity[]> {
+    const rows = await this.uow
+      .reader()
+      .select()
+      .from(expenseInvoices)
+      .where(eq(expenseInvoices.organizationId, organizationId))
+      .orderBy(desc(expenseInvoices.createdAt));
+    return rows.map(mapInvoice);
+  }
+
   async getExpense(organizationId: string, expenseId: string): Promise<ExpenseEntity | undefined> {
     const row = (
       await this.uow

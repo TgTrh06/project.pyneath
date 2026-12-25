@@ -13,6 +13,13 @@ const loadShowcaseFeature = () => import('../features/showcase/public-api');
 const OverviewPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.OverviewPage })));
 const ExpensesListPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ExpensesListPage })));
 const ExpenseDetailPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ExpenseDetailPage })));
+const ReviewQueuePage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ReviewQueuePage })));
+const FraudCenterPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.FraudCenterPage })));
+const ReportsPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.ReportsPage })));
+const VendorPortalPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorPortalPage })));
+const VendorQuickSubmitPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorQuickSubmitPage })));
+const VendorStatementsPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.VendorStatementsPage })));
+const NotificationsInboxPage = lazy(() => loadExpensesFeature().then(m => ({ default: m.NotificationsInboxPage })));
 const VendorsWatchlistPage = lazy(() => loadAdminFeature().then(m => ({ default: m.VendorsWatchlistPage })));
 const AdminAuditPage = lazy(() => loadAdminFeature().then(m => ({ default: m.AdminAuditPage })));
 const AdminUsersPage = lazy(() => loadAdminFeature().then(m => ({ default: m.AdminUsersPage })));
@@ -23,7 +30,15 @@ export function prefetchRoute(hash: string): void {
   const clean = hash.replace(/^#/, '').replace(/^\/+/, '');
   if (clean.startsWith('demo')) {
     void loadShowcaseFeature();
-  } else if (clean.startsWith('overview') || clean.startsWith('expenses')) {
+  } else if (
+    clean.startsWith('overview') ||
+    clean.startsWith('expenses') ||
+    clean.startsWith('review-queue') ||
+    clean.startsWith('fraud-center') ||
+    clean.startsWith('reports') ||
+    clean.startsWith('vendor-') ||
+    clean.startsWith('notifications')
+  ) {
     void loadExpensesFeature();
   } else if (clean.startsWith('vendors') || clean.startsWith('audit') || clean.startsWith('users')) {
     void loadAdminFeature();
@@ -35,20 +50,20 @@ export function prefetchRoute(hash: string): void {
 function WorkspaceRouteSkeleton() {
   return (
     <section className="flex min-w-0 flex-1 flex-col" aria-busy="true">
-      <div className="flex min-h-[68px] shrink-0 items-center justify-between border-b border-border bg-background px-4 py-3 sm:px-6">
+      <div className="flex min-h-[72px] shrink-0 items-center justify-between border-b border-border bg-background px-4 py-3.5 sm:px-6">
         <div className="space-y-1.5">
-          <Skeleton className="h-5 w-44" />
-          <Skeleton className="h-3 w-72 max-w-[65vw]" />
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-3.5 w-80 max-w-[65vw]" />
         </div>
-        <Skeleton className="h-8 w-28 rounded-lg" />
+        <Skeleton className="h-9 w-28 rounded-lg" />
       </div>
       <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-xl border border-border bg-card p-4">
-              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-3.5 w-24" />
               <Skeleton className="mt-3 h-7 w-16" />
-              <Skeleton className="mt-2 h-3 w-32" />
+              <Skeleton className="mt-2 h-3.5 w-32" />
             </div>
           ))}
         </div>
@@ -112,13 +127,29 @@ export function App() {
     >
       <Suspense fallback={<WorkspaceRouteSkeleton />}>
         {activeView === 'overview' ? (
-          <OverviewPage session={session} onNavigate={navigate} onNotice={notify} />
+          session.role === 'vendor' ? (
+            <VendorPortalPage session={session} onNavigate={navigate} onNotice={notify} />
+          ) : (
+            <OverviewPage session={session} onNavigate={navigate} onNotice={notify} />
+          )
         ) : activeView === 'expenses' ? (
           route.id ? (
             <ExpenseDetailPage session={session} expenseId={route.id} onNavigate={navigate} onNotice={notify} />
           ) : (
             <ExpensesListPage session={session} onNavigate={navigate} onNotice={notify} />
           )
+        ) : activeView === 'review-queue' ? (
+          <ReviewQueuePage session={session} onNavigate={navigate} onNotice={notify} />
+        ) : activeView === 'fraud-center' ? (
+          <FraudCenterPage session={session} onNavigate={navigate} onNotice={notify} />
+        ) : activeView === 'reports' ? (
+          <ReportsPage session={session} onNavigate={navigate} onNotice={notify} />
+        ) : activeView === 'vendor-submit' ? (
+          <VendorQuickSubmitPage session={session} onNavigate={navigate} onNotice={notify} />
+        ) : activeView === 'vendor-statements' ? (
+          <VendorStatementsPage session={session} onNavigate={navigate} onNotice={notify} />
+        ) : activeView === 'notifications' ? (
+          <NotificationsInboxPage session={session} onNavigate={navigate} onNotice={notify} />
         ) : activeView === 'vendors' ? (
           <VendorsWatchlistPage
             session={session}

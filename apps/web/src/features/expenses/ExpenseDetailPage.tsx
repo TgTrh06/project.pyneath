@@ -15,6 +15,7 @@ import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expenses';
 import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
+  ActionMorphPill,
   Badge,
   Button,
   Card,
@@ -597,7 +598,7 @@ export function ExpenseDetailPage({
               {FIELD_LABELS.map(field => {
                 const value = draft[field.key];
                 return (
-                  <label key={field.key} className="grid gap-1 text-xs">
+                  <label key={field.key} className="grid gap-1.5 text-[13px]">
                     <span className="font-medium text-muted-foreground">{field.label}</span>
                     <Input
                       type={field.isNumber ? 'number' : 'text'}
@@ -651,9 +652,14 @@ export function ExpenseDetailPage({
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
                   {session.role === 'accountant' && (
-                    <Button size="sm" loading={proposing} disabled={processing} onClick={() => void handlePropose()}>
-                      {proposing ? 'Đang gửi đề xuất…' : 'Đề xuất phê duyệt'}
-                    </Button>
+                    <ActionMorphPill
+                      size="sm"
+                      status={proposing ? 'loading' : 'idle'}
+                      disabled={processing}
+                      idleLabel="Đề xuất phê duyệt"
+                      loadingLabel="Đang gửi đề xuất…"
+                      onClick={() => void handlePropose()}
+                    />
                   )}
                   {isAdmin && (
                     <>
@@ -666,14 +672,15 @@ export function ExpenseDetailPage({
                       >
                         Từ chối (yêu cầu nộp lại)
                       </Button>
-                      <Button
+                      <ActionMorphPill
                         size="sm"
-                        loading={deciding === 'approved'}
+                        status={deciding === 'approved' ? 'loading' : 'idle'}
                         disabled={processing || deciding !== null}
+                        idleLabel="Phê duyệt chi phí"
+                        loadingLabel="Đang phê duyệt…"
+                        idleIcon={<CheckCircle2 className="size-3.5" aria-hidden="true" />}
                         onClick={() => void handleDecision('approved')}
-                      >
-                        Phê duyệt chi phí
-                      </Button>
+                      />
                     </>
                   )}
                 </div>
@@ -681,7 +688,7 @@ export function ExpenseDetailPage({
             )}
 
             {expense.decisionReason && (
-              <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs">
+              <div className="rounded-lg border border-border bg-muted/40 p-3.5 text-[13.5px]">
                 <span className="font-semibold text-foreground">Ghi chú quyết định:</span>{' '}
                 <span className="text-muted-foreground">{expense.decisionReason}</span>
               </div>
@@ -693,18 +700,18 @@ export function ExpenseDetailPage({
         {jobs.length > 0 && (
           <Card className="overflow-hidden">
             <div className="border-b border-border px-4 py-3">
-              <h3 className="m-0 text-sm font-semibold text-foreground">Lịch sử tác vụ trích xuất OCR</h3>
+              <h3 className="m-0 text-[15px] font-semibold text-foreground">Lịch sử tác vụ trích xuất OCR</h3>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-medium">Mã Job</th>
-                    <th className="px-4 py-2.5 font-medium">Trạng thái</th>
-                    <th className="px-4 py-2.5 font-medium">Lần thử</th>
-                    <th className="px-4 py-2.5 font-medium">Cập nhật</th>
-                    <th className="px-4 py-2.5 font-medium">Lỗi gần nhất</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Thao tác</th>
+                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">Mã Job</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 font-medium">Lần thử</th>
+                    <th className="px-4 py-3 font-medium">Cập nhật</th>
+                    <th className="px-4 py-3 font-medium">Lỗi gần nhất</th>
+                    <th className="px-4 py-3 text-right font-medium">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">

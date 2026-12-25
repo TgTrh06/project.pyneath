@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceHeader } from '../WorkspaceHeader';
 import {
+  ActionMorphPill,
   AppSelect,
   Badge,
   Button,
@@ -16,6 +17,7 @@ import {
   Input,
   Sheet,
   Skeleton,
+  SlidingTabs,
   SlowLoadingNotice,
   SortableTableHead,
   Table,
@@ -145,5 +147,31 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('MST không hợp lệ');
     expect(html).toContain('data-brand="vero-mascot"');
     expect(html).toContain('Danh sách trống');
+  });
+
+  it('renders ActionMorphPill across idle/loading/success/error states and SlidingTabs cleanly', () => {
+    const html = renderToStaticMarkup(
+      <div>
+        <ActionMorphPill status="idle" idleLabel="Xác minh chuỗi băm" />
+        <ActionMorphPill status="loading" idleLabel="Xác minh" loadingLabel="Đang kiểm tra…" />
+        <ActionMorphPill status="success" idleLabel="Xác minh" successLabel="Toàn vẹn 100%" />
+        <ActionMorphPill status="error" idleLabel="Xác minh" errorLabel="Phát hiện sai lệch!" />
+        <SlidingTabs
+          value="a"
+          onChange={vi.fn()}
+          items={[
+            { value: 'a', label: 'Tab A', count: 3 },
+            { value: 'b', label: 'Tab B', count: 0 },
+          ]}
+        />
+      </div>,
+    );
+    expect(html).toContain('Xác minh chuỗi băm');
+    expect(html).toContain('Đang kiểm tra…');
+    expect(html).toContain('Toàn vẹn 100%');
+    expect(html).toContain('Phát hiện sai lệch!');
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('Tab A');
+    expect(html).toContain('aria-selected="true"');
   });
 });

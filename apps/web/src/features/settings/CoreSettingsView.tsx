@@ -3,12 +3,15 @@ import type { OrganizationRecord } from '@verune/contracts';
 import {
   Building2,
   ExternalLink,
+  Eye,
+  EyeOff,
   KeyRound,
   Palette,
   SlidersHorizontal,
   Terminal,
   User,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   changeMyPassword,
   getOrganization,
@@ -29,6 +32,7 @@ import {
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
 import { ROLE_LABELS } from '../../shared/lib/format';
+import { UI_SPRING, VIEW_TRANSITION } from '../../shared/lib/motion';
 import { ThemeSettingsSection } from '../../shared/theme/ThemeSelect';
 import { PreferencesSettings } from './PreferencesSettings';
 
@@ -42,8 +46,10 @@ export function CoreSettingsView({
   session: AuthSession;
   onNotice: (text: string) => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const isAdmin = session.role === 'admin';
   const [activeSection, setActiveSection] = useState<SettingsSectionId>('profile');
+  const [showPasswords, setShowPasswords] = useState(false);
 
   // Enterprise profile state
   const [org, setOrg] = useState<OrganizationRecord | null>(null);
@@ -145,8 +151,8 @@ export function CoreSettingsView({
         subtitle="Quản lý tài khoản, thông tin doanh nghiệp, giao diện và cấu hình đối chiếu"
       />
 
-      <div className="page-block-enter mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[210px_minmax(0,1fr)]">
-        {/* Mainline Sticky Left Sub-nav */}
+      <div className="page-block-enter mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[228px_minmax(0,1fr)]">
+        {/* Mainline Sticky Left Sub-nav with Sliding Spring Indicator */}
         <nav aria-label="Danh mục cài đặt" className="lg:sticky lg:top-6 lg:self-start">
           <ul className="m-0 flex list-none flex-wrap gap-1 p-0 lg:flex-col">
             {navItems.map(item => {
@@ -158,14 +164,22 @@ export function CoreSettingsView({
                     type="button"
                     onClick={() => setActiveSection(item.id)}
                     className={cn(
-                      'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors',
+                      'relative flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13.5px] font-medium transition-colors',
                       active
-                        ? 'bg-secondary text-foreground font-semibold'
+                        ? 'text-foreground font-semibold'
                         : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                     )}
                   >
-                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    {active && (
+                      <motion.span
+                        layoutId={prefersReducedMotion ? undefined : 'settings-nav-pill'}
+                        transition={UI_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-lg border border-border/80 bg-secondary shadow-xs"
+                      />
+                    )}
+                    <Icon className="relative z-10 size-4 shrink-0" aria-hidden="true" />
+                    <span className="relative z-10">{item.label}</span>
                   </button>
                 </li>
               );
@@ -173,66 +187,74 @@ export function CoreSettingsView({
           </ul>
         </nav>
 
-        {/* Main Settings Content Panel with smooth GPU transition */}
-        <div key={activeSection} className="page-enter min-w-0 space-y-5">
+        {/* Main Settings Content Panel with smooth Spring Swap */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeSection}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={VIEW_TRANSITION}
+            className="min-w-0 space-y-5"
+          >
           {activeSection === 'profile' && (
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="m-0 text-sm font-semibold text-foreground">Hồ sơ cá nhân</h2>
-                  <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                  <h2 className="m-0 text-[16px] font-semibold text-foreground">Hồ sơ cá nhân</h2>
+                  <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                     Thông tin tài khoản đang sử dụng trong hệ thống.
                   </p>
                 </div>
                 <Badge variant="secondary">{ROLE_LABELS[session.role]}</Badge>
               </div>
-              <dl className="m-0 grid gap-3 text-xs sm:grid-cols-2">
-                <div className="rounded-lg border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">Họ và tên</dt>
-                  <dd className="m-0 mt-1 font-medium text-foreground">{session.fullName}</dd>
+              <dl className="m-0 grid gap-3 text-[13.5px] sm:grid-cols-2">
+                <div className="rounded-lg border border-border bg-background p-3.5">
+                  <dt className="text-[12.5px] text-muted-foreground">Họ và tên</dt>
+                  <dd className="m-0 mt-1 font-semibold text-foreground">{session.fullName}</dd>
                 </div>
-                <div className="rounded-lg border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">Email đăng nhập</dt>
+                <div className="rounded-lg border border-border bg-background p-3.5">
+                  <dt className="text-[12.5px] text-muted-foreground">Email đăng nhập</dt>
                   <dd className="m-0 mt-1 flex items-center justify-between gap-2 font-mono text-foreground">
                     <span className="truncate">{session.email}</span>
                     <CopyButton value={session.email} label="Sao chép email" compact />
                   </dd>
                 </div>
-                <div className="rounded-lg border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">Vai trò</dt>
-                  <dd className="m-0 mt-1 font-medium text-foreground">{ROLE_LABELS[session.role]}</dd>
+                <div className="rounded-lg border border-border bg-background p-3.5">
+                  <dt className="text-[12.5px] text-muted-foreground">Vai trò</dt>
+                  <dd className="m-0 mt-1 font-semibold text-foreground">{ROLE_LABELS[session.role]}</dd>
                 </div>
-                <div className="rounded-lg border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">Doanh nghiệp</dt>
-                  <dd className="m-0 mt-1 font-medium text-foreground">{session.organizationName}</dd>
+                <div className="rounded-lg border border-border bg-background p-3.5">
+                  <dt className="text-[12.5px] text-muted-foreground">Doanh nghiệp</dt>
+                  <dd className="m-0 mt-1 font-semibold text-foreground">{session.organizationName}</dd>
                 </div>
               </dl>
             </Card>
           )}
 
           {activeSection === 'enterprise' && (
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="mb-4">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Thông tin doanh nghiệp</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">Thông tin doanh nghiệp</h2>
+                <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                   Tên pháp lý và mã số thuế bên mua được dùng tự động để đối chiếu hóa đơn đầu vào.
                 </p>
               </div>
               {loadingOrg ? (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <Skeleton className="h-3 w-28" />
-                    <Skeleton className="h-10 w-full rounded-lg" />
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-11 w-full rounded-lg" />
                   </div>
                   <div className="space-y-1.5">
-                    <Skeleton className="h-3 w-40" />
-                    <Skeleton className="h-10 w-full rounded-lg" />
+                    <Skeleton className="h-3.5 w-40" />
+                    <Skeleton className="h-11 w-full rounded-lg" />
                   </div>
                 </div>
               ) : (
                 <form onSubmit={handleSaveOrg} className="space-y-4" noValidate>
-                  <div className="space-y-1">
-                    <Label htmlFor="org-name" className="text-xs">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="org-name" className="text-[13px]">
                       Tên doanh nghiệp
                     </Label>
                     <Input
@@ -249,8 +271,8 @@ export function CoreSettingsView({
                     />
                     <FieldError id="org-name-err" message={orgErrors.name} />
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="org-tax" className="text-xs">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="org-tax" className="text-[13px]">
                       Mã số thuế doanh nghiệp (MST bên mua)
                     </Label>
                     <Input
@@ -270,7 +292,7 @@ export function CoreSettingsView({
                     <FieldError id="org-tax-err" message={orgErrors.taxCode} />
                   </div>
                   {org && (
-                    <p className="m-0 font-mono text-[11px] text-muted-foreground">
+                    <p className="m-0 font-mono text-[12px] text-muted-foreground">
                       Mã doanh nghiệp: {org.id.slice(0, 8)}
                     </p>
                   )}
@@ -281,7 +303,7 @@ export function CoreSettingsView({
                       </Button>
                     </div>
                   ) : (
-                    <p className="m-0 text-xs text-muted-foreground">
+                    <p className="m-0 text-[13px] text-muted-foreground">
                       Chỉ Quản trị viên mới có quyền chỉnh sửa thông tin doanh nghiệp.
                     </p>
                   )}
@@ -291,10 +313,10 @@ export function CoreSettingsView({
           )}
 
           {activeSection === 'appearance' && (
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="mb-4">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Giao diện hiển thị</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">Giao diện hiển thị</h2>
+                <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                   Chọn bảng màu Forest &amp; Ink (Sáng), Forest Graphite (Tối) hoặc đồng bộ theo hệ điều hành.
                 </p>
               </div>
@@ -303,10 +325,10 @@ export function CoreSettingsView({
           )}
 
           {activeSection === 'ocr' && (
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="mb-4">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Ngưỡng tin cậy OCR &amp; Ngôn ngữ</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">Ngưỡng tin cậy OCR &amp; Ngôn ngữ</h2>
+                <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                   Tùy chỉnh cách hệ thống nhắc kiểm tra các trường hóa đơn được trích xuất tự động.
                 </p>
               </div>
@@ -315,21 +337,31 @@ export function CoreSettingsView({
           )}
 
           {activeSection === 'security' && (
-            <Card className="p-5">
-              <div className="mb-4">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Đổi mật khẩu</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-                  Nên dùng mật khẩu mạnh tối thiểu 12 ký tự kết hợp chữ hoa, chữ thường và chữ số.
-                </p>
+            <Card className="p-5 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="m-0 text-[16px] font-semibold text-foreground">Đổi mật khẩu</h2>
+                  <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
+                    Nên dùng mật khẩu mạnh tối thiểu 12 ký tự kết hợp chữ hoa, chữ thường và chữ số.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords(v => !v)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {showPasswords ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
+                  <span>{showPasswords ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}</span>
+                </button>
               </div>
-              <form onSubmit={handleChangePassword} className="space-y-3.5" noValidate>
-                <div className="space-y-1">
-                  <Label htmlFor="pw-current" className="text-xs">
+              <form onSubmit={handleChangePassword} className="space-y-4" noValidate>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pw-current" className="text-[13px]">
                     Mật khẩu hiện tại
                   </Label>
                   <Input
                     id="pw-current"
-                    type="password"
+                    type={showPasswords ? 'text' : 'password'}
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={e => {
@@ -342,13 +374,23 @@ export function CoreSettingsView({
                   />
                   <FieldError id="pw-current-err" message={pwErrors.current} />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="pw-new" className="text-xs">
-                    Mật khẩu mới
-                  </Label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="pw-new" className="text-[13px]">
+                      Mật khẩu mới
+                    </Label>
+                    <span
+                      className={cn(
+                        'font-mono text-[12px] tabular-nums',
+                        newPassword.length >= 12 ? 'font-semibold text-emerald' : 'text-muted-foreground',
+                      )}
+                    >
+                      {newPassword.length}/12+ ký tự
+                    </span>
+                  </div>
                   <Input
                     id="pw-new"
-                    type="password"
+                    type={showPasswords ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={newPassword}
                     onChange={e => {
@@ -362,13 +404,13 @@ export function CoreSettingsView({
                   />
                   <FieldError id="pw-new-err" message={pwErrors.next} />
                 </div>
-                <div className="space-y-1">
-                  <Label htmlFor="pw-confirm" className="text-xs">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pw-confirm" className="text-[13px]">
                     Xác nhận mật khẩu mới
                   </Label>
                   <Input
                     id="pw-confirm"
-                    type="password"
+                    type={showPasswords ? 'text' : 'password'}
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={e => {
@@ -392,17 +434,17 @@ export function CoreSettingsView({
           )}
 
           {activeSection === 'api' && isAdmin && (
-            <Card className="p-5">
+            <Card className="p-5 sm:p-6">
               <div className="mb-4">
-                <h2 className="m-0 text-sm font-semibold text-foreground">Tài liệu OpenAPI &amp; Tích hợp</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                <h2 className="m-0 text-[16px] font-semibold text-foreground">Tài liệu OpenAPI &amp; Tích hợp</h2>
+                <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                   Tra cứu đặc tả REST API v1 của Verune để kết nối ERP hoặc hệ thống kế toán nội bộ.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4 text-[13.5px]">
                 <div className="min-w-0">
                   <div className="font-semibold text-foreground">OpenAPI 3.1 Specification</div>
-                  <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                  <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[12.5px] text-muted-foreground">
                     <span className="truncate">{openApiDocsUrl}</span>
                     <CopyButton value={openApiDocsUrl} label="Sao chép đường dẫn OpenAPI" compact />
                   </div>
@@ -416,7 +458,8 @@ export function CoreSettingsView({
               </div>
             </Card>
           )}
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

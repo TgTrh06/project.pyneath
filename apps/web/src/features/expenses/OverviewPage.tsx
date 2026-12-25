@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import type { DashboardSummary } from '@verune/contracts';
 import {
   AlertTriangle,
@@ -42,6 +42,10 @@ const HEAT_STYLES: Record<0 | 1 | 2 | 3 | 4, string> = {
   3: 'bg-[var(--heat-3)]',
   4: 'bg-[var(--heat-4)]',
 };
+
+function wsStagger(ms: number): CSSProperties {
+  return { '--stagger-delay': `${ms}ms` } as CSSProperties;
+}
 
 export function OverviewPage({
   session,
@@ -132,47 +136,63 @@ export function OverviewPage({
             ))
           ) : (
             <>
-              <Card className="p-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <Card
+                style={wsStagger(0)}
+                onClick={() => onNavigate('expenses')}
+                className="ws-stagger card-interactive cursor-pointer p-4"
+              >
+                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
                   <span>Tổng khoản chi phí</span>
                   <ReceiptText className="size-4 text-emerald" aria-hidden="true" />
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
                   {summary?.totalExpenses ?? 0}
                 </div>
-                <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+                <div className="mt-1 font-mono text-[12.5px] text-muted-foreground tabular-nums">
                   Tổng giá trị {formatCompactVnd(summary?.totalExpectedVnd ?? 0)}
                 </div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <Card
+                style={wsStagger(40)}
+                onClick={() => onNavigate('review-queue')}
+                className="ws-stagger card-interactive cursor-pointer p-4"
+              >
+                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
                   <span>Chờ xử lý / Đề xuất</span>
                   <Clock className="size-4 text-pending" aria-hidden="true" />
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
                   {summary?.pendingReview ?? 0}
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                <div className="mt-1 text-[12.5px] text-muted-foreground">
                   {proposedCount} chờ Quản trị viên phê duyệt
                 </div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <Card
+                style={wsStagger(80)}
+                onClick={() => onNavigate('reports')}
+                className="ws-stagger card-interactive cursor-pointer p-4"
+              >
+                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
                   <span>Tỷ lệ khớp dữ liệu</span>
                   <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
                   {summary?.matchedRatePct ?? 0}%
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                <div className="mt-1 text-[12.5px] text-muted-foreground">
                   {summary?.approvedCount ?? 0} đã duyệt · {mismatchCount} lệch / lỗi
                 </div>
               </Card>
 
-              <Card className="p-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <Card
+                style={wsStagger(120)}
+                onClick={() => onNavigate('fraud-center')}
+                className="ws-stagger card-interactive cursor-pointer p-4"
+              >
+                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
                   <span>Cảnh báo Fraud Shield</span>
                   <ShieldAlert
                     className={
@@ -181,10 +201,10 @@ export function OverviewPage({
                     aria-hidden="true"
                   />
                 </div>
-                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
                   {summary?.fraudAlertCount ?? 0}
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                <div className="mt-1 text-[12.5px] text-muted-foreground">
                   {summary && summary.fraudAlertCount > 0
                     ? 'Cần kiểm tra MST / chữ ký số'
                     : 'Không có bất thường nổi bật'}
@@ -196,15 +216,15 @@ export function OverviewPage({
 
         {/* Mainline 12-week Activity Heatmap + Status Breakdown */}
         <div className="grid gap-4 lg:grid-cols-3">
-          <Card className="p-4 lg:col-span-2">
+          <Card style={wsStagger(140)} className="ws-stagger p-5 lg:col-span-2">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="m-0 text-sm font-semibold text-foreground">Hoạt động đối chiếu 12 tuần gần nhất</h2>
-                <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                <h2 className="m-0 text-[15.5px] font-semibold text-foreground">Hoạt động đối chiếu 12 tuần gần nhất</h2>
+                <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                   Mật độ hồ sơ chi phí được tạo và cập nhật theo từng ngày.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                 <span>Ít</span>
                 {([0, 1, 2, 3, 4] as const).map(lvl => (
                   <span
@@ -248,10 +268,10 @@ export function OverviewPage({
             )}
           </Card>
 
-          <Card className="flex flex-col justify-between p-4">
+          <Card style={wsStagger(180)} className="ws-stagger flex flex-col justify-between p-5">
             <div>
-              <h2 className="m-0 text-sm font-semibold text-foreground">Phân bổ trạng thái</h2>
-              <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+              <h2 className="m-0 text-[15.5px] font-semibold text-foreground">Phân bổ trạng thái</h2>
+              <p className="m-0 mt-0.5 text-[13px] text-muted-foreground">
                 Tóm tắt tiến độ toàn bộ khoản chi phí trong doanh nghiệp.
               </p>
 
@@ -265,7 +285,7 @@ export function OverviewPage({
                   ))}
                 </div>
               ) : (
-                <div className="mt-4 space-y-2.5 text-xs">
+                <div className="mt-4 space-y-3 text-[13.5px]">
                   {[
                     { label: 'Đã phê duyệt', count: summary?.approvedCount ?? 0, dot: 'bg-emerald' },
                     { label: 'Chờ phê duyệt', count: proposedCount, dot: 'bg-pending' },
@@ -288,7 +308,7 @@ export function OverviewPage({
               )}
             </div>
 
-            <div className="mt-5 border-t border-border pt-3 text-xs">
+            <div className="mt-5 border-t border-border pt-3.5 text-[13.5px]">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>Tổng giá trị dự kiến</span>
                 {loading ? (
@@ -304,19 +324,19 @@ export function OverviewPage({
         </div>
 
         {/* Actionable Queue */}
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <Card style={wsStagger(220)} className="ws-stagger overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
             <div className="flex items-center gap-2">
               <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
-              <h2 className="m-0 text-sm font-semibold text-foreground">Cần chú ý &amp; Phê duyệt</h2>
+              <h2 className="m-0 text-[15.5px] font-semibold text-foreground">Cần chú ý &amp; Phê duyệt</h2>
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('expenses')}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => onNavigate('review-queue')}
+              className="group inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-emerald transition-colors hover:underline"
             >
-              <span>Xem tất cả</span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
+              <span>Mở hàng đợi rà soát</span>
+              <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -335,15 +355,15 @@ export function OverviewPage({
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-medium">Mã</th>
-                    <th className="px-4 py-2.5 font-medium">Khoản chi phí</th>
-                    <th className="px-4 py-2.5 font-medium">Nhà cung cấp</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Giá trị dự kiến</th>
-                    <th className="px-4 py-2.5 font-medium">Trạng thái</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Cập nhật</th>
+                  <tr className="border-b border-border bg-muted/40 text-[12.5px] text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">Mã</th>
+                    <th className="px-4 py-3 font-medium">Khoản chi phí</th>
+                    <th className="px-4 py-3 font-medium">Nhà cung cấp</th>
+                    <th className="px-4 py-3 text-right font-medium">Giá trị dự kiến</th>
+                    <th className="px-4 py-3 font-medium">Trạng thái</th>
+                    <th className="px-4 py-3 text-right font-medium">Cập nhật</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -353,19 +373,25 @@ export function OverviewPage({
                       <tr
                         key={exp.id}
                         onClick={() => onNavigate(`expenses/${exp.id}`)}
-                        className="cursor-pointer transition-colors hover:bg-muted/50"
+                        className="group cursor-pointer transition-colors hover:bg-muted/50"
                       >
-                        <td className="px-4 py-2.5 font-mono font-medium text-foreground">{exp.code}</td>
-                        <td className="px-4 py-2.5 font-medium text-foreground">{exp.title}</td>
-                        <td className="px-4 py-2.5 text-muted-foreground">{exp.vendorName || exp.vendorId}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-foreground">
+                        <td className="px-4 py-3 font-mono text-[13px] font-semibold text-foreground">{exp.code}</td>
+                        <td className="px-4 py-3 font-medium text-foreground">{exp.title}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{exp.vendorName || exp.vendorId}</td>
+                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
                           {formatVnd(exp.expectedTotalVnd)}
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-4 py-3">
                           <Badge variant={meta.variant}>{meta.label}</Badge>
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-muted-foreground tabular-nums">
-                          {formatDateVi(exp.updatedAt)}
+                        <td className="px-4 py-3 text-right font-mono text-[13px] text-muted-foreground tabular-nums">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{formatDateVi(exp.updatedAt)}</span>
+                            <ArrowRight
+                              className="size-3.5 opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100"
+                              aria-hidden="true"
+                            />
+                          </span>
                         </td>
                       </tr>
                     );

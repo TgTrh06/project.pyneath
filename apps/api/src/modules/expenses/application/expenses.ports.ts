@@ -129,6 +129,7 @@ export interface ExpensesRepository {
   }): Promise<ExpenseEntity>;
   listExpenses(organizationId: string, filter?: { vendorId?: string; status?: ExpenseStatus }): Promise<ExpenseEntity[]>;
   listActiveInvoicesWithFraud(organizationId: string): Promise<ExpenseInvoiceEntity[]>;
+  listAllOrgInvoices(organizationId: string): Promise<ExpenseInvoiceEntity[]>;
   getExpense(organizationId: string, expenseId: string): Promise<ExpenseEntity | undefined>;
   updateExpense(
     organizationId: string,

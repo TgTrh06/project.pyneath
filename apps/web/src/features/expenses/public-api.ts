@@ -1,4 +1,11 @@
 export { OverviewPage } from './OverviewPage';
 export { ExpensesListPage } from './ExpensesListPage';
 export { ExpenseDetailPage } from './ExpenseDetailPage';
+export { ReviewQueuePage } from './ReviewQueuePage';
+export { FraudCenterPage } from './FraudCenterPage';
+export { ReportsPage } from './ReportsPage';
+export { VendorPortalPage } from './VendorPortalPage';
+export { VendorQuickSubmitPage } from './VendorQuickSubmitPage';
+export { VendorStatementsPage } from './VendorStatementsPage';
+export { NotificationsInboxPage } from './NotificationsInboxPage';
 export { EXPENSE_STATUS_META } from './expenseStatus';
