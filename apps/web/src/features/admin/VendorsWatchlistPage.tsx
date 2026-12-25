@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { VendorRecord, WatchlistEntry } from '@verune/contracts';
-import { Building2, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react';
+import { Building2, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
+import { createAdminUser } from '../../shared/api/clients/identity';
 import { expensesApi } from '../../shared/api/expenses';
-import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
+import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
   Button,
@@ -56,6 +57,9 @@ export function VendorsWatchlistPage({
   const [vTaxCode, setVTaxCode] = useState('');
   const [vEmail, setVEmail] = useState('');
   const [vStatus, setVStatus] = useState<'active' | 'inactive'>('active');
+  const [createPortalAccount, setCreatePortalAccount] = useState(false);
+  const [portalContactName, setPortalContactName] = useState('');
+  const [issuedInvite, setIssuedInvite] = useState<{ vendorName: string; email: string; password: string } | null>(null);
   const [vErrors, setVErrors] = useState<{ name?: string; taxCode?: string; email?: string }>({});
   const [savingVendor, setSavingVendor] = useState(false);
 
@@ -132,6 +136,8 @@ export function VendorsWatchlistPage({
     setVTaxCode('');
     setVEmail('');
     setVStatus('active');
+    setCreatePortalAccount(false);
+    setPortalContactName('');
     setVErrors({});
     setVendorModalOpen(true);
   };
@@ -165,15 +171,43 @@ export function VendorsWatchlistPage({
           email: vEmail.trim(),
           status: vStatus,
         });
+        invalidateViewCache(cacheOwner);
         onNotice(`Đã cập nhật nhà cung cấp ${vName.trim()}.`);
       } else {
-        await expensesApi.createVendor({
+        const created = await expensesApi.createVendor({
           code: vCode.trim() || undefined,
           name: vName.trim(),
           taxCode: vTaxCode.trim(),
           email: vEmail.trim(),
         });
-        onNotice(`Đã thêm nhà cung cấp ${vName.trim()}.`);
+        invalidateViewCache(cacheOwner);
+        if (createPortalAccount) {
+          const randHex = Array.from(crypto.getRandomValues(new Uint8Array(6)))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+          const tempPassword = `Vn-${randHex}!9`;
+          try {
+            await createAdminUser({
+              email: created.vendor.email,
+              fullName: portalContactName.trim() || `${created.vendor.name} (NCC)`,
+              password: tempPassword,
+              role: 'vendor',
+              vendorId: created.vendor.id,
+            });
+            setIssuedInvite({
+              vendorName: created.vendor.name,
+              email: created.vendor.email,
+              password: tempPassword,
+            });
+            onNotice(`Đã thêm nhà cung cấp ${created.vendor.name} và khởi tạo tài khoản Cổng đối tác.`);
+          } catch (inviteErr) {
+            onNotice(
+              `Đã thêm nhà cung cấp ${created.vendor.name}, nhưng chưa thể tạo tài khoản cổng NCC: ${(inviteErr as Error).message}`,
+            );
+          }
+        } else {
+          onNotice(`Đã thêm nhà cung cấp ${vName.trim()}.`);
+        }
       }
       setVendorModalOpen(false);
       await load();
@@ -553,7 +587,7 @@ export function VendorsWatchlistPage({
               />
               <FieldError id="v-email-err" message={vErrors.email} />
             </div>
-            {editingVendor && (
+            {editingVendor ? (
               <div className="space-y-1">
                 <Label htmlFor="v-status" className="text-xs">
                   Trạng thái
@@ -568,6 +602,38 @@ export function VendorsWatchlistPage({
                   <option value="inactive">Tạm ngưng</option>
                 </select>
               </div>
+            ) : (
+              <div className="space-y-2.5 rounded-xl border border-border bg-muted/30 p-3">
+                <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={createPortalAccount}
+                    onChange={e => setCreatePortalAccount(e.target.checked)}
+                    className="mt-0.5 size-4 cursor-pointer accent-[var(--primary)]"
+                  />
+                  <span>
+                    <strong className="block text-foreground">
+                      Tạo luôn tài khoản Cổng Nhà cung cấp (1-Click Invite)
+                    </strong>
+                    <span className="text-muted-foreground">
+                      Tự động tạo tài khoản đăng nhập gắn với email trên và sinh mật khẩu tạm bảo mật.
+                    </span>
+                  </span>
+                </label>
+                {createPortalAccount && (
+                  <div className="space-y-1 pt-1">
+                    <Label htmlFor="v-contact" className="text-xs">
+                      Tên người phụ trách phía NCC (tùy chọn)
+                    </Label>
+                    <Input
+                      id="v-contact"
+                      value={portalContactName}
+                      onChange={e => setPortalContactName(e.target.value)}
+                      placeholder="VD: Trần Hoàng Nam"
+                    />
+                  </div>
+                )}
+              </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setVendorModalOpen(false)}>
@@ -578,6 +644,33 @@ export function VendorsWatchlistPage({
               </Button>
             </div>
           </form>
+        </Dialog>
+      )}
+
+      {issuedInvite && (
+        <Dialog
+          title="Thông tin đăng nhập Cổng Nhà cung cấp"
+          description={`Sao chép và gửi thông tin đăng nhập tạm thời cho ${issuedInvite.vendorName}. Mật khẩu chỉ hiển thị một lần tại đây.`}
+          onClose={() => setIssuedInvite(null)}
+        >
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono">
+              <span className="truncate">{issuedInvite.email}</span>
+              <CopyButton value={issuedInvite.email} label="Sao chép email" compact />
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 font-mono">
+              <span className="inline-flex items-center gap-1.5 truncate font-semibold text-foreground">
+                <KeyRound className="size-3.5 text-primary" aria-hidden="true" />
+                {issuedInvite.password}
+              </span>
+              <CopyButton value={issuedInvite.password} label="Sao chép mật khẩu tạm" compact />
+            </div>
+            <div className="flex justify-end pt-1">
+              <Button size="sm" onClick={() => setIssuedInvite(null)}>
+                Đã lưu thông tin
+              </Button>
+            </div>
+          </div>
         </Dialog>
       )}
 

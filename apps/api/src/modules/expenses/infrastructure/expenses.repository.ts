@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type {
+  ApprovalPolicy,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
   ExpenseStatus,
@@ -215,6 +216,24 @@ export class DrizzleExpensesRepository implements ExpensesRepository {
       await this.uow.reader().select({ taxCode: organizations.taxCode }).from(organizations).where(eq(organizations.id, organizationId))
     )[0];
     return row?.taxCode ?? '';
+  }
+
+  async getOrganizationApprovalPolicy(organizationId: string): Promise<ApprovalPolicy> {
+    const row = (
+      await this.uow
+        .reader()
+        .select({ approvalPolicy: organizations.approvalPolicy })
+        .from(organizations)
+        .where(eq(organizations.id, organizationId))
+    )[0];
+    const raw = row?.approvalPolicy ?? {};
+    return {
+      tolerancePct: typeof raw.tolerancePct === 'number' ? raw.tolerancePct : 2,
+      toleranceVnd: typeof raw.toleranceVnd === 'number' ? raw.toleranceVnd : 50000,
+      accountantSelfApproveMaxVnd:
+        typeof raw.accountantSelfApproveMaxVnd === 'number' ? raw.accountantSelfApproveMaxVnd : 0,
+      enforceSeparationOfDuties: Boolean(raw.enforceSeparationOfDuties ?? false),
+    };
   }
 
   async nextSequenceCode(

@@ -1,4 +1,5 @@
 import type {
+  ApprovalPolicy,
   DemoSampleDescriptor,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -82,6 +83,7 @@ export type ExistingHashesExclude =
 
 export interface ExpensesRepository {
   getOrganizationTaxCode(organizationId: string): Promise<string>;
+  getOrganizationApprovalPolicy?(organizationId: string): Promise<ApprovalPolicy>;
   nextSequenceCode?(organizationId: string, scope: string, prefix: string, padWidth?: number): Promise<string>;
 
   getVendor(organizationId: string, vendorId: string): Promise<VendorEntity | undefined>;

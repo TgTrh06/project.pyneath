@@ -633,3 +633,21 @@ export const invoicePrecheckResponseSchema = z.object({
   deltaTotalVnd: z.number().int(),
 });
 export type InvoicePrecheckResponse = z.infer<typeof invoicePrecheckResponseSchema>;
+
+export const parseExpenseDraftResponseSchema = z.object({
+  filename: z.string(),
+  extractionProvider: z.string(),
+  suggestedTitle: z.string(),
+  suggestedVatRatePct: z.number().min(0).max(100).nullable(),
+  matchedVendorId: idSchema.nullable(),
+  matchedVendorName: z.string().nullable(),
+  templateCode: z.string().nullable().optional(),
+  taxAuthorityCode: z.string().nullable().optional(),
+  hasDigitalSignature: z.boolean().nullable(),
+  signatureValid: z.boolean().nullable().optional(),
+  signatureDetails: invoiceSignatureDetailsSchema.nullable().optional(),
+  lineItems: z.array(invoiceLineItemSchema).default([]),
+  fieldConfidences: z.record(z.string(), z.number().min(0).max(1)).default({}),
+  extractedFields: invoiceExtractedFieldsSchema,
+});
+export type ParseExpenseDraftResponse = z.infer<typeof parseExpenseDraftResponseSchema>;

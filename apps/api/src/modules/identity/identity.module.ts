@@ -3,7 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Subject } from 'rxjs';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { MailerService } from '../../platform/mail/mailer.service';
-import type { PasswordResetRequestedEvent } from './domain/identity';
+import type { IdentityAuditEvent, PasswordResetRequestedEvent } from './domain/identity';
 import { DrizzleIdentityRepository } from './infrastructure/identity.repository';
 import { identityCrypto } from './infrastructure/identity-crypto';
 import { IdentityService } from './application/identity.service';
@@ -44,6 +44,7 @@ import { DrizzleAccountRepository } from './infrastructure/account.repository';
             revokedSessions: new Subject<string>(),
             deletedAccounts: new Subject<string>(),
             passwordResetRequested: new Subject<PasswordResetRequestedEvent>(),
+            auditEvents: new Subject<IdentityAuditEvent>(),
           },
           mailer,
         ),

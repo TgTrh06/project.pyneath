@@ -4,6 +4,8 @@ import type {
   AccountRole,
   AccountStatus,
   AdminUserRecord,
+  ApprovalPolicyConfig,
+  IdentityAuditEvent,
   OrganizationEntity,
   PasswordResetCodeRecord,
   PasswordResetRequestedEvent,
@@ -28,7 +30,7 @@ export interface IdentityRepository {
   getOrganization(organizationId: string): Promise<OrganizationEntity | undefined>;
   updateOrganization(
     organizationId: string,
-    input: { name: string; taxCode: string },
+    input: { name: string; taxCode: string; approvalPolicy?: Partial<ApprovalPolicyConfig> },
   ): Promise<OrganizationEntity | undefined>;
   listOrgUsers(organizationId: string): Promise<AdminUserRecord[]>;
   createOrgUser(input: CreateOrgUserInput, context?: TransactionContext): Promise<AdminUserRecord | undefined>;
@@ -94,12 +96,14 @@ export interface IdentityEvents {
   revokedSessions: EventChannel<string>;
   deletedAccounts: EventChannel<string>;
   passwordResetRequested?: EventChannel<PasswordResetRequestedEvent>;
+  auditEvents?: EventChannel<IdentityAuditEvent>;
 }
 
 export interface IdentityAccess {
   readonly revokedSessions: EventSource<string>;
   readonly deletedAccounts: EventSource<string>;
   readonly passwordResetRequested: EventSource<PasswordResetRequestedEvent>;
+  readonly auditEvents?: EventSource<IdentityAuditEvent>;
   session(token?: string): Promise<SessionIdentity | undefined>;
   csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean): Promise<SessionIdentity>;
   hashToken(token: string): string;

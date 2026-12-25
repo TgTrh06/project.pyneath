@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ExpenseRecord, ExpenseStatus, VendorRecord } from '@verune/contracts';
-import { ArrowRight, Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowRight, Plus, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
-import { expensesApi } from '../../shared/api/expenses';
+import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expenses';
 import { invalidateViewCache, readViewCache, writeViewCache } from '../../shared/api/viewCache';
 import {
   Badge,
@@ -13,6 +13,7 @@ import {
   EmptyState,
   ErrorMessage,
   FieldError,
+  FileDropzone,
   FolderTabsCard,
   Input,
   Label,
@@ -85,9 +86,14 @@ export function ExpensesListPage({
     }
   }, [initialSection, isStaff]);
   const [saving, setSaving] = useState(false);
+  const [parsingDraft, setParsingDraft] = useState(false);
+  const [draftFile, setDraftFile] = useState<File | null>(null);
+  const [draftHint, setDraftHint] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [vendorId, setVendorId] = useState(cached?.vendors[0]?.id ?? '');
+  const [vatRatePct, setVatRatePct] = useState<string>('10');
+  const [dueDate, setDueDate] = useState('');
   const [expectedSubtotal, setExpectedSubtotal] = useState('10000000');
   const [expectedVat, setExpectedVat] = useState('1000000');
   const [expectedTotal, setExpectedTotal] = useState('11000000');
@@ -139,12 +145,60 @@ export function ExpensesListPage({
     });
   }, [expenses, statusFilter, search]);
 
-  const handleSubtotalChange = (val: string) => {
+  const handleSubtotalChange = (val: string, nextRate?: string) => {
     setExpectedSubtotal(val);
     const sub = Number.parseInt(val, 10) || 0;
-    const vat = Math.round(sub * 0.1);
+    const rateStr = nextRate ?? vatRatePct;
+    const rate = rateStr === 'kct' ? 0 : Number.parseFloat(rateStr) || 0;
+    const vat = Math.round((sub * rate) / 100);
     setExpectedVat(String(vat));
     setExpectedTotal(String(sub + vat));
+  };
+
+  const handleVatRateChange = (nextRate: string) => {
+    setVatRatePct(nextRate);
+    handleSubtotalChange(expectedSubtotal, nextRate);
+  };
+
+  const handleDraftDrop = async (file: File) => {
+    setDraftFile(file);
+    setDraftHint('');
+    setParsingDraft(true);
+    try {
+      const parsed = await expensesApi.parseExpenseDraft(file);
+      if (parsed.suggestedTitle) setTitle(parsed.suggestedTitle);
+      if (parsed.matchedVendorId) setVendorId(parsed.matchedVendorId);
+      if (parsed.extractedFields.subtotalVnd > 0) {
+        setExpectedSubtotal(String(parsed.extractedFields.subtotalVnd));
+        setExpectedVat(String(parsed.extractedFields.vatAmountVnd));
+        setExpectedTotal(
+          String(
+            parsed.extractedFields.totalVnd ||
+              parsed.extractedFields.subtotalVnd + parsed.extractedFields.vatAmountVnd,
+          ),
+        );
+      }
+      if (parsed.suggestedVatRatePct !== null) {
+        setVatRatePct(String(parsed.suggestedVatRatePct));
+      }
+      if (parsed.extractedFields.issueDate && !dueDate) {
+        const dt = new Date(parsed.extractedFields.issueDate);
+        if (!Number.isNaN(dt.getTime())) {
+          dt.setUTCDate(dt.getUTCDate() + 15);
+          setDueDate(dt.toISOString().slice(0, 10));
+        }
+      }
+      setDraftHint(
+        parsed.matchedVendorName
+          ? `Đã tự điền từ ${file.name} · Tự khớp NCC "${parsed.matchedVendorName}" (${parsed.extractionProvider}).`
+          : `Đã tự điền từ ${file.name} (${parsed.extractionProvider}). Hãy chọn Nhà cung cấp tương ứng.`,
+      );
+      setFormErrors({});
+    } catch (err) {
+      onNotice((err as Error).message || 'Không thể đọc tự động tệp hóa đơn mẫu này.');
+    } finally {
+      setParsingDraft(false);
+    }
   };
 
   const handleCreate = async (e: FormEvent) => {
@@ -159,6 +213,7 @@ export function ExpensesListPage({
 
     setSaving(true);
     try {
+      const rateNum = vatRatePct === 'kct' ? 0 : Number.parseFloat(vatRatePct);
       const res = await expensesApi.createExpense({
         title: title.trim(),
         description: description.trim(),
@@ -167,13 +222,29 @@ export function ExpensesListPage({
         expectedSubtotalVnd: Math.max(0, Number.parseInt(expectedSubtotal, 10) || 0),
         expectedVatVnd: Math.max(0, Number.parseInt(expectedVat, 10) || 0),
         expectedTotalVnd: totalNum,
+        vatRatePct: Number.isFinite(rateNum) ? rateNum : null,
+        dueDate: dueDate.trim() || null,
       });
+      if (draftFile) {
+        try {
+          await uploadExpenseInvoiceSmart(res.expense.id, draftFile);
+        } catch {
+          // Expense is already created; user can still upload on detail page.
+        }
+      }
       setCreatingOpen(false);
       setTitle('');
       setDescription('');
+      setDueDate('');
+      setDraftFile(null);
+      setDraftHint('');
       setFormErrors({});
       invalidateViewCache(cacheOwner);
-      onNotice(`Đã tạo khoản chi phí ${res.expense.code}.`);
+      onNotice(
+        draftFile
+          ? `Đã tạo ${res.expense.code} và đính kèm tự động hóa đơn ${draftFile.name}.`
+          : `Đã tạo khoản chi phí ${res.expense.code}.`,
+      );
       onNavigate(`expenses/${res.expense.id}`);
     } catch (err) {
       onNotice((err as Error).message || 'Không thể tạo khoản chi phí.');
@@ -387,14 +458,43 @@ export function ExpensesListPage({
 
       {creatingOpen && (
         <Dialog
-          title="Tạo khoản chi phí mới"
-          description="Gán cho nhà cung cấp để họ tải hóa đơn điện tử lên hệ thống đối chiếu."
+          title={bi('Tạo khoản chi phí mới', 'Create New Expense')}
+          description={bi(
+            'Kéo thả nhanh hóa đơn XML/PDF để tự điền, hoặc nhập tay và gán cho nhà cung cấp.',
+            'Drop an XML/PDF invoice to auto-fill all fields, or enter manually and assign to a vendor.',
+          )}
           onClose={() => setCreatingOpen(false)}
         >
           <form onSubmit={handleCreate} className="space-y-3.5" noValidate>
+            <div className="space-y-1.5">
+              <FileDropzone
+                compact
+                data-testid="zero-typing-dropzone"
+                file={draftFile}
+                loading={parsingDraft}
+                onFileSelect={file => void handleDraftDrop(file)}
+                onClear={() => {
+                  setDraftFile(null);
+                  setDraftHint('');
+                }}
+                onError={msg => onNotice(msg)}
+                title={bi('Thả hóa đơn XML / PDF / ảnh để tự điền (Zero-Typing)', 'Drop XML / PDF / image to auto-fill')}
+                subtitle={bi(
+                  'Tự nhận diện MST NCC, tiêu đề, tiền hàng, thuế suất GTGT và tự đính kèm bản v1',
+                  'Auto-detects vendor Tax ID, title, subtotal, VAT rate, and attaches as v1',
+                )}
+              />
+              {draftHint && (
+                <p className="m-0 flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1.5 text-[12px] font-medium text-primary">
+                  <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span>{draftHint}</span>
+                </p>
+              )}
+            </div>
+
             <div className="space-y-1">
               <Label htmlFor="exp-title" className="text-xs">
-                Tiêu đề khoản chi
+                {bi('Tiêu đề khoản chi', 'Expense Title')}
               </Label>
               <Input
                 id="exp-title"
@@ -411,38 +511,53 @@ export function ExpensesListPage({
               <FieldError id="exp-title-err" message={formErrors.title} />
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="exp-vendor" className="text-xs">
-                Nhà cung cấp
-              </Label>
-              <select
-                id="exp-vendor"
-                value={vendorId}
-                onChange={e => {
-                  setVendorId(e.target.value);
-                  if (formErrors.vendorId) setFormErrors(p => ({ ...p, vendorId: undefined }));
-                }}
-                aria-invalid={Boolean(formErrors.vendorId) || undefined}
-                aria-describedby={formErrors.vendorId ? 'exp-vendor-err' : undefined}
-                className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
-                required
-              >
-                <option value="">— Chọn nhà cung cấp —</option>
-                {vendors
-                  .filter(v => v.status === 'active')
-                  .map(v => (
-                    <option key={v.id} value={v.id}>
-                      {v.name} (MST: {v.taxCode})
-                    </option>
-                  ))}
-              </select>
-              <FieldError id="exp-vendor-err" message={formErrors.vendorId} />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="exp-vendor" className="text-xs">
+                  {bi('Nhà cung cấp', 'Vendor')}
+                </Label>
+                <select
+                  id="exp-vendor"
+                  value={vendorId}
+                  onChange={e => {
+                    setVendorId(e.target.value);
+                    if (formErrors.vendorId) setFormErrors(p => ({ ...p, vendorId: undefined }));
+                  }}
+                  aria-invalid={Boolean(formErrors.vendorId) || undefined}
+                  aria-describedby={formErrors.vendorId ? 'exp-vendor-err' : undefined}
+                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
+                  required
+                >
+                  <option value="">— {bi('Chọn nhà cung cấp', 'Select vendor')} —</option>
+                  {vendors
+                    .filter(v => v.status === 'active')
+                    .map(v => (
+                      <option key={v.id} value={v.id}>
+                        {v.name} (MST: {v.taxCode})
+                      </option>
+                    ))}
+                </select>
+                <FieldError id="exp-vendor-err" message={formErrors.vendorId} />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="exp-due" className="text-xs">
+                  {bi('Hạn thanh toán / đối soát', 'Due Date')}
+                </Label>
+                <Input
+                  id="exp-due"
+                  type="date"
+                  value={dueDate}
+                  onChange={e => setDueDate(e.target.value)}
+                  className="font-mono"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
               <div className="space-y-1">
                 <Label htmlFor="exp-sub" className="text-xs">
-                  Trước thuế
+                  {bi('Trước thuế', 'Subtotal')}
                 </Label>
                 <Input
                   id="exp-sub"
@@ -454,21 +569,43 @@ export function ExpensesListPage({
                 />
               </div>
               <div className="space-y-1">
+                <Label htmlFor="exp-rate" className="text-xs">
+                  {bi('Thuế suất', 'VAT Rate')}
+                </Label>
+                <select
+                  id="exp-rate"
+                  value={vatRatePct}
+                  onChange={e => handleVatRateChange(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-input bg-card px-2.5 font-mono text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
+                >
+                  <option value="10">10%</option>
+                  <option value="8">8%</option>
+                  <option value="5">5%</option>
+                  <option value="0">0%</option>
+                  <option value="kct">KCT</option>
+                </select>
+              </div>
+              <div className="space-y-1">
                 <Label htmlFor="exp-vat" className="text-xs">
-                  Thuế GTGT
+                  {bi('Thuế GTGT', 'VAT')}
                 </Label>
                 <Input
                   id="exp-vat"
                   type="number"
                   min={0}
                   value={expectedVat}
-                  onChange={e => setExpectedVat(e.target.value)}
+                  onChange={e => {
+                    setExpectedVat(e.target.value);
+                    const sub = Number.parseInt(expectedSubtotal, 10) || 0;
+                    const vat = Number.parseInt(e.target.value, 10) || 0;
+                    setExpectedTotal(String(sub + vat));
+                  }}
                   className="font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="exp-total" className="text-xs">
-                  Tổng tiền
+                  {bi('Tổng tiền', 'Total')}
                 </Label>
                 <Input
                   id="exp-total"
@@ -489,7 +626,7 @@ export function ExpensesListPage({
 
             <div className="space-y-1">
               <Label htmlFor="exp-desc" className="text-xs">
-                Ghi chú (tùy chọn)
+                {bi('Ghi chú (tùy chọn)', 'Notes (optional)')}
               </Label>
               <Input
                 id="exp-desc"
@@ -501,10 +638,14 @@ export function ExpensesListPage({
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setCreatingOpen(false)}>
-                Hủy
+                {bi('Hủy', 'Cancel')}
               </Button>
-              <Button type="submit" size="sm" loading={saving}>
-                {saving ? 'Đang tạo…' : 'Tạo khoản chi'}
+              <Button type="submit" size="sm" loading={saving || parsingDraft}>
+                {saving
+                  ? bi('Đang tạo…', 'Creating…')
+                  : draftFile
+                    ? bi('Tạo khoản chi & Nộp v1', 'Create & Attach v1')
+                    : bi('Tạo khoản chi', 'Create Expense')}
               </Button>
             </div>
           </form>

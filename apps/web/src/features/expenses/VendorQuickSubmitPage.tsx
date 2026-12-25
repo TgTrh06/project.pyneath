@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExpenseRecord, InvoicePrecheckResponse } from '@verune/contracts';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   FileScan,
-  FileUp,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -22,6 +21,7 @@ import {
   DueDateIndicator,
   EmptyState,
   ErrorMessage,
+  FileDropzone,
   Label,
   SlowLoadingNotice,
   useSlowLoading,
@@ -88,9 +88,7 @@ export function VendorQuickSubmitPage({
 
   const selectedExpense = expenses.find(e => e.id === selectedId) ?? null;
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0] ?? null;
-    e.target.value = '';
+  const handlePickedFile = (picked: File | null) => {
     setFile(picked);
     setPrecheckResult(null);
     setPrecheckStatus('idle');
@@ -228,25 +226,22 @@ export function VendorQuickSubmitPage({
 
               <div className="space-y-2">
                 <Label className="text-[13.5px] font-semibold">
-                  2. Chọn tệp hóa đơn (XML NĐ123, PDF, JPG, PNG · tối đa 25MB)
+                  2. {bi('Kéo thả hoặc chọn tệp hóa đơn (XML NĐ123, PDF, JPG, PNG · tối đa 25MB)', 'Drag & drop or choose invoice file (XML, PDF, JPG, PNG · max 25MB)')}
                 </Label>
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-muted/30 px-4 py-7 text-center transition-colors hover:border-emerald/50 hover:bg-emerald-soft/20">
-                  <FileUp className="size-7 text-emerald" aria-hidden="true" />
-                  <div className="text-[14px] font-semibold text-foreground">
-                    {file ? file.name : 'Nhấn để chọn tệp hóa đơn từ máy tính'}
-                  </div>
-                  <div className="text-[12.5px] text-muted-foreground">
-                    {file
-                      ? `${(file.size / 1024).toFixed(1)} KB · Sẵn sàng kiểm tra trước hoặc nộp chính thức`
-                      : 'Khuyến nghị tệp XML NĐ123 có chữ ký số để đạt tỉ lệ khớp 100%'}
-                  </div>
-                  <input
-                    type="file"
-                    accept=".xml,.pdf,.jpg,.jpeg,.png"
-                    className="sr-only"
-                    onChange={handleFileChange}
-                  />
-                </label>
+                <FileDropzone
+                  data-testid="vendor-quick-dropzone"
+                  file={file}
+                  onFileSelect={picked => handlePickedFile(picked)}
+                  onClear={() => handlePickedFile(null)}
+                  onError={msg => onNotice(msg)}
+                  loading={precheckStatus === 'loading' || submitStatus === 'loading'}
+                  title={bi('Kéo thả hóa đơn vào đây hoặc nhấn để chọn tệp', 'Drag & drop invoice here or click to browse')}
+                  subtitle={bi(
+                    'Khuyến nghị tệp XML NĐ123 có chữ ký số để đạt tỉ lệ khớp 100%',
+                    'Decree 123 signed XML recommended for 100% deterministic matching',
+                  )}
+                  dropLabel={bi('Thả tệp hóa đơn để kiểm tra NĐ123…', 'Drop invoice to scan under Decree 123…')}
+                />
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">

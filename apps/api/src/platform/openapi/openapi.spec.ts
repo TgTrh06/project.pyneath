@@ -210,6 +210,14 @@ export function buildOpenApiSpec(serverUrl = '') {
           responses: { '200': { description: 'Precheck OCR & match result' } },
         },
       },
+      '/api/v1/expenses/parse-draft': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Trích xuất nhanh XML/PDF/Ảnh để điền tự động biểu mẫu tạo khoản chi (Zero-Typing Intake)',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Draft parsed invoice fields and matched vendor' } },
+        },
+      },
       '/api/v1/expenses': {
         get: {
           tags: ['Expenses & Invoices'],

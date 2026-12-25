@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import type {
+  ApprovalPolicy,
   DemoSampleDescriptor,
   ExpenseMatchStatus,
   ExpenseMismatchReason,
@@ -51,6 +52,12 @@ import { buildOpenApiSpec } from '../src/platform/openapi/openapi.spec';
 
 class MemoryExpensesRepo implements ExpensesRepository {
   orgTaxCode = '0101234567';
+  approvalPolicy: ApprovalPolicy = {
+    tolerancePct: 2,
+    toleranceVnd: 50000,
+    accountantSelfApproveMaxVnd: 0,
+    enforceSeparationOfDuties: false,
+  };
   vendors: VendorEntity[] = [
     {
       id: '11111111-1111-4111-8111-111111111111',
@@ -100,6 +107,7 @@ class MemoryExpensesRepo implements ExpensesRepository {
   audits: AuditEventEntity[] = [];
 
   async getOrganizationTaxCode() { return this.orgTaxCode; }
+  async getOrganizationApprovalPolicy() { return this.approvalPolicy; }
   async nextSequenceCode(orgId: string, scope: string, prefix: string, padWidth = 4) {
     const key = `${orgId}:${scope}`;
     const next = (this.counters.get(key) ?? 0) + 1;
@@ -1106,5 +1114,44 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     const cancelled = await h.service.cancelExpense(admin, exp.id, { reason: 'Hủy giao dịch với NCC' });
     assert.equal(cancelled.status, 'cancelled');
     assert.equal(cancelled.cancelledReason, 'Hủy giao dịch với NCC');
+
+    // Zero-typing draft intake matches vendor by MST and infers VAT rate & title
+    const draft = await h.service.parseExpenseDraft(accountant, {
+      originalname: 'draft-invoice.xml',
+      mimetype: 'application/xml',
+      size: 20,
+      buffer: Buffer.from('<HDon><SHDon>0001</SHDon></HDon>'),
+    });
+    assert.equal(draft.matchedVendorId, vendorA.vendorId);
+    assert.equal(draft.suggestedVatRatePct, 10);
+    assert.ok(draft.suggestedTitle.includes('INV-001'));
+
+    // Separation of Duties (SoD) blocks proposer from self-approving when enabled
+    h.repo.approvalPolicy = {
+      tolerancePct: 2,
+      toleranceVnd: 50000,
+      accountantSelfApproveMaxVnd: 5000000,
+      enforceSeparationOfDuties: true,
+    };
+    const sodExp = await h.service.createExpense(admin, {
+      vendorId: vendorA.vendorId!,
+      title: 'SoD Policy Test',
+      description: '',
+      currency: 'VND',
+      expectedSubtotalVnd: 10000000,
+      expectedVatVnd: 1000000,
+      expectedTotalVnd: 12000000,
+    });
+    await h.service.uploadMultipartInvoice(vendorA, sodExp.id, {
+      originalname: 'sod.xml',
+      mimetype: 'application/xml',
+      size: 10,
+      buffer: Buffer.from('<HDon/>'),
+    });
+    await h.service.processExtractionJob(h.queuedPayloads[h.queuedPayloads.length - 1]);
+    await h.service.proposeExpense(admin, sodExp.id);
+    await assert.rejects(() =>
+      h.service.decideExpense(admin, sodExp.id, { decision: 'approved', reason: 'Self approve blocked by SoD' }),
+    );
   });
 });
