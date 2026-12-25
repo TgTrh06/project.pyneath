@@ -821,4 +821,30 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     });
     assert.ok(res.mismatchReasons.some(r => r.code === 'MISSING_SELLER_TAX_CODE'));
   });
+
+  it('notifies only enterprise admins with priority security badge when password reset is requested', async () => {
+    const h = makeHarness();
+
+    await h.service.notifyAdminsPasswordResetRequested({
+      organizationId: admin.organizationId,
+      userId: accountant.id,
+      email: accountant.email,
+      fullName: accountant.fullName,
+      role: 'accountant',
+      expiresInMinutes: 15,
+    });
+
+    const adminNotifs = h.repo.notifications.filter(
+      n => n.type === 'PASSWORD_RESET_REQUESTED' && n.recipientUserId === admin.id,
+    );
+    const accNotifs = h.repo.notifications.filter(
+      n => n.type === 'PASSWORD_RESET_REQUESTED' && n.recipientUserId === accountant.id,
+    );
+    assert.equal(adminNotifs.length, 1);
+    assert.equal(accNotifs.length, 0);
+    assert.equal(adminNotifs[0].linkPath, '#users');
+    assert.equal(adminNotifs[0].metadata.priority, 'important');
+    assert.equal(adminNotifs[0].metadata.badgeLabel, 'Quan trọng · Bảo mật');
+    assert.ok(h.published.some(n => n.recipientUserId === admin.id && n.type === 'PASSWORD_RESET_REQUESTED'));
+  });
 });

@@ -76,6 +76,30 @@ export function buildOpenApiSpec(serverUrl = '') {
       '/api/v1/auth/logout': {
         post: { tags: ['Identity & Organization'], summary: 'Đăng xuất', responses: { '204': { description: 'Logged out' } } },
       },
+      '/api/v1/auth/forgot-password': {
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Yêu cầu mã OTP 6 số đặt lại mật khẩu (gửi Email & báo Quan trọng cho Admin)',
+          responses: { '200': { description: 'Uniform anti-enumeration confirmation' } },
+        },
+      },
+      '/api/v1/auth/verify-reset-code': {
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Xác thực mã OTP 6 số và cấp resetToken ngắn hạn',
+          responses: {
+            '200': { description: 'OTP verified with one-time resetToken' },
+            '400': { description: 'Invalid or expired code with remainingAttempts' },
+          },
+        },
+      },
+      '/api/v1/auth/reset-password': {
+        post: {
+          tags: ['Identity & Organization'],
+          summary: 'Đặt lại mật khẩu mới bằng resetToken đã xác thực',
+          responses: { '200': { description: 'Password reset and prior sessions revoked' } },
+        },
+      },
       '/api/v1/auth/change-password': {
         post: {
           tags: ['Identity & Organization'],

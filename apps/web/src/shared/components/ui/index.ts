@@ -10,6 +10,7 @@ export * from './field-error';
 export * from './input';
 export * from './label';
 export * from './loading-feedback';
+export * from './otp-morph-pill';
 export * from './popover';
 export * from './select';
 export * from './sheet';

@@ -1,8 +1,12 @@
 import {
   accountSessionSchema,
+  forgotPasswordResponseSchema,
+  verifyResetCodeErrorSchema,
+  verifyResetCodeResponseSchema,
   type AccountRole,
   type AccountSessionPayload,
   type CredentialsInput,
+  type ForgotPasswordResponsePayload,
 } from '@verune/contracts';
 import { apiUrl } from '../api/config';
 import { logFrontendError } from '../logging/logger';
@@ -149,6 +153,125 @@ export async function logout(): Promise<void> {
   csrfToken = null;
   initialization = null;
   publishSession(null);
+}
+
+export async function requestPasswordReset(email: string): Promise<ForgotPasswordResponsePayload> {
+  if (!apiUrl) throw new Error('Dịch vụ tài khoản chưa được cấu hình.');
+  try {
+    const token = await getCsrfToken();
+    const response = await fetch(`${apiUrl}/auth/forgot-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+    if (response.status === 403) csrfToken = null;
+    if (response.status === 429) {
+      throw new Error('Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau một phút.');
+    }
+    if (!response.ok) {
+      throw new Error('Không thể gửi mã xác nhận lúc này. Vui lòng kiểm tra lại email.');
+    }
+    const parsed = forgotPasswordResponseSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      return { ok: true, cooldownSeconds: 60, expiresInMinutes: 15 };
+    }
+    return parsed.data;
+  } catch (error) {
+    throw error instanceof TypeError
+      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
+      : error;
+  }
+}
+
+export type VerifyResetCodeClientResult =
+  | { ok: true; resetToken: string; expiresInMinutes: number }
+  | { ok: false; reason: 'invalid_code' | 'too_many_attempts'; remainingAttempts?: number; message: string };
+
+export async function verifyPasswordResetCode(
+  email: string,
+  code: string,
+): Promise<VerifyResetCodeClientResult> {
+  if (!apiUrl) throw new Error('Dịch vụ tài khoản chưa được cấu hình.');
+  try {
+    const token = await getCsrfToken();
+    const response = await fetch(`${apiUrl}/auth/verify-reset-code`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }),
+    });
+    if (response.status === 403) {
+      csrfToken = null;
+      throw new Error('Phiên bảo vệ đã hết hạn. Vui lòng thử lại.');
+    }
+    if (response.status === 429) {
+      throw new Error('Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.');
+    }
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
+    }
+    if (response.ok) {
+      const okParsed = verifyResetCodeResponseSchema.safeParse(body);
+      if (okParsed.success) return okParsed.data;
+      throw new Error('Phản hồi xác thực không hợp lệ.');
+    }
+    const errParsed = verifyResetCodeErrorSchema.safeParse(body);
+    if (errParsed.success) {
+      const { reason, remainingAttempts } = errParsed.data;
+      const message =
+        reason === 'too_many_attempts'
+          ? 'Mã xác nhận đã hết lượt thử. Vui lòng gửi mã mới.'
+          : typeof remainingAttempts === 'number'
+            ? `Mã xác nhận chưa đúng. Còn ${remainingAttempts} lượt thử.`
+            : 'Mã xác nhận không đúng hoặc đã hết hạn.';
+      return { ok: false, reason, remainingAttempts, message };
+    }
+    return {
+      ok: false,
+      reason: 'invalid_code',
+      message: 'Mã xác nhận không đúng hoặc đã hết hạn.',
+    };
+  } catch (error) {
+    throw error instanceof TypeError
+      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
+      : error;
+  }
+}
+
+export async function resetPasswordWithToken(input: {
+  email: string;
+  resetToken: string;
+  newPassword: string;
+}): Promise<void> {
+  if (!apiUrl) throw new Error('Dịch vụ tài khoản chưa được cấu hình.');
+  try {
+    const token = await getCsrfToken();
+    const response = await fetch(`${apiUrl}/auth/reset-password`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json', 'X-XSRF-TOKEN': token },
+      body: JSON.stringify({
+        email: input.email.trim().toLowerCase(),
+        resetToken: input.resetToken,
+        newPassword: input.newPassword,
+      }),
+    });
+    if (response.status === 403) csrfToken = null;
+    if (response.status === 429) {
+      throw new Error('Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút.');
+    }
+    if (!response.ok) {
+      throw new Error('Phiên đặt lại mật khẩu đã hết hạn hoặc mật khẩu mới chưa đạt tối thiểu 12 ký tự.');
+    }
+  } catch (error) {
+    throw error instanceof TypeError
+      ? new Error('Chưa thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.')
+      : error;
+  }
 }
 
 export async function getCsrfToken(): Promise<string> {

@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { credentialsSchema, type DemoAccountDescriptor } from '@verune/contracts';
 import {
+  AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Eye,
@@ -11,33 +13,46 @@ import {
   Lock,
   Mail,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { expensesApi } from '../../shared/api/expenses';
-import { isAuthConfigured, login } from '../../shared/auth/auth';
+import {
+  isAuthConfigured,
+  login,
+  requestPasswordReset,
+  resetPasswordWithToken,
+  verifyPasswordResetCode,
+} from '../../shared/auth/auth';
 import { VeruneLogo } from '../../shared/components/brand/BrandMark';
-import { Button, ErrorMessage, FieldError, Input, Label } from '../../shared/components/ui';
+import {
+  OtpMorphPill,
+  type OtpMorphStatus,
+} from '../../shared/components/ui';
+import { cn } from '../../shared/lib/cn';
 import { ROLE_LABELS } from '../../shared/lib/format';
-import { ThemeToggle } from '../../shared/theme/ThemeSelect';
 
-const PILLARS = [
-  {
-    icon: FileScan,
-    title: 'Trích xuất 8 trường hóa đơn NĐ123',
-    desc: 'Đọc tự động XML, PDF và ảnh scan; phát hiện chênh lệch tiền hàng, thuế GTGT và mã số thuế ngay lập tức.',
-  },
-  {
-    icon: ShieldAlert,
-    title: 'Fraud Shield luôn hoạt động',
-    desc: 'Kiểm tra chữ ký số <DSCKS>, checksum MST mod-11, công thức VAT, trùng lặp SHA-256 và Watchlist rủi ro.',
-  },
-  {
-    icon: KeyRound,
-    title: 'Sổ nhật ký kiểm toán SHA-256',
-    desc: 'Mọi thao tác tải lên, chỉnh sửa và phê duyệt đều nối chuỗi băm chống sửa đổi, xác minh toàn vẹn một chạm.',
-  },
+type AuthPanelMode = 'login' | 'forgot';
+type ForgotStage = 'email' | 'verify';
+
+const STAGE_CHIPS = [
+  { icon: FileScan, label: 'Đối chiếu 8 trường NĐ123' },
+  { icon: ShieldAlert, label: 'Fraud Shield 7 luật' },
+  { icon: KeyRound, label: 'Audit Chain SHA-256' },
 ] as const;
+
+const PANEL_TRANSITION = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 32,
+  mass: 0.72,
+};
+
+function staggerStyle(ms: number): CSSProperties {
+  return { '--stagger-delay': `${ms}ms` } as CSSProperties;
+}
 
 function validateEmail(raw: string): string {
   const trimmed = raw.trim();
@@ -46,11 +61,27 @@ function validateEmail(raw: string): string {
   return '';
 }
 
-function validatePassword(raw: string): string {
+function validateLoginPassword(raw: string): string {
   if (!raw) return 'Vui lòng nhập mật khẩu.';
   if (raw.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
   return '';
 }
+
+function validateNewPassword(raw: string): string {
+  if (!raw) return 'Vui lòng nhập mật khẩu mới.';
+  if (raw.length < 12) return 'Mật khẩu mới cần tối thiểu 12 ký tự.';
+  if (raw.length > 64) return 'Mật khẩu mới tối đa 64 ký tự.';
+  return '';
+}
+
+const DARK_INPUT_BASE =
+  'h-11 w-full rounded-xl border bg-white/[0.045] text-[14px] text-[#f5faf7] placeholder:text-[#7f978c] transition-[border-color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:bg-white/[0.065] disabled:cursor-not-allowed disabled:opacity-55';
+
+const DARK_INPUT_VALID =
+  'border-white/14 hover:border-white/24 focus-visible:border-[#89ddb4] focus-visible:ring-2 focus-visible:ring-[#89ddb4]/25';
+
+const DARK_INPUT_ERROR =
+  'border-[#ff9da1]/70 bg-[#49252a]/35 focus-visible:border-[#ff9da1] focus-visible:ring-2 focus-visible:ring-[#ff9da1]/25';
 
 export function AuthView({
   onSuccess,
@@ -65,16 +96,47 @@ export function AuthView({
   onNavigate?: (hash: string) => void;
   onPrefetch?: (hash: string) => void;
 }) {
+  const prefersReducedMotion = useReducedMotion();
+  const [mode, setMode] = useState<AuthPanelMode>('login');
+
+  // Login state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [touched, setTouched] = useState({ email: false, password: false });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [successNotice, setSuccessNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoAccounts, setDemoAccounts] = useState<DemoAccountDescriptor[]>([]);
 
+  // Forgot-password Hybrid 6-digit OTP state
+  const [forgotStage, setForgotStage] = useState<ForgotStage>('email');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotEmailTouched, setForgotEmailTouched] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [expiresInMinutes, setExpiresInMinutes] = useState(15);
+  const [otpStatus, setOtpStatus] = useState<OtpMorphStatus>('collapsed');
+  const [otpResetNonce, setOtpResetNonce] = useState(0);
+  const [otpMessage, setOtpMessage] = useState('');
+  const [otpError, setOtpError] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resetTouched, setResetTouched] = useState({ newPassword: false, confirmPassword: false });
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [forgotError, setForgotError] = useState('');
+
+  const loginErrorRef = useRef<HTMLDivElement | null>(null);
+  const forgotErrorRef = useRef<HTMLDivElement | null>(null);
+  const newPasswordInputRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
-    document.title = 'Đăng nhập · Verune';
+    document.title = mode === 'forgot' ? 'Khôi phục mật khẩu · Verune' : 'Đăng nhập · Verune';
+  }, [mode]);
+
+  useEffect(() => {
     let active = true;
     expensesApi
       .getDemoConfig()
@@ -91,14 +153,40 @@ export function AuthView({
     };
   }, []);
 
+  // Resend countdown timer
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown(prev => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  // Focus new password field right after OTP pill reaches Verified state
+  useEffect(() => {
+    if (otpStatus === 'verified') {
+      const t = setTimeout(() => newPasswordInputRef.current?.focus(), 220);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [otpStatus]);
+
   const emailError = touched.email ? validateEmail(email) : '';
-  const passwordError = touched.password ? validatePassword(password) : '';
+  const passwordError = touched.password ? validateLoginPassword(password) : '';
+  const forgotEmailError = forgotEmailTouched ? validateEmail(forgotEmail) : '';
+  const newPasswordError = resetTouched.newPassword ? validateNewPassword(newPassword) : '';
+  const confirmPasswordError =
+    resetTouched.confirmPassword && confirmPassword !== newPassword
+      ? 'Mật khẩu xác nhận chưa trùng khớp.'
+      : '';
 
   const performLogin = async (creds: { email: string; password: string }) => {
     setError('');
+    setSuccessNotice('');
     const parsed = credentialsSchema.safeParse(creds);
     if (!parsed.success) {
       setTouched({ email: true, password: true });
+      requestAnimationFrame(() => loginErrorRef.current?.focus());
       return;
     }
     setSubmitting(true);
@@ -107,316 +195,853 @@ export function AuthView({
       onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đăng nhập lúc này.');
+      requestAnimationFrame(() => loginErrorRef.current?.focus());
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleLoginSubmit = (event: FormEvent) => {
     event.preventDefault();
     setTouched({ email: true, password: true });
     const eErr = validateEmail(email);
-    const pErr = validatePassword(password);
-    if (eErr || pErr) return;
+    const pErr = validateLoginPassword(password);
+    if (eErr || pErr) {
+      requestAnimationFrame(() => loginErrorRef.current?.focus());
+      return;
+    }
     void performLogin({ email: email.trim(), password });
+  };
+
+  const openForgotMode = () => {
+    setError('');
+    setSuccessNotice('');
+    setForgotError('');
+    setOtpError('');
+    setOtpMessage('');
+    setForgotEmail(email.trim());
+    setForgotEmailTouched(false);
+    setForgotStage('email');
+    setOtpStatus('collapsed');
+    setResetToken('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setResetTouched({ newPassword: false, confirmPassword: false });
+    setMode('forgot');
+  };
+
+  const returnToLogin = (prefillEmail?: string, notice?: string) => {
+    if (prefillEmail) setEmail(prefillEmail);
+    setPassword('');
+    setTouched({ email: false, password: false });
+    setError('');
+    setSuccessNotice(notice ?? '');
+    setMode('login');
+  };
+
+  const sendOtpCode = async (targetEmail: string, isResend = false) => {
+    setForgotError('');
+    setOtpError('');
+    setSendingCode(true);
+    try {
+      const res = await requestPasswordReset(targetEmail);
+      setCooldown(res.cooldownSeconds);
+      setExpiresInMinutes(res.expiresInMinutes);
+      setResetToken('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setResetTouched({ newPassword: false, confirmPassword: false });
+      setForgotStage('verify');
+      setOtpMessage(
+        isResend
+          ? `Đã gửi lại mã 6 số mới tới ${targetEmail} và thông báo cho Quản trị viên.`
+          : `Nếu tài khoản tồn tại, mã 6 số đã được gửi qua email (hiệu lực ${res.expiresInMinutes} phút) và đồng thời báo cho Quản trị viên hỗ trợ.`,
+      );
+      if (isResend) {
+        setOtpResetNonce(n => n + 1);
+        setOtpStatus('input');
+      } else {
+        setOtpStatus('collapsed');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể gửi mã xác nhận lúc này.';
+      if (isResend) setOtpError(msg);
+      else setForgotError(msg);
+      requestAnimationFrame(() => forgotErrorRef.current?.focus());
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  const handleRequestCodeSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    setForgotEmailTouched(true);
+    const err = validateEmail(forgotEmail);
+    if (err) {
+      requestAnimationFrame(() => forgotErrorRef.current?.focus());
+      return;
+    }
+    void sendOtpCode(forgotEmail.trim().toLowerCase(), false);
+  };
+
+  const handleOtpComplete = async (code: string) => {
+    setOtpError('');
+    setForgotError('');
+    setOtpStatus('verifying');
+    try {
+      const result = await verifyPasswordResetCode(forgotEmail.trim().toLowerCase(), code);
+      if (result.ok) {
+        setResetToken(result.resetToken);
+        setOtpStatus('verified');
+        setOtpMessage('Mã xác nhận hợp lệ. Thiết lập mật khẩu mới ngay bên dưới.');
+      } else {
+        setOtpError(result.message);
+        setOtpStatus('error');
+      }
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Không thể xác thực mã lúc này.');
+      setOtpStatus('error');
+    }
+  };
+
+  const handleResetPasswordSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setResetTouched({ newPassword: true, confirmPassword: true });
+    setForgotError('');
+    const pwErr = validateNewPassword(newPassword);
+    const cfErr = confirmPassword !== newPassword ? 'Mật khẩu xác nhận chưa trùng khớp.' : '';
+    if (pwErr || cfErr || !resetToken) {
+      requestAnimationFrame(() => forgotErrorRef.current?.focus());
+      return;
+    }
+
+    setResettingPassword(true);
+    try {
+      const normalized = forgotEmail.trim().toLowerCase();
+      await resetPasswordWithToken({
+        email: normalized,
+        resetToken,
+        newPassword,
+      });
+      returnToLogin(
+        normalized,
+        'Đã cập nhật mật khẩu mới thành công. Mọi phiên cũ đã được đăng xuất — mời bạn đăng nhập lại.',
+      );
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : 'Không thể cập nhật mật khẩu lúc này.');
+      requestAnimationFrame(() => forgotErrorRef.current?.focus());
+    } finally {
+      setResettingPassword(false);
+    }
   };
 
   const openDemo = () => onNavigate?.('demo');
   const prefetchDemo = () => onPrefetch?.('demo');
 
+  const loginValidationSummary = [
+    emailError ? { id: 'login-email', text: emailError } : null,
+    passwordError ? { id: 'login-password', text: passwordError } : null,
+  ].filter(Boolean) as Array<{ id: string; text: string }>;
+
   return (
-    <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[1.12fr_minmax(0,1fr)]">
-      {/* Left Column: Forest & Ink Mini Landing Showcase (Desktop first, Mobile below login) */}
-      <aside className="order-2 flex flex-col justify-between bg-sidebar px-6 py-8 text-sidebar-foreground sm:px-10 lg:order-1 lg:px-12 lg:py-10">
-        <div className="hidden items-center justify-between lg:flex">
-          <a
-            href="#login"
-            onClick={e => {
-              e.preventDefault();
-              onNavigate?.('login');
-            }}
-            className="inline-flex items-center text-sidebar-foreground no-underline"
-          >
-            <VeruneLogo
-              iconClassName="size-7 rounded-lg ring-1 ring-white/15"
-              wordmarkClassName="h-3.5 w-auto text-sidebar-foreground"
-            />
-          </a>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar-hover/80 px-2.5 py-1 font-mono text-[11px] text-brass">
-            <ShieldCheck className="size-3.5" aria-hidden="true" />
-            <span>NĐ123 · Fraud Shield · SHA-256</span>
-          </span>
-        </div>
+    <div className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#071511] px-4 py-6 text-[#f5faf7] sm:px-6 lg:px-10">
+      {/* Full-Bleed Forest & Ink Atmospheric Stage Artwork */}
+      <img
+        src="/login-stage-vero.webp"
+        alt=""
+        aria-hidden="true"
+        fetchPriority="high"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[66%_50%] select-none"
+      />
+      {/* Subtle atmospheric cinema vignette so edges breathe on ultra-wide monitors */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_48%,rgba(16,47,40,0.06)_0%,rgba(6,17,14,0.52)_72%,rgba(4,12,10,0.78)_100%)]"
+      />
 
-        <div className="my-auto max-w-xl space-y-6 py-4 lg:py-8">
-          <div className="space-y-3">
-            <p className="m-0 font-mono text-[11px] font-medium uppercase tracking-widest text-brass">
-              Nền tảng kiểm soát chi phí &amp; hóa đơn doanh nghiệp
-            </p>
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-sidebar-foreground sm:text-3xl lg:text-[32px] lg:leading-[1.2]">
-              Đối chiếu hóa đơn tự động, minh bạch đến từng bản ghi kiểm toán.
-            </h1>
-            <p className="m-0 text-sm leading-relaxed text-sidebar-muted">
-              Verune hợp nhất quy trình giao khoản chi, nhận hóa đơn điện tử từ nhà cung cấp, quét rủi ro gian lận và phê duyệt tập trung trong một không gian duy nhất của doanh nghiệp.
-            </p>
-          </div>
-
-          {/* Compact Pipeline Preview Card */}
-          <div className="rounded-xl border border-sidebar-border bg-sidebar-hover/65 p-4 backdrop-blur-xs">
-            <div className="mb-2.5 flex items-center justify-between text-[11px] text-sidebar-muted">
-              <span className="font-medium text-sidebar-foreground">Luồng kiểm soát tự động</span>
-              <span className="font-mono text-brass">v1 → OCR → Audit Chain</span>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {[
-                { step: '01 · Nộp hóa đơn', status: 'XML / PDF / PNG', ok: true },
-                { step: '02 · Đối chiếu 8 trường', status: 'Khớp tự động', ok: true },
-                { step: '03 · Fraud & SHA-256', status: 'Đã niêm phong', ok: true },
-              ].map(node => (
-                <div
-                  key={node.step}
-                  className="rounded-lg border border-sidebar-border/80 bg-sidebar/70 px-3 py-2 text-xs"
-                >
-                  <div className="font-mono text-[10px] text-sidebar-muted">{node.step}</div>
-                  <div className="mt-1 flex items-center gap-1.5 font-medium text-sidebar-foreground">
-                    <CheckCircle2 className="size-3.5 shrink-0 text-[#89ddb4]" aria-hidden="true" />
-                    <span className="truncate">{node.status}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 3 Product Pillars */}
-          <ul className="m-0 grid list-none gap-3.5 p-0">
-            {PILLARS.map(pillar => {
-              const Icon = pillar.icon;
-              return (
-                <li key={pillar.title} className="flex items-start gap-3">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-sidebar-border bg-sidebar-hover text-brass">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-sidebar-foreground">{pillar.title}</div>
-                    <p className="m-0 mt-0.5 text-xs leading-relaxed text-sidebar-muted">{pillar.desc}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-
-          {/* Prominent CTA to Demo Sandbox */}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={openDemo}
-              onMouseEnter={prefetchDemo}
-              onFocus={prefetchDemo}
-              data-testid="landing-demo-cta"
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[#f8f7f2] px-4 text-xs font-semibold text-[#102f28] transition-colors hover:bg-[#e9efeb]"
-            >
-              <FlaskConical className="size-3.5" aria-hidden="true" />
-              <span>Trải nghiệm OCR &amp; Tạo tài khoản Demo</span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </button>
-            <span className="text-xs text-sidebar-muted">
-              Không cần đăng ký · Có sẵn 4 hóa đơn mẫu
+      {/* Centered Floating Split Glass Card (Video-inspired 46/54 split) */}
+      <main className="relative z-10 grid w-full max-w-[1040px] overflow-hidden rounded-[26px] border border-white/16 shadow-[0_32px_90px_rgba(0,0,0,0.62),inset_0_1px_0_rgba(255,255,255,0.12)] lg:min-h-[640px] lg:grid-cols-[46%_54%]">
+        {/* Mobile Compact Atmospheric Header Strip revealing the Vero & Verune monitor */}
+        <div className="relative h-32 overflow-hidden border-b border-white/12 sm:h-36 lg:hidden">
+          <img
+            src="/login-stage-vero.webp"
+            alt="Verune & Vero"
+            className="h-full w-full object-cover object-[66%_46%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b1714]/92 via-[#0b1714]/35 to-transparent" />
+          <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0b1714]/75 px-2.5 py-1 font-mono text-[10.5px] font-medium text-[#d3b77a] backdrop-blur-md">
+              <ShieldCheck className="size-3 text-[#89ddb4]" aria-hidden="true" />
+              <span>NĐ123 · Fraud Shield · SHA-256</span>
             </span>
           </div>
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-sidebar-border/70 pt-4 text-[11px] text-sidebar-muted">
-          <span>© 2026 Verune Enterprise</span>
-          <span>Bảo mật phiên HttpOnly · CSRF · RBAC 3 vai trò</span>
-        </footer>
-      </aside>
-
-      {/* Right Column: Crisp Enterprise Login Card (Mobile prioritized first) */}
-      <main className="order-1 flex flex-col bg-background lg:order-2">
-        <header className="flex items-center justify-between px-4 py-4 sm:px-8">
-          <a
-            href="#login"
-            onClick={e => {
-              e.preventDefault();
-              onNavigate?.('login');
-            }}
-            className="inline-flex items-center text-foreground no-underline lg:invisible"
+        {/* Left Column: Frosted Dark Forest Auth Surface */}
+        <section className="flex flex-col justify-between bg-[#0b1714]/88 px-6 py-7 backdrop-blur-xl sm:px-9 sm:py-9">
+          {/* Top Brand Bar */}
+          <header
+            className="auth-stagger flex items-center justify-between gap-3"
+            style={staggerStyle(0)}
           >
-            <VeruneLogo
-              iconClassName="size-6 rounded-md"
-              wordmarkClassName="h-3.5 w-auto text-foreground"
-            />
-          </a>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={openDemo}
-              onMouseEnter={prefetchDemo}
-              onFocus={prefetchDemo}
-              className="text-xs text-muted-foreground hover:text-foreground"
+            <a
+              href="#login"
+              onClick={e => {
+                e.preventDefault();
+                if (mode === 'forgot') returnToLogin();
+                else onNavigate?.('login');
+              }}
+              className="inline-flex items-center text-[#f8f7f2] no-underline transition-opacity hover:opacity-90"
             >
-              <FlaskConical className="size-3.5" aria-hidden="true" />
-              <span>Sandbox Demo</span>
-            </Button>
-            <ThemeToggle />
-          </div>
-        </header>
+              <VeruneLogo
+                iconClassName="size-7 rounded-lg ring-1 ring-white/15"
+                wordmarkClassName="h-3.5 w-auto text-[#f8f7f2]"
+              />
+            </a>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#b7ccc1]">
+              <span className="size-1.5 rounded-full bg-[#89ddb4]" aria-hidden="true" />
+              <span>Cổng doanh nghiệp</span>
+            </span>
+          </header>
 
-        <div className="flex flex-1 items-center justify-center px-4 py-6 sm:px-8">
-          <div className="w-full max-w-[404px] space-y-5">
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-panel sm:p-7">
-              <div className="mb-5 space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  <ShieldCheck className="size-3 text-emerald" aria-hidden="true" />
-                  <span>Cổng đăng nhập nội bộ</span>
-                </div>
-                <h2 className="m-0 text-xl font-semibold tracking-tight text-foreground">
-                  Đăng nhập Verune
-                </h2>
-                <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-                  Sử dụng tài khoản Quản trị viên, Kế toán hoặc Nhà cung cấp được cấp trong doanh nghiệp.
-                </p>
-              </div>
-
-              {connectionError && (
-                <div className="mb-4 rounded-lg border border-rose/30 bg-rose-soft/70 p-3 text-xs text-rose">
-                  <p className="m-0 font-medium">{connectionError}</p>
-                  {onRetry && (
-                    <button
-                      type="button"
-                      onClick={onRetry}
-                      className="mt-2 inline-flex cursor-pointer items-center gap-1 text-xs font-semibold underline"
-                    >
-                      <RefreshCw className="size-3" aria-hidden="true" />
-                      Thử kết nối lại
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {!isAuthConfigured && (
-                <ErrorMessage message="Dịch vụ xác thực chưa được cấu hình (VITE_API_URL)." />
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                <div className="space-y-1">
-                  <Label htmlFor="login-email" className="text-xs font-medium text-foreground">
-                    Email doanh nghiệp
-                  </Label>
-                  <Input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="admin@verune.vn"
-                    startIcon={<Mail className="size-4" aria-hidden="true" />}
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    onBlur={() => setTouched(prev => ({ ...prev, email: true }))}
-                    aria-invalid={Boolean(emailError) || undefined}
-                    aria-describedby={emailError ? 'login-email-error' : undefined}
-                    disabled={submitting}
-                    required
-                  />
-                  <FieldError id="login-email-error" message={emailError} />
-                </div>
-
-                <div className="space-y-1">
-                  <Label htmlFor="login-password" className="text-xs font-medium text-foreground">
-                    Mật khẩu
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      id="login-password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      placeholder="Nhập mật khẩu"
-                      startIcon={<Lock className="size-4" aria-hidden="true" />}
-                      value={password}
-                      onChange={e => setPassword(e.target.value)}
-                      onBlur={() => setTouched(prev => ({ ...prev, password: true }))}
-                      aria-invalid={Boolean(passwordError) || undefined}
-                      aria-describedby={passwordError ? 'login-password-error' : undefined}
-                      disabled={submitting}
-                      className="pr-10"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(v => !v)}
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Eye className="size-4" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  <FieldError id="login-password-error" message={passwordError} />
-                </div>
-
-                {error && <ErrorMessage message={error} />}
-
-                <Button
-                  type="submit"
-                  className="w-full"
-                  loading={submitting}
-                  disabled={!isAuthConfigured}
-                  data-testid="auth-submit-btn"
+          {/* Center Form Area: Smooth in-place swap between Login <-> Forgot Password */}
+          <div className="my-auto py-7">
+            <AnimatePresence mode="wait" initial={false}>
+              {mode === 'login' ? (
+                <motion.div
+                  key="auth-mode-login"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={PANEL_TRANSITION}
+                  className="space-y-5"
                 >
-                  {submitting ? 'Đang xác thực…' : 'Đăng nhập'}
-                </Button>
-              </form>
-
-              {demoAccounts.length > 0 && (
-                <div className="mt-5 border-t border-border pt-4">
-                  <p className="m-0 mb-2.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Đăng nhập nhanh (Chế độ Demo)
-                  </p>
-                  <div className="grid gap-1.5">
-                    {demoAccounts.map(acc => (
-                      <button
-                        key={acc.email}
-                        type="button"
-                        disabled={submitting}
-                        onClick={() => {
-                          setEmail(acc.email);
-                          setPassword(acc.password);
-                          void performLogin({ email: acc.email, password: acc.password });
-                        }}
-                        className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-left text-xs transition-colors hover:bg-muted/70 disabled:opacity-50"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-medium text-foreground">{ROLE_LABELS[acc.role] ?? acc.labelVi}</div>
-                          <div className="truncate font-mono text-[11px] text-muted-foreground">{acc.email}</div>
-                        </div>
-                        <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      </button>
-                    ))}
+                  {/* Heading & Concise Subtitle */}
+                  <div className="auth-stagger space-y-1.5" style={staggerStyle(65)}>
+                    <h1 className="m-0 text-[25px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
+                      Đăng nhập Verune
+                    </h1>
+                    <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
+                      Đối chiếu hóa đơn tự động, Fraud Shield và sổ kiểm toán SHA-256 trong không gian doanh nghiệp.
+                    </p>
                   </div>
-                </div>
-              )}
-            </div>
 
-            <div className="flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
-              <p className="m-0">Chưa có tài khoản nội bộ? Bạn có thể tạo ngay không gian dùng thử độc lập.</p>
-              <button
-                type="button"
-                onClick={openDemo}
-                onMouseEnter={prefetchDemo}
-                onFocus={prefetchDemo}
-                className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-emerald underline-offset-4 hover:underline"
-              >
-                <span>Mở Sandbox &amp; Tạo tài khoản Demo</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </button>
-            </div>
+                  {connectionError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#ff9da1]/35 bg-[#49252a]/70 p-3.5 text-xs text-[#ffd2d6]"
+                    >
+                      <p className="m-0 font-medium">{connectionError}</p>
+                      {onRetry && (
+                        <button
+                          type="button"
+                          onClick={onRetry}
+                          className="mt-2 inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 font-semibold text-[#f8f7f2] underline underline-offset-4"
+                        >
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                          <span>Thử kết nối lại</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {successNotice && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      data-testid="auth-success-notice"
+                      className="flex items-start gap-2.5 rounded-xl border border-[#89ddb4]/35 bg-[#143528]/80 px-3.5 py-3 text-xs leading-relaxed text-[#d7f5e5]"
+                    >
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#89ddb4]" aria-hidden="true" />
+                      <span>{successNotice}</span>
+                    </div>
+                  )}
+
+                  {!isAuthConfigured && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-[#ff9da1]/35 bg-[#49252a]/70 px-3.5 py-3 text-xs text-[#ffd2d6]"
+                    >
+                      <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#ff9da1]" aria-hidden="true" />
+                      <span>Dịch vụ xác thực chưa được cấu hình (VITE_API_URL).</span>
+                    </div>
+                  )}
+
+                  {/* Focusable Error Summary (ui-ux-pro-max WCAG Form Accessibility) */}
+                  {(error || loginValidationSummary.length > 0) && (
+                    <div
+                      ref={loginErrorRef}
+                      tabIndex={-1}
+                      role="alert"
+                      aria-live="assertive"
+                      className="rounded-xl border border-[#ff9da1]/40 bg-[#49252a]/75 px-3.5 py-3 text-xs text-[#ffd2d6] outline-none"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#ff9da1]" aria-hidden="true" />
+                        <div className="min-w-0 space-y-1">
+                          {error && <p className="m-0 font-medium text-[#ffe3e5]">{error}</p>}
+                          {loginValidationSummary.length > 0 && (
+                            <ul className="m-0 list-none space-y-0.5 p-0">
+                              {loginValidationSummary.map(item => (
+                                <li key={item.id}>
+                                  <a
+                                    href={`#${item.id}`}
+                                    onClick={e => {
+                                      e.preventDefault();
+                                      document.getElementById(item.id)?.focus();
+                                    }}
+                                    className="text-[#ffd2d6] underline underline-offset-2 hover:text-white"
+                                  >
+                                    {item.text}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
+                    {/* Email Field */}
+                    <div className="auth-stagger space-y-1.5" style={staggerStyle(140)}>
+                      <label
+                        htmlFor="login-email"
+                        className="block text-[12.5px] font-medium text-[#ddeae3]"
+                      >
+                        Email doanh nghiệp
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail
+                          className="pointer-events-none absolute left-3.5 size-4 text-[#8ea59a]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="login-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="admin@verune.vn"
+                          value={email}
+                          onChange={e => setEmail(e.target.value)}
+                          onBlur={() => {
+                            if (email.trim() !== '') {
+                              setTouched(prev => ({ ...prev, email: true }));
+                            }
+                          }}
+                          aria-invalid={Boolean(emailError) || undefined}
+                          aria-describedby={emailError ? 'login-email-error' : undefined}
+                          disabled={submitting}
+                          required
+                          className={cn(
+                            DARK_INPUT_BASE,
+                            'pr-3.5 pl-10',
+                            emailError ? DARK_INPUT_ERROR : DARK_INPUT_VALID,
+                          )}
+                        />
+                      </div>
+                      {emailError && (
+                        <p id="login-email-error" className="m-0 text-xs text-[#ffadb4]">
+                          {emailError}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Password Field + F-Scan Right-Aligned Forgot Password Link */}
+                    <div className="auth-stagger space-y-1.5" style={staggerStyle(210)}>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="login-password"
+                          className="text-[12.5px] font-medium text-[#ddeae3]"
+                        >
+                          Mật khẩu
+                        </label>
+                        <button
+                          type="button"
+                          onClick={openForgotMode}
+                          data-testid="forgot-password-btn"
+                          className="cursor-pointer rounded px-1 py-0.5 text-[12.5px] font-medium text-[#89ddb4] transition-colors hover:text-[#bdf0d5] hover:underline underline-offset-4"
+                        >
+                          Quên mật khẩu?
+                        </button>
+                      </div>
+                      <div className="relative flex items-center">
+                        <Lock
+                          className="pointer-events-none absolute left-3.5 size-4 text-[#8ea59a]"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="login-password"
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          placeholder="Nhập mật khẩu của bạn"
+                          value={password}
+                          onChange={e => setPassword(e.target.value)}
+                          onBlur={() => {
+                            if (password !== '') {
+                              setTouched(prev => ({ ...prev, password: true }));
+                            }
+                          }}
+                          aria-invalid={Boolean(passwordError) || undefined}
+                          aria-describedby={passwordError ? 'login-password-error' : undefined}
+                          disabled={submitting}
+                          required
+                          className={cn(
+                            DARK_INPUT_BASE,
+                            'pr-11 pl-10',
+                            passwordError ? DARK_INPUT_ERROR : DARK_INPUT_VALID,
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(v => !v)}
+                          aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          className="absolute right-1.5 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-[#95aca1] transition-colors hover:bg-white/[0.08] hover:text-[#f5faf7]"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="size-4" aria-hidden="true" />
+                          ) : (
+                            <Eye className="size-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                      {passwordError && (
+                        <p id="login-password-error" className="m-0 text-xs text-[#ffadb4]">
+                          {passwordError}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Primary High-Contrast Submit Button */}
+                    <div className="auth-stagger pt-1" style={staggerStyle(285)}>
+                      <button
+                        type="submit"
+                        disabled={!isAuthConfigured || submitting}
+                        data-testid="auth-submit-btn"
+                        className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-4 text-[14px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform,box-shadow] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                      >
+                        {submitting && (
+                          <span
+                            aria-hidden="true"
+                            className="size-4 animate-spin rounded-full border-2 border-[#102f28]/25 border-t-[#102f28]"
+                          />
+                        )}
+                        <span>{submitting ? 'Đang xác thực…' : 'Đăng nhập'}</span>
+                        {!submitting && <ArrowRight className="size-4" aria-hidden="true" />}
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Bottom Divider + Sandbox Demo & Optional Quick Roles (Replaces OAuth row from video) */}
+                  <div className="auth-stagger space-y-3 pt-1" style={staggerStyle(360)}>
+                    <div className="flex items-center gap-3">
+                      <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                      <span className="text-[11px] font-medium text-[#8ba398]">
+                        hoặc trải nghiệm nhanh
+                      </span>
+                      <span className="h-px flex-1 bg-white/10" aria-hidden="true" />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={openDemo}
+                      onMouseEnter={prefetchDemo}
+                      onFocus={prefetchDemo}
+                      data-testid="landing-demo-cta"
+                      className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/14 bg-white/[0.045] px-4 text-[13px] font-medium text-[#e9f4ee] transition-[background-color,border-color,transform] duration-150 hover:border-[#89ddb4]/45 hover:bg-white/[0.09] active:scale-[0.985]"
+                    >
+                      <FlaskConical className="size-4 text-[#89ddb4]" aria-hidden="true" />
+                      <span>Tạo tài khoản &amp; Trải nghiệm Sandbox Demo</span>
+                    </button>
+
+                    {demoAccounts.length > 0 && (
+                      <div className="grid grid-cols-3 gap-2">
+                        {demoAccounts.map(acc => (
+                          <button
+                            key={acc.email}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => {
+                              setEmail(acc.email);
+                              setPassword(acc.password);
+                              void performLogin({ email: acc.email, password: acc.password });
+                            }}
+                            title={`Đăng nhập nhanh: ${acc.email}`}
+                            className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] px-2 text-xs font-medium text-[#d4e4dc] transition-[background-color,border-color,transform] duration-150 hover:border-[#d3b77a]/50 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] disabled:opacity-50"
+                          >
+                            <span className="truncate">{ROLE_LABELS[acc.role] ?? acc.labelVi}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={`auth-mode-forgot-${forgotStage}`}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={PANEL_TRANSITION}
+                  className="space-y-5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => returnToLogin(forgotEmail.trim() || undefined)}
+                    data-testid="forgot-back-btn"
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 text-xs font-medium text-[#9cb5a9] transition-colors hover:text-[#f8f7f2]"
+                  >
+                    <ArrowLeft className="size-3.5" aria-hidden="true" />
+                    <span>Quay lại đăng nhập</span>
+                  </button>
+
+                  {forgotStage === 'email' ? (
+                    <>
+                      <div className="space-y-1.5">
+                        <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
+                          Khôi phục mật khẩu
+                        </h1>
+                        <p className="m-0 text-[13.5px] leading-relaxed text-[#a8beb3]">
+                          Nhập email nội bộ để nhận mã xác nhận 6 số. Hệ thống đồng thời gửi thông báo ưu tiên tới Quản trị viên để hỗ trợ nhanh khi cần.
+                        </p>
+                      </div>
+
+                      {forgotError && (
+                        <div
+                          ref={forgotErrorRef}
+                          tabIndex={-1}
+                          role="alert"
+                          className="flex items-start gap-2 rounded-xl border border-[#ff9da1]/40 bg-[#49252a]/75 px-3.5 py-3 text-xs text-[#ffd2d6] outline-none"
+                        >
+                          <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#ff9da1]" aria-hidden="true" />
+                          <span>{forgotError}</span>
+                        </div>
+                      )}
+
+                      <form onSubmit={handleRequestCodeSubmit} className="space-y-4" noValidate>
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="forgot-email"
+                            className="block text-[12.5px] font-medium text-[#ddeae3]"
+                          >
+                            Email tài khoản doanh nghiệp
+                          </label>
+                          <div className="relative flex items-center">
+                            <Mail
+                              className="pointer-events-none absolute left-3.5 size-4 text-[#8ea59a]"
+                              aria-hidden="true"
+                            />
+                            <input
+                              id="forgot-email"
+                              name="forgotEmail"
+                              type="email"
+                              autoComplete="email"
+                              placeholder="ketoan@verune.vn"
+                              value={forgotEmail}
+                              onChange={e => setForgotEmail(e.target.value)}
+                              onBlur={() => {
+                                if (forgotEmail.trim() !== '') setForgotEmailTouched(true);
+                              }}
+                              aria-invalid={Boolean(forgotEmailError) || undefined}
+                              aria-describedby={forgotEmailError ? 'forgot-email-error' : undefined}
+                              disabled={sendingCode}
+                              required
+                              className={cn(
+                                DARK_INPUT_BASE,
+                                'pr-3.5 pl-10',
+                                forgotEmailError ? DARK_INPUT_ERROR : DARK_INPUT_VALID,
+                              )}
+                            />
+                          </div>
+                          {forgotEmailError && (
+                            <p id="forgot-email-error" className="m-0 text-xs text-[#ffadb4]">
+                              {forgotEmailError}
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={!isAuthConfigured || sendingCode}
+                          data-testid="forgot-send-code-btn"
+                          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f8f7f2] px-4 text-[14px] font-semibold text-[#102f28] shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-[background-color,transform] duration-150 hover:bg-[#e5f5ec] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                        >
+                          {sendingCode && (
+                            <span
+                              aria-hidden="true"
+                              className="size-4 animate-spin rounded-full border-2 border-[#102f28]/25 border-t-[#102f28]"
+                            />
+                          )}
+                          <span>{sendingCode ? 'Đang gửi mã…' : 'Gửi mã xác nhận 6 số'}</span>
+                          {!sendingCode && <ArrowRight className="size-4" aria-hidden="true" />}
+                        </button>
+                      </form>
+                    </>
+                  ) : (
+                    <>
+                      <div className="space-y-1.5">
+                        <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-tight text-balance text-[#f8f7f2]">
+                          {otpStatus === 'verified' ? 'Đặt mật khẩu mới' : 'Xác thực mã 6 số'}
+                        </h1>
+                        <p className="m-0 text-[13px] leading-relaxed text-[#a8beb3]">
+                          {otpMessage || `Nhập mã 6 số gửi tới ${forgotEmail} (hiệu lực ${expiresInMinutes} phút).`}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs">
+                        <span className="truncate font-mono text-[#d8eae0]">{forgotEmail}</span>
+                        {otpStatus !== 'verified' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotStage('email');
+                              setOtpError('');
+                              setForgotError('');
+                            }}
+                            className="shrink-0 cursor-pointer font-medium text-[#89ddb4] hover:underline underline-offset-4"
+                          >
+                            Đổi email
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Morphing 6-Digit OTP Pill */}
+                      <div className="space-y-2.5 py-1">
+                        <OtpMorphPill
+                          surface="forest"
+                          status={otpStatus}
+                          onStatusChange={setOtpStatus}
+                          onComplete={code => void handleOtpComplete(code)}
+                          autoExpand
+                          resetNonce={otpResetNonce}
+                          disabled={sendingCode || resettingPassword}
+                        />
+
+                        {otpError && (
+                          <p
+                            role="alert"
+                            data-testid="otp-error-text"
+                            className="m-0 text-center text-xs font-medium text-[#ffadb4]"
+                          >
+                            {otpError}
+                          </p>
+                        )}
+
+                        {otpStatus !== 'verified' && (
+                          <div className="flex items-center justify-center gap-2 pt-0.5 text-xs text-[#97afa4]">
+                            <span>Chưa nhận được mã?</span>
+                            {cooldown > 0 ? (
+                              <span className="font-mono text-[#d3b77a] tabular-nums">
+                                Gửi lại sau {cooldown}s
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={sendingCode}
+                                onClick={() => void sendOtpCode(forgotEmail.trim().toLowerCase(), true)}
+                                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#89ddb4] hover:underline underline-offset-4 disabled:opacity-50"
+                              >
+                                <RotateCcw className="size-3" aria-hidden="true" />
+                                <span>Gửi lại mã</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Smoothly revealed New Password Form once OTP Pill turns Verified */}
+                      <AnimatePresence initial={false}>
+                        {otpStatus === 'verified' && (
+                          <motion.form
+                            key="reset-new-password-form"
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                            transition={PANEL_TRANSITION}
+                            onSubmit={handleResetPasswordSubmit}
+                            className="space-y-3.5 border-t border-white/10 pt-4"
+                            noValidate
+                          >
+                            {forgotError && (
+                              <div
+                                ref={forgotErrorRef}
+                                tabIndex={-1}
+                                role="alert"
+                                className="flex items-start gap-2 rounded-xl border border-[#ff9da1]/40 bg-[#49252a]/75 px-3.5 py-3 text-xs text-[#ffd2d6] outline-none"
+                              >
+                                <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#ff9da1]" aria-hidden="true" />
+                                <span>{forgotError}</span>
+                              </div>
+                            )}
+
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label
+                                  htmlFor="reset-new-password"
+                                  className="text-[12.5px] font-medium text-[#ddeae3]"
+                                >
+                                  Mật khẩu mới
+                                </label>
+                                <span
+                                  className={cn(
+                                    'font-mono text-[11px] tabular-nums',
+                                    newPassword.length >= 12 ? 'text-[#89ddb4]' : 'text-[#8ea59a]',
+                                  )}
+                                >
+                                  {newPassword.length}/12+ ký tự
+                                </span>
+                              </div>
+                              <div className="relative flex items-center">
+                                <Lock
+                                  className="pointer-events-none absolute left-3.5 size-4 text-[#8ea59a]"
+                                  aria-hidden="true"
+                                />
+                                <input
+                                  ref={newPasswordInputRef}
+                                  id="reset-new-password"
+                                  name="newPassword"
+                                  type={showNewPassword ? 'text' : 'password'}
+                                  autoComplete="new-password"
+                                  placeholder="Tối thiểu 12 ký tự"
+                                  value={newPassword}
+                                  onChange={e => setNewPassword(e.target.value)}
+                                  onBlur={() => {
+                                    if (newPassword !== '') {
+                                      setResetTouched(prev => ({ ...prev, newPassword: true }));
+                                    }
+                                  }}
+                                  aria-invalid={Boolean(newPasswordError) || undefined}
+                                  disabled={resettingPassword}
+                                  required
+                                  className={cn(
+                                    DARK_INPUT_BASE,
+                                    'pr-11 pl-10',
+                                    newPasswordError ? DARK_INPUT_ERROR : DARK_INPUT_VALID,
+                                  )}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowNewPassword(v => !v)}
+                                  aria-label={showNewPassword ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                                  className="absolute right-1.5 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-[#95aca1] transition-colors hover:bg-white/[0.08] hover:text-[#f5faf7]"
+                                >
+                                  {showNewPassword ? (
+                                    <EyeOff className="size-4" aria-hidden="true" />
+                                  ) : (
+                                    <Eye className="size-4" aria-hidden="true" />
+                                  )}
+                                </button>
+                              </div>
+                              {newPasswordError && (
+                                <p className="m-0 text-xs text-[#ffadb4]">{newPasswordError}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="reset-confirm-password"
+                                className="block text-[12.5px] font-medium text-[#ddeae3]"
+                              >
+                                Xác nhận mật khẩu mới
+                              </label>
+                              <div className="relative flex items-center">
+                                <Lock
+                                  className="pointer-events-none absolute left-3.5 size-4 text-[#8ea59a]"
+                                  aria-hidden="true"
+                                />
+                                <input
+                                  id="reset-confirm-password"
+                                  name="confirmPassword"
+                                  type={showNewPassword ? 'text' : 'password'}
+                                  autoComplete="new-password"
+                                  placeholder="Nhập lại mật khẩu mới"
+                                  value={confirmPassword}
+                                  onChange={e => setConfirmPassword(e.target.value)}
+                                  onBlur={() => {
+                                    if (confirmPassword !== '') {
+                                      setResetTouched(prev => ({ ...prev, confirmPassword: true }));
+                                    }
+                                  }}
+                                  aria-invalid={Boolean(confirmPasswordError) || undefined}
+                                  disabled={resettingPassword}
+                                  required
+                                  className={cn(
+                                    DARK_INPUT_BASE,
+                                    'pr-3.5 pl-10',
+                                    confirmPasswordError ? DARK_INPUT_ERROR : DARK_INPUT_VALID,
+                                  )}
+                                />
+                              </div>
+                              {confirmPasswordError && (
+                                <p className="m-0 text-xs text-[#ffadb4]">{confirmPasswordError}</p>
+                              )}
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={resettingPassword}
+                              data-testid="reset-password-submit-btn"
+                              className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#89ddb4] px-4 text-[14px] font-semibold text-[#0b211b] shadow-[0_8px_24px_rgba(137,221,180,0.22)] transition-[background-color,transform] duration-150 hover:bg-[#9ee7c3] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55"
+                            >
+                              {resettingPassword && (
+                                <span
+                                  aria-hidden="true"
+                                  className="size-4 animate-spin rounded-full border-2 border-[#0b211b]/25 border-t-[#0b211b]"
+                                />
+                              )}
+                              <span>{resettingPassword ? 'Đang cập nhật…' : 'Cập nhật mật khẩu mới'}</span>
+                            </button>
+                          </motion.form>
+                        )}
+                      </AnimatePresence>
+                    </>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-        </div>
+
+          {/* Minimal Enterprise Security Footer */}
+          <footer
+            className="auth-stagger flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-[#839b90]"
+            style={staggerStyle(430)}
+          >
+            <span>© 2026 Verune Enterprise</span>
+            <span className="font-mono">HttpOnly · CSRF · RBAC</span>
+          </footer>
+        </section>
+
+        {/* Right Column: Clear Glass Window Framing the Glowing Vero & Verune Monitor */}
+        <aside
+          aria-label="Giới thiệu ngắn Verune"
+          className="relative hidden flex-col justify-between bg-transparent p-7 ring-1 ring-inset ring-white/10 lg:flex"
+        >
+          {/* Subtle top-right badge keeping the central monitor 100% unobstructed */}
+          <div className="auth-stagger flex justify-end" style={staggerStyle(120)}>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/16 bg-[#0b1b17]/55 px-3 py-1 font-mono text-[11px] text-[#d3b77a] backdrop-blur-md">
+              <ShieldCheck className="size-3.5 text-[#89ddb4]" aria-hidden="true" />
+              <span>Verune · Enterprise Control</span>
+            </span>
+          </div>
+
+          {/* 3 Compact Frosted Glass Capability Chips anchored cleanly at bottom */}
+          <div className="auth-stagger flex flex-wrap items-center justify-end gap-2" style={staggerStyle(380)}>
+            {STAGE_CHIPS.map(chip => {
+              const Icon = chip.icon;
+              return (
+                <span
+                  key={chip.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0a1915]/68 px-3 py-1.5 text-[11.5px] font-medium text-[#e4f1ea] shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-md"
+                >
+                  <Icon className="size-3.5 shrink-0 text-[#89ddb4]" aria-hidden="true" />
+                  <span>{chip.label}</span>
+                </span>
+              );
+            })}
+          </div>
+        </aside>
       </main>
     </div>
   );

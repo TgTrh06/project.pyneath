@@ -7,12 +7,12 @@ import { resolve } from 'node:path';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
-import { organizations, sessions, users } from '../src/modules/identity/infrastructure/identity.schema';
+import { organizations, passwordResetCodes, sessions, users } from '../src/modules/identity/infrastructure/identity.schema';
 import { createAccountProvisioning, createIdentityStore, transactionsFor } from './helpers/module-fixtures';
 import type { DatabaseService } from '../src/platform/database/database.service';
 
 // Opt-in only: never uses API_DATABASE_URL or the user's normal schema.
-test('PostgreSQL migrations 0001..0003 enforce unique users, org cascade, and session cascade', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
+test('PostgreSQL migrations 0001..0004 enforce unique users, org cascade, session cascade, and password_reset_codes lifecycle', { skip: !process.env.VERUNE_TEST_DATABASE_URL }, async () => {
   const pool = new Pool({ connectionString: process.env.VERUNE_TEST_DATABASE_URL, max: 1, connectionTimeoutMillis: 3000 });
   const client = await pool.connect();
   const schema = `identity_test_${randomBytes(8).toString('hex')}`;
@@ -70,8 +70,29 @@ test('PostgreSQL migrations 0001..0003 enforce unique users, org cascade, and se
       csrfToken: 'fixture-csrf',
       expiresAt: new Date(Date.now() + 1000),
     });
+
+    const resetRow = await repository.createPasswordResetCode({
+      organizationId: org.organizationId,
+      userId: admin.id,
+      codeHash: 'otp-hash-1',
+      maxAttempts: 5,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      now: new Date(),
+    });
+    assert.equal(resetRow.attempts, 0);
+    const bumped = await repository.incrementPasswordResetAttempts(resetRow.id);
+    assert.equal(bumped?.attempts, 1);
+    const marked = await repository.markPasswordResetCodeVerified(
+      resetRow.id,
+      'reset-token-hash-1',
+      new Date(),
+      new Date(Date.now() + 10 * 60 * 1000),
+    );
+    assert.equal(marked, true);
+
     await db.delete(users).where(eq(users.id, admin.id));
     assert.equal((await db.select().from(sessions)).length, 0);
+    assert.equal((await db.select().from(passwordResetCodes)).length, 0);
 
     const future = new Date(Date.now() + 60000);
     const past = new Date(0);

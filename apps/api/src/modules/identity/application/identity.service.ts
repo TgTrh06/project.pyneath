@@ -1,6 +1,10 @@
 import { BusinessError } from '../../../shared/kernel/business-error';
 import type { Clock } from '../../../shared/kernel/clock';
 import {
+  PASSWORD_RESET_CODE_TTL_MS,
+  PASSWORD_RESET_COOLDOWN_MS,
+  PASSWORD_RESET_MAX_ATTEMPTS,
+  PASSWORD_RESET_TOKEN_TTL_MS,
   validSessionToken,
   sessionLifetime,
   type AccountIdentity,
@@ -8,14 +12,72 @@ import {
   type AccountStatus,
   type AdminUserRecord,
   type OrganizationEntity,
+  type PasswordResetRequestedEvent,
+  type VerifyPasswordResetCodeResult,
 } from '../domain/identity';
 import type {
   IdentityAccess,
   IdentityCrypto,
   IdentityEvents,
+  IdentityMailer,
   IdentityRepository,
   IssuedSession,
 } from './identity.ports';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildResetCodeEmail(input: { fullName: string; code: string; expiresInMinutes: number }) {
+  const digits = input.code.split('');
+  const safeName = escapeHtml(input.fullName || 'anh/chị');
+  const subject = `[Verune] Mã xác nhận đặt lại mật khẩu: ${input.code}`;
+  const text = [
+    `Xin chào ${input.fullName || 'anh/chị'},`,
+    '',
+    `Mã xác nhận 6 chữ số để đặt lại mật khẩu tài khoản Verune của bạn là: ${input.code}`,
+    `Mã có hiệu lực trong ${input.expiresInMinutes} phút và tối đa 5 lần nhập sai.`,
+    '',
+    'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email và liên hệ Quản trị viên doanh nghiệp.',
+    '— Verune Enterprise Security',
+  ].join('\n');
+
+  const digitCells = digits
+    .map(
+      d =>
+        `<td style="padding:0 4px;"><div style="width:42px;height:50px;line-height:50px;text-align:center;border-radius:10px;background:#102f28;color:#89ddb4;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;font-weight:700;letter-spacing:1px;border:1px solid #254a40;">${d}</div></td>`,
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html lang="vi">
+<body style="margin:0;padding:24px;background:#f8f7f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#222b27;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e2e5de;border-radius:16px;overflow:hidden;">
+    <tr>
+      <td style="background:#102f28;padding:20px 28px;color:#f8f7f2;">
+        <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;color:#d3b77a;font-weight:600;">Verune Security</div>
+        <div style="margin-top:4px;font-size:18px;font-weight:700;">Mã xác nhận đặt lại mật khẩu</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:26px 28px;">
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.6;">Xin chào <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#4a5851;">Nhập mã xác nhận 6 chữ số bên dưới vào màn hình Đăng nhập Verune để thiết lập mật khẩu mới:</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;"><tr>${digitCells}</tr></table>
+        <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5d6b63;">Mã có hiệu lực trong <strong>${input.expiresInMinutes} phút</strong> (tối đa 5 lần nhập sai).</p>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#7b8881;">Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này và báo cho Quản trị viên doanh nghiệp.</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, text, html };
+}
 
 function toAccountIdentity(record: AccountIdentity): AccountIdentity {
   return {
@@ -33,15 +95,23 @@ export class IdentityService implements IdentityAccess {
   private readonly attempts = new Map<string, { count: number; until: number }>();
   readonly revokedSessions;
   readonly deletedAccounts;
+  readonly passwordResetRequested;
 
   constructor(
     private readonly repository: IdentityRepository,
     private readonly crypto: IdentityCrypto,
     private readonly clock: Clock,
     private readonly events: IdentityEvents,
+    private readonly mailer?: IdentityMailer,
   ) {
     this.revokedSessions = { subscribe: events.revokedSessions.subscribe.bind(events.revokedSessions) };
     this.deletedAccounts = { subscribe: events.deletedAccounts.subscribe.bind(events.deletedAccounts) };
+    this.passwordResetRequested = {
+      subscribe: (observer: (value: PasswordResetRequestedEvent) => void) =>
+        events.passwordResetRequested
+          ? events.passwordResetRequested.subscribe(observer)
+          : { unsubscribe: () => undefined },
+    };
   }
 
   hashToken(token: string) {
@@ -180,6 +250,146 @@ export class IdentityService implements IdentityAccess {
     const ok = await this.repository.updateUserPasswordHash(actor.organizationId, userId, nextHash);
     if (!ok) throw new BusinessError('NOT_FOUND');
     await this.repository.revokeUserSessions(userId);
+  }
+
+  async requestPasswordReset(email: string): Promise<{
+    ok: true;
+    cooldownSeconds: number;
+    expiresInMinutes: number;
+  }> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const expiresInMinutes = Math.round(PASSWORD_RESET_CODE_TTL_MS / 60000);
+    const defaultCooldownSeconds = Math.round(PASSWORD_RESET_COOLDOWN_MS / 1000);
+    const account = await this.repository.findAccount(normalizedEmail);
+    if (!account || account.status !== 'active') {
+      return { ok: true, cooldownSeconds: defaultCooldownSeconds, expiresInMinutes };
+    }
+
+    const now = this.clock.now();
+    const latest = await this.repository.findLatestPasswordResetCode(account.id);
+    if (latest && !latest.consumedAt) {
+      const elapsed = now.getTime() - latest.createdAt.getTime();
+      if (elapsed >= 0 && elapsed < PASSWORD_RESET_COOLDOWN_MS) {
+        return {
+          ok: true,
+          cooldownSeconds: Math.max(1, Math.ceil((PASSWORD_RESET_COOLDOWN_MS - elapsed) / 1000)),
+          expiresInMinutes,
+        };
+      }
+    }
+
+    const code = this.crypto.otpCode();
+    const codeHash = this.crypto.hashToken(`otp:${account.id}:${code}`);
+    await this.repository.createPasswordResetCode({
+      organizationId: account.organizationId,
+      userId: account.id,
+      codeHash,
+      maxAttempts: PASSWORD_RESET_MAX_ATTEMPTS,
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_CODE_TTL_MS),
+      now,
+    });
+
+    if (this.mailer) {
+      const mail = buildResetCodeEmail({ fullName: account.fullName, code, expiresInMinutes });
+      void this.mailer.send({
+        to: account.email,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+      }).catch(() => undefined);
+    }
+
+    this.events.passwordResetRequested?.next({
+      organizationId: account.organizationId,
+      userId: account.id,
+      email: account.email,
+      fullName: account.fullName,
+      role: account.role,
+      expiresInMinutes,
+    });
+
+    return { ok: true, cooldownSeconds: defaultCooldownSeconds, expiresInMinutes };
+  }
+
+  async verifyPasswordResetCode(email: string, code: string): Promise<VerifyPasswordResetCodeResult> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const account = await this.repository.findAccount(normalizedEmail);
+    if (!account || account.status !== 'active') {
+      return { valid: false, reason: 'invalid_code' };
+    }
+
+    const now = this.clock.now();
+    const record = await this.repository.findLatestPasswordResetCode(account.id);
+    if (!record || record.consumedAt || record.expiresAt.getTime() <= now.getTime()) {
+      return { valid: false, reason: 'invalid_code' };
+    }
+    if (record.attempts >= record.maxAttempts) {
+      return { valid: false, reason: 'too_many_attempts', remainingAttempts: 0 };
+    }
+
+    const expectedHash = this.crypto.hashToken(`otp:${account.id}:${code.trim()}`);
+    if (!this.crypto.equal(expectedHash, record.codeHash)) {
+      const bumped = await this.repository.incrementPasswordResetAttempts(record.id);
+      const nextAttempts = bumped?.attempts ?? record.attempts + 1;
+      const remaining = Math.max(0, record.maxAttempts - nextAttempts);
+      if (remaining === 0) {
+        await this.repository.consumePasswordResetCode(record.id, now);
+        return { valid: false, reason: 'too_many_attempts', remainingAttempts: 0 };
+      }
+      return { valid: false, reason: 'invalid_code', remainingAttempts: remaining };
+    }
+
+    const resetToken = this.crypto.token();
+    const resetTokenHash = this.crypto.hashToken(`reset:${account.id}:${resetToken}`);
+    const resetTokenExpiresAt = new Date(now.getTime() + PASSWORD_RESET_TOKEN_TTL_MS);
+    const verified = await this.repository.markPasswordResetCodeVerified(
+      record.id,
+      resetTokenHash,
+      now,
+      resetTokenExpiresAt,
+    );
+    if (!verified) {
+      return { valid: false, reason: 'invalid_code' };
+    }
+
+    return {
+      valid: true,
+      resetToken,
+      expiresInMinutes: Math.round(PASSWORD_RESET_TOKEN_TTL_MS / 60000),
+    };
+  }
+
+  async resetPasswordWithToken(email: string, resetToken: string, newPassword: string): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const account = await this.repository.findAccount(normalizedEmail);
+    if (!account || account.status !== 'active') {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
+
+    const now = this.clock.now();
+    const record = await this.repository.findLatestPasswordResetCode(account.id);
+    if (
+      !record ||
+      record.consumedAt ||
+      !record.resetTokenHash ||
+      !record.resetTokenExpiresAt ||
+      record.resetTokenExpiresAt.getTime() <= now.getTime()
+    ) {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
+
+    const submittedHash = this.crypto.hashToken(`reset:${account.id}:${resetToken}`);
+    if (!this.crypto.equal(submittedHash, record.resetTokenHash)) {
+      throw new BusinessError('VALIDATION_FAILED');
+    }
+
+    const consumed = await this.repository.consumePasswordResetCode(record.id, now);
+    if (!consumed) throw new BusinessError('VALIDATION_FAILED');
+
+    const nextHash = await this.crypto.hashPassword(newPassword);
+    const updated = await this.repository.updateUserPasswordHash(account.organizationId, account.id, nextHash);
+    if (!updated) throw new BusinessError('NOT_FOUND');
+    await this.repository.revokeUserSessions(account.id);
   }
 
   async csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean) {

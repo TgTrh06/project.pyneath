@@ -1,5 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { PostgresUnitOfWork } from '../../../platform/database/postgres-unit-of-work';
 import type { CreateOrgUserInput, IdentityRepository } from '../application/identity.ports';
 import type {
@@ -8,10 +8,11 @@ import type {
   AccountStatus,
   AdminUserRecord,
   OrganizationEntity,
+  PasswordResetCodeRecord,
   SessionRecord,
 } from '../domain/identity';
 import type { TransactionContext } from '../../../shared/kernel/unit-of-work';
-import { organizations, sessions, users } from './identity.schema';
+import { organizations, passwordResetCodes, sessions, users } from './identity.schema';
 
 const normalizeRole = (raw?: string | null): AccountRole =>
   raw === 'admin' ? 'admin' : raw === 'accountant' ? 'accountant' : 'vendor';
@@ -351,6 +352,97 @@ export class DrizzleIdentityRepository implements IdentityRepository {
   deleteAccount(accountId: string, context?: TransactionContext) {
     return this.run(async () => {
       await this.transactions.reader(context).delete(users).where(eq(users.id, accountId));
+    });
+  }
+
+  createPasswordResetCode(input: {
+    organizationId: string;
+    userId: string;
+    codeHash: string;
+    maxAttempts: number;
+    expiresAt: Date;
+    now: Date;
+  }): Promise<PasswordResetCodeRecord> {
+    return this.run(async () =>
+      this.transactions.run(async context => {
+        const tx = this.transactions.reader(context);
+        // Clean up expired reset codes and invalidate any prior active code for this user.
+        await tx.delete(passwordResetCodes).where(lt(passwordResetCodes.expiresAt, input.now));
+        await tx
+          .update(passwordResetCodes)
+          .set({ consumedAt: input.now })
+          .where(and(eq(passwordResetCodes.userId, input.userId), isNull(passwordResetCodes.consumedAt)));
+        const [created] = await tx
+          .insert(passwordResetCodes)
+          .values({
+            organizationId: input.organizationId,
+            userId: input.userId,
+            codeHash: input.codeHash,
+            maxAttempts: input.maxAttempts,
+            expiresAt: input.expiresAt,
+            createdAt: input.now,
+          })
+          .returning();
+        return created;
+      }),
+    );
+  }
+
+  findLatestPasswordResetCode(userId: string): Promise<PasswordResetCodeRecord | undefined> {
+    return this.run(async () => {
+      const [row] = await this.transactions
+        .reader()
+        .select()
+        .from(passwordResetCodes)
+        .where(eq(passwordResetCodes.userId, userId))
+        .orderBy(desc(passwordResetCodes.createdAt))
+        .limit(1);
+      return row;
+    });
+  }
+
+  incrementPasswordResetAttempts(id: string): Promise<PasswordResetCodeRecord | undefined> {
+    return this.run(async () => {
+      const [updated] = await this.transactions
+        .reader()
+        .update(passwordResetCodes)
+        .set({ attempts: sql`${passwordResetCodes.attempts} + 1` })
+        .where(and(eq(passwordResetCodes.id, id), isNull(passwordResetCodes.consumedAt)))
+        .returning();
+      return updated;
+    });
+  }
+
+  markPasswordResetCodeVerified(
+    id: string,
+    resetTokenHash: string,
+    verifiedAt: Date,
+    resetTokenExpiresAt: Date,
+  ): Promise<boolean> {
+    return this.run(async () => {
+      const updated = await this.transactions
+        .reader()
+        .update(passwordResetCodes)
+        .set({
+          resetTokenHash,
+          verifiedAt,
+          resetTokenExpiresAt,
+        })
+        .where(and(eq(passwordResetCodes.id, id), isNull(passwordResetCodes.consumedAt)))
+        .returning({ id: passwordResetCodes.id });
+      return updated.length > 0;
+    });
+  }
+
+  consumePasswordResetCode(id: string, consumedAt: Date): Promise<boolean> {
+    return this.run(async () => {
+      const updated = await this.transactions
+        .reader()
+        .update(passwordResetCodes)
+        .set({ consumedAt })
+        .where(and(eq(passwordResetCodes.id, id), isNull(passwordResetCodes.consumedAt)))
+        .returning({ id: passwordResetCodes.id });
+      return updated.length > 0;
     });
   }
 }

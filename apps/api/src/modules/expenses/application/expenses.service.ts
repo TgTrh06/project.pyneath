@@ -11,6 +11,7 @@ import type {
   UpdateVendorInput,
 } from '@verune/contracts';
 import { BusinessError } from '../../../shared/kernel/business-error';
+import type { PasswordResetRequestedEvent } from '../../identity/public-api';
 import {
   inferAllowedExpenseMimeType,
   inferExpenseDocType,
@@ -113,6 +114,50 @@ export class ExpensesService {
       .send({ to: input.recipientEmail, subject: `[Verune] ${input.title}`, text: input.body })
       .then(result => this.repo.updateNotificationEmailStatus(notification.id, result.status, result.error ?? null))
       .catch(() => this.repo.updateNotificationEmailStatus(notification.id, 'failed', 'Email dispatch error'));
+  }
+
+  async notifyAdminsPasswordResetRequested(event: PasswordResetRequestedEvent): Promise<void> {
+    try {
+      const staff = await this.repo.listStaffRecipients(event.organizationId);
+      const admins = staff.filter(member => member.role === 'admin');
+      const roleLabel =
+        event.role === 'admin' ? 'Quản trị viên' : event.role === 'accountant' ? 'Kế toán' : 'Nhà cung cấp';
+
+      for (const admin of admins) {
+        const notification = await this.repo.createNotification({
+          organizationId: event.organizationId,
+          recipientUserId: admin.id,
+          type: 'PASSWORD_RESET_REQUESTED',
+          title: `Yêu cầu đặt lại mật khẩu: ${event.fullName}`,
+          body: `${event.fullName} (${event.email} · ${roleLabel}) vừa yêu cầu mã xác nhận 6 số. Nếu chưa cấu hình email hoặc người dùng cần hỗ trợ gấp, Quản trị viên có thể cấp mật khẩu mới ngay tại trang Nhân sự.`,
+          linkPath: '#users',
+          metadata: {
+            priority: 'important',
+            important: true,
+            badgeLabel: 'Quan trọng · Bảo mật',
+            actionLabel: 'Mở Nhân sự',
+            targetUserId: event.userId,
+            targetEmail: event.email,
+            targetRole: event.role,
+          },
+          emailStatus: admin.id === event.userId ? 'skipped' : 'pending',
+        });
+        this.events.publish(admin.id, notification);
+
+        if (admin.id !== event.userId) {
+          void this.mailer
+            .send({
+              to: admin.email,
+              subject: `[Verune] ${notification.title}`,
+              text: notification.body,
+            })
+            .then(result => this.repo.updateNotificationEmailStatus(notification.id, result.status, result.error ?? null))
+            .catch(() => this.repo.updateNotificationEmailStatus(notification.id, 'failed', 'Email dispatch error'));
+        }
+      }
+    } catch {
+      // Never block public forgot-password response on secondary admin notification failure.
+    }
   }
 
   // ---- Dashboard ----

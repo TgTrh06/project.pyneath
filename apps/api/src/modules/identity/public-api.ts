@@ -7,4 +7,11 @@ export {
   type AccountProvisioning,
   type AccountRemoval,
 } from './application/account.ports';
-export type { AccountIdentity, AccountRole, AccountStatus, OrganizationEntity, SessionIdentity } from './domain/identity';
+export type {
+  AccountIdentity,
+  AccountRole,
+  AccountStatus,
+  OrganizationEntity,
+  PasswordResetRequestedEvent,
+  SessionIdentity,
+} from './domain/identity';

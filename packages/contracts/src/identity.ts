@@ -61,6 +61,45 @@ export const resetUserPasswordSchema = z
   })
   .strict();
 
+export const forgotPasswordRequestSchema = z
+  .object({
+    email: emailInputSchema,
+  })
+  .strict();
+
+export const forgotPasswordResponseSchema = z.object({
+  ok: z.literal(true),
+  cooldownSeconds: z.number().int().positive(),
+  expiresInMinutes: z.number().int().positive(),
+});
+
+export const verifyResetCodeSchema = z
+  .object({
+    email: emailInputSchema,
+    code: z.string().trim().regex(/^\d{6}$/, 'Mã xác nhận phải gồm đúng 6 chữ số.'),
+  })
+  .strict();
+
+export const verifyResetCodeResponseSchema = z.object({
+  ok: z.literal(true),
+  resetToken: z.string().regex(/^[a-f0-9]{64}$/),
+  expiresInMinutes: z.number().int().positive(),
+});
+
+export const verifyResetCodeErrorSchema = z.object({
+  ok: z.literal(false),
+  reason: z.enum(['invalid_code', 'too_many_attempts']),
+  remainingAttempts: z.number().int().nonnegative().optional(),
+});
+
+export const resetPasswordWithTokenSchema = z
+  .object({
+    email: emailInputSchema,
+    resetToken: z.string().regex(/^[a-f0-9]{64}$/),
+    newPassword: z.string().min(12).max(64),
+  })
+  .strict();
+
 export const createUserSchema = z
   .object({
     email: emailInputSchema,
@@ -115,6 +154,12 @@ export type UpdateOrganizationInput = z.infer<typeof updateOrganizationSchema>;
 export type CredentialsInput = z.infer<typeof credentialsSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ResetUserPasswordInput = z.infer<typeof resetUserPasswordSchema>;
+export type ForgotPasswordRequestInput = z.infer<typeof forgotPasswordRequestSchema>;
+export type ForgotPasswordResponsePayload = z.infer<typeof forgotPasswordResponseSchema>;
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
+export type VerifyResetCodeResponsePayload = z.infer<typeof verifyResetCodeResponseSchema>;
+export type VerifyResetCodeErrorPayload = z.infer<typeof verifyResetCodeErrorSchema>;
+export type ResetPasswordWithTokenInput = z.infer<typeof resetPasswordWithTokenSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserStatusInput = z.infer<typeof updateUserStatusSchema>;
 export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

@@ -5,6 +5,8 @@ import type {
   AccountStatus,
   AdminUserRecord,
   OrganizationEntity,
+  PasswordResetCodeRecord,
+  PasswordResetRequestedEvent,
   SessionIdentity,
   SessionRecord,
 } from '../domain/identity';
@@ -47,12 +49,41 @@ export interface IdentityRepository {
   rotateSession(oldHash: string | undefined, value: SessionRecord): Promise<void>;
   revoke(tokenHash: string): Promise<void>;
   deleteAccount(accountId: string, context?: TransactionContext): Promise<void>;
+  createPasswordResetCode(input: {
+    organizationId: string;
+    userId: string;
+    codeHash: string;
+    maxAttempts: number;
+    expiresAt: Date;
+    now: Date;
+  }): Promise<PasswordResetCodeRecord>;
+  findLatestPasswordResetCode(userId: string): Promise<PasswordResetCodeRecord | undefined>;
+  incrementPasswordResetAttempts(id: string): Promise<PasswordResetCodeRecord | undefined>;
+  markPasswordResetCodeVerified(
+    id: string,
+    resetTokenHash: string,
+    verifiedAt: Date,
+    resetTokenExpiresAt: Date,
+  ): Promise<boolean>;
+  consumePasswordResetCode(id: string, consumedAt: Date): Promise<boolean>;
 }
 
 export const IDENTITY_REPOSITORY = Symbol('IDENTITY_REPOSITORY');
 
+export interface IdentityMailer {
+  send(input: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+  }): Promise<{ status: 'sent' | 'failed' | 'skipped'; provider: string; error?: string }>;
+}
+
+export const IDENTITY_MAILER = Symbol('IDENTITY_MAILER');
+
 export interface IdentityCrypto {
   token(): string;
+  otpCode(): string;
   hashToken(token: string): string;
   equal(left: string, right: string): boolean;
   hashPassword(password: string): Promise<string>;
@@ -62,11 +93,13 @@ export interface IdentityCrypto {
 export interface IdentityEvents {
   revokedSessions: EventChannel<string>;
   deletedAccounts: EventChannel<string>;
+  passwordResetRequested?: EventChannel<PasswordResetRequestedEvent>;
 }
 
 export interface IdentityAccess {
   readonly revokedSessions: EventSource<string>;
   readonly deletedAccounts: EventSource<string>;
+  readonly passwordResetRequested: EventSource<PasswordResetRequestedEvent>;
   session(token?: string): Promise<SessionIdentity | undefined>;
   csrf(token: string | undefined, submitted: string | undefined, originMatches: boolean): Promise<SessionIdentity>;
   hashToken(token: string): string;

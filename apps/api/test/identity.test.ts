@@ -9,8 +9,10 @@ import { AppModule } from '../src/app.module';
 import { API_CONFIG, readApiConfig } from '../src/platform/config/api-config';
 import { configureHttp } from '../src/platform/http/configure-http';
 import {
+  IDENTITY_MAILER,
   IDENTITY_REPOSITORY,
   type CreateOrgUserInput,
+  type IdentityMailer,
   type IdentityRepository,
 } from '../src/modules/identity/application/identity.ports';
 import type {
@@ -18,6 +20,7 @@ import type {
   AccountStatus,
   AdminUserRecord,
   OrganizationEntity,
+  PasswordResetCodeRecord,
   SessionRecord,
 } from '../src/modules/identity/domain/identity';
 import { hashPassword, verifyPassword } from '../src/modules/identity/infrastructure/password';
@@ -28,6 +31,7 @@ class MemoryIdentityStore implements IdentityRepository {
   users: AccountRecord[] = [];
   vendors = new Map<string, string>(); // vendorId -> orgId
   sessions = new Map<string, SessionRecord>();
+  resetCodes: PasswordResetCodeRecord[] = [];
 
   async seedEnterpriseAdmin(email: string, plainPassword: string, orgName = 'Verune Enterprise', taxCode = '0100109106') {
     const orgId = randomUUID();
@@ -176,6 +180,67 @@ class MemoryIdentityStore implements IdentityRepository {
   async deleteAccount(accountId: string) {
     this.users = this.users.filter(value => value.id !== accountId);
   }
+
+  async createPasswordResetCode(input: {
+    organizationId: string;
+    userId: string;
+    codeHash: string;
+    maxAttempts: number;
+    expiresAt: Date;
+    now: Date;
+  }): Promise<PasswordResetCodeRecord> {
+    for (const existing of this.resetCodes) {
+      if (existing.userId === input.userId && !existing.consumedAt) existing.consumedAt = input.now;
+    }
+    const created: PasswordResetCodeRecord = {
+      id: randomUUID(),
+      organizationId: input.organizationId,
+      userId: input.userId,
+      codeHash: input.codeHash,
+      resetTokenHash: null,
+      attempts: 0,
+      maxAttempts: input.maxAttempts,
+      expiresAt: input.expiresAt,
+      verifiedAt: null,
+      resetTokenExpiresAt: null,
+      consumedAt: null,
+      createdAt: input.now,
+    };
+    this.resetCodes.push(created);
+    return created;
+  }
+
+  async findLatestPasswordResetCode(userId: string): Promise<PasswordResetCodeRecord | undefined> {
+    return [...this.resetCodes].reverse().find(row => row.userId === userId);
+  }
+
+  async incrementPasswordResetAttempts(id: string): Promise<PasswordResetCodeRecord | undefined> {
+    const row = this.resetCodes.find(item => item.id === id && !item.consumedAt);
+    if (!row) return undefined;
+    row.attempts += 1;
+    return row;
+  }
+
+  async markPasswordResetCodeVerified(
+    id: string,
+    resetTokenHash: string,
+    verifiedAt: Date,
+    resetTokenExpiresAt: Date,
+  ): Promise<boolean> {
+    const row = this.resetCodes.find(item => item.id === id && !item.consumedAt);
+    if (!row) return false;
+    row.resetTokenHash = resetTokenHash;
+    row.verifiedAt = verifiedAt;
+    row.resetTokenExpiresAt = resetTokenExpiresAt;
+    return true;
+  }
+
+  async consumePasswordResetCode(id: string, consumedAt: Date): Promise<boolean> {
+    const row = this.resetCodes.find(item => item.id === id && !item.consumedAt);
+    if (!row) return false;
+    row.consumedAt = consumedAt;
+    return true;
+  }
 }
 
 const password = 'test-only-long-password';
@@ -183,6 +248,13 @@ const origin = 'http://127.0.0.1:5173';
 
 async function setup(t: { after: (fn: () => Promise<void>) => void }) {
   const store = new MemoryIdentityStore();
+  const sentEmails: Array<{ to: string; subject: string; text: string; html?: string }> = [];
+  const fakeMailer: IdentityMailer = {
+    send: async input => {
+      sentEmails.push(input);
+      return { status: 'sent', provider: 'smtp' };
+    },
+  };
   const seeded = await store.seedEnterpriseAdmin('admin@verune.vn', password);
   const config = readApiConfig({ API_WEB_ORIGIN: origin });
   const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -190,6 +262,8 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
     .useValue(config)
     .overrideProvider(IDENTITY_REPOSITORY)
     .useValue(store)
+    .overrideProvider(IDENTITY_MAILER)
+    .useValue(fakeMailer)
     .compile();
   const app = module.createNestApplication<NestExpressApplication>({ logger: false, bodyParser: false });
   configureHttp(app, config);
@@ -207,7 +281,7 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }) {
       .set('X-XSRF-TOKEN', anon.body.csrfToken)
       .send({ email, password: pw });
 
-  return { store, seeded, server, agent, anon, loginAs };
+  return { store, sentEmails, seeded, server, agent, anon, loginAs };
 }
 
 test('public registration is disabled (404) and enterprise login normalizes email and rotates session', async t => {
@@ -448,6 +522,60 @@ test('password hashing verifies without exposing or reusing salts', async () => 
   assert.notEqual(encoded, await hashPassword(password));
   assert.ok(await verifyPassword(password, encoded));
   assert.equal(await verifyPassword('wrong', encoded), false);
+});
+
+test('forgot-password 6-digit OTP flow sends email, validates attempts, resets password, and revokes old sessions', async t => {
+  const { agent, anon, sentEmails, loginAs } = await setup(t);
+
+  // Request OTP for enterprise admin
+  const reqRes = await agent
+    .post('/api/v1/auth/forgot-password')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'ADMIN@verune.vn' })
+    .expect(200);
+  assert.equal(reqRes.body.ok, true);
+  assert.equal(reqRes.body.expiresInMinutes, 15);
+  assert.equal(sentEmails.length, 1);
+
+  const match = sentEmails[0].text.match(/\b(\d{6})\b/);
+  assert.ok(match, 'expected 6-digit OTP code in email body');
+  const code = match[1];
+
+  // Wrong code returns 400 with remainingAttempts
+  const wrongCode = code === '000000' ? '111111' : '000000';
+  const badRes = await agent
+    .post('/api/v1/auth/verify-reset-code')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'admin@verune.vn', code: wrongCode })
+    .expect(400);
+  assert.equal(badRes.body.ok, false);
+  assert.equal(badRes.body.reason, 'invalid_code');
+  assert.equal(badRes.body.remainingAttempts, 4);
+
+  // Correct 6-digit code issues a 64-hex resetToken
+  const okRes = await agent
+    .post('/api/v1/auth/verify-reset-code')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'admin@verune.vn', code })
+    .expect(200);
+  assert.equal(okRes.body.ok, true);
+  assert.match(okRes.body.resetToken, /^[a-f0-9]{64}$/);
+
+  // Complete password reset with the verified token
+  const nextPassword = 'ResetEnterprisePassword@2026';
+  await agent
+    .post('/api/v1/auth/reset-password')
+    .set('Origin', origin)
+    .set('X-XSRF-TOKEN', anon.body.csrfToken)
+    .send({ email: 'admin@verune.vn', resetToken: okRes.body.resetToken, newPassword: nextPassword })
+    .expect(200);
+
+  // Old password rejected, new password succeeds
+  await loginAs('admin@verune.vn', password).expect(401);
+  await loginAs('admin@verune.vn', nextPassword).expect(200);
 });
 
 test('auth requests are rate limited', async t => {

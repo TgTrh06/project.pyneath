@@ -14,11 +14,14 @@ import {
   changePasswordSchema,
   createUserSchema,
   credentialsSchema,
+  forgotPasswordRequestSchema,
   idSchema,
+  resetPasswordWithTokenSchema,
   resetUserPasswordSchema,
   updateOrganizationSchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
+  verifyResetCodeSchema,
 } from '@verune/contracts';
 import { principal } from '../../../platform/http/request';
 import { Public } from '../../../platform/security/public.decorator';
@@ -59,6 +62,57 @@ export class IdentityController {
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.identity.logout(req, res);
+  }
+
+  @Public()
+  @Post('auth/forgot-password')
+  @HttpCode(200)
+  async forgotPassword(@Req() req: Request) {
+    this.identity.limit(req);
+    await this.identity.csrf(req);
+    const input = forgotPasswordRequestSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    return this.identity.core.requestPasswordReset(input.data.email);
+  }
+
+  @Public()
+  @Post('auth/verify-reset-code')
+  @HttpCode(200)
+  async verifyResetCode(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    this.identity.limit(req);
+    await this.identity.csrf(req);
+    const input = verifyResetCodeSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    const result = await this.identity.core.verifyPasswordResetCode(input.data.email, input.data.code);
+    if (!result.valid) {
+      res.status(400);
+      return {
+        ok: false as const,
+        reason: result.reason,
+        ...(typeof result.remainingAttempts === 'number' ? { remainingAttempts: result.remainingAttempts } : {}),
+      };
+    }
+    return {
+      ok: true as const,
+      resetToken: result.resetToken,
+      expiresInMinutes: result.expiresInMinutes,
+    };
+  }
+
+  @Public()
+  @Post('auth/reset-password')
+  @HttpCode(200)
+  async resetPassword(@Req() req: Request) {
+    this.identity.limit(req);
+    await this.identity.csrf(req);
+    const input = resetPasswordWithTokenSchema.safeParse(req.body);
+    if (!input.success) throw new BadRequestException();
+    await this.identity.core.resetPasswordWithToken(
+      input.data.email,
+      input.data.resetToken,
+      input.data.newPassword,
+    );
+    return { ok: true as const };
   }
 
   @Post('auth/change-password')

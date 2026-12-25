@@ -20,7 +20,8 @@ export function isImportantNotification(item: NotificationRecord): boolean {
     item.type === 'EXPENSE_ASSIGNED' ||
     item.type === 'EXTRACTION_COMPLETED' ||
     item.type === 'EXTRACTION_FAILED' ||
-    item.type === 'EXPENSE_DECIDED'
+    item.type === 'EXPENSE_DECIDED' ||
+    item.type === 'PASSWORD_RESET_REQUESTED'
   );
 }
 
@@ -93,12 +94,26 @@ export function NotificationBell({
           if (isImportantNotification(payload)) {
             const fraudCount =
               typeof payload.metadata?.fraudCount === 'number' ? payload.metadata.fraudCount : 0;
+            const customBadge =
+              typeof payload.metadata?.badgeLabel === 'string' && payload.metadata.badgeLabel.trim()
+                ? payload.metadata.badgeLabel.trim()
+                : undefined;
+            const customAction =
+              typeof payload.metadata?.actionLabel === 'string' && payload.metadata.actionLabel.trim()
+                ? payload.metadata.actionLabel.trim()
+                : undefined;
             pushImportantToast({
               id: `notif-${payload.id}`,
               title: payload.title,
               body: payload.body,
-              badgeLabel: fraudCount > 0 ? 'Quan trọng · Fraud Shield' : 'Quan trọng',
-              actionLabel: 'Xem ngay',
+              badgeLabel:
+                customBadge ??
+                (fraudCount > 0
+                  ? 'Quan trọng · Fraud Shield'
+                  : payload.type === 'PASSWORD_RESET_REQUESTED'
+                    ? 'Quan trọng · Bảo mật'
+                    : 'Quan trọng'),
+              actionLabel: customAction ?? (payload.type === 'PASSWORD_RESET_REQUESTED' ? 'Mở Nhân sự' : 'Xem ngay'),
               durationMs: IMPORTANT_TOAST_DURATION_MS,
               onAction: () => {
                 void handleOpenItemRef.current(payload);
@@ -197,7 +212,13 @@ export function NotificationBell({
                           )}
                         >
                           <Sparkles className="size-2.5" aria-hidden="true" />
-                          <span>{fraudCount > 0 ? 'Quan trọng · Fraud' : 'Quan trọng'}</span>
+                          <span>
+                            {fraudCount > 0
+                              ? 'Quan trọng · Fraud'
+                              : item.type === 'PASSWORD_RESET_REQUESTED'
+                                ? 'Quan trọng · Bảo mật'
+                                : 'Quan trọng'}
+                          </span>
                         </span>
                       )}
                     </div>

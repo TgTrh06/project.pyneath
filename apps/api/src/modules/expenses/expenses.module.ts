@@ -1,9 +1,14 @@
-import { Module, OnModuleInit } from '@nestjs/common';
+import { Inject, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { API_CONFIG, type ApiConfig } from '../../platform/config/api-config';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { MailerService } from '../../platform/mail/mailer.service';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/kernel/unit-of-work';
-import { ACCOUNT_PROVISIONING, type AccountProvisioning } from '../identity/public-api';
+import {
+  ACCOUNT_PROVISIONING,
+  IDENTITY_ACCESS,
+  type AccountProvisioning,
+  type IdentityAccess,
+} from '../identity/public-api';
 import { IdentityModule } from '../identity/identity.module';
 import { DemoService } from './application/demo.service';
 import {
@@ -91,13 +96,23 @@ import { VendorsAuditController } from './presentation/vendors-audit.controller'
   ],
   exports: [ExpensesService, DemoService, EXPENSES_REPOSITORY, NOTIFICATION_EVENTS, DOCUMENT_STORAGE],
 })
-export class ExpensesModule implements OnModuleInit {
+export class ExpensesModule implements OnModuleInit, OnModuleDestroy {
+  private resetSub?: { unsubscribe(): void };
+
   constructor(
     private readonly queue: ExtractionQueueService,
     private readonly expenses: ExpensesService,
+    @Inject(IDENTITY_ACCESS) private readonly identity: IdentityAccess,
   ) {}
 
   onModuleInit(): void {
     this.queue.registerProcessor(payload => this.expenses.processExtractionJob(payload));
+    this.resetSub = this.identity.passwordResetRequested.subscribe(event => {
+      void this.expenses.notifyAdminsPasswordResetRequested(event);
+    });
+  }
+
+  onModuleDestroy(): void {
+    this.resetSub?.unsubscribe();
   }
 }

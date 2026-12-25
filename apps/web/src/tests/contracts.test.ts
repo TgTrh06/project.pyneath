@@ -7,15 +7,18 @@ import {
   dateTimeSchema,
   demoSampleDescriptorSchema,
   expenseDecisionSchema,
+  forgotPasswordRequestSchema,
   fraudFlagSchema,
   idSchema,
   invoiceExtractedFieldsSchema,
   notificationTypeSchema,
   organizationSchema,
   preferencesSchema,
+  resetPasswordWithTokenSchema,
   resetUserPasswordSchema,
   updateOrganizationSchema,
   utcDateTimeSchema,
+  verifyResetCodeSchema,
 } from '@verune/contracts';
 
 describe('Verune Single-Enterprise Expense & Invoice OCR contracts', () => {
@@ -102,10 +105,30 @@ describe('Verune Single-Enterprise Expense & Invoice OCR contracts', () => {
       'EXTRACTION_COMPLETED',
       'EXTRACTION_FAILED',
       'EXPENSE_DECIDED',
+      'PASSWORD_RESET_REQUESTED',
     ]) {
       expect(notificationTypeSchema.safeParse(nType).success).toBe(true);
     }
     expect(notificationTypeSchema.safeParse('UNKNOWN_EVENT').success).toBe(false);
+
+    expect(forgotPasswordRequestSchema.safeParse({ email: '  User@Verune.VN ' }).success).toBe(true);
+    expect(verifyResetCodeSchema.safeParse({ email: 'user@verune.vn', code: '123456' }).success).toBe(true);
+    expect(verifyResetCodeSchema.safeParse({ email: 'user@verune.vn', code: '12345' }).success).toBe(false);
+    expect(verifyResetCodeSchema.safeParse({ email: 'user@verune.vn', code: '12ab56' }).success).toBe(false);
+    expect(
+      resetPasswordWithTokenSchema.safeParse({
+        email: 'user@verune.vn',
+        resetToken: 'a'.repeat(64),
+        newPassword: 'NewStrongPassword@2026',
+      }).success,
+    ).toBe(true);
+    expect(
+      resetPasswordWithTokenSchema.safeParse({
+        email: 'user@verune.vn',
+        resetToken: 'short-token',
+        newPassword: 'NewStrongPassword@2026',
+      }).success,
+    ).toBe(false);
 
     expect(
       dashboardSummarySchema.safeParse({

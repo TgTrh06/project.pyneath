@@ -47,16 +47,45 @@ function sendViaSmtp(
       return;
     }
 
-    const body = [
-      `From: ${sanitizeHeader(from)}`,
-      `To: ${sanitizeHeader(input.to)}`,
-      `Subject: =?UTF-8?B?${Buffer.from(sanitizeHeader(input.subject), 'utf8').toString('base64')}?=`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=utf-8',
-      '',
-      input.text.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..'),
-      '.',
-    ].join('\r\n');
+    const textB64 = Buffer.from(input.text, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').trimEnd();
+    const body = input.html
+      ? (() => {
+          const boundary = `verune_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+          const htmlB64 = Buffer.from(input.html, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').trimEnd();
+          return [
+            `From: ${sanitizeHeader(from)}`,
+            `To: ${sanitizeHeader(input.to)}`,
+            `Subject: =?UTF-8?B?${Buffer.from(sanitizeHeader(input.subject), 'utf8').toString('base64')}?=`,
+            'MIME-Version: 1.0',
+            `Content-Type: multipart/alternative; boundary="${boundary}"`,
+            '',
+            `--${boundary}`,
+            'Content-Type: text/plain; charset=utf-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            textB64,
+            '',
+            `--${boundary}`,
+            'Content-Type: text/html; charset=utf-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            htmlB64,
+            '',
+            `--${boundary}--`,
+            '.',
+          ].join('\r\n');
+        })()
+      : [
+          `From: ${sanitizeHeader(from)}`,
+          `To: ${sanitizeHeader(input.to)}`,
+          `Subject: =?UTF-8?B?${Buffer.from(sanitizeHeader(input.subject), 'utf8').toString('base64')}?=`,
+          'MIME-Version: 1.0',
+          'Content-Type: text/plain; charset=utf-8',
+          'Content-Transfer-Encoding: base64',
+          '',
+          textB64,
+          '.',
+        ].join('\r\n');
 
     const commands = [
       'EHLO verune.local',
@@ -143,7 +172,10 @@ export class MailerService {
             personalizations: [{ to: [{ email: input.to }] }],
             from: { email: this.config.EMAIL_FROM },
             subject: input.subject,
-            content: [{ type: 'text/plain', value: input.text }],
+            content: [
+              { type: 'text/plain', value: input.text },
+              ...(input.html ? [{ type: 'text/html', value: input.html }] : []),
+            ],
           }),
           signal: AbortSignal.timeout(8000),
         });

@@ -126,6 +126,7 @@ export const notificationTypeSchema = z.enum([
   'EXTRACTION_COMPLETED',
   'EXTRACTION_FAILED',
   'EXPENSE_DECIDED',
+  'PASSWORD_RESET_REQUESTED',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 
