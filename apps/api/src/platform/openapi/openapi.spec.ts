@@ -180,9 +180,9 @@ export function buildOpenApiSpec(serverUrl = '') {
       '/api/v1/expenses/reports/export': {
         get: {
           tags: ['Expenses & Invoices'],
-          summary: 'Xuất CSV bảng kê hóa đơn GTGT hoặc tổng hợp nhà cung cấp (UTF-8 BOM)',
+          summary: 'Xuất Excel (.xlsx TT80 PL 01-2/GTGT + MISA AMIS-SME + AP Aging) hoặc CSV (vat_csv, vendor_csv, misa_csv)',
           security: [{ cookieAuth: [] }],
-          responses: { '200': { description: 'CSV download' } },
+          responses: { '200': { description: 'XLSX or CSV download' } },
         },
       },
       '/api/v1/expenses/vendor/portal': {
@@ -216,6 +216,22 @@ export function buildOpenApiSpec(serverUrl = '') {
           summary: 'Trích xuất nhanh XML/PDF/Ảnh để điền tự động biểu mẫu tạo khoản chi (Zero-Typing Intake)',
           security: [{ cookieAuth: [] }],
           responses: { '200': { description: 'Draft parsed invoice fields and matched vendor' } },
+        },
+      },
+      '/api/v1/expenses/batch-propose': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Đề xuất phê duyệt hàng loạt các khoản chi đã chọn',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Batch propose result with per-item status' } },
+        },
+      },
+      '/api/v1/expenses/batch-approve': {
+        post: {
+          tags: ['Expenses & Invoices'],
+          summary: 'Phê duyệt hàng loạt các khoản chi đủ điều kiện (tuân thủ RBAC, SoD & Fraud Shield)',
+          security: [{ cookieAuth: [] }],
+          responses: { '200': { description: 'Batch approve result with per-item status' } },
         },
       },
       '/api/v1/expenses': {

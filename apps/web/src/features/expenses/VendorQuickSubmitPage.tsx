@@ -15,6 +15,7 @@ import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expense
 import { invalidateViewCache } from '../../shared/api/viewCache';
 import {
   ActionMorphPill,
+  AppSelect,
   Badge,
   Button,
   Card,
@@ -168,21 +169,20 @@ export function VendorQuickSubmitPage({
                 <Label htmlFor="vendor-submit-expense" className="text-[13.5px] font-semibold">
                   1. Chọn khoản chi cần nộp hóa đơn
                 </Label>
-                <select
+                <AppSelect
                   id="vendor-submit-expense"
                   value={selectedId}
-                  onChange={e => {
-                    setSelectedId(e.target.value);
+                  onValueChange={val => {
+                    setSelectedId(val);
                     setPrecheckResult(null);
                   }}
-                  className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
-                >
-                  {expenses.map(exp => (
-                    <option key={exp.id} value={exp.id}>
-                      {exp.code} · {exp.title} ({formatVnd(exp.expectedTotalVnd)})
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel={bi('Chọn khoản chi cần nộp hóa đơn', 'Select expense to submit invoice')}
+                  options={expenses.map(exp => ({
+                    value: exp.id,
+                    label: `${exp.code} · ${exp.title} (${formatVnd(exp.expectedTotalVnd, locale)})`,
+                  }))}
+                  className="h-11"
+                />
 
                 {selectedExpense && (
                   <div className="rounded-xl border border-border bg-muted/45 p-3.5 text-[13px]">

@@ -70,6 +70,8 @@ export interface AuditEventEntity {
   seq: number;
   actorId: string | null;
   actorRole: string;
+  actorName?: string | null;
+  actorEmail?: string | null;
   action: string;
   targetType: string;
   targetId: string;

@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { expensesApi } from '../shared/api/expenses';
-import { readViewCache } from '../shared/api/viewCache';
+import { readViewCache, writeViewCache } from '../shared/api/viewCache';
 import type { AuthSession } from '../shared/auth/auth';
 import { useI18n } from '../shared/i18n';
 import { cn } from '../shared/lib/cn';
@@ -82,16 +82,24 @@ export function CommandPalette({
     if (cached) {
       setExpenses(cached.expenses);
       setVendors(cached.vendors);
-      return;
+    } else {
+      setLoadingData(true);
     }
-    setLoadingData(true);
     try {
       const [expRes, vendorRes] = await Promise.all([
-        expensesApi.listExpenses().catch(() => ({ expenses: [] })),
-        isStaff ? expensesApi.listVendors().catch(() => ({ vendors: [] })) : Promise.resolve({ vendors: [] }),
+        expensesApi.listExpenses().catch(() => null),
+        isStaff ? expensesApi.listVendors().catch(() => null) : Promise.resolve({ vendors: [] }),
       ]);
-      setExpenses(expRes.expenses);
-      setVendors(vendorRes.vendors);
+      if (expRes || vendorRes) {
+        const nextExpenses = expRes?.expenses ?? cached?.expenses ?? [];
+        const nextVendors = vendorRes?.vendors ?? cached?.vendors ?? [];
+        setExpenses(nextExpenses);
+        setVendors(nextVendors);
+        writeViewCache(cacheOwner, 'expenses-list', {
+          expenses: nextExpenses,
+          vendors: nextVendors,
+        });
+      }
     } finally {
       setLoadingData(false);
     }

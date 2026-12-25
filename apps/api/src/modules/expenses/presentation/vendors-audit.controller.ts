@@ -68,10 +68,18 @@ export class VendorsAuditController {
   }
 
   @Get('audit-events')
-  async listAudit(@Req() req: Request, @Query('limit') limitRaw?: string) {
+  async listAudit(
+    @Req() req: Request,
+    @Query('limit') limitRaw?: string,
+    @Query('offset') offsetRaw?: string,
+  ) {
     const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 100;
-    const events = await this.expenses.listAuditEvents(principal(req), Number.isFinite(limit) ? limit : 100);
-    return { events };
+    const offset = offsetRaw ? Number.parseInt(offsetRaw, 10) : 0;
+    return this.expenses.listAuditEventsPage(
+      principal(req),
+      Number.isFinite(limit) ? limit : 100,
+      Number.isFinite(offset) ? offset : 0,
+    );
   }
 
   @Post('audit-events/verify')

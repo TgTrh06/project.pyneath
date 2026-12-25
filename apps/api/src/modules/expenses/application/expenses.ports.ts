@@ -122,7 +122,8 @@ export interface ExpensesRepository {
     targetId: string;
     payload: Record<string, unknown>;
   }): Promise<AuditEventEntity>;
-  listAuditEvents(organizationId: string, limit?: number): Promise<AuditEventEntity[]>;
+  listAuditEvents(organizationId: string, limit?: number, offset?: number): Promise<AuditEventEntity[]>;
+  countAuditEvents?(organizationId: string): Promise<number>;
   listAllAuditEventsAsc(organizationId: string): Promise<AuditEventEntity[]>;
 
   listExistingHashesAndKeys(

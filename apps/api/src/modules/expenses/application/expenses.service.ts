@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type {
   ApprovalPolicy,
+  BatchExpenseActionInput,
+  BatchExpenseActionResult,
   CancelExpenseInput,
   ChainVerifyResult,
   CreateExpenseCommentInput,
@@ -22,6 +24,8 @@ import type {
   ParseExpenseDraftResponse,
   ProposeExpenseInput,
   ReopenExpenseInput,
+  ReportAgingBucket,
+  ReportCashflowBucket,
   ReportsSummaryResponse,
   ReportVatEntry,
   ReportVendorBreakdown,
@@ -29,6 +33,7 @@ import type {
   SidebarCountsResponse,
   UpdateExpenseInput,
   UpdateVendorInput,
+  VatEligibility,
   VendorInvoiceHistoryItem,
   VendorPortalResponse,
 } from '@verune/contracts';
@@ -51,6 +56,7 @@ import {
   type ExpenseInvoiceEntity,
 } from '../domain/expenses';
 import { verifyAuditEventChain } from '../domain/hash-chain';
+import { generateReportsXlsx } from '../domain/xlsx-exporter';
 import type {
   DocumentStoragePort,
   ExpenseAgentPort,
@@ -488,17 +494,24 @@ export class ExpensesService {
     const fromIso = range?.from && /^\d{4}-\d{2}-\d{2}$/.test(range.from) ? range.from : null;
     const toIso = range?.to && /^\d{4}-\d{2}-\d{2}$/.test(range.to) ? range.to : null;
 
-    const [allExpenses, allInvoices] = await Promise.all([
+    const toVnDate = (d: Date): string => {
+      // Asia/Ho_Chi_Minh is fixed UTC+7 (no DST)
+      return new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    };
+    const todayVn = toVnDate(new Date());
+    const parseIsoDayUtc = (iso: string): number => {
+      const [y, m, d] = iso.split('-').map(n => Number.parseInt(n, 10));
+      return Date.UTC(y || 1970, (m || 1) - 1, d || 1);
+    };
+    const todayUtcMs = parseIsoDayUtc(todayVn);
+
+    const [allExpenses, allInvoices, allVendors] = await Promise.all([
       this.repo.listExpenses(actor.organizationId),
       this.repo.listAllOrgInvoices(actor.organizationId),
+      this.repo.listVendors(actor.organizationId),
     ]);
 
-    const filteredExpenses = allExpenses.filter(exp => {
-      const day = exp.createdAt.toISOString().slice(0, 10);
-      if (fromIso && day < fromIso) return false;
-      if (toIso && day > toIso) return false;
-      return true;
-    });
+    const vendorCodeById = new Map(allVendors.map(v => [v.id, v.code]));
 
     const activeInvoiceByExpense = new Map<string, ExpenseInvoiceEntity>();
     for (const inv of allInvoices) {
@@ -506,6 +519,19 @@ export class ExpensesService {
         activeInvoiceByExpense.set(inv.expenseId, inv);
       }
     }
+
+    // Filter period by official invoice issueDate (NLap) when present, falling back to createdAt in Asia/Ho_Chi_Minh (UTC+7)
+    const filteredExpenses = allExpenses.filter(exp => {
+      const inv = activeInvoiceByExpense.get(exp.id);
+      const merged = inv ? mergeExtractedFields(inv.extractedFields, inv.editedFields) : null;
+      const effectiveDay =
+        merged?.issueDate && /^\d{4}-\d{2}-\d{2}$/.test(merged.issueDate)
+          ? merged.issueDate
+          : toVnDate(exp.createdAt);
+      if (fromIso && effectiveDay < fromIso) return false;
+      if (toIso && effectiveDay > toIso) return false;
+      return true;
+    });
 
     let approvedCount = 0;
     let pendingCount = 0;
@@ -515,6 +541,28 @@ export class ExpensesService {
     let subtotalVnd = 0;
     let vatVnd = 0;
     let totalVnd = 0;
+    let deductibleCount = 0;
+    let deductibleSubtotalVnd = 0;
+    let deductibleVatVnd = 0;
+    let deductibleTotalVnd = 0;
+    let pendingVatVnd = 0;
+    let ineligibleVatVnd = 0;
+
+    const agingMap: Record<ReportAgingBucket['key'], ReportAgingBucket> = {
+      current: { key: 'current', count: 0, totalVnd: 0 },
+      overdue_1_30: { key: 'overdue_1_30', count: 0, totalVnd: 0 },
+      overdue_31_60: { key: 'overdue_31_60', count: 0, totalVnd: 0 },
+      overdue_60_plus: { key: 'overdue_60_plus', count: 0, totalVnd: 0 },
+    };
+
+    const cashflowMap: Record<ReportCashflowBucket['key'], ReportCashflowBucket> = {
+      overdue: { key: 'overdue', labelVi: 'Đã quá hạn', labelEn: 'Overdue', count: 0, totalVnd: 0 },
+      next_7d: { key: 'next_7d', labelVi: 'Trong 7 ngày tới', labelEn: 'Next 7 days', count: 0, totalVnd: 0 },
+      next_14d: { key: 'next_14d', labelVi: '8 – 14 ngày tới', labelEn: '8 – 14 days', count: 0, totalVnd: 0 },
+      next_30d: { key: 'next_30d', labelVi: '15 – 30 ngày tới', labelEn: '15 – 30 days', count: 0, totalVnd: 0 },
+      later: { key: 'later', labelVi: 'Sau 30 ngày', labelEn: '30+ days', count: 0, totalVnd: 0 },
+      no_due_date: { key: 'no_due_date', labelVi: 'Chưa gắn hạn chi', labelEn: 'No due date', count: 0, totalVnd: 0 },
+    };
 
     const vendorMap = new Map<string, ReportVendorBreakdown>();
     const vatRegister: ReportVatEntry[] = [];
@@ -522,20 +570,94 @@ export class ExpensesService {
     for (const exp of filteredExpenses) {
       const inv = activeInvoiceByExpense.get(exp.id);
       const merged = inv ? mergeExtractedFields(inv.extractedFields, inv.editedFields) : null;
-      const lineSub = merged && merged.totalVnd > 0 ? merged.subtotalVnd : exp.expectedSubtotalVnd;
-      const lineVat = merged && merged.totalVnd > 0 ? merged.vatAmountVnd : exp.expectedVatVnd;
-      const lineTotal = merged && merged.totalVnd > 0 ? merged.totalVnd : exp.expectedTotalVnd;
+      const hasExtractedTotal = Boolean(merged && merged.totalVnd !== 0);
+      const lineSub = hasExtractedTotal && merged ? merged.subtotalVnd : exp.expectedSubtotalVnd;
+      const lineVat = hasExtractedTotal && merged ? merged.vatAmountVnd : exp.expectedVatVnd;
+      const lineTotal = hasExtractedTotal && merged ? merged.totalVnd : exp.expectedTotalVnd;
       const invFraudCount = inv?.fraudFindings.length ?? 0;
+      const hasCriticalFraud = Boolean(inv?.fraudFindings.some(f => f.severity === 'critical'));
 
-      subtotalVnd += lineSub;
-      vatVnd += lineVat;
-      totalVnd += lineTotal;
-      if (invFraudCount > 0) fraudCount += 1;
+      // Strict TT80 Input VAT Eligibility classification
+      let vatEligibility: VatEligibility;
+      if (exp.status === 'cancelled' || exp.status === 'rejected') {
+        vatEligibility = 'ineligible';
+      } else if (exp.status === 'approved') {
+        vatEligibility = hasCriticalFraud ? 'ineligible' : 'deductible';
+      } else {
+        vatEligibility = 'pending';
+      }
+
+      const isCancelled = exp.status === 'cancelled';
+      if (!isCancelled) {
+        subtotalVnd += lineSub;
+        vatVnd += lineVat;
+        totalVnd += lineTotal;
+        if (invFraudCount > 0) fraudCount += 1;
+      }
+
+      if (vatEligibility === 'deductible') {
+        deductibleCount += 1;
+        deductibleSubtotalVnd += lineSub;
+        deductibleVatVnd += lineVat;
+        deductibleTotalVnd += lineTotal;
+      } else if (vatEligibility === 'pending') {
+        pendingVatVnd += lineVat;
+      } else if (!isCancelled) {
+        ineligibleVatVnd += lineVat;
+      }
 
       if (exp.status === 'approved') approvedCount += 1;
-      if (exp.status === 'assigned' || exp.status === 'processing' || exp.status === 'mismatch' || exp.status === 'matched' || exp.status === 'proposed') {
+      const isOpenObligation =
+        exp.status === 'assigned' ||
+        exp.status === 'processing' ||
+        exp.status === 'mismatch' ||
+        exp.status === 'matched' ||
+        exp.status === 'proposed' ||
+        exp.status === 'failed';
+      if (isOpenObligation) {
         pendingCount += 1;
+        // AP Aging & Cashflow Forecast for open payables
+        if (exp.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(exp.dueDate)) {
+          const deltaDays = Math.round((parseIsoDayUtc(exp.dueDate) - todayUtcMs) / 86_400_000);
+          if (deltaDays >= 0) {
+            agingMap.current.count += 1;
+            agingMap.current.totalVnd += lineTotal;
+            if (deltaDays <= 7) {
+              cashflowMap.next_7d.count += 1;
+              cashflowMap.next_7d.totalVnd += lineTotal;
+            } else if (deltaDays <= 14) {
+              cashflowMap.next_14d.count += 1;
+              cashflowMap.next_14d.totalVnd += lineTotal;
+            } else if (deltaDays <= 30) {
+              cashflowMap.next_30d.count += 1;
+              cashflowMap.next_30d.totalVnd += lineTotal;
+            } else {
+              cashflowMap.later.count += 1;
+              cashflowMap.later.totalVnd += lineTotal;
+            }
+          } else {
+            const overdueDays = -deltaDays;
+            cashflowMap.overdue.count += 1;
+            cashflowMap.overdue.totalVnd += lineTotal;
+            if (overdueDays <= 30) {
+              agingMap.overdue_1_30.count += 1;
+              agingMap.overdue_1_30.totalVnd += lineTotal;
+            } else if (overdueDays <= 60) {
+              agingMap.overdue_31_60.count += 1;
+              agingMap.overdue_31_60.totalVnd += lineTotal;
+            } else {
+              agingMap.overdue_60_plus.count += 1;
+              agingMap.overdue_60_plus.totalVnd += lineTotal;
+            }
+          }
+        } else {
+          agingMap.current.count += 1;
+          agingMap.current.totalVnd += lineTotal;
+          cashflowMap.no_due_date.count += 1;
+          cashflowMap.no_due_date.totalVnd += lineTotal;
+        }
       }
+
       if (['matched', 'mismatch', 'proposed', 'approved', 'rejected'].includes(exp.status)) {
         evaluatedCount += 1;
         if (['matched', 'proposed', 'approved'].includes(exp.status)) cleanCount += 1;
@@ -543,40 +665,53 @@ export class ExpensesService {
 
       const vName = exp.vendorName ?? 'Nhà cung cấp';
       const vTax = exp.vendorTaxCode ?? '';
-      const existingVendor = vendorMap.get(exp.vendorId) ?? {
-        vendorId: exp.vendorId,
-        vendorName: vName,
-        vendorTaxCode: vTax,
-        expenseCount: 0,
-        approvedCount: 0,
-        totalSubtotalVnd: 0,
-        totalVatVnd: 0,
-        totalVnd: 0,
-        fraudCount: 0,
-      };
-      existingVendor.expenseCount += 1;
-      if (exp.status === 'approved') existingVendor.approvedCount += 1;
-      existingVendor.totalSubtotalVnd += lineSub;
-      existingVendor.totalVatVnd += lineVat;
-      existingVendor.totalVnd += lineTotal;
-      if (invFraudCount > 0) existingVendor.fraudCount += 1;
-      vendorMap.set(exp.vendorId, existingVendor);
+      if (!isCancelled) {
+        const existingVendor = vendorMap.get(exp.vendorId) ?? {
+          vendorId: exp.vendorId,
+          vendorName: vName,
+          vendorTaxCode: vTax,
+          expenseCount: 0,
+          approvedCount: 0,
+          totalSubtotalVnd: 0,
+          totalVatVnd: 0,
+          totalVnd: 0,
+          fraudCount: 0,
+        };
+        existingVendor.expenseCount += 1;
+        if (exp.status === 'approved') existingVendor.approvedCount += 1;
+        existingVendor.totalSubtotalVnd += lineSub;
+        existingVendor.totalVatVnd += lineVat;
+        existingVendor.totalVnd += lineTotal;
+        if (invFraudCount > 0) existingVendor.fraudCount += 1;
+        vendorMap.set(exp.vendorId, existingVendor);
+      }
+
+      const effectiveIssueDate =
+        merged?.issueDate && /^\d{4}-\d{2}-\d{2}$/.test(merged.issueDate)
+          ? merged.issueDate
+          : toVnDate(exp.createdAt);
 
       vatRegister.push({
         expenseId: exp.id,
         expenseCode: exp.code,
         expenseTitle: exp.title,
         expenseStatus: exp.status,
+        vendorCode: vendorCodeById.get(exp.vendorId) ?? '',
         vendorName: vName,
         vendorTaxCode: vTax,
         invoiceNumber: merged?.invoiceNumber ?? '',
         invoiceSeries: merged?.invoiceSeries ?? '',
-        issueDate: merged?.issueDate ?? exp.createdAt.toISOString().slice(0, 10),
+        issueDate: effectiveIssueDate,
+        dueDate: exp.dueDate,
+        vatRatePct:
+          exp.vatRatePct ??
+          (lineSub > 0 ? Math.round((lineVat / lineSub) * 100) : null),
         subtotalVnd: lineSub,
         vatAmountVnd: lineVat,
         totalVnd: lineTotal,
         matchStatus: inv?.matchStatus ?? 'pending',
         fraudCount: invFraudCount,
+        vatEligibility,
       });
     }
 
@@ -585,7 +720,7 @@ export class ExpensesService {
     return {
       period: { from: fromIso, to: toIso },
       totals: {
-        expenseCount: filteredExpenses.length,
+        expenseCount: filteredExpenses.filter(e => e.status !== 'cancelled').length,
         approvedCount,
         pendingCount,
         matchedRatePct: evaluatedCount > 0 ? Math.round((cleanCount / evaluatedCount) * 100) : 0,
@@ -593,15 +728,43 @@ export class ExpensesService {
         subtotalVnd,
         vatVnd,
         totalVnd,
+        deductibleCount,
+        deductibleSubtotalVnd,
+        deductibleVatVnd,
+        deductibleTotalVnd,
+        pendingVatVnd,
+        ineligibleVatVnd,
       },
       byVendor,
       vatRegister,
+      apAging: [
+        agingMap.current,
+        agingMap.overdue_1_30,
+        agingMap.overdue_31_60,
+        agingMap.overdue_60_plus,
+      ],
+      cashflowForecast: [
+        cashflowMap.overdue,
+        cashflowMap.next_7d,
+        cashflowMap.next_14d,
+        cashflowMap.next_30d,
+        cashflowMap.later,
+        cashflowMap.no_due_date,
+      ],
     };
+  }
+
+  async exportReportsXlsx(
+    actor: ExpensesPrincipal,
+    range?: { from?: string; to?: string },
+  ): Promise<Buffer> {
+    const summary = await this.getReportsSummary(actor, range);
+    return generateReportsXlsx(summary);
   }
 
   async exportReportsCsv(
     actor: ExpensesPrincipal,
-    format: 'vat_csv' | 'vendor_csv',
+    format: 'vat_csv' | 'vendor_csv' | 'misa_csv',
     range?: { from?: string; to?: string },
   ): Promise<string> {
     const summary = await this.getReportsSummary(actor, range);
@@ -633,10 +796,59 @@ export class ExpensesService {
       return `\uFEFF${[header.map(escapeCsvCell).join(','), ...rows].join('\r\n')}\r\n`;
     }
 
+    if (format === 'misa_csv') {
+      const header = [
+        'Ngày hạch toán',
+        'Ngày chứng từ',
+        'Số chứng từ',
+        'Diễn giải',
+        'Mã NCC',
+        'Tên nhà cung cấp',
+        'MST',
+        'TK Nợ chi phí',
+        'TK Thuế GTGT',
+        'TK Có công nợ',
+        'Tiền hàng (VND)',
+        'Thuế GTGT (VND)',
+        'Tổng tiền (VND)',
+        'Ký hiệu HĐ',
+        'Số hóa đơn',
+        'Ngày hóa đơn',
+        'Trạng thái khấu trừ',
+      ];
+      const rows = summary.vatRegister
+        .filter(r => r.expenseStatus !== 'cancelled')
+        .map(r =>
+          [
+            r.issueDate,
+            r.issueDate,
+            r.expenseCode,
+            r.expenseTitle,
+            r.vendorCode ?? '',
+            r.vendorName,
+            r.vendorTaxCode,
+            '642',
+            '1331',
+            '331',
+            r.subtotalVnd,
+            r.vatAmountVnd,
+            r.totalVnd,
+            r.invoiceSeries,
+            r.invoiceNumber,
+            r.issueDate,
+            r.vatEligibility,
+          ]
+            .map(escapeCsvCell)
+            .join(','),
+        );
+      return `\uFEFF${[header.map(escapeCsvCell).join(','), ...rows].join('\r\n')}\r\n`;
+    }
+
     const header = [
       'Mã chi phí',
       'Nội dung',
       'Trạng thái',
+      'Điều kiện khấu trừ (TT80)',
       'Nhà cung cấp',
       'MST bên bán',
       'Ký hiệu HĐ',
@@ -653,6 +865,7 @@ export class ExpensesService {
         r.expenseCode,
         r.expenseTitle,
         r.expenseStatus,
+        r.vatEligibility,
         r.vendorName,
         r.vendorTaxCode,
         r.invoiceSeries,
@@ -1044,10 +1257,32 @@ export class ExpensesService {
 
   // ---- Audit Hash Chain ----
 
-  async listAuditEvents(actor: ExpensesPrincipal, limit = 100) {
+  async listAuditEvents(actor: ExpensesPrincipal, limit = 100, offset = 0) {
     if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
-    const rows = await this.repo.listAuditEvents(actor.organizationId, limit);
+    const safeLimit = Math.max(1, Math.min(500, limit));
+    const safeOffset = Math.max(0, offset);
+    const rows = await this.repo.listAuditEvents(actor.organizationId, safeLimit, safeOffset);
     return rows.map(toAuditEventRecord);
+  }
+
+  async listAuditEventsPage(actor: ExpensesPrincipal, limit = 100, offset = 0) {
+    if (actor.role !== 'admin') throw new BusinessError('FORBIDDEN');
+    const safeLimit = Math.max(1, Math.min(500, limit));
+    const safeOffset = Math.max(0, offset);
+    const [rows, total] = await Promise.all([
+      this.repo.listAuditEvents(actor.organizationId, safeLimit, safeOffset),
+      this.repo.countAuditEvents
+        ? this.repo.countAuditEvents(actor.organizationId)
+        : Promise.resolve(safeOffset + safeLimit),
+    ]);
+    const events = rows.map(toAuditEventRecord);
+    return {
+      events,
+      total: Math.max(total, safeOffset + events.length),
+      hasMore: this.repo.countAuditEvents
+        ? safeOffset + events.length < total
+        : events.length === safeLimit,
+    };
   }
 
   async verifyAuditChain(actor: ExpensesPrincipal): Promise<ChainVerifyResult> {
@@ -2035,6 +2270,63 @@ export class ExpensesService {
     }
 
     return toExpenseRecord(updated);
+  }
+
+  async batchProposeExpenses(
+    actor: ExpensesPrincipal,
+    input: BatchExpenseActionInput,
+  ): Promise<BatchExpenseActionResult> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const succeededIds: string[] = [];
+    const failed: BatchExpenseActionResult['failed'] = [];
+    const seen = new Set<string>();
+    for (const expenseId of input.expenseIds) {
+      if (seen.has(expenseId)) continue;
+      seen.add(expenseId);
+      const exp = await this.repo.getExpense(actor.organizationId, expenseId);
+      const code = exp?.code ?? expenseId.slice(0, 8);
+      try {
+        await this.proposeExpense(actor, expenseId, input.note ? { note: input.note } : undefined);
+        succeededIds.push(expenseId);
+      } catch (err) {
+        const message =
+          err instanceof BusinessError
+            ? err.message
+            : 'Không thể đề xuất phê duyệt hồ sơ này.';
+        failed.push({ expenseId, code, reason: message });
+      }
+    }
+    return { succeededIds, failed };
+  }
+
+  async batchApproveExpenses(
+    actor: ExpensesPrincipal,
+    input: BatchExpenseActionInput,
+  ): Promise<BatchExpenseActionResult> {
+    if (actor.role === 'vendor') throw new BusinessError('FORBIDDEN');
+    const succeededIds: string[] = [];
+    const failed: BatchExpenseActionResult['failed'] = [];
+    const seen = new Set<string>();
+    for (const expenseId of input.expenseIds) {
+      if (seen.has(expenseId)) continue;
+      seen.add(expenseId);
+      const exp = await this.repo.getExpense(actor.organizationId, expenseId);
+      const code = exp?.code ?? expenseId.slice(0, 8);
+      try {
+        await this.decideExpense(actor, expenseId, {
+          decision: 'approved',
+          reason: input.reason ?? '',
+        });
+        succeededIds.push(expenseId);
+      } catch (err) {
+        const message =
+          err instanceof BusinessError
+            ? err.message
+            : 'Không thể phê duyệt hồ sơ này.';
+        failed.push({ expenseId, code, reason: message });
+      }
+    }
+    return { succeededIds, failed };
   }
 
   async reopenExpense(actor: ExpensesPrincipal, expenseId: string, input: ReopenExpenseInput) {

@@ -17,6 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
 import {
+  batchExpenseActionSchema,
   cancelExpenseSchema,
   confirmExpenseUploadSchema,
   createExpenseCommentSchema,
@@ -77,10 +78,29 @@ export class ExpensesController {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    const format = formatRaw === 'vendor_csv' ? 'vendor_csv' : 'vat_csv';
+    if (formatRaw === 'xlsx') {
+      const workbook = await this.expenses.exportReportsXlsx(principal(req), { from, to });
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader('Content-Disposition', 'attachment; filename="verune-bao-cao-tt80-misa.xlsx"');
+      res.send(workbook);
+      return;
+    }
+    const format =
+      formatRaw === 'vendor_csv'
+        ? 'vendor_csv'
+        : formatRaw === 'misa_csv'
+          ? 'misa_csv'
+          : 'vat_csv';
     const csv = await this.expenses.exportReportsCsv(principal(req), format, { from, to });
     const filename =
-      format === 'vendor_csv' ? 'verune-bao-cao-nha-cung-cap.csv' : 'verune-bang-ke-hoa-don-gtgt.csv';
+      format === 'vendor_csv'
+        ? 'verune-bao-cao-nha-cung-cap.csv'
+        : format === 'misa_csv'
+          ? 'verune-chung-tu-mua-hang-misa.csv'
+          : 'verune-bang-ke-hoa-don-gtgt.csv';
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(csv);
@@ -116,6 +136,18 @@ export class ExpensesController {
   async parseDraft(@Req() req: Request, @UploadedFile() file?: Express.Multer.File) {
     if (!file) throw new BadRequestException();
     return this.expenses.parseExpenseDraft(principal(req), file);
+  }
+
+  @Post('batch-propose')
+  @HttpCode(200)
+  async batchPropose(@Req() req: Request) {
+    return this.expenses.batchProposeExpenses(principal(req), body(batchExpenseActionSchema, req));
+  }
+
+  @Post('batch-approve')
+  @HttpCode(200)
+  async batchApprove(@Req() req: Request) {
+    return this.expenses.batchApproveExpenses(principal(req), body(batchExpenseActionSchema, req));
   }
 
   @Get()
