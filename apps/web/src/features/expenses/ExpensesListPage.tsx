@@ -3,7 +3,20 @@ import type { ExpenseRecord, ExpenseStatus, VendorRecord } from '@verune/contrac
 import { Plus, RefreshCw, Search } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
-import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  CopyButton,
+  Dialog,
+  EmptyState,
+  ErrorMessage,
+  FieldError,
+  Input,
+  Label,
+  SlowLoadingNotice,
+  TableRowsSkeleton,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
 import { formatDateVi, formatVnd } from '../../shared/lib/format';
@@ -36,6 +49,7 @@ export function ExpensesListPage({
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>('all');
   const [search, setSearch] = useState('');
+  const slow = useSlowLoading(loading, 4000);
 
   // Create expense modal state
   const [creatingOpen, setCreatingOpen] = useState(false);
@@ -46,6 +60,7 @@ export function ExpensesListPage({
   const [expectedSubtotal, setExpectedSubtotal] = useState('10000000');
   const [expectedVat, setExpectedVat] = useState('1000000');
   const [expectedTotal, setExpectedTotal] = useState('11000000');
+  const [formErrors, setFormErrors] = useState<{ title?: string; vendorId?: string; total?: string }>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,10 +112,14 @@ export function ExpensesListPage({
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !vendorId) {
-      onNotice('Vui lòng nhập tiêu đề chi phí và chọn nhà cung cấp.');
-      return;
-    }
+    const errs: { title?: string; vendorId?: string; total?: string } = {};
+    if (title.trim().length < 2) errs.title = 'Tiêu đề cần tối thiểu 2 ký tự.';
+    if (!vendorId) errs.vendorId = 'Vui lòng chọn nhà cung cấp.';
+    const totalNum = Number.parseInt(expectedTotal, 10) || 0;
+    if (totalNum < 1) errs.total = 'Tổng tiền phải lớn hơn 0 VND.';
+    setFormErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSaving(true);
     try {
       const res = await expensesApi.createExpense({
@@ -110,11 +129,12 @@ export function ExpensesListPage({
         vendorId,
         expectedSubtotalVnd: Math.max(0, Number.parseInt(expectedSubtotal, 10) || 0),
         expectedVatVnd: Math.max(0, Number.parseInt(expectedVat, 10) || 0),
-        expectedTotalVnd: Math.max(1, Number.parseInt(expectedTotal, 10) || 0),
+        expectedTotalVnd: totalNum,
       });
       setCreatingOpen(false);
       setTitle('');
       setDescription('');
+      setFormErrors({});
       onNotice(`Đã tạo khoản chi phí ${res.expense.code}.`);
       onNavigate(`expenses/${res.expense.id}`);
     } catch (err) {
@@ -123,6 +143,8 @@ export function ExpensesListPage({
       setSaving(false);
     }
   };
+
+  const hasFilters = statusFilter !== 'all' || search.trim().length > 0;
 
   return (
     <section className="flex min-w-0 flex-1 flex-col">
@@ -136,13 +158,13 @@ export function ExpensesListPage({
         }
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-            {filtered.length}
+            {loading ? '…' : filtered.length}
           </span>
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
+              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             {isStaff && (
@@ -156,6 +178,7 @@ export function ExpensesListPage({
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {/* Search + Mainline Filter Pills */}
@@ -197,11 +220,52 @@ export function ExpensesListPage({
         {/* Dense Mainline Table */}
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
           {loading ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải danh sách chi phí…</div>
+            <TableRowsSkeleton rows={6} columns={6} />
           ) : filtered.length === 0 ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-              Không tìm thấy khoản chi phí nào phù hợp.
-            </div>
+            hasFilters ? (
+              <EmptyState
+                title="Không tìm thấy khoản chi phù hợp"
+                description="Thử xóa từ khóa tìm kiếm hoặc chọn lại trạng thái Tất cả để xem đầy đủ danh sách."
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setSearch('');
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                }
+              />
+            ) : isStaff ? (
+              <EmptyState
+                title="Chưa có khoản chi phí nào"
+                description={
+                  vendors.length === 0
+                    ? 'Hãy thêm ít nhất một nhà cung cấp trong danh mục trước khi tạo khoản chi đầu tiên.'
+                    : 'Tạo khoản chi phí đầu tiên và gán cho nhà cung cấp để bắt đầu luồng trích xuất hóa đơn OCR.'
+                }
+                action={
+                  vendors.length === 0 ? (
+                    <Button size="sm" onClick={() => onNavigate('vendors')}>
+                      Đi tới Nhà cung cấp
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => setCreatingOpen(true)}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Tạo khoản chi đầu tiên</span>
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <EmptyState
+                title="Chưa có khoản chi nào được giao"
+                description="Khi kế toán hoặc quản trị viên doanh nghiệp gán khoản chi phí mới cho bạn, hồ sơ sẽ xuất hiện ngay tại đây."
+              />
+            )
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
@@ -224,7 +288,12 @@ export function ExpensesListPage({
                         onClick={() => onNavigate(`expenses/${item.id}`)}
                         className="cursor-pointer transition-colors hover:bg-muted/50"
                       >
-                        <td className="px-4 py-3 font-mono font-medium text-foreground">{item.code}</td>
+                        <td className="px-4 py-3">
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="font-mono font-medium text-foreground">{item.code}</span>
+                            <CopyButton value={item.code} label={`Sao chép mã ${item.code}`} compact />
+                          </div>
+                        </td>
                         <td className="px-4 py-3">
                           <div className="font-medium text-foreground">{item.title}</div>
                           {item.description && (
@@ -262,7 +331,7 @@ export function ExpensesListPage({
           description="Gán cho nhà cung cấp để họ tải hóa đơn điện tử lên hệ thống đối chiếu."
           onClose={() => setCreatingOpen(false)}
         >
-          <form onSubmit={handleCreate} className="space-y-3.5">
+          <form onSubmit={handleCreate} className="space-y-3.5" noValidate>
             <div className="space-y-1">
               <Label htmlFor="exp-title" className="text-xs">
                 Tiêu đề khoản chi
@@ -271,9 +340,15 @@ export function ExpensesListPage({
                 id="exp-title"
                 placeholder="VD: Thuê hạ tầng Cloud tháng 12/2026"
                 value={title}
-                onChange={e => setTitle(e.target.value)}
+                onChange={e => {
+                  setTitle(e.target.value);
+                  if (formErrors.title) setFormErrors(p => ({ ...p, title: undefined }));
+                }}
+                aria-invalid={Boolean(formErrors.title) || undefined}
+                aria-describedby={formErrors.title ? 'exp-title-err' : undefined}
                 required
               />
+              <FieldError id="exp-title-err" message={formErrors.title} />
             </div>
 
             <div className="space-y-1">
@@ -283,7 +358,12 @@ export function ExpensesListPage({
               <select
                 id="exp-vendor"
                 value={vendorId}
-                onChange={e => setVendorId(e.target.value)}
+                onChange={e => {
+                  setVendorId(e.target.value);
+                  if (formErrors.vendorId) setFormErrors(p => ({ ...p, vendorId: undefined }));
+                }}
+                aria-invalid={Boolean(formErrors.vendorId) || undefined}
+                aria-describedby={formErrors.vendorId ? 'exp-vendor-err' : undefined}
                 className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none"
                 required
               >
@@ -296,6 +376,7 @@ export function ExpensesListPage({
                     </option>
                   ))}
               </select>
+              <FieldError id="exp-vendor-err" message={formErrors.vendorId} />
             </div>
 
             <div className="grid grid-cols-3 gap-2">
@@ -309,6 +390,7 @@ export function ExpensesListPage({
                   min={0}
                   value={expectedSubtotal}
                   onChange={e => handleSubtotalChange(e.target.value)}
+                  className="font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1">
@@ -321,6 +403,7 @@ export function ExpensesListPage({
                   min={0}
                   value={expectedVat}
                   onChange={e => setExpectedVat(e.target.value)}
+                  className="font-mono tabular-nums"
                 />
               </div>
               <div className="space-y-1">
@@ -332,10 +415,17 @@ export function ExpensesListPage({
                   type="number"
                   min={1}
                   value={expectedTotal}
-                  onChange={e => setExpectedTotal(e.target.value)}
+                  onChange={e => {
+                    setExpectedTotal(e.target.value);
+                    if (formErrors.total) setFormErrors(p => ({ ...p, total: undefined }));
+                  }}
+                  aria-invalid={Boolean(formErrors.total) || undefined}
+                  aria-describedby={formErrors.total ? 'exp-total-err' : undefined}
+                  className="font-mono tabular-nums"
                 />
               </div>
             </div>
+            <FieldError id="exp-total-err" message={formErrors.total} />
 
             <div className="space-y-1">
               <Label htmlFor="exp-desc" className="text-xs">

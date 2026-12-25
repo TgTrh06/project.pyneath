@@ -1,11 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
-import { m } from 'motion/react';
 import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
 import { cn } from '../shared/lib/cn';
-import { VIEW_TRANSITION } from '../shared/lib/motion';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
 import type { AppRoute } from '../shared/types/domain';
 import { AppSidebar } from './navigation/AppSidebar';
@@ -19,6 +17,7 @@ export function AppLayout({
   session,
   detailLabel,
   onNavigate,
+  onPrefetch,
   onLogout,
   children,
 }: {
@@ -26,6 +25,7 @@ export function AppLayout({
   session: AuthSession;
   detailLabel?: string;
   onNavigate: (hash: string) => void;
+  onPrefetch?: (hash: string) => void;
   onLogout: () => void;
   children: ReactNode;
 }) {
@@ -41,6 +41,7 @@ export function AppLayout({
   useEffect(() => {
     if (mobileOpen) leavingMenu.current = true;
     setMobileOpen(false);
+    main.current?.scrollTo({ top: 0 });
     main.current?.focus();
   }, [route.view, route.section, route.id, setMobileOpen]);
 
@@ -49,10 +50,10 @@ export function AppLayout({
   }, [title]);
 
   return (
-    <div className="flex h-svh w-full overflow-hidden bg-sidebar text-foreground">
+    <div className="shell-enter flex h-svh w-full overflow-hidden bg-sidebar text-foreground">
       <a
         href="#main-content"
-        className="fixed -top-28 left-4 z-[90] rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium shadow-sm focus:top-3"
+        className="fixed -top-28 left-4 z-[90] rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground shadow-sm focus:top-3"
         onClick={event => {
           event.preventDefault();
           main.current?.focus();
@@ -77,14 +78,15 @@ export function AppLayout({
           compact={compact}
           toggle={toggle}
           navigate={onNavigate}
+          onPrefetch={onPrefetch}
         />
       </aside>
 
-      {/* Square UI Mainline Inset Canvas Wrapper */}
+      {/* Square UI Mainline Inset Canvas Wrapper on Forest & Ink shell */}
       <div className="flex h-svh min-w-0 flex-1 overflow-hidden lg:p-2">
         <div
           className={cn(
-            'flex h-full w-full min-w-0 flex-col overflow-hidden bg-background lg:rounded-xl lg:border lg:border-border',
+            'flex h-full w-full min-w-0 flex-col overflow-hidden bg-background text-foreground lg:rounded-xl lg:border lg:border-border/90 lg:shadow-sm',
             vendor && 'max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]',
           )}
         >
@@ -101,7 +103,7 @@ export function AppLayout({
                   </button>
                 </Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/40" />
+                  <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/45" />
                   <Dialog.Content
                     aria-describedby={undefined}
                     onCloseAutoFocus={event => {
@@ -121,6 +123,7 @@ export function AppLayout({
                       mobile
                       compact={false}
                       toggle={() => setMobileOpen(false)}
+                      onPrefetch={onPrefetch}
                       navigate={hash => {
                         leavingMenu.current = true;
                         setMobileOpen(false);
@@ -165,15 +168,12 @@ export function AppLayout({
             tabIndex={-1}
             className="relative flex min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none"
           >
-            <m.div
-              key={`${route.view}-${route.id ?? ''}`}
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={VIEW_TRANSITION}
-              className="flex min-w-0 flex-1 flex-col"
+            <div
+              key={`${route.view}-${route.section ?? ''}-${route.id ?? ''}`}
+              className="page-enter flex min-w-0 flex-1 flex-col"
             >
               {children}
-            </m.div>
+            </div>
           </main>
         </div>
       </div>
@@ -191,8 +191,9 @@ export function AppLayout({
                 key={item.key}
                 type="button"
                 onClick={() => onNavigate(item.hash)}
+                onMouseEnter={() => onPrefetch?.(item.hash)}
                 aria-current={isNavItemActive(item, route) ? 'page' : undefined}
-                className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs text-muted-foreground aria-[current=page]:border-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+                className="flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs text-muted-foreground aria-[current=page]:border-emerald aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
               >
                 <Icon size={17} aria-hidden="true" />
                 {item.label}

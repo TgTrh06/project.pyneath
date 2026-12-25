@@ -30,7 +30,7 @@ function apply() {
     document.documentElement.style.colorScheme = resolved;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', resolved === 'dark' ? '#0A0A0A' : '#FFFFFF');
+      ?.setAttribute('content', resolved === 'dark' ? '#121816' : '#f8f7f2');
   }
   listeners.forEach(listener => listener());
 }

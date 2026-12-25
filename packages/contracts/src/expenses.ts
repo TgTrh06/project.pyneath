@@ -346,3 +346,13 @@ export const demoEvaluateResponseSchema = z.object({
   deltaTotalVnd: z.number().int(),
 });
 export type DemoEvaluateResponse = z.infer<typeof demoEvaluateResponseSchema>;
+
+export const demoSandboxResponseSchema = z.object({
+  organizationId: idSchema,
+  organizationName: z.string(),
+  taxCode: z.string(),
+  accounts: z.array(demoAccountDescriptorSchema),
+  seededVendorsCount: z.number().int().nonnegative(),
+  seededExpensesCount: z.number().int().nonnegative(),
+});
+export type DemoSandboxResponse = z.infer<typeof demoSandboxResponseSchema>;

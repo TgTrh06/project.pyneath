@@ -456,13 +456,46 @@ function makeHarness(failExtractTimes = 0) {
   };
 
   const service = new ExpensesService(repo, storage, agent, queue, mailer, events, { retryBaseMs: 0 });
-  const demo = new DemoService(agent, {
-    demoMode: true,
-    adminEmail: 'admin@verune.vn',
-    adminPassword: 'VeruneAdmin@2026',
-  });
+  const createdOrgs: Array<{ organizationId: string; organizationName: string; taxCode: string }> = [];
+  const createdUsers: Array<{ email: string; role: string; organizationId: string; vendorId: string | null }> = [];
+  const demo = new DemoService(
+    agent,
+    {
+      demoMode: true,
+      adminEmail: 'admin@verune.vn',
+      adminPassword: 'VeruneAdmin@2026',
+    },
+    {
+      repo,
+      uow: { run: async work => work({} as never) },
+      sandboxRateLimitMax: 2,
+      accounts: {
+        findPrimaryOrganization: async () => createdOrgs[0],
+        createOrganization: async input => {
+          const org = { organizationId: randomUUID(), organizationName: input.organizationName, taxCode: input.taxCode };
+          createdOrgs.push(org);
+          return org;
+        },
+        createUserInTransaction: async input => {
+          createdUsers.push({ email: input.email, role: input.role, organizationId: input.organizationId, vendorId: input.vendorId });
+          return {
+            id: randomUUID(),
+            email: input.email,
+            fullName: input.fullName,
+            role: input.role,
+            organizationId: input.organizationId,
+            organizationName: 'Demo Org',
+            vendorId: input.vendorId,
+          };
+        },
+        findAccountByEmail: async () => undefined,
+        listAccountsByIds: async () => [],
+        listAccountsByRole: async () => [],
+      },
+    },
+  );
 
-  return { repo, service, demo, queuedPayloads, mails, published, getLastFraudFlag: () => lastFraudFlag };
+  return { repo, service, demo, queuedPayloads, mails, published, createdOrgs, createdUsers, getLastFraudFlag: () => lastFraudFlag };
 }
 
 describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo Sandbox', () => {
@@ -601,6 +634,18 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     const evaluated = await h.demo.evaluateSample(DEMO_SAMPLE.id);
     assert.equal(evaluated.sample.id, DEMO_SAMPLE.id);
     assert.equal(evaluated.fraudFindings.length, 1);
+
+    // Isolated demo sandbox provisioning & IP rate limit
+    const sandbox = await h.demo.createSandboxOrganization('198.51.100.10');
+    assert.equal(sandbox.accounts.length, 3);
+    assert.equal(sandbox.seededVendorsCount, 2);
+    assert.equal(sandbox.seededExpensesCount, 3);
+    assert.equal((await h.repo.listVendors(sandbox.organizationId)).length, 2);
+    assert.equal((await h.repo.listExpenses(sandbox.organizationId)).length, 3);
+    assert.equal((await h.repo.listWatchlist(sandbox.organizationId)).length, 1);
+    assert.equal((await h.repo.listAuditEvents(sandbox.organizationId)).length, 1);
+    await h.demo.createSandboxOrganization('198.51.100.10');
+    await assert.rejects(() => h.demo.createSandboxOrganization('198.51.100.10'));
   });
 
   it('retries extraction 3 times on failure and emits EXTRACTION_FAILED', async () => {
@@ -638,6 +683,7 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.ok('/api/v1/watchlist' in spec.paths);
     assert.ok('/api/v1/audit-events' in spec.paths);
     assert.ok('/api/v1/organization' in spec.paths);
+    assert.ok('/api/v1/demo/sandbox' in spec.paths);
     assert.ok('/api/v1/demo/samples' in spec.paths);
     assert.ok('/api/v1/notifications/stream' in spec.paths);
     assert.ok(!('/api/v1/features' in spec.paths));

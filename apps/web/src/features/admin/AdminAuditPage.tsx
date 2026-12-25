@@ -2,7 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AuditEventRecord, ChainVerifyResult } from '@verune/contracts';
 import { CheckCircle2, Download, RefreshCw, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { expensesApi } from '../../shared/api/expenses';
-import { Badge, Button, Card, ErrorMessage, Input } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CopyButton,
+  EmptyState,
+  ErrorMessage,
+  Input,
+  SlowLoadingNotice,
+  TableRowsSkeleton,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { formatDateTimeVi } from '../../shared/lib/format';
 
@@ -13,6 +24,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<ChainVerifyResult | null>(null);
   const [query, setQuery] = useState('');
+  const slow = useSlowLoading(loading, 4000);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,13 +83,13 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
         subtitle="Mọi thao tác quan trọng đều được nối chuỗi băm chống giả mạo (append-only hash chain)"
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-            {events.length} sự kiện
+            {loading ? '…' : `${events.length} sự kiện`}
           </span>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
+              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -93,7 +105,7 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
               </a>
             </Button>
             <Button size="sm" onClick={() => void handleVerify()} loading={verifying}>
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              {!verifying && <ShieldCheck className="size-3.5" aria-hidden="true" />}
               <span>{verifying ? 'Đang kiểm tra…' : 'Xác minh chuỗi băm'}</span>
             </Button>
           </div>
@@ -101,20 +113,21 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {verification && (
           <Card
             className={
               verification.valid
-                ? 'border-emerald-500/30 bg-emerald-500/5 p-4 text-xs'
-                : 'border-rose/40 bg-rose-soft/60 p-4 text-xs'
+                ? 'page-enter border-emerald/35 bg-emerald-soft/60 p-4 text-xs'
+                : 'page-enter border-rose/40 bg-rose-soft/75 p-4 text-xs'
             }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-foreground">
                 {verification.valid ? (
-                  <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
                 ) : (
                   <ShieldAlert className="size-4 text-rose" aria-hidden="true" />
                 )}
@@ -125,9 +138,10 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                 </span>
               </div>
               {verification.headHash && (
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Head: {verification.headHash.slice(0, 16)}…
-                </span>
+                <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                  <span>Head: {verification.headHash.slice(0, 16)}…</span>
+                  <CopyButton value={verification.headHash} label="Sao chép Head Hash" compact />
+                </div>
               )}
             </div>
           </Card>
@@ -147,11 +161,23 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
 
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
           {loading ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải nhật ký kiểm toán…</div>
+            <TableRowsSkeleton rows={6} columns={6} />
           ) : filtered.length === 0 ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-              Chưa có bản ghi kiểm toán nào phù hợp.
-            </div>
+            <EmptyState
+              title={query ? 'Không có bản ghi khớp bộ lọc' : 'Chưa có sự kiện kiểm toán nào'}
+              description={
+                query
+                  ? 'Thử xóa bộ lọc tìm kiếm để hiển thị toàn bộ chuỗi băm SHA-256.'
+                  : 'Mọi thao tác tạo khoản chi, tải hóa đơn, phê duyệt hay thay đổi Watchlist sẽ tự động ghi nhận tại đây.'
+              }
+              action={
+                query ? (
+                  <Button size="sm" variant="outline" onClick={() => setQuery('')}>
+                    Xóa từ khóa
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
@@ -192,9 +218,12 @@ export function AdminAuditPage({ onNotice }: { onNotice: (text: string) => void 
                         )}
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px] text-muted-foreground">
-                        <span>{ev.prevHash.slice(0, 8)}</span>
-                        <span className="mx-1 text-foreground">→</span>
-                        <span className="text-foreground">{ev.eventHash.slice(0, 12)}</span>
+                        <div className="inline-flex items-center gap-1.5">
+                          <span>{ev.prevHash.slice(0, 8)}</span>
+                          <span className="text-foreground">→</span>
+                          <span className="text-foreground">{ev.eventHash.slice(0, 12)}</span>
+                          <CopyButton value={ev.eventHash} label="Sao chép mã băm SHA-256" compact />
+                        </div>
                       </td>
                     </tr>
                   ))}

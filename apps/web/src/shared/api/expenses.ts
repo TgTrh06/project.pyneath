@@ -9,6 +9,7 @@ import type {
   DemoAccountDescriptor,
   DemoEvaluateResponse,
   DemoSampleDescriptor,
+  DemoSandboxResponse,
   EditExpenseInvoiceFieldsInput,
   ExpenseDecisionInput,
   ExpenseDetailResponse,
@@ -109,6 +110,7 @@ export const expensesApi = {
   notificationsStreamUrl: () => `${apiUrl}/notifications/stream`,
 
   getDemoConfig: () => request<{ demoMode: boolean; accounts: DemoAccountDescriptor[] }>('/demo/config'),
+  createDemoSandbox: () => request<DemoSandboxResponse>('/demo/sandbox', { method: 'POST' }),
   listDemoSamples: () => request<{ samples: DemoSampleDescriptor[] }>('/demo/samples'),
   downloadDemoSampleUrl: (sampleId: string) => `${apiUrl}/demo/samples/${encodeURIComponent(sampleId)}/download`,
   evaluateDemoSample: (sampleId: string) =>

@@ -1,5 +1,5 @@
-import { Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { Public } from '../../../platform/security/public.decorator';
 import { DemoService } from '../application/demo.service';
 
@@ -11,6 +11,13 @@ export class DemoController {
   @Get('config')
   getConfig() {
     return this.demo.getConfig();
+  }
+
+  @Public()
+  @Post('sandbox')
+  @HttpCode(201)
+  async createSandbox(@Req() req: Request) {
+    return this.demo.createSandboxOrganization(req.ip ?? 'unknown');
   }
 
   @Public()

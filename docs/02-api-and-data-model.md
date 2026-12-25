@@ -31,6 +31,7 @@ Tài liệu tương tác OpenAPI 3.1.0 luôn sẵn sàng tại `/api/docs` (và 
 
 ### Demo Sandbox (Công khai)
 - `GET /demo/config` — Kiểm tra trạng thái `DEMO_MODE` và danh sách tài khoản đăng nhập nhanh (khi bật demo).
+- `POST /demo/sandbox` — Khởi tạo tổ chức sandbox cô lập (giới hạn tần suất theo IP) kèm 3 tài khoản (Admin/Kế toán/NCC), 2 NCC, 1 Watchlist MST và 3 khoản chi mẫu.
 - `GET /demo/samples`, `GET /demo/samples/:sampleId/download`, `POST /demo/samples/:sampleId/evaluate` — Lấy, tải về và chạy thử OCR + Fraud Shield trên 4 hóa đơn mẫu.
 
 ## Mô hình cơ sở dữ liệu (PostgreSQL 17 — 11 bảng cốt lõi)

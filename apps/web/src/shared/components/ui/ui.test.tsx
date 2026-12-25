@@ -9,9 +9,14 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CopyButton,
+  EmptyState,
   ErrorMessage,
+  FieldError,
   Input,
   Sheet,
+  Skeleton,
+  SlowLoadingNotice,
   SortableTableHead,
   Table,
   TableBody,
@@ -122,5 +127,23 @@ describe('shadcn/ui shared primitives', () => {
     expect(html).toContain('Đạo hàm hàm hợp');
     expect(html).toContain('Lỗi kết nối');
     expect(html).not.toContain('Ẩn khi đóng');
+  });
+
+  it('renders Vero EmptyState, Skeleton shimmer, SlowLoadingNotice, CopyButton, and FieldError', () => {
+    const html = renderToStaticMarkup(
+      <div>
+        <Skeleton className="h-4 w-24" />
+        <SlowLoadingNotice visible={true} onRetry={vi.fn()} />
+        <CopyButton value="0109998888" label="Sao chép MST" />
+        <FieldError id="tax-err" message="MST không hợp lệ" />
+        <EmptyState title="Danh sách trống" description="Tạo mới để bắt đầu" />
+      </div>,
+    );
+    expect(html).toContain('skeleton-shimmer');
+    expect(html).toContain('data-testid="slow-loading-notice"');
+    expect(html).toContain('Sao chép MST');
+    expect(html).toContain('MST không hợp lệ');
+    expect(html).toContain('data-brand="vero-mascot"');
+    expect(html).toContain('Danh sách trống');
   });
 });

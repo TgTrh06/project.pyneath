@@ -11,7 +11,17 @@ import {
 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
-import { Badge, Button, Card, ErrorMessage } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorMessage,
+  Skeleton,
+  SlowLoadingNotice,
+  TableRowsSkeleton,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { formatCompactVnd, formatDateVi, formatVnd } from '../../shared/lib/format';
 import { EXPENSE_STATUS_META } from './expenseStatus';
@@ -44,6 +54,7 @@ export function OverviewPage({
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const slow = useSlowLoading(loading, 4000);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,8 +94,8 @@ export function OverviewPage({
         subtitle={`${session.organizationName} · Kiểm soát hóa đơn, đối chiếu OCR & Fraud Shield`}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
+              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             <Button size="sm" onClick={() => onNavigate('expenses')}>
@@ -96,68 +107,84 @@ export function OverviewPage({
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+        <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {/* Mainline 4-tile KPI Strip */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="overview-kpi-strip">
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Tổng khoản chi phí</span>
-              <ReceiptText className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {loading ? '—' : (summary?.totalExpenses ?? 0)}
-            </div>
-            <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-              {loading ? 'Đang tính…' : `Tổng giá trị ${formatCompactVnd(summary?.totalExpectedVnd ?? 0)}`}
-            </div>
-          </Card>
+          {loading ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <Card key={idx} className="p-4">
+                <div className="flex items-center justify-between">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="size-4 rounded" />
+                </div>
+                <Skeleton className="mt-3 h-7 w-16" />
+                <Skeleton className="mt-2 h-3 w-36" />
+              </Card>
+            ))
+          ) : (
+            <>
+              <Card className="p-4">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Tổng khoản chi phí</span>
+                  <ReceiptText className="size-4 text-emerald" aria-hidden="true" />
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {summary?.totalExpenses ?? 0}
+                </div>
+                <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+                  Tổng giá trị {formatCompactVnd(summary?.totalExpectedVnd ?? 0)}
+                </div>
+              </Card>
 
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Chờ xử lý / Đề xuất</span>
-              <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {loading ? '—' : (summary?.pendingReview ?? 0)}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {loading ? '…' : `${proposedCount} chờ Quản trị viên phê duyệt`}
-            </div>
-          </Card>
+              <Card className="p-4">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Chờ xử lý / Đề xuất</span>
+                  <Clock className="size-4 text-pending" aria-hidden="true" />
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {summary?.pendingReview ?? 0}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {proposedCount} chờ Quản trị viên phê duyệt
+                </div>
+              </Card>
 
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Tỷ lệ khớp dữ liệu</span>
-              <CheckCircle2 className="size-4 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {loading ? '—' : `${summary?.matchedRatePct ?? 0}%`}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {loading ? '…' : `${summary?.approvedCount ?? 0} đã duyệt · ${mismatchCount} lệch / lỗi`}
-            </div>
-          </Card>
+              <Card className="p-4">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Tỷ lệ khớp dữ liệu</span>
+                  <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {summary?.matchedRatePct ?? 0}%
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {summary?.approvedCount ?? 0} đã duyệt · {mismatchCount} lệch / lỗi
+                </div>
+              </Card>
 
-          <Card className="p-4">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Cảnh báo Fraud Shield</span>
-              <ShieldAlert
-                className={
-                  summary && summary.fraudAlertCount > 0 ? 'size-4 text-rose' : 'size-4 text-muted-foreground'
-                }
-                aria-hidden="true"
-              />
-            </div>
-            <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {loading ? '—' : (summary?.fraudAlertCount ?? 0)}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {summary && summary.fraudAlertCount > 0
-                ? 'Cần kiểm tra MST / chữ ký số'
-                : 'Không có bất thường nổi bật'}
-            </div>
-          </Card>
+              <Card className="p-4">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Cảnh báo Fraud Shield</span>
+                  <ShieldAlert
+                    className={
+                      summary && summary.fraudAlertCount > 0 ? 'size-4 text-rose' : 'size-4 text-muted-foreground'
+                    }
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {summary?.fraudAlertCount ?? 0}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {summary && summary.fraudAlertCount > 0
+                    ? 'Cần kiểm tra MST / chữ ký số'
+                    : 'Không có bất thường nổi bật'}
+                </div>
+              </Card>
+            </>
+          )}
         </div>
 
         {/* Mainline 12-week Activity Heatmap + Status Breakdown */}
@@ -183,8 +210,14 @@ export function OverviewPage({
             </div>
 
             {loading ? (
-              <div className="grid h-24 place-items-center text-xs text-muted-foreground">
-                Đang tải biểu đồ hoạt động…
+              <div className="grid grid-cols-12 gap-1.5 py-2" aria-hidden="true">
+                {Array.from({ length: 12 }).map((_, cIdx) => (
+                  <div key={cIdx} className="grid grid-rows-7 gap-1.5">
+                    {Array.from({ length: 7 }).map((__, rIdx) => (
+                      <Skeleton key={rIdx} className="size-3.5 rounded-[3px]" />
+                    ))}
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="overflow-x-auto pb-1">
@@ -215,34 +248,49 @@ export function OverviewPage({
                 Tóm tắt tiến độ toàn bộ khoản chi phí trong doanh nghiệp.
               </p>
 
-              <div className="mt-4 space-y-2.5 text-xs">
-                {[
-                  { label: 'Đã phê duyệt', count: summary?.approvedCount ?? 0, dot: 'bg-emerald-500' },
-                  { label: 'Chờ phê duyệt', count: proposedCount, dot: 'bg-blue-500' },
-                  { label: 'Lệch dữ liệu / Lỗi', count: mismatchCount, dot: 'bg-amber-500' },
-                  {
-                    label: 'Chờ nộp / đang OCR',
-                    count: (statusCounts.assigned ?? 0) + (statusCounts.processing ?? 0) + (statusCounts.matched ?? 0),
-                    dot: 'bg-muted-foreground',
-                  },
-                ].map(item => (
-                  <div key={item.label} className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-2 text-muted-foreground">
-                      <span className={`size-2 rounded-full ${item.dot}`} aria-hidden="true" />
-                      {item.label}
-                    </span>
-                    <span className="font-mono font-semibold tabular-nums text-foreground">{item.count}</span>
-                  </div>
-                ))}
-              </div>
+              {loading ? (
+                <div className="mt-4 space-y-3">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="flex items-center justify-between">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-3.5 w-8" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2.5 text-xs">
+                  {[
+                    { label: 'Đã phê duyệt', count: summary?.approvedCount ?? 0, dot: 'bg-emerald' },
+                    { label: 'Chờ phê duyệt', count: proposedCount, dot: 'bg-pending' },
+                    { label: 'Lệch dữ liệu / Lỗi', count: mismatchCount, dot: 'bg-amber' },
+                    {
+                      label: 'Chờ nộp / đang OCR',
+                      count: (statusCounts.assigned ?? 0) + (statusCounts.processing ?? 0) + (statusCounts.matched ?? 0),
+                      dot: 'bg-muted-foreground',
+                    },
+                  ].map(item => (
+                    <div key={item.label} className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-2 text-muted-foreground">
+                        <span className={`size-2 rounded-full ${item.dot}`} aria-hidden="true" />
+                        {item.label}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums text-foreground">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="mt-5 border-t border-border pt-3 text-xs">
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>Tổng giá trị dự kiến</span>
-                <span className="font-mono font-semibold tabular-nums text-foreground">
-                  {formatVnd(summary?.totalExpectedVnd ?? 0)}
-                </span>
+                {loading ? (
+                  <Skeleton className="h-4 w-24" />
+                ) : (
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {formatVnd(summary?.totalExpectedVnd ?? 0)}
+                  </span>
+                )}
               </div>
             </div>
           </Card>
@@ -252,7 +300,7 @@ export function OverviewPage({
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-muted-foreground" aria-hidden="true" />
+              <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
               <h2 className="m-0 text-sm font-semibold text-foreground">Cần chú ý &amp; Phê duyệt</h2>
             </div>
             <button
@@ -266,11 +314,18 @@ export function OverviewPage({
           </div>
 
           {loading ? (
-            <div className="px-4 py-8 text-center text-xs text-muted-foreground">Đang tải danh sách cần xử lý…</div>
+            <TableRowsSkeleton rows={4} columns={6} />
           ) : actionable.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-muted-foreground">
-              Hiện không có khoản chi phí nào bị lệch dữ liệu hoặc đang chờ phê duyệt.
-            </div>
+            <EmptyState
+              title="Hàng chờ đang gọn gàng"
+              description="Vero chưa phát hiện khoản chi nào bị lệch dữ liệu hoặc đang chờ phê duyệt. Bạn có thể tạo thêm khoản chi mới trong danh sách."
+              action={
+                <Button size="sm" variant="outline" onClick={() => onNavigate('expenses')}>
+                  <span>Mở danh sách chi phí</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Button>
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">

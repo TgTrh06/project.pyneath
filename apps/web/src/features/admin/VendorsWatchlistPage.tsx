@@ -3,10 +3,25 @@ import type { VendorRecord, WatchlistEntry } from '@verune/contracts';
 import { Building2, Pencil, Plus, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
-import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  CopyButton,
+  Dialog,
+  EmptyState,
+  ErrorMessage,
+  FieldError,
+  Input,
+  Label,
+  SlowLoadingNotice,
+  TableRowsSkeleton,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
 import { formatDateVi } from '../../shared/lib/format';
+
+const MST_REGEX = /^\d{10}(?:-\d{3})?$/;
 
 export function VendorsWatchlistPage({
   session,
@@ -24,6 +39,7 @@ export function VendorsWatchlistPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const slow = useSlowLoading(loading, 4000);
 
   // Vendor dialog
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
@@ -33,6 +49,7 @@ export function VendorsWatchlistPage({
   const [vTaxCode, setVTaxCode] = useState('');
   const [vEmail, setVEmail] = useState('');
   const [vStatus, setVStatus] = useState<'active' | 'inactive'>('active');
+  const [vErrors, setVErrors] = useState<{ name?: string; taxCode?: string; email?: string }>({});
   const [savingVendor, setSavingVendor] = useState(false);
 
   // Watchlist dialog
@@ -41,7 +58,9 @@ export function VendorsWatchlistPage({
   const [wCompanyName, setWCompanyName] = useState('');
   const [wReason, setWReason] = useState('');
   const [wRisk, setWRisk] = useState<'medium' | 'high' | 'critical'>('high');
+  const [wErrors, setWErrors] = useState<{ taxCode?: string; reason?: string }>({});
   const [savingWatch, setSavingWatch] = useState(false);
+  const [deletingWatchId, setDeletingWatchId] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
@@ -100,6 +119,7 @@ export function VendorsWatchlistPage({
     setVTaxCode('');
     setVEmail('');
     setVStatus('active');
+    setVErrors({});
     setVendorModalOpen(true);
   };
 
@@ -110,11 +130,19 @@ export function VendorsWatchlistPage({
     setVTaxCode(v.taxCode);
     setVEmail(v.email);
     setVStatus(v.status);
+    setVErrors({});
     setVendorModalOpen(true);
   };
 
   const handleSaveVendor = async (e: FormEvent) => {
     e.preventDefault();
+    const errs: { name?: string; taxCode?: string; email?: string } = {};
+    if (vName.trim().length < 2) errs.name = 'Tên nhà cung cấp cần tối thiểu 2 ký tự.';
+    if (!MST_REGEX.test(vTaxCode.trim())) errs.taxCode = 'MST phải gồm 10 chữ số (hoặc 10-3 chữ số chi nhánh).';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vEmail.trim())) errs.email = 'Định dạng email chưa hợp lệ.';
+    setVErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingVendor(true);
     try {
       if (editingVendor) {
@@ -145,6 +173,12 @@ export function VendorsWatchlistPage({
 
   const handleSaveWatchlist = async (e: FormEvent) => {
     e.preventDefault();
+    const errs: { taxCode?: string; reason?: string } = {};
+    if (!MST_REGEX.test(wTaxCode.trim())) errs.taxCode = 'MST phải gồm 10 chữ số (hoặc 10-3 chữ số chi nhánh).';
+    if (wReason.trim().length < 3) errs.reason = 'Vui lòng mô tả lý do cảnh báo (tối thiểu 3 ký tự).';
+    setWErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingWatch(true);
     try {
       await expensesApi.createWatchlist({
@@ -158,6 +192,7 @@ export function VendorsWatchlistPage({
       setWCompanyName('');
       setWReason('');
       setWRisk('high');
+      setWErrors({});
       onNotice('Đã thêm mã số thuế vào Watchlist Fraud Shield.');
       await load();
     } catch (err) {
@@ -168,12 +203,15 @@ export function VendorsWatchlistPage({
   };
 
   const handleDeleteWatchlist = async (entry: WatchlistEntry) => {
+    setDeletingWatchId(entry.id);
     try {
       await expensesApi.deleteWatchlist(entry.id);
       onNotice(`Đã gỡ MST ${entry.taxCode} khỏi Watchlist.`);
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể xóa mục Watchlist.');
+    } finally {
+      setDeletingWatchId(null);
     }
   };
 
@@ -185,8 +223,8 @@ export function VendorsWatchlistPage({
         subtitle="Danh mục đối tác đã xác minh và danh sách cảnh báo mã số thuế rủi ro cho Fraud Shield"
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
+              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
             {isAdmin &&
@@ -196,7 +234,7 @@ export function VendorsWatchlistPage({
                   <span>Thêm nhà cung cấp</span>
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => setWatchModalOpen(true)}>
+                <Button size="sm" onClick={() => { setWErrors({}); setWatchModalOpen(true); }}>
                   <Plus className="size-3.5" aria-hidden="true" />
                   <span>Thêm MST cảnh báo</span>
                 </Button>
@@ -206,6 +244,7 @@ export function VendorsWatchlistPage({
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -227,7 +266,7 @@ export function VendorsWatchlistPage({
               )}
             >
               <Building2 className="size-3.5" aria-hidden="true" />
-              <span>Nhà cung cấp ({vendors.length})</span>
+              <span>Nhà cung cấp ({loading ? '…' : vendors.length})</span>
             </button>
             <button
               type="button"
@@ -242,7 +281,7 @@ export function VendorsWatchlistPage({
               )}
             >
               <ShieldAlert className="size-3.5" aria-hidden="true" />
-              <span>Watchlist MST rủi ro ({watchlist.length})</span>
+              <span>Watchlist MST rủi ro ({loading ? '…' : watchlist.length})</span>
             </button>
           </div>
 
@@ -260,11 +299,28 @@ export function VendorsWatchlistPage({
         {tab === 'vendors' ? (
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
             {loading ? (
-              <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải danh sách nhà cung cấp…</div>
+              <TableRowsSkeleton rows={5} columns={isAdmin ? 6 : 5} />
             ) : filteredVendors.length === 0 ? (
-              <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-                Chưa có nhà cung cấp nào phù hợp.
-              </div>
+              <EmptyState
+                title={search ? 'Không tìm thấy nhà cung cấp phù hợp' : 'Chưa có nhà cung cấp nào'}
+                description={
+                  search
+                    ? 'Hãy thử xóa từ khóa tìm kiếm để xem toàn bộ đối tác.'
+                    : 'Thêm đối tác cung cấp đầu tiên kèm MST để bắt đầu giao khoản chi và đối chiếu hóa đơn.'
+                }
+                action={
+                  search ? (
+                    <Button size="sm" variant="outline" onClick={() => setSearch('')}>
+                      Xóa từ khóa
+                    </Button>
+                  ) : isAdmin ? (
+                    <Button size="sm" onClick={openCreateVendor}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Thêm nhà cung cấp đầu tiên</span>
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
@@ -283,7 +339,12 @@ export function VendorsWatchlistPage({
                       <tr key={v.id} className="hover:bg-muted/40">
                         <td className="px-4 py-3 font-mono text-muted-foreground">{v.code}</td>
                         <td className="px-4 py-3 font-medium text-foreground">{v.name}</td>
-                        <td className="px-4 py-3 font-mono text-foreground">{v.taxCode}</td>
+                        <td className="px-4 py-3">
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="font-mono text-foreground">{v.taxCode}</span>
+                            <CopyButton value={v.taxCode} label={`Sao chép MST ${v.taxCode}`} compact />
+                          </div>
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground">{v.email}</td>
                         <td className="px-4 py-3">
                           <Badge variant={v.status === 'active' ? 'success' : 'outline'}>
@@ -308,11 +369,28 @@ export function VendorsWatchlistPage({
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
             {loading ? (
-              <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải Watchlist…</div>
+              <TableRowsSkeleton rows={4} columns={isAdmin ? 6 : 5} />
             ) : filteredWatchlist.length === 0 ? (
-              <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-                Chưa có mã số thuế nào trong danh sách cảnh báo.
-              </div>
+              <EmptyState
+                title={search ? 'Không tìm thấy MST rủi ro phù hợp' : 'Danh sách Watchlist đang trống'}
+                description={
+                  search
+                    ? 'Hãy thử xóa từ khóa tìm kiếm.'
+                    : 'Thêm các mã số thuế có dấu hiệu rủi ro để Fraud Shield tự động cảnh báo ngay khi hóa đơn được tải lên.'
+                }
+                action={
+                  search ? (
+                    <Button size="sm" variant="outline" onClick={() => setSearch('')}>
+                      Xóa từ khóa
+                    </Button>
+                  ) : isAdmin ? (
+                    <Button size="sm" onClick={() => { setWErrors({}); setWatchModalOpen(true); }}>
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      <span>Thêm MST cảnh báo</span>
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-xs">
@@ -329,7 +407,12 @@ export function VendorsWatchlistPage({
                   <tbody className="divide-y divide-border">
                     {filteredWatchlist.map(w => (
                       <tr key={w.id} className="hover:bg-muted/40">
-                        <td className="px-4 py-3 font-mono font-semibold text-foreground">{w.taxCode}</td>
+                        <td className="px-4 py-3">
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="font-mono font-semibold text-foreground">{w.taxCode}</span>
+                            <CopyButton value={w.taxCode} label={`Sao chép MST ${w.taxCode}`} compact />
+                          </div>
+                        </td>
                         <td className="px-4 py-3 text-foreground">{w.companyName || '—'}</td>
                         <td className="px-4 py-3">
                           <Badge variant={w.riskLevel === 'medium' ? 'chestnut' : 'destructive'}>
@@ -346,8 +429,13 @@ export function VendorsWatchlistPage({
                         </td>
                         {isAdmin && (
                           <td className="px-4 py-3 text-right">
-                            <Button size="sm" variant="ghost" onClick={() => void handleDeleteWatchlist(w)}>
-                              <Trash2 className="size-3.5 text-rose" aria-hidden="true" />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              loading={deletingWatchId === w.id}
+                              onClick={() => void handleDeleteWatchlist(w)}
+                            >
+                              {deletingWatchId !== w.id && <Trash2 className="size-3.5 text-rose" aria-hidden="true" />}
                               <span>Gỡ</span>
                             </Button>
                           </td>
@@ -368,7 +456,7 @@ export function VendorsWatchlistPage({
           description="Thông tin MST và email được dùng để đối chiếu hóa đơn và gửi thông báo tự động."
           onClose={() => setVendorModalOpen(false)}
         >
-          <form onSubmit={handleSaveVendor} className="space-y-3">
+          <form onSubmit={handleSaveVendor} className="space-y-3" noValidate>
             {!editingVendor && (
               <div className="space-y-1">
                 <Label htmlFor="v-code" className="text-xs">
@@ -387,7 +475,18 @@ export function VendorsWatchlistPage({
               <Label htmlFor="v-name" className="text-xs">
                 Tên nhà cung cấp
               </Label>
-              <Input id="v-name" value={vName} onChange={e => setVName(e.target.value)} required />
+              <Input
+                id="v-name"
+                value={vName}
+                onChange={e => {
+                  setVName(e.target.value);
+                  if (vErrors.name) setVErrors(p => ({ ...p, name: undefined }));
+                }}
+                aria-invalid={Boolean(vErrors.name) || undefined}
+                aria-describedby={vErrors.name ? 'v-name-err' : undefined}
+                required
+              />
+              <FieldError id="v-name-err" message={vErrors.name} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="v-tax" className="text-xs">
@@ -396,11 +495,17 @@ export function VendorsWatchlistPage({
               <Input
                 id="v-tax"
                 value={vTaxCode}
-                onChange={e => setVTaxCode(e.target.value)}
+                onChange={e => {
+                  setVTaxCode(e.target.value);
+                  if (vErrors.taxCode) setVErrors(p => ({ ...p, taxCode: undefined }));
+                }}
                 placeholder="0101243150"
                 className="font-mono"
+                aria-invalid={Boolean(vErrors.taxCode) || undefined}
+                aria-describedby={vErrors.taxCode ? 'v-tax-err' : undefined}
                 required
               />
+              <FieldError id="v-tax-err" message={vErrors.taxCode} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="v-email" className="text-xs">
@@ -410,10 +515,16 @@ export function VendorsWatchlistPage({
                 id="v-email"
                 type="email"
                 value={vEmail}
-                onChange={e => setVEmail(e.target.value)}
+                onChange={e => {
+                  setVEmail(e.target.value);
+                  if (vErrors.email) setVErrors(p => ({ ...p, email: undefined }));
+                }}
                 placeholder="billing@vendor.vn"
+                aria-invalid={Boolean(vErrors.email) || undefined}
+                aria-describedby={vErrors.email ? 'v-email-err' : undefined}
                 required
               />
+              <FieldError id="v-email-err" message={vErrors.email} />
             </div>
             {editingVendor && (
               <div className="space-y-1">
@@ -449,7 +560,7 @@ export function VendorsWatchlistPage({
           description="Mọi hóa đơn mang mã số thuế này sẽ bị Fraud Shield gắn cảnh báo ngay khi trích xuất."
           onClose={() => setWatchModalOpen(false)}
         >
-          <form onSubmit={handleSaveWatchlist} className="space-y-3">
+          <form onSubmit={handleSaveWatchlist} className="space-y-3" noValidate>
             <div className="space-y-1">
               <Label htmlFor="w-tax" className="text-xs">
                 Mã số thuế rủi ro
@@ -457,11 +568,17 @@ export function VendorsWatchlistPage({
               <Input
                 id="w-tax"
                 value={wTaxCode}
-                onChange={e => setWTaxCode(e.target.value)}
+                onChange={e => {
+                  setWTaxCode(e.target.value);
+                  if (wErrors.taxCode) setWErrors(p => ({ ...p, taxCode: undefined }));
+                }}
                 placeholder="0312345679"
                 className="font-mono"
+                aria-invalid={Boolean(wErrors.taxCode) || undefined}
+                aria-describedby={wErrors.taxCode ? 'w-tax-err' : undefined}
                 required
               />
+              <FieldError id="w-tax-err" message={wErrors.taxCode} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="w-company" className="text-xs">
@@ -496,10 +613,16 @@ export function VendorsWatchlistPage({
               <Input
                 id="w-reason"
                 value={wReason}
-                onChange={e => setWReason(e.target.value)}
+                onChange={e => {
+                  setWReason(e.target.value);
+                  if (wErrors.reason) setWErrors(p => ({ ...p, reason: undefined }));
+                }}
                 placeholder="VD: Doanh nghiệp bỏ địa chỉ kinh doanh theo thông báo cơ quan thuế"
+                aria-invalid={Boolean(wErrors.reason) || undefined}
+                aria-describedby={wErrors.reason ? 'w-reason-err' : undefined}
                 required
               />
+              <FieldError id="w-reason-err" message={wErrors.reason} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setWatchModalOpen(false)}>

@@ -2,6 +2,8 @@ import { Module, OnModuleInit } from '@nestjs/common';
 import { API_CONFIG, type ApiConfig } from '../../platform/config/api-config';
 import { DatabaseModule } from '../../platform/database/database.module';
 import { MailerService } from '../../platform/mail/mailer.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/kernel/unit-of-work';
+import { ACCOUNT_PROVISIONING, type AccountProvisioning } from '../identity/public-api';
 import { IdentityModule } from '../identity/identity.module';
 import { DemoService } from './application/demo.service';
 import {
@@ -68,13 +70,23 @@ import { VendorsAuditController } from './presentation/vendors-audit.controller'
     },
     {
       provide: DemoService,
-      inject: [EXPENSE_AGENT, API_CONFIG],
-      useFactory: (agent: ExpenseAgentPort, config: ApiConfig) =>
-        new DemoService(agent, {
-          demoMode: config.DEMO_MODE === 'true',
-          adminEmail: config.BOOTSTRAP_ADMIN_EMAIL,
-          adminPassword: config.BOOTSTRAP_ADMIN_PASSWORD,
-        }),
+      inject: [EXPENSE_AGENT, API_CONFIG, ACCOUNT_PROVISIONING, EXPENSES_REPOSITORY, UNIT_OF_WORK],
+      useFactory: (
+        agent: ExpenseAgentPort,
+        config: ApiConfig,
+        accounts: AccountProvisioning,
+        repo: ExpensesRepository,
+        uow: UnitOfWork,
+      ) =>
+        new DemoService(
+          agent,
+          {
+            demoMode: config.DEMO_MODE === 'true',
+            adminEmail: config.BOOTSTRAP_ADMIN_EMAIL,
+            adminPassword: config.BOOTSTRAP_ADMIN_PASSWORD,
+          },
+          { accounts, repo, uow },
+        ),
     },
   ],
   exports: [ExpensesService, DemoService, EXPENSES_REPOSITORY, NOTIFICATION_EVENTS, DOCUMENT_STORAGE],

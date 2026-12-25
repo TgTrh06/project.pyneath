@@ -16,7 +16,16 @@ import {
 } from '../../shared/api/clients/identity';
 import { openApiDocsUrl } from '../../shared/api/expenses';
 import { refreshSession, type AuthSession } from '../../shared/auth/auth';
-import { Badge, Button, Card, Input, Label } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CopyButton,
+  FieldError,
+  Input,
+  Label,
+  Skeleton,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
 import { ROLE_LABELS } from '../../shared/lib/format';
@@ -24,6 +33,7 @@ import { ThemeSettingsSection } from '../../shared/theme/ThemeSelect';
 import { PreferencesSettings } from './PreferencesSettings';
 
 type SettingsSectionId = 'profile' | 'enterprise' | 'appearance' | 'ocr' | 'security' | 'api';
+const MST_REGEX = /^\d{10}(?:-\d{3})?$/;
 
 export function CoreSettingsView({
   session,
@@ -37,17 +47,21 @@ export function CoreSettingsView({
 
   // Enterprise profile state
   const [org, setOrg] = useState<OrganizationRecord | null>(null);
+  const [loadingOrg, setLoadingOrg] = useState(true);
   const [orgName, setOrgName] = useState(session.organizationName);
   const [orgTaxCode, setOrgTaxCode] = useState('');
+  const [orgErrors, setOrgErrors] = useState<{ name?: string; taxCode?: string }>({});
   const [savingOrg, setSavingOrg] = useState(false);
 
   // Change password state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwErrors, setPwErrors] = useState<{ current?: string; next?: string; confirm?: string }>({});
   const [changingPass, setChangingPass] = useState(false);
 
   const loadOrg = useCallback(async () => {
+    setLoadingOrg(true);
     try {
       const res = await getOrganization();
       setOrg(res.organization);
@@ -55,6 +69,8 @@ export function CoreSettingsView({
       setOrgTaxCode(res.organization.taxCode ?? '');
     } catch {
       // Fall back to session organizationName
+    } finally {
+      setLoadingOrg(false);
     }
   }, []);
 
@@ -65,6 +81,12 @@ export function CoreSettingsView({
   const handleSaveOrg = async (e: FormEvent) => {
     e.preventDefault();
     if (!isAdmin) return;
+    const errs: { name?: string; taxCode?: string } = {};
+    if (orgName.trim().length < 2) errs.name = 'Tên doanh nghiệp cần tối thiểu 2 ký tự.';
+    if (!MST_REGEX.test(orgTaxCode.trim())) errs.taxCode = 'Mã số thuế phải gồm 10 chữ số (hoặc 10-3 chữ số).';
+    setOrgErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingOrg(true);
     try {
       const res = await updateOrganization({
@@ -83,16 +105,20 @@ export function CoreSettingsView({
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
-    if (newPassword !== confirmPassword) {
-      onNotice('Mật khẩu xác nhận không khớp.');
-      return;
-    }
+    const errs: { current?: string; next?: string; confirm?: string } = {};
+    if (currentPassword.length < 8) errs.current = 'Vui lòng nhập mật khẩu hiện tại (tối thiểu 8 ký tự).';
+    if (newPassword.length < 12) errs.next = 'Mật khẩu mới cần tối thiểu 12 ký tự.';
+    if (newPassword !== confirmPassword) errs.confirm = 'Mật khẩu xác nhận không khớp.';
+    setPwErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setChangingPass(true);
     try {
       await changeMyPassword({ currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPwErrors({});
       onNotice('Đã đổi mật khẩu thành công.');
     } catch (err) {
       onNotice((err as Error).message || 'Không thể đổi mật khẩu.');
@@ -134,8 +160,8 @@ export function CoreSettingsView({
                     className={cn(
                       'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors',
                       active
-                        ? 'bg-muted text-foreground'
-                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ? 'bg-secondary text-foreground font-semibold'
+                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
                     )}
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -147,8 +173,8 @@ export function CoreSettingsView({
           </ul>
         </nav>
 
-        {/* Main Settings Content Panel */}
-        <div className="min-w-0 space-y-5">
+        {/* Main Settings Content Panel with smooth GPU transition */}
+        <div key={activeSection} className="page-enter min-w-0 space-y-5">
           {activeSection === 'profile' && (
             <Card className="p-5">
               <div className="mb-4 flex items-center justify-between gap-2">
@@ -167,7 +193,10 @@ export function CoreSettingsView({
                 </div>
                 <div className="rounded-lg border border-border bg-background p-3">
                   <dt className="text-muted-foreground">Email đăng nhập</dt>
-                  <dd className="m-0 mt-1 font-mono text-foreground">{session.email}</dd>
+                  <dd className="m-0 mt-1 flex items-center justify-between gap-2 font-mono text-foreground">
+                    <span className="truncate">{session.email}</span>
+                    <CopyButton value={session.email} label="Sao chép email" compact />
+                  </dd>
                 </div>
                 <div className="rounded-lg border border-border bg-background p-3">
                   <dt className="text-muted-foreground">Vai trò</dt>
@@ -189,50 +218,75 @@ export function CoreSettingsView({
                   Tên pháp lý và mã số thuế bên mua được dùng tự động để đối chiếu hóa đơn đầu vào.
                 </p>
               </div>
-              <form onSubmit={handleSaveOrg} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="org-name" className="text-xs">
-                    Tên doanh nghiệp
-                  </Label>
-                  <Input
-                    id="org-name"
-                    value={orgName}
-                    onChange={e => setOrgName(e.target.value)}
-                    disabled={!isAdmin || savingOrg}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="org-tax" className="text-xs">
-                    Mã số thuế doanh nghiệp (MST bên mua)
-                  </Label>
-                  <Input
-                    id="org-tax"
-                    value={orgTaxCode}
-                    onChange={e => setOrgTaxCode(e.target.value)}
-                    placeholder="0109998888"
-                    className="font-mono"
-                    disabled={!isAdmin || savingOrg}
-                    required
-                  />
-                </div>
-                {org && (
-                  <p className="m-0 font-mono text-[11px] text-muted-foreground">
-                    Mã doanh nghiệp: {org.id.slice(0, 8)}
-                  </p>
-                )}
-                {isAdmin ? (
-                  <div className="flex justify-end">
-                    <Button type="submit" size="sm" loading={savingOrg}>
-                      {savingOrg ? 'Đang lưu…' : 'Lưu thông tin doanh nghiệp'}
-                    </Button>
+              {loadingOrg ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-10 w-full rounded-lg" />
                   </div>
-                ) : (
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Chỉ Quản trị viên mới có quyền chỉnh sửa thông tin doanh nghiệp.
-                  </p>
-                )}
-              </form>
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3 w-40" />
+                    <Skeleton className="h-10 w-full rounded-lg" />
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleSaveOrg} className="space-y-4" noValidate>
+                  <div className="space-y-1">
+                    <Label htmlFor="org-name" className="text-xs">
+                      Tên doanh nghiệp
+                    </Label>
+                    <Input
+                      id="org-name"
+                      value={orgName}
+                      onChange={e => {
+                        setOrgName(e.target.value);
+                        if (orgErrors.name) setOrgErrors(p => ({ ...p, name: undefined }));
+                      }}
+                      aria-invalid={Boolean(orgErrors.name) || undefined}
+                      aria-describedby={orgErrors.name ? 'org-name-err' : undefined}
+                      disabled={!isAdmin || savingOrg}
+                      required
+                    />
+                    <FieldError id="org-name-err" message={orgErrors.name} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="org-tax" className="text-xs">
+                      Mã số thuế doanh nghiệp (MST bên mua)
+                    </Label>
+                    <Input
+                      id="org-tax"
+                      value={orgTaxCode}
+                      onChange={e => {
+                        setOrgTaxCode(e.target.value);
+                        if (orgErrors.taxCode) setOrgErrors(p => ({ ...p, taxCode: undefined }));
+                      }}
+                      placeholder="0109998888"
+                      className="font-mono"
+                      aria-invalid={Boolean(orgErrors.taxCode) || undefined}
+                      aria-describedby={orgErrors.taxCode ? 'org-tax-err' : undefined}
+                      disabled={!isAdmin || savingOrg}
+                      required
+                    />
+                    <FieldError id="org-tax-err" message={orgErrors.taxCode} />
+                  </div>
+                  {org && (
+                    <p className="m-0 font-mono text-[11px] text-muted-foreground">
+                      Mã doanh nghiệp: {org.id.slice(0, 8)}
+                    </p>
+                  )}
+                  {isAdmin ? (
+                    <div className="flex justify-end">
+                      <Button type="submit" size="sm" loading={savingOrg}>
+                        {savingOrg ? 'Đang lưu…' : 'Lưu thông tin doanh nghiệp'}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p className="m-0 text-xs text-muted-foreground">
+                      Chỉ Quản trị viên mới có quyền chỉnh sửa thông tin doanh nghiệp.
+                    </p>
+                  )}
+                </form>
+              )}
             </Card>
           )}
 
@@ -241,7 +295,7 @@ export function CoreSettingsView({
               <div className="mb-4">
                 <h2 className="m-0 text-sm font-semibold text-foreground">Giao diện hiển thị</h2>
                 <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-                  Chọn chế độ Sáng (mặc định), Tối hoặc đồng bộ theo hệ điều hành.
+                  Chọn bảng màu Forest &amp; Ink (Sáng), Forest Graphite (Tối) hoặc đồng bộ theo hệ điều hành.
                 </p>
               </div>
               <ThemeSettingsSection />
@@ -268,7 +322,7 @@ export function CoreSettingsView({
                   Nên dùng mật khẩu mạnh tối thiểu 12 ký tự kết hợp chữ hoa, chữ thường và chữ số.
                 </p>
               </div>
-              <form onSubmit={handleChangePassword} className="space-y-3.5">
+              <form onSubmit={handleChangePassword} className="space-y-3.5" noValidate>
                 <div className="space-y-1">
                   <Label htmlFor="pw-current" className="text-xs">
                     Mật khẩu hiện tại
@@ -278,9 +332,15 @@ export function CoreSettingsView({
                     type="password"
                     autoComplete="current-password"
                     value={currentPassword}
-                    onChange={e => setCurrentPassword(e.target.value)}
+                    onChange={e => {
+                      setCurrentPassword(e.target.value);
+                      if (pwErrors.current) setPwErrors(p => ({ ...p, current: undefined }));
+                    }}
+                    aria-invalid={Boolean(pwErrors.current) || undefined}
+                    aria-describedby={pwErrors.current ? 'pw-current-err' : undefined}
                     required
                   />
+                  <FieldError id="pw-current-err" message={pwErrors.current} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="pw-new" className="text-xs">
@@ -291,10 +351,16 @@ export function CoreSettingsView({
                     type="password"
                     autoComplete="new-password"
                     value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
+                    onChange={e => {
+                      setNewPassword(e.target.value);
+                      if (pwErrors.next) setPwErrors(p => ({ ...p, next: undefined }));
+                    }}
                     minLength={12}
+                    aria-invalid={Boolean(pwErrors.next) || undefined}
+                    aria-describedby={pwErrors.next ? 'pw-new-err' : undefined}
                     required
                   />
+                  <FieldError id="pw-new-err" message={pwErrors.next} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="pw-confirm" className="text-xs">
@@ -305,10 +371,16 @@ export function CoreSettingsView({
                     type="password"
                     autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)}
+                    onChange={e => {
+                      setConfirmPassword(e.target.value);
+                      if (pwErrors.confirm) setPwErrors(p => ({ ...p, confirm: undefined }));
+                    }}
                     minLength={12}
+                    aria-invalid={Boolean(pwErrors.confirm) || undefined}
+                    aria-describedby={pwErrors.confirm ? 'pw-confirm-err' : undefined}
                     required
                   />
+                  <FieldError id="pw-confirm-err" message={pwErrors.confirm} />
                 </div>
                 <div className="flex justify-end pt-1">
                   <Button type="submit" size="sm" loading={changingPass}>
@@ -328,9 +400,12 @@ export function CoreSettingsView({
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-background p-4 text-xs">
-                <div>
+                <div className="min-w-0">
                   <div className="font-semibold text-foreground">OpenAPI 3.1 Specification</div>
-                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{openApiDocsUrl}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                    <span className="truncate">{openApiDocsUrl}</span>
+                    <CopyButton value={openApiDocsUrl} label="Sao chép đường dẫn OpenAPI" compact />
+                  </div>
                 </div>
                 <Button size="sm" variant="outline" asChild>
                   <a href={openApiDocsUrl} target="_blank" rel="noreferrer">

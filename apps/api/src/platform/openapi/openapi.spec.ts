@@ -245,6 +245,13 @@ export function buildOpenApiSpec(serverUrl = '') {
       '/api/v1/notifications/stream': {
         get: { tags: ['Notifications'], summary: 'Luồng SSE thông báo thời gian thực', security: [{ cookieAuth: [] }], responses: { '200': { description: 'text/event-stream' } } },
       },
+      '/api/v1/demo/sandbox': {
+        post: {
+          tags: ['Demo Sandbox'],
+          summary: 'Khởi tạo không gian sandbox cô lập kèm 3 tài khoản (Admin/Kế toán/NCC) và dữ liệu mẫu',
+          responses: { '201': { description: 'Sandbox organization credentials' }, '429': { description: 'Rate limited' } },
+        },
+      },
       '/api/v1/demo/samples': {
         get: { tags: ['Demo Sandbox'], summary: 'Danh sách 4 hóa đơn mẫu để thử nghiệm OCR & Fraud Shield', responses: { '200': { description: 'Demo samples' } } },
       },

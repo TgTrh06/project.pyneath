@@ -7,13 +7,26 @@ import {
   Download,
   FileText,
   FileUp,
+  Loader2,
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi, uploadExpenseInvoiceSmart } from '../../shared/api/expenses';
-import { Badge, Button, Card, Input } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  CopyButton,
+  EmptyState,
+  FieldError,
+  Input,
+  Skeleton,
+  SlowLoadingNotice,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
+import { cn } from '../../shared/lib/cn';
 import { formatDateTimeVi, formatVnd, FRAUD_SEVERITY_META } from '../../shared/lib/format';
 import { EXPENSE_STATUS_META } from './expenseStatus';
 
@@ -45,7 +58,11 @@ export function ExpenseDetailPage({
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [savingFields, setSavingFields] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [deciding, setDeciding] = useState<'approved' | 'rejected' | null>(null);
+  const [retryingJobId, setRetryingJobId] = useState<string | null>(null);
   const [decisionReason, setDecisionReason] = useState('');
+  const [decisionError, setDecisionError] = useState('');
   const draftDirtyRef = useRef(false);
   const [draft, setDraft] = useState<InvoiceExtractedFields>({
     invoiceNumber: '',
@@ -57,6 +74,10 @@ export function ExpenseDetailPage({
     vatAmountVnd: 0,
     totalVnd: 0,
   });
+
+  const slowLoad = useSlowLoading(loading, 4000);
+  const processing = detail?.expense.status === 'processing';
+  const slowOcr = useSlowLoading(Boolean(processing), 7500);
 
   useEffect(() => {
     draftDirtyRef.current = false;
@@ -92,6 +113,7 @@ export function ExpenseDetailPage({
   );
 
   useEffect(() => {
+    setLoading(true);
     void load(true);
   }, [load]);
 
@@ -137,26 +159,38 @@ export function ExpenseDetailPage({
   };
 
   const handleRetry = async (jobId: string) => {
+    setRetryingJobId(jobId);
     try {
       await expensesApi.retryJob(expenseId, jobId);
       onNotice('Đã xếp hàng thử lại tác vụ trích xuất.');
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể thử lại tác vụ.');
+    } finally {
+      setRetryingJobId(null);
     }
   };
 
   const handlePropose = async () => {
+    setProposing(true);
     try {
       await expensesApi.propose(expenseId);
       onNotice('Đã gửi đề xuất phê duyệt tới Quản trị viên.');
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể đề xuất phê duyệt.');
+    } finally {
+      setProposing(false);
     }
   };
 
   const handleDecision = async (decision: 'approved' | 'rejected') => {
+    if (decision === 'rejected' && decisionReason.trim().length < 3) {
+      setDecisionError('Vui lòng nhập lý do từ chối (tối thiểu 3 ký tự) để thông báo cho nhà cung cấp.');
+      return;
+    }
+    setDecisionError('');
+    setDeciding(decision);
     try {
       await expensesApi.decide(expenseId, { decision, reason: decisionReason.trim() });
       onNotice(
@@ -167,28 +201,77 @@ export function ExpenseDetailPage({
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể ghi nhận quyết định.');
+    } finally {
+      setDeciding(null);
     }
   };
 
   if (loading) {
-    return <div className="p-8 text-xs text-muted-foreground">Đang tải chi tiết chi phí…</div>;
+    return (
+      <section className="flex min-w-0 flex-1 flex-col" aria-busy="true">
+        <div className="flex items-center justify-between border-b border-border bg-background px-4 py-3.5 sm:px-6">
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-60" />
+            <Skeleton className="h-3 w-36" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-24 rounded-lg" />
+            <Skeleton className="h-8 w-28 rounded-lg" />
+          </div>
+        </div>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+          <SlowLoadingNotice visible={slowLoad} onRetry={() => void load(true)} />
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Card key={i} className="space-y-2 p-4">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-5 w-32" />
+              </Card>
+            ))}
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Card className="space-y-3 p-4">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-[360px] w-full rounded-lg" />
+            </Card>
+            <Card className="space-y-4 p-4">
+              <Skeleton className="h-4 w-48" />
+              <div className="grid gap-3 sm:grid-cols-2">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-10 w-full rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      </section>
+    );
   }
 
   if (!detail) {
     return (
-      <div className="space-y-3 p-8 text-xs">
-        <p className="m-0 text-muted-foreground">Không tìm thấy khoản chi phí.</p>
-        <Button variant="outline" size="sm" onClick={() => onNavigate('expenses')}>
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          <span>Quay lại danh sách</span>
-        </Button>
+      <div className="mx-auto max-w-xl p-8">
+        <Card>
+          <EmptyState
+            title="Không tìm thấy khoản chi phí"
+            description="Hồ sơ có thể đã bị xóa hoặc bạn không thuộc quyền truy cập của khoản chi phí này."
+            action={
+              <Button variant="outline" size="sm" onClick={() => onNavigate('expenses')}>
+                <ArrowLeft className="size-3.5" aria-hidden="true" />
+                <span>Quay lại danh sách</span>
+              </Button>
+            }
+          />
+        </Card>
       </div>
     );
   }
 
   const { expense, activeInvoice, invoices, jobs } = detail;
   const locked = expense.status === 'approved';
-  const processing = expense.status === 'processing';
   const statusMeta = EXPENSE_STATUS_META[expense.status];
   const fileUrl = activeInvoice ? expensesApi.invoiceFileUrl(expense.id, activeInvoice.id) : null;
 
@@ -197,7 +280,12 @@ export function ExpenseDetailPage({
       <WorkspaceHeader
         icon="receipt"
         title={`${expense.code} · ${expense.title}`}
-        badge={<Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>}
+        badge={
+          <div className="flex items-center gap-1.5">
+            <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            <CopyButton value={expense.code} label="Sao chép mã chi phí" compact />
+          </div>
+        }
         actions={
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => onNavigate('expenses')}>
@@ -210,7 +298,11 @@ export function ExpenseDetailPage({
             </Button>
             {!locked && (
               <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
-                <FileUp className="size-3.5" aria-hidden="true" />
+                {uploading ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <FileUp className="size-3.5" aria-hidden="true" />
+                )}
                 <span>
                   {uploading
                     ? 'Đang tải…'
@@ -232,13 +324,71 @@ export function ExpenseDetailPage({
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+        {/* Live 3-Step Extraction Progress Stepper */}
+        {(uploading || processing) && (
+          <Card
+            className="page-enter border-emerald/35 bg-emerald-soft/45 p-4"
+            data-testid="ocr-extraction-stepper"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-foreground">
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="size-4 animate-spin text-emerald" aria-hidden="true" />
+                <span>
+                  {uploading
+                    ? 'Đang tải tệp hóa đơn lên lưu trữ bảo mật…'
+                    : 'Hệ thống đang trích xuất 8 trường OCR & quét Fraud Shield…'}
+                </span>
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">Tự động cập nhật</span>
+            </div>
+            <ol className="mt-3 mb-0 grid list-none gap-2 p-0 text-xs sm:grid-cols-3">
+              {[
+                { label: '1. Tiếp nhận tệp', state: uploading ? 'active' : 'done' },
+                { label: '2. Trích xuất 8 trường NĐ123', state: uploading ? 'pending' : 'active' },
+                { label: '3. Quét Fraud Shield & Đối chiếu', state: 'pending' },
+              ].map(step => (
+                <li
+                  key={step.label}
+                  className={cn(
+                    'flex items-center gap-2 rounded-lg border px-3 py-2',
+                    step.state === 'done'
+                      ? 'border-emerald/35 bg-card text-emerald'
+                      : step.state === 'active'
+                        ? 'border-emerald bg-card font-medium text-foreground'
+                        : 'border-border/70 bg-background/70 text-muted-foreground',
+                  )}
+                >
+                  {step.state === 'done' ? (
+                    <CheckCircle2 className="size-3.5 shrink-0 text-emerald" aria-hidden="true" />
+                  ) : step.state === 'active' ? (
+                    <Loader2 className="size-3.5 shrink-0 animate-spin text-emerald" aria-hidden="true" />
+                  ) : (
+                    <span className="size-2 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden="true" />
+                  )}
+                  <span>{step.label}</span>
+                </li>
+              ))}
+            </ol>
+            {slowOcr && (
+              <p className="m-0 mt-2.5 text-[11px] text-muted-foreground">
+                Ảnh scan độ phân giải cao có thể mất thêm vài giây để OCR. Trang sẽ tự làm mới ngay khi xong.
+              </p>
+            )}
+          </Card>
+        )}
+
         {/* Expected amounts strip */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Card className="p-3.5 text-xs">
             <div className="text-muted-foreground">Nhà cung cấp</div>
             <div className="mt-1 font-semibold text-foreground">{expense.vendorName || expense.vendorId}</div>
             {expense.vendorTaxCode && (
-              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">MST: {expense.vendorTaxCode}</div>
+              <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                <span>MST: {expense.vendorTaxCode}</span>
+                <CopyButton value={expense.vendorTaxCode} label="Sao chép MST" compact />
+              </div>
             )}
           </Card>
           <Card className="p-3.5 text-xs">
@@ -255,7 +405,7 @@ export function ExpenseDetailPage({
           </Card>
           <Card className="p-3.5 text-xs">
             <div className="text-muted-foreground">Tổng thanh toán dự kiến</div>
-            <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
+            <div className="mt-1 font-mono text-base font-semibold tabular-nums text-emerald">
               {formatVnd(expense.expectedTotalVnd)}
             </div>
           </Card>
@@ -264,14 +414,14 @@ export function ExpenseDetailPage({
         {/* Always-on Fraud Shield Banner */}
         {activeInvoice && activeInvoice.fraudFindings.length > 0 && (
           <div
-            className="rounded-xl border border-rose/35 bg-rose-soft/60 p-4 text-xs"
+            className="rounded-xl border border-rose/35 bg-rose-soft/75 p-4 text-xs"
             data-testid="fraud-shield-banner"
           >
             <div className="flex items-center gap-2 font-semibold text-rose">
               <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
               <span>Fraud Shield phát hiện {activeInvoice.fraudFindings.length} cảnh báo rủi ro</span>
             </div>
-            <ul className="mt-2.5 mb-0 space-y-1.5 pl-0 list-none">
+            <ul className="mt-2.5 mb-0 list-none space-y-1.5 pl-0">
               {activeInvoice.fraudFindings.map((f, idx) => {
                 const sev = FRAUD_SEVERITY_META[f.severity];
                 return (
@@ -335,7 +485,7 @@ export function ExpenseDetailPage({
                 />
               ) : (
                 <div className="flex h-[320px] flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
-                  <FileText className="size-8 text-muted-foreground/70" aria-hidden="true" />
+                  <FileText className="size-8 text-emerald" aria-hidden="true" />
                   <p className="m-0">
                     Hóa đơn điện tử XML ({activeInvoice.extractionProvider || 'nd123_xml'}).
                   </p>
@@ -351,9 +501,26 @@ export function ExpenseDetailPage({
                 </div>
               )
             ) : (
-              <div className="flex h-[320px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 p-6 text-center text-xs text-muted-foreground">
-                <FileUp className="size-7 text-muted-foreground/70" aria-hidden="true" />
-                <p className="m-0">Chưa có hóa đơn nào được tải lên cho khoản chi này.</p>
+              <div className="rounded-lg border border-dashed border-border bg-muted/15">
+                <EmptyState
+                  title="Chưa có hóa đơn được tải lên"
+                  description="Tải lên hóa đơn điện tử XML NĐ123, tệp PDF hoặc ảnh scan PNG/JPG để Vero tự động trích xuất 8 trường."
+                  action={
+                    !locked ? (
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
+                        <FileUp className="size-3.5" aria-hidden="true" />
+                        <span>Chọn tệp hóa đơn</span>
+                        <input
+                          type="file"
+                          accept=".xml,.pdf,.jpg,.jpeg,.png"
+                          className="sr-only"
+                          onChange={e => void handleUpload(e)}
+                          disabled={uploading}
+                        />
+                      </label>
+                    ) : undefined
+                  }
+                />
               </div>
             )}
 
@@ -406,7 +573,7 @@ export function ExpenseDetailPage({
             </div>
 
             {activeInvoice && activeInvoice.mismatchReasons.length > 0 && (
-              <div className="rounded-lg border border-amber/30 bg-amber-soft/70 p-3 text-xs">
+              <div className="rounded-lg border border-amber/30 bg-amber-soft/75 p-3 text-xs">
                 <div className="font-semibold text-amber">Lý do lệch dữ liệu:</div>
                 <ul className="mt-1 mb-0 list-disc space-y-1 pl-5 text-foreground">
                   {activeInvoice.mismatchReasons.map((r, i) => (
@@ -447,7 +614,8 @@ export function ExpenseDetailPage({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={savingFields || processing}
+                  loading={savingFields}
+                  disabled={processing}
                   onClick={() => void handleSaveFields()}
                 >
                   {savingFields ? 'Đang đối chiếu lại…' : 'Lưu chỉnh sửa & Đối chiếu lại'}
@@ -458,23 +626,42 @@ export function ExpenseDetailPage({
             {/* Approval / Proposal Panel */}
             {isStaff && !locked && (
               <div className="mt-auto space-y-2.5 border-t border-border pt-4">
-                <Input
-                  placeholder="Ghi chú duyệt hoặc lý do từ chối (gửi thông báo tới NCC)"
-                  value={decisionReason}
-                  onChange={e => setDecisionReason(e.target.value)}
-                />
+                <div>
+                  <Input
+                    placeholder="Ghi chú duyệt hoặc lý do từ chối (bắt buộc khi từ chối)"
+                    value={decisionReason}
+                    onChange={e => {
+                      setDecisionReason(e.target.value);
+                      if (decisionError) setDecisionError('');
+                    }}
+                    aria-invalid={Boolean(decisionError) || undefined}
+                    aria-describedby={decisionError ? 'decision-reason-err' : undefined}
+                  />
+                  <FieldError id="decision-reason-err" message={decisionError} />
+                </div>
                 <div className="flex flex-wrap justify-end gap-2">
                   {session.role === 'accountant' && (
-                    <Button size="sm" onClick={() => void handlePropose()}>
-                      Đề xuất phê duyệt
+                    <Button size="sm" loading={proposing} disabled={processing} onClick={() => void handlePropose()}>
+                      {proposing ? 'Đang gửi đề xuất…' : 'Đề xuất phê duyệt'}
                     </Button>
                   )}
                   {isAdmin && (
                     <>
-                      <Button size="sm" variant="destructive" onClick={() => void handleDecision('rejected')}>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        loading={deciding === 'rejected'}
+                        disabled={processing || deciding !== null}
+                        onClick={() => void handleDecision('rejected')}
+                      >
                         Từ chối (yêu cầu nộp lại)
                       </Button>
-                      <Button size="sm" onClick={() => void handleDecision('approved')}>
+                      <Button
+                        size="sm"
+                        loading={deciding === 'approved'}
+                        disabled={processing || deciding !== null}
+                        onClick={() => void handleDecision('approved')}
+                      >
                         Phê duyệt chi phí
                       </Button>
                     </>
@@ -536,7 +723,12 @@ export function ExpenseDetailPage({
                       <td className="px-4 py-2.5 text-rose">{job.lastError || '—'}</td>
                       <td className="px-4 py-2.5 text-right">
                         {isStaff && job.status === 'failed' && (
-                          <Button size="sm" variant="outline" onClick={() => void handleRetry(job.id)}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={retryingJobId === job.id}
+                            onClick={() => void handleRetry(job.id)}
+                          >
                             Thử lại
                           </Button>
                         )}

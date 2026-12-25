@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { LocalePreference } from '@verune/contracts';
 import { getPreferences, updatePreferences } from '../../shared/api/clients/preferences';
 import { useResource } from '../../shared/api/useResource';
-import { Button, ErrorMessage, Label } from '../../shared/components/ui';
+import { Button, ErrorMessage, Label, Skeleton } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 
 export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) => void }) {
@@ -37,6 +37,22 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
     }
   };
 
+  if (prefsRes.loading && !prefsRes.data) {
+    return (
+      <div className="grid gap-4" aria-busy="true">
+        <div className="space-y-2.5 rounded-lg border border-border bg-background p-4">
+          <Skeleton className="h-4 w-44" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-8 w-32 rounded-lg" />
+        </div>
+        <div className="space-y-2.5 rounded-lg border border-border bg-background p-4">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-4" data-testid="ocr-preferences-panel">
       <ErrorMessage message={prefsRes.error || error} retry={prefsRes.error ? prefsRes.reload : undefined} />
@@ -46,7 +62,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
           <Label htmlFor={sliderId} className="text-xs font-semibold text-foreground">
             Ngưỡng tin cậy OCR cá nhân
           </Label>
-          <span className="font-mono text-xs font-semibold tabular-nums text-foreground" data-testid="ocr-threshold-value">
+          <span className="font-mono text-xs font-semibold tabular-nums text-emerald" data-testid="ocr-threshold-value">
             {threshold}%
           </span>
         </div>
@@ -58,7 +74,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
           step={1}
           value={threshold}
           onChange={e => setThreshold(Number(e.target.value))}
-          className="w-full cursor-pointer accent-[var(--primary)]"
+          className="w-full cursor-pointer accent-[var(--emerald)]"
         />
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <span>Sàn doanh nghiệp: {floor}%</span>
@@ -73,7 +89,7 @@ export function PreferencesSettings({ onNotice }: { onNotice?: (text: string) =>
             type="button"
             size="sm"
             variant="outline"
-            disabled={saving || prefsRes.loading}
+            loading={saving}
             onClick={() => void save({ ocrConfidenceThreshold: threshold })}
           >
             {saving ? 'Đang lưu…' : 'Lưu ngưỡng OCR'}

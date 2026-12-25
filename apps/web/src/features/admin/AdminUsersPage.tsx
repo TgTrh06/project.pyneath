@@ -10,7 +10,20 @@ import {
   updateAdminUserStatus,
 } from '../../shared/api/clients/identity';
 import { expensesApi } from '../../shared/api/expenses';
-import { Badge, Button, Dialog, ErrorMessage, Input, Label } from '../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  CopyButton,
+  Dialog,
+  EmptyState,
+  ErrorMessage,
+  FieldError,
+  Input,
+  Label,
+  SlowLoadingNotice,
+  TableRowsSkeleton,
+  useSlowLoading,
+} from '../../shared/components/ui';
 import { WorkspaceHeader } from '../../shared/components/WorkspaceHeader';
 import { cn } from '../../shared/lib/cn';
 import { formatDateVi, ROLE_LABELS, USER_STATUS_LABELS } from '../../shared/lib/format';
@@ -28,6 +41,7 @@ export function AdminUsersPage({
   const [error, setError] = useState('');
   const [roleFilter, setRoleFilter] = useState<AccountRole | 'all'>('all');
   const [search, setSearch] = useState('');
+  const slow = useSlowLoading(loading, 4000);
 
   // Create user modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -36,12 +50,17 @@ export function AdminUsersPage({
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<AccountRole>('accountant');
   const [vendorId, setVendorId] = useState('');
+  const [createErrors, setCreateErrors] = useState<{ fullName?: string; email?: string; password?: string; vendorId?: string }>({});
   const [creating, setCreating] = useState(false);
 
   // Reset password modal
   const [resetTarget, setResetTarget] = useState<AdminUserSummary | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [resetError, setResetError] = useState('');
   const [resetting, setResetting] = useState(false);
+
+  // Inline action busy state
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,10 +99,14 @@ export function AdminUsersPage({
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    if (role === 'vendor' && !vendorId) {
-      onNotice('Tài khoản Nhà cung cấp cần gắn với một nhà cung cấp trong danh mục.');
-      return;
-    }
+    const errs: { fullName?: string; email?: string; password?: string; vendorId?: string } = {};
+    if (fullName.trim().length < 2) errs.fullName = 'Họ tên cần tối thiểu 2 ký tự.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = 'Định dạng email chưa hợp lệ.';
+    if (password.length < 12) errs.password = 'Mật khẩu khởi tạo cần tối thiểu 12 ký tự.';
+    if (role === 'vendor' && !vendorId) errs.vendorId = 'Cần gắn tài khoản này với một nhà cung cấp.';
+    setCreateErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setCreating(true);
     try {
       await createAdminUser({
@@ -98,6 +121,7 @@ export function AdminUsersPage({
       setEmail('');
       setPassword('');
       setRole('accountant');
+      setCreateErrors({});
       onNotice('Đã tạo tài khoản thành viên mới.');
       await load();
     } catch (err) {
@@ -109,30 +133,41 @@ export function AdminUsersPage({
 
   const handleToggleStatus = async (user: AdminUserSummary) => {
     const nextStatus = user.status === 'active' ? 'disabled' : 'active';
+    setBusyUserId(user.id);
     try {
       await updateAdminUserStatus(user.id, { status: nextStatus });
       onNotice(nextStatus === 'disabled' ? `Đã khóa tài khoản ${user.email}.` : `Đã mở khóa ${user.email}.`);
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể cập nhật trạng thái tài khoản.');
+    } finally {
+      setBusyUserId(null);
     }
   };
 
   const handleToggleRole = async (user: AdminUserSummary) => {
     if (user.role === 'vendor') return;
     const nextRole = user.role === 'admin' ? 'accountant' : 'admin';
+    setBusyUserId(user.id);
     try {
       await updateAdminUserRole(user.id, { role: nextRole });
       onNotice(`Đã chuyển quyền ${user.email} thành ${ROLE_LABELS[nextRole]}.`);
       await load();
     } catch (err) {
       onNotice((err as Error).message || 'Không thể đổi vai trò.');
+    } finally {
+      setBusyUserId(null);
     }
   };
 
   const handleResetPassword = async (e: FormEvent) => {
     e.preventDefault();
     if (!resetTarget) return;
+    if (newPassword.length < 12) {
+      setResetError('Mật khẩu mới cần tối thiểu 12 ký tự.');
+      return;
+    }
+    setResetError('');
     setResetting(true);
     try {
       await resetAdminUserPassword(resetTarget.id, { newPassword });
@@ -154,16 +189,23 @@ export function AdminUsersPage({
         subtitle={`Quản lý tài khoản nội bộ và đối tác của ${session.organizationName}`}
         badge={
           <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-            {users.length} tài khoản
+            {loading ? '…' : `${users.length} tài khoản`}
           </span>
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="size-3.5" aria-hidden="true" />
+            <Button variant="outline" size="sm" onClick={() => void load()} loading={loading}>
+              {!loading && <RefreshCw className="size-3.5" aria-hidden="true" />}
               <span>Làm mới</span>
             </Button>
-            <Button size="sm" onClick={() => setCreateOpen(true)} data-testid="create-user-btn">
+            <Button
+              size="sm"
+              onClick={() => {
+                setCreateErrors({});
+                setCreateOpen(true);
+              }}
+              data-testid="create-user-btn"
+            >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>Thêm thành viên</span>
             </Button>
@@ -172,6 +214,7 @@ export function AdminUsersPage({
       />
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+        <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -211,11 +254,31 @@ export function AdminUsersPage({
 
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-panel">
           {loading ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">Đang tải danh sách tài khoản…</div>
+            <TableRowsSkeleton rows={5} columns={5} />
           ) : filtered.length === 0 ? (
-            <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-              Không có thành viên nào phù hợp.
-            </div>
+            <EmptyState
+              title="Không có thành viên nào phù hợp"
+              description="Thử đặt lại bộ lọc vai trò hoặc thêm thành viên mới vào doanh nghiệp."
+              action={
+                roleFilter !== 'all' || search ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setRoleFilter('all');
+                      setSearch('');
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => setCreateOpen(true)}>
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    <span>Thêm thành viên</span>
+                  </Button>
+                )
+              }
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs">
@@ -231,6 +294,7 @@ export function AdminUsersPage({
                 <tbody className="divide-y divide-border">
                   {filtered.map(user => {
                     const isSelf = user.id === session.subject;
+                    const busy = busyUserId === user.id;
                     const linkedVendor = user.vendorId
                       ? vendors.find(v => v.id === user.vendorId)?.name
                       : null;
@@ -245,7 +309,10 @@ export function AdminUsersPage({
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-[11px] text-muted-foreground">{user.email}</div>
+                          <div className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                            <span>{user.email}</span>
+                            <CopyButton value={user.email} label={`Sao chép email ${user.email}`} compact />
+                          </div>
                           {linkedVendor && (
                             <div className="mt-0.5 text-[11px] text-muted-foreground">NCC: {linkedVendor}</div>
                           )}
@@ -269,6 +336,7 @@ export function AdminUsersPage({
                               <Button
                                 size="sm"
                                 variant="ghost"
+                                disabled={busy}
                                 onClick={() => void handleToggleRole(user)}
                                 title="Chuyển đổi quyền Admin ↔ Kế toán"
                               >
@@ -279,9 +347,11 @@ export function AdminUsersPage({
                             <Button
                               size="sm"
                               variant="ghost"
+                              disabled={busy}
                               onClick={() => {
                                 setResetTarget(user);
                                 setNewPassword('');
+                                setResetError('');
                               }}
                               title="Đặt lại mật khẩu"
                             >
@@ -292,19 +362,16 @@ export function AdminUsersPage({
                               <Button
                                 size="sm"
                                 variant="ghost"
+                                loading={busy}
                                 onClick={() => void handleToggleStatus(user)}
                               >
-                                {user.status === 'active' ? (
-                                  <>
+                                {!busy &&
+                                  (user.status === 'active' ? (
                                     <Lock className="size-3.5 text-rose" aria-hidden="true" />
-                                    <span>Khóa</span>
-                                  </>
-                                ) : (
-                                  <>
+                                  ) : (
                                     <Unlock className="size-3.5" aria-hidden="true" />
-                                    <span>Mở khóa</span>
-                                  </>
-                                )}
+                                  ))}
+                                <span>{user.status === 'active' ? 'Khóa' : 'Mở khóa'}</span>
                               </Button>
                             )}
                           </div>
@@ -326,7 +393,7 @@ export function AdminUsersPage({
           description="Tạo tài khoản cho nhân sự nội bộ (Quản trị viên / Kế toán) hoặc đối tác Nhà cung cấp."
           onClose={() => setCreateOpen(false)}
         >
-          <form onSubmit={handleCreate} className="space-y-3">
+          <form onSubmit={handleCreate} className="space-y-3" noValidate>
             <div className="space-y-1">
               <Label htmlFor="u-name" className="text-xs">
                 Họ và tên
@@ -334,10 +401,16 @@ export function AdminUsersPage({
               <Input
                 id="u-name"
                 value={fullName}
-                onChange={e => setFullName(e.target.value)}
+                onChange={e => {
+                  setFullName(e.target.value);
+                  if (createErrors.fullName) setCreateErrors(p => ({ ...p, fullName: undefined }));
+                }}
                 placeholder="Nguyễn Minh Anh"
+                aria-invalid={Boolean(createErrors.fullName) || undefined}
+                aria-describedby={createErrors.fullName ? 'u-name-err' : undefined}
                 required
               />
+              <FieldError id="u-name-err" message={createErrors.fullName} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="u-email" className="text-xs">
@@ -347,10 +420,16 @@ export function AdminUsersPage({
                 id="u-email"
                 type="email"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={e => {
+                  setEmail(e.target.value);
+                  if (createErrors.email) setCreateErrors(p => ({ ...p, email: undefined }));
+                }}
                 placeholder="ketoan@verune.vn"
+                aria-invalid={Boolean(createErrors.email) || undefined}
+                aria-describedby={createErrors.email ? 'u-email-err' : undefined}
                 required
               />
+              <FieldError id="u-email-err" message={createErrors.email} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="u-pass" className="text-xs">
@@ -360,10 +439,16 @@ export function AdminUsersPage({
                 id="u-pass"
                 type="password"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={e => {
+                  setPassword(e.target.value);
+                  if (createErrors.password) setCreateErrors(p => ({ ...p, password: undefined }));
+                }}
                 minLength={12}
+                aria-invalid={Boolean(createErrors.password) || undefined}
+                aria-describedby={createErrors.password ? 'u-pass-err' : undefined}
                 required
               />
+              <FieldError id="u-pass-err" message={createErrors.password} />
             </div>
             <div className="space-y-1">
               <Label htmlFor="u-role" className="text-xs">
@@ -388,7 +473,12 @@ export function AdminUsersPage({
                 <select
                   id="u-vendor"
                   value={vendorId}
-                  onChange={e => setVendorId(e.target.value)}
+                  onChange={e => {
+                    setVendorId(e.target.value);
+                    if (createErrors.vendorId) setCreateErrors(p => ({ ...p, vendorId: undefined }));
+                  }}
+                  aria-invalid={Boolean(createErrors.vendorId) || undefined}
+                  aria-describedby={createErrors.vendorId ? 'u-vendor-err' : undefined}
                   className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground"
                   required
                 >
@@ -399,6 +489,7 @@ export function AdminUsersPage({
                     </option>
                   ))}
                 </select>
+                <FieldError id="u-vendor-err" message={createErrors.vendorId} />
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
@@ -420,7 +511,7 @@ export function AdminUsersPage({
           description={`Đặt mật khẩu mới cho ${resetTarget.fullName} (${resetTarget.email}). Các phiên đăng nhập cũ sẽ tự động bị đăng xuất.`}
           onClose={() => setResetTarget(null)}
         >
-          <form onSubmit={handleResetPassword} className="space-y-3">
+          <form onSubmit={handleResetPassword} className="space-y-3" noValidate>
             <div className="space-y-1">
               <Label htmlFor="reset-pass" className="text-xs">
                 Mật khẩu mới (tối thiểu 12 ký tự)
@@ -429,10 +520,16 @@ export function AdminUsersPage({
                 id="reset-pass"
                 type="password"
                 value={newPassword}
-                onChange={e => setNewPassword(e.target.value)}
+                onChange={e => {
+                  setNewPassword(e.target.value);
+                  if (resetError) setResetError('');
+                }}
                 minLength={12}
+                aria-invalid={Boolean(resetError) || undefined}
+                aria-describedby={resetError ? 'reset-pass-err' : undefined}
                 required
               />
+              <FieldError id="reset-pass-err" message={resetError} />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" size="sm" onClick={() => setResetTarget(null)}>
