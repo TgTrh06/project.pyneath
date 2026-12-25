@@ -18,19 +18,34 @@ async function waitForReadiness(apiUrl, { request = fetch, pause = ms => new Pro
   throw new Error('API did not become ready within the deployment timeout.');
 }
 
-async function smoke({ WEB_URL, API_URL }, request = fetch) {
-  const get = (url, options = {}) => request(url, { signal: AbortSignal.timeout(10000), redirect: 'error', ...options });
-  let web;
-  try { web = await get(WEB_URL); }
-  catch { throw new Error('Web request failed or redirected. Check the configured Web URL.'); }
-  const html = await web.text();
-  if (web.status !== 200 || !/Verune/i.test(html)) throw new Error('Web smoke verification failed.');
-  const script = html.match(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/i)?.[1];
-  if (!script) throw new Error('Web application entry script is missing.');
-  const assetUrl = new URL(script, WEB_URL);
-  if (assetUrl.origin !== new URL(WEB_URL).origin) throw new Error('Web script must come from the configured Web origin.');
-  const asset = await get(assetUrl.href);
-  if (!asset.ok || !(await asset.text()).includes(`${API_URL}/api/v1`)) throw new Error('Web build does not target the configured API.');
+async function verifyWebTarget({ WEB_URL, API_URL }, get, { webAttempts = 6, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt < webAttempts; attempt++) {
+    try {
+      let web;
+      try { web = await get(WEB_URL); }
+      catch { throw new Error('Web request failed or redirected. Check the configured Web URL.'); }
+      const html = await web.text();
+      if (web.status !== 200 || !/Verune/i.test(html)) throw new Error('Web smoke verification failed.');
+      const script = html.match(/<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/i)?.[1];
+      if (!script) throw new Error('Web application entry script is missing.');
+      const assetUrl = new URL(script, WEB_URL);
+      if (assetUrl.origin !== new URL(WEB_URL).origin) throw new Error('Web script must come from the configured Web origin.');
+      const asset = await get(assetUrl.href);
+      if (!asset.ok) throw new Error(`Web entry script returned HTTP ${asset.status}.`);
+      if (!(await asset.text()).includes(`${API_URL}/api/v1`)) throw new Error('Web build does not target the configured API.');
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 < webAttempts) await pause(2000);
+    }
+  }
+  throw lastError;
+}
+
+async function smoke({ WEB_URL, API_URL }, request = fetch, options = {}) {
+  const get = (url, reqOptions = {}) => request(url, { signal: AbortSignal.timeout(10000), redirect: 'error', ...reqOptions });
+  await verifyWebTarget({ WEB_URL, API_URL }, get, options);
   const response = await get(`${API_URL}/api/v1/demo/samples`);
   if (!response.ok) throw new Error('Demo samples request failed.');
   const data = await response.json();

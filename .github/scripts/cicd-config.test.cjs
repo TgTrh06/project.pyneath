@@ -82,15 +82,30 @@ test('readiness retries connection failures and DOWN responses with a bounded de
 });
 
 test('smoke verifies web HTML, bundle API URL, all 4 demo samples, CORS and access guards', async () => {
-  await smoke(configured, smokeRequest());
-  await assert.rejects(smoke(configured, smokeRequest({ web: 'unrelated' })), /Web smoke/);
-  await assert.rejects(smoke(configured, smokeRequest({ script: 'wrong API' })), /does not target/);
-  await assert.rejects(smoke(configured, smokeRequest({ web: 'Verune<script src="https://outside.example.test/app.js"></script>' })), /configured Web origin/);
-  await assert.rejects(smoke(configured, smokeRequest({ samples: samples.slice(1) })), /incomplete/);
-  await assert.rejects(smoke(configured, smokeRequest({ guard: 200 })), /not rejected/);
-  await assert.rejects(smoke(configured, smokeRequest({ register: 201 })), /not rejected/);
-  await assert.rejects(smoke(configured, smokeRequest({ origin: 'https://other.example.test' })), /CORS/);
-  await assert.rejects(smoke(configured, async () => { throw Error('redirect'); }), /redirected/);
+  const fast = { webAttempts: 1, pause: async () => {} };
+  await smoke(configured, smokeRequest(), fast);
+  await assert.rejects(smoke(configured, smokeRequest({ web: 'unrelated' }), fast), /Web smoke/);
+  await assert.rejects(smoke(configured, smokeRequest({ script: 'wrong API' }), fast), /does not target/);
+  await assert.rejects(smoke(configured, smokeRequest({ web: 'Verune<script src="https://outside.example.test/app.js"></script>' }), fast), /configured Web origin/);
+  await assert.rejects(smoke(configured, smokeRequest({ samples: samples.slice(1) }), fast), /incomplete/);
+  await assert.rejects(smoke(configured, smokeRequest({ guard: 200 }), fast), /not rejected/);
+  await assert.rejects(smoke(configured, smokeRequest({ register: 201 }), fast), /not rejected/);
+  await assert.rejects(smoke(configured, smokeRequest({ origin: 'https://other.example.test' }), fast), /CORS/);
+  await assert.rejects(smoke(configured, async () => { throw Error('redirect'); }, fast), /redirected/);
+
+  // Retries transient CDN propagation 404 on fresh Vercel asset hash
+  let assetCalls = 0;
+  await smoke(
+    configured,
+    async (url, options) => {
+      if (url === `${configured.WEB_URL}/assets/app.js` && ++assetCalls === 1) {
+        return new Response('not propagated yet', { status: 404 });
+      }
+      return smokeRequest()(url, options);
+    },
+    { webAttempts: 2, pause: async () => {} },
+  );
+  assert.equal(assetCalls, 2);
 });
 
 test('Vercel targets production only and rejects staging or unsupported actions', () => {
