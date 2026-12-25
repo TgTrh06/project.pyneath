@@ -167,10 +167,10 @@ export function NotificationBell({
           type="button"
           aria-label={unread > 0 ? `Thông báo (${unread} chưa đọc)` : 'Thông báo'}
           data-testid="notification-bell"
-          className="relative grid size-9 cursor-pointer place-items-center rounded-lg text-foreground transition-colors hover:bg-muted active:scale-[0.96]"
+          className="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96]"
         >
           <span key={popKey} className={cn('inline-flex', popKey > 0 && 'bell-pop')}>
-            <Bell size={18} />
+            <Bell size={16} />
           </span>
           {unread > 0 && (
             <span

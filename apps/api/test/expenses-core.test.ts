@@ -517,6 +517,9 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     });
     assert.equal(created.status, 'assigned');
     assert.equal(created.expectedTotalVnd, 11000000);
+    const initialSummary = await h.service.getDashboardSummary(admin);
+    assert.equal(initialSummary.awaitingInvoiceExpenses.length, 1);
+    assert.equal(initialSummary.awaitingInvoiceExpenses[0].id, created.id);
 
     // Vendor A sees expense; Vendor B does not
     assert.equal((await h.service.listExpenses(vendorA)).length, 1);
@@ -569,17 +572,24 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_COMPLETED'));
     assert.ok(h.repo.audits.length >= 2);
 
-    // Dashboard summary reflects fraud alert, pending items, 5-stage pipeline & top vendors
+    // Dashboard summary reflects Buyer AP cash-outflow metrics, fraud blocked exposure, VAT & vendor payables
     const summary = await h.service.getDashboardSummary(admin);
     assert.equal(summary.totalExpenses, 1);
     assert.equal(summary.fraudAlertCount, 1);
+    assert.equal(summary.fraudBlockedTotalVnd, 11000000);
+    assert.equal(summary.pendingReviewTotalVnd, 11000000);
+    assert.equal(summary.approvedVatVnd, 0);
+    assert.equal(summary.expectedVatTotalVnd, 1000000);
     assert.equal(summary.activityDays.length, 84);
     assert.equal(summary.pipelineStages.length, 5);
     assert.equal(summary.pipelineStages.find(s => s.key === 'attention')?.count, 1);
     assert.equal(summary.topVendors.length, 1);
     assert.equal(summary.topVendors[0].vendorName, 'Vendor A');
+    assert.equal(summary.topVendors[0].approvedVnd, 0);
+    assert.equal(summary.topVendors[0].outstandingVnd, 11000000);
     assert.equal(summary.pendingTotalVnd, 11000000);
     assert.equal(summary.approvedTotalVnd, 0);
+    assert.equal(summary.awaitingInvoiceExpenses.length, 0);
 
     // Accountant edits totalVnd -> re-match becomes matched
     const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 });
@@ -614,6 +624,12 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
 
     const approved = await h.service.decideExpense(admin, created.id, { decision: 'approved', reason: 'OK' });
     assert.equal(approved.status, 'approved');
+    const approvedSummary = await h.service.getDashboardSummary(admin);
+    assert.equal(approvedSummary.approvedTotalVnd, 11000000);
+    assert.equal(approvedSummary.approvedVatVnd, 1000000);
+    assert.equal(approvedSummary.topVendors[0].approvedVnd, 11000000);
+    assert.equal(approvedSummary.topVendors[0].outstandingVnd, 0);
+    assert.equal(approvedSummary.fraudBlockedTotalVnd, 0);
     await assert.rejects(() => h.service.editInvoiceFields(admin, created.id, up2.invoice.id, { totalVnd: 1 }));
     await assert.rejects(() => h.service.uploadMultipartInvoice(vendorA, created.id, {
       originalname: 'inv-v3.xml',

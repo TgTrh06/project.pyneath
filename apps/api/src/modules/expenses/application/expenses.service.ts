@@ -195,6 +195,12 @@ export class ExpensesService {
     let totalExpectedVnd = 0;
     let approvedTotalVnd = 0;
     let pendingTotalVnd = 0;
+    let pendingReviewTotalVnd = 0;
+    let approvedVatVnd = 0;
+    let expectedVatTotalVnd = 0;
+    let fraudBlockedTotalVnd = 0;
+    const fraudExpenseIds = new Set(fraudInvoices.map(inv => inv.expenseId));
+    const reviewStatuses = new Set(['matched', 'proposed', 'mismatch', 'failed']);
     const dayCounts = new Map<string, number>();
     const stageMap: Record<DashboardPipelineStage['key'], { count: number; totalVnd: number }> = {
       assigned: { count: 0, totalVnd: 0 },
@@ -208,8 +214,21 @@ export class ExpensesService {
     for (const exp of allExpenses) {
       statusCounts[exp.status] = (statusCounts[exp.status] ?? 0) + 1;
       totalExpectedVnd += exp.expectedTotalVnd;
-      if (exp.status === 'approved') approvedTotalVnd += exp.expectedTotalVnd;
-      else if (exp.status !== 'rejected') pendingTotalVnd += exp.expectedTotalVnd;
+      if (exp.status === 'approved') {
+        approvedTotalVnd += exp.expectedTotalVnd;
+        approvedVatVnd += exp.expectedVatVnd;
+      } else if (exp.status !== 'rejected') {
+        pendingTotalVnd += exp.expectedTotalVnd;
+      }
+      if (exp.status !== 'rejected') {
+        expectedVatTotalVnd += exp.expectedVatVnd;
+      }
+      if (reviewStatuses.has(exp.status)) {
+        pendingReviewTotalVnd += exp.expectedTotalVnd;
+      }
+      if (fraudExpenseIds.has(exp.id) && exp.status !== 'approved') {
+        fraudBlockedTotalVnd += exp.expectedTotalVnd;
+      }
 
       const dayKey = exp.updatedAt.toISOString().slice(0, 10);
       dayCounts.set(dayKey, (dayCounts.get(dayKey) ?? 0) + 1);
@@ -234,15 +253,26 @@ export class ExpensesService {
         expenseCount: 0,
         approvedCount: 0,
         totalVnd: 0,
+        approvedVnd: 0,
+        outstandingVnd: 0,
       };
       existingVendor.expenseCount += 1;
-      if (exp.status === 'approved') existingVendor.approvedCount += 1;
       existingVendor.totalVnd += exp.expectedTotalVnd;
+      if (exp.status === 'approved') {
+        existingVendor.approvedCount += 1;
+        existingVendor.approvedVnd += exp.expectedTotalVnd;
+      } else if (exp.status !== 'rejected') {
+        existingVendor.outstandingVnd += exp.expectedTotalVnd;
+      }
       vendorTotals.set(exp.vendorId, existingVendor);
     }
 
     const totalExpenses = allExpenses.length;
-    const pendingReview = (statusCounts.proposed ?? 0) + (statusCounts.mismatch ?? 0) + (statusCounts.matched ?? 0);
+    const pendingReview =
+      (statusCounts.proposed ?? 0) +
+      (statusCounts.mismatch ?? 0) +
+      (statusCounts.matched ?? 0) +
+      (statusCounts.failed ?? 0);
     const approvedCount = statusCounts.approved ?? 0;
     const evaluatedCount = (statusCounts.matched ?? 0) + (statusCounts.mismatch ?? 0) + (statusCounts.proposed ?? 0) + approvedCount + (statusCounts.rejected ?? 0);
     const cleanCount = (statusCounts.matched ?? 0) + (statusCounts.proposed ?? 0) + approvedCount;
@@ -258,11 +288,11 @@ export class ExpensesService {
     }
 
     const pipelineStages: DashboardPipelineStage[] = [
-      { key: 'assigned', label: 'Chờ nhà cung cấp nộp', filterStatus: 'assigned', ...stageMap.assigned },
-      { key: 'processing', label: 'Đang trích xuất OCR', filterStatus: 'processing', ...stageMap.processing },
-      { key: 'attention', label: 'Lệch dữ liệu / Từ chối', filterStatus: 'mismatch', ...stageMap.attention },
-      { key: 'review', label: 'Khớp & Chờ phê duyệt', filterStatus: 'proposed', ...stageMap.review },
-      { key: 'approved', label: 'Đã phê duyệt thanh toán', filterStatus: 'approved', ...stageMap.approved },
+      { key: 'assigned', label: 'Chờ NCC gửi hóa đơn', filterStatus: 'assigned', ...stageMap.assigned },
+      { key: 'processing', label: 'Đang nhận & đối chiếu OCR', filterStatus: 'processing', ...stageMap.processing },
+      { key: 'attention', label: 'Tạm giữ · Lệch / Từ chối', filterStatus: 'mismatch', ...stageMap.attention },
+      { key: 'review', label: 'Hợp lệ · Chờ duyệt chi', filterStatus: 'proposed', ...stageMap.review },
+      { key: 'approved', label: 'Đã duyệt chi thanh toán', filterStatus: 'approved', ...stageMap.approved },
     ];
 
     const topVendors = [...vendorTotals.values()]
@@ -275,6 +305,17 @@ export class ExpensesService {
       .slice(0, 8)
       .map(toExpenseRecord);
 
+    const awaitingInvoiceExpenses = allExpenses
+      .filter(e => e.status === 'assigned')
+      .sort((a, b) => {
+        const dueA = a.dueDate ?? '9999-12-31';
+        const dueB = b.dueDate ?? '9999-12-31';
+        if (dueA !== dueB) return dueA.localeCompare(dueB);
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      })
+      .slice(0, 10)
+      .map(toExpenseRecord);
+
     return {
       totalExpenses,
       pendingReview,
@@ -284,11 +325,16 @@ export class ExpensesService {
       totalExpectedVnd,
       approvedTotalVnd,
       pendingTotalVnd,
+      pendingReviewTotalVnd,
+      approvedVatVnd,
+      expectedVatTotalVnd,
+      fraudBlockedTotalVnd,
       statusCounts,
       activityDays,
       pipelineStages,
       topVendors,
       actionableExpenses,
+      awaitingInvoiceExpenses,
     };
   }
 

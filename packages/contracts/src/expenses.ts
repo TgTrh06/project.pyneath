@@ -317,6 +317,8 @@ export const dashboardTopVendorSchema = z.object({
   expenseCount: z.number().int().nonnegative(),
   approvedCount: z.number().int().nonnegative(),
   totalVnd: vndAmountSchema,
+  approvedVnd: vndAmountSchema.default(0),
+  outstandingVnd: vndAmountSchema.default(0),
 });
 export type DashboardTopVendor = z.infer<typeof dashboardTopVendorSchema>;
 
@@ -329,11 +331,16 @@ export const dashboardSummarySchema = z.object({
   totalExpectedVnd: vndAmountSchema,
   approvedTotalVnd: vndAmountSchema.default(0),
   pendingTotalVnd: vndAmountSchema.default(0),
+  pendingReviewTotalVnd: vndAmountSchema.default(0),
+  approvedVatVnd: vndAmountSchema.default(0),
+  expectedVatTotalVnd: vndAmountSchema.default(0),
+  fraudBlockedTotalVnd: vndAmountSchema.default(0),
   statusCounts: z.record(z.string(), z.number().int().nonnegative()),
   activityDays: z.array(dashboardActivityDaySchema),
   pipelineStages: z.array(dashboardPipelineStageSchema).default([]),
   topVendors: z.array(dashboardTopVendorSchema).default([]),
   actionableExpenses: z.array(expenseSchema),
+  awaitingInvoiceExpenses: z.array(expenseSchema).default([]),
 });
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;
 
