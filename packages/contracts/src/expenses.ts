@@ -301,6 +301,25 @@ export const dashboardActivityDaySchema = z.object({
 });
 export type DashboardActivityDay = z.infer<typeof dashboardActivityDaySchema>;
 
+export const dashboardPipelineStageSchema = z.object({
+  key: z.enum(['assigned', 'processing', 'attention', 'review', 'approved']),
+  label: z.string(),
+  filterStatus: expenseStatusSchema,
+  count: z.number().int().nonnegative(),
+  totalVnd: vndAmountSchema,
+});
+export type DashboardPipelineStage = z.infer<typeof dashboardPipelineStageSchema>;
+
+export const dashboardTopVendorSchema = z.object({
+  vendorId: idSchema,
+  vendorName: z.string(),
+  vendorTaxCode: z.string(),
+  expenseCount: z.number().int().nonnegative(),
+  approvedCount: z.number().int().nonnegative(),
+  totalVnd: vndAmountSchema,
+});
+export type DashboardTopVendor = z.infer<typeof dashboardTopVendorSchema>;
+
 export const dashboardSummarySchema = z.object({
   totalExpenses: z.number().int().nonnegative(),
   pendingReview: z.number().int().nonnegative(),
@@ -308,8 +327,12 @@ export const dashboardSummarySchema = z.object({
   matchedRatePct: z.number().min(0).max(100),
   fraudAlertCount: z.number().int().nonnegative(),
   totalExpectedVnd: vndAmountSchema,
+  approvedTotalVnd: vndAmountSchema.default(0),
+  pendingTotalVnd: vndAmountSchema.default(0),
   statusCounts: z.record(z.string(), z.number().int().nonnegative()),
   activityDays: z.array(dashboardActivityDaySchema),
+  pipelineStages: z.array(dashboardPipelineStageSchema).default([]),
+  topVendors: z.array(dashboardTopVendorSchema).default([]),
   actionableExpenses: z.array(expenseSchema),
 });
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>;

@@ -37,10 +37,12 @@ const STATUS_FILTERS: Array<{ value: ExpenseStatus | 'all'; label: string }> = [
 
 export function ExpensesListPage({
   session,
+  initialSection,
   onNavigate,
   onNotice,
 }: {
   session: AuthSession;
+  initialSection?: string;
   onNavigate: (hash: string) => void;
   onNotice: (text: string) => void;
 }) {
@@ -52,12 +54,29 @@ export function ExpensesListPage({
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | 'all'>(() => {
+    if (initialSection?.startsWith('status:')) {
+      const next = initialSection.slice('status:'.length) as ExpenseStatus;
+      if (STATUS_FILTERS.some(item => item.value === next)) return next;
+    }
+    return 'all';
+  });
   const [search, setSearch] = useState('');
   const slow = useSlowLoading(loading, 4000);
 
   // Create expense modal state
-  const [creatingOpen, setCreatingOpen] = useState(false);
+  const [creatingOpen, setCreatingOpen] = useState(() => initialSection === 'new' && isStaff);
+
+  useEffect(() => {
+    if (initialSection === 'new' && isStaff) {
+      setCreatingOpen(true);
+    } else if (initialSection?.startsWith('status:')) {
+      const next = initialSection.slice('status:'.length) as ExpenseStatus;
+      if (STATUS_FILTERS.some(item => item.value === next)) {
+        setStatusFilter(next);
+      }
+    }
+  }, [initialSection, isStaff]);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -189,7 +208,7 @@ export function ExpensesListPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

@@ -19,6 +19,7 @@ import {
   Card,
   EmptyState,
   ErrorMessage,
+  KpiCard,
   SlidingTabs,
   SlowLoadingNotice,
   Table,
@@ -130,62 +131,46 @@ export function ReviewQueuePage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         {/* 3 Priority KPI Tiles */}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card
+          <KpiCard
+            tone="primary"
             style={wsStagger(0)}
-            onClick={() => setTab('attention')}
-            className="ws-stagger card-interactive cursor-pointer p-4"
-          >
-            <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-              <span>Cần kiểm tra lệch / lỗi OCR</span>
-              <AlertTriangle className="size-4 text-rose" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
-              {buckets.attention.length}
-            </div>
-            <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-              Hồ sơ phát hiện chênh lệch 8 trường hoặc lỗi trích xuất
-            </p>
-          </Card>
-
-          <Card
-            style={wsStagger(40)}
+            className="ws-stagger"
+            label="Khớp chuẩn · Chờ đề xuất"
+            value={buckets.ready.length}
+            subtext="Có thể gửi đề xuất phê duyệt 1 chạm tới Quản trị viên"
+            icon={<CheckCircle2 className="size-4" />}
             onClick={() => setTab('ready')}
-            className="ws-stagger card-interactive cursor-pointer p-4"
-          >
-            <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-              <span>Khớp chuẩn · Chờ đề xuất</span>
-              <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
-              {buckets.ready.length}
-            </div>
-            <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-              Có thể gửi đề xuất phê duyệt 1 chạm tới Quản trị viên
-            </p>
-          </Card>
+          />
 
-          <Card
-            style={wsStagger(80)}
+          <KpiCard
+            tone="indigo"
+            style={wsStagger(40)}
+            className="ws-stagger"
+            label="Đã đề xuất · Chờ duyệt"
+            value={buckets.proposed.length}
+            subtext={
+              session.role === 'admin' ? 'Sẵn sàng phê duyệt hoặc yêu cầu nộp lại' : 'Đang chờ Quản trị viên xác nhận'
+            }
+            icon={<Clock className="size-4" />}
             onClick={() => setTab('proposed')}
-            className="ws-stagger card-interactive cursor-pointer p-4"
-          >
-            <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-              <span>Đã đề xuất · Chờ duyệt</span>
-              <Clock className="size-4 text-pending" aria-hidden="true" />
-            </div>
-            <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
-              {buckets.proposed.length}
-            </div>
-            <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-              {session.role === 'admin' ? 'Sẵn sàng phê duyệt hoặc yêu cầu nộp lại' : 'Đang chờ Quản trị viên xác nhận'}
-            </p>
-          </Card>
+          />
+
+          <KpiCard
+            tone="rose"
+            style={wsStagger(80)}
+            className="ws-stagger"
+            label="Cần kiểm tra lệch / lỗi OCR"
+            value={buckets.attention.length}
+            subtext="Hồ sơ phát hiện chênh lệch 8 trường hoặc lỗi trích xuất"
+            icon={<AlertTriangle className="size-4" />}
+            onClick={() => setTab('attention')}
+          />
         </div>
 
         {/* Sliding Filter Bar */}

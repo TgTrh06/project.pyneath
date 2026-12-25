@@ -206,7 +206,7 @@ export function ShowcaseView({
 
       {/* Frosted Glass Topbar */}
       <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0a1915]/78 backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <a
             href="#login"
             onClick={e => {
@@ -217,7 +217,7 @@ export function ShowcaseView({
           >
             <VeruneLogo
               iconClassName="size-7 rounded-lg ring-1 ring-white/15"
-              wordmarkClassName="h-3.5 w-auto text-[#f8f7f2]"
+              wordmarkClassName="h-[18px] w-auto text-[#f8f7f2]"
             />
           </a>
 
@@ -245,7 +245,7 @@ export function ShowcaseView({
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
         {/* Bento Section 1: Hero + 1-Click Isolated 3-Role Sandbox Generator */}
         <section
           className="auth-stagger rounded-[24px] border border-white/14 bg-[#0b1815]/84 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-8"

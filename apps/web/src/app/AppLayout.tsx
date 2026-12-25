@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileUp, Menu, Plus } from 'lucide-react';
 import { expensesApi } from '../shared/api/expenses';
 import type { AuthSession } from '../shared/auth/auth';
 import { ToastViewport } from '../shared/components/toast/ToastViewport';
+import { Button } from '../shared/components/ui';
 import { cn } from '../shared/lib/cn';
 import { ThemeToggle } from '../shared/theme/ThemeSelect';
 import type { AppRoute } from '../shared/types/domain';
+import { CommandPalette } from './CommandPalette';
 import { AppSidebar, type SidebarBadges } from './navigation/AppSidebar';
 import { useSidebarState } from './navigation/useSidebarState';
 import { NotificationBell } from './NotificationBell';
@@ -55,6 +57,14 @@ export function AppLayout({
       // Quietly ignore transient count refresh failure.
     }
   }, []);
+
+  const handleUnreadChange = useCallback((count: number) => {
+    setBadges(prev => (prev.notifications === count ? prev : { ...prev, notifications: count }));
+  }, []);
+
+  const handleBellActivity = useCallback(() => {
+    void refreshSidebarCounts();
+  }, [refreshSidebarCounts]);
 
   useEffect(() => {
     void refreshSidebarCounts();
@@ -179,19 +189,40 @@ export function AppLayout({
               </nav>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <CommandPalette session={session} onNavigate={onNavigate} onPrefetch={onPrefetch} />
+              {vendor ? (
+                <Button
+                  size="sm"
+                  data-testid="topbar-quick-action"
+                  onClick={() => onNavigate('vendor-submit')}
+                  onMouseEnter={() => onPrefetch?.('vendor-submit')}
+                  className="hidden h-9 gap-1.5 sm:inline-flex"
+                >
+                  <FileUp size={14} aria-hidden="true" />
+                  <span>Nộp hóa đơn</span>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  data-testid="topbar-quick-action"
+                  onClick={() => onNavigate('expenses?new=1')}
+                  onMouseEnter={() => onPrefetch?.('expenses')}
+                  className="hidden h-9 gap-1.5 sm:inline-flex"
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  <span className="hidden xl:inline">Tạo khoản chi</span>
+                  <span className="xl:hidden">Tạo chi</span>
+                </Button>
+              )}
               <NotificationBell
                 onNavigate={onNavigate}
                 onImportantCountChange={setImportantUnread}
-                onUnreadChange={count => {
-                  setBadges(prev => ({ ...prev, notifications: count }));
-                }}
-                onActivity={() => {
-                  void refreshSidebarCounts();
-                }}
+                onUnreadChange={handleUnreadChange}
+                onActivity={handleBellActivity}
               />
               <ThemeToggle />
-              <UserMenuPopover session={session} activeView={route.view} onNavigate={onNavigate} onLogout={onLogout} />
+              <UserMenuPopover session={session} onNavigate={onNavigate} onLogout={onLogout} />
             </div>
           </header>
 

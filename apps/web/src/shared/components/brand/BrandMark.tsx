@@ -1,19 +1,26 @@
 import { cn } from '../../lib/cn';
-import { VERUNE_GLYPHS, VERUNE_WORDMARK_VIEW_BOX } from './lettering';
+import {
+  VERUNE_GLYPHS,
+  VERUNE_WORDMARK_STROKE_WIDTH,
+  VERUNE_WORDMARK_VIEW_BOX,
+} from './lettering';
 
-export function VeruneWordmark({ className = 'h-3.5 w-auto' }: { className?: string }) {
+export function VeruneWordmark({ className = 'h-[17px] w-auto' }: { className?: string }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={VERUNE_WORDMARK_VIEW_BOX}
-      fill="currentColor"
-      fillRule="evenodd"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={VERUNE_WORDMARK_STROKE_WIDTH}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       className={cn('shrink-0', className)}
       aria-hidden="true"
       data-brand="wordmark"
     >
       {VERUNE_GLYPHS.map((glyph, index) => (
-        <path key={index} data-letter={glyph.letter} transform={`translate(${glyph.x} 0)`} d={glyph.path} />
+        <path key={index} data-letter={glyph.letter} d={glyph.path} />
       ))}
     </svg>
   );
@@ -68,7 +75,7 @@ export function VeroMascot({
 
 export function VeruneLogo({
   iconClassName = 'size-6 rounded-md',
-  wordmarkClassName = 'h-3.5 w-auto',
+  wordmarkClassName = 'h-[17px] w-auto',
   className,
 }: {
   iconClassName?: string;

@@ -4,6 +4,7 @@ import type { AuthSession } from '../../shared/auth/auth';
 import { TooltipProvider } from '../../shared/components/ui';
 import { ExpensesListPage } from './ExpensesListPage';
 import { FraudCenterPage } from './FraudCenterPage';
+import { GuidePage } from './GuidePage';
 import { NotificationsInboxPage } from './NotificationsInboxPage';
 import { OverviewPage } from './OverviewPage';
 import { ReportsPage } from './ReportsPage';
@@ -55,7 +56,7 @@ describe('ExpensesListPage & OverviewPage', () => {
     expect(html).not.toContain('data-testid="create-expense-btn"');
   });
 
-  it('renders Mainline overview KPI strip and activity heatmap section', () => {
+  it('renders Mainline overview KPI strip, 5-stage pipeline and top vendors section', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <OverviewPage session={adminSession} onNavigate={vi.fn()} onNotice={vi.fn()} />
@@ -64,7 +65,9 @@ describe('ExpensesListPage & OverviewPage', () => {
 
     expect(html).toContain('Tổng quan vận hành');
     expect(html).toContain('data-testid="overview-kpi-strip"');
-    expect(html).toContain('Hoạt động đối chiếu 12 tuần gần nhất');
+    expect(html).toContain('Đường ống tiến độ &amp; Giá trị theo chặng');
+    expect(html).toContain('Top Nhà cung cấp');
+    expect(html).not.toContain('Hoạt động đối chiếu 12 tuần gần nhất');
   });
 
   it('renders expanded Accountant/Admin & Vendor modules cleanly', () => {
@@ -102,5 +105,11 @@ describe('ExpensesListPage & OverviewPage', () => {
       <NotificationsInboxPage session={vendorSession} onNavigate={vi.fn()} onNotice={vi.fn()} />,
     );
     expect(inboxHtml).toContain('Hộp thư thông báo');
+
+    const guideHtml = renderToStaticMarkup(
+      <GuidePage session={adminSession} onNavigate={vi.fn()} />,
+    );
+    expect(guideHtml).toContain('Hướng dẫn &amp; Chuẩn NĐ123');
+    expect(guideHtml).toContain('7 luật bảo vệ Fraud Shield');
   });
 });

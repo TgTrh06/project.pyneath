@@ -569,11 +569,17 @@ describe('Single-Enterprise Expenses, Fraud Shield, SHA-256 Audit Chain & Demo S
     assert.ok(h.repo.notifications.some(n => n.type === 'EXTRACTION_COMPLETED'));
     assert.ok(h.repo.audits.length >= 2);
 
-    // Dashboard summary reflects fraud alert & pending items
+    // Dashboard summary reflects fraud alert, pending items, 5-stage pipeline & top vendors
     const summary = await h.service.getDashboardSummary(admin);
     assert.equal(summary.totalExpenses, 1);
     assert.equal(summary.fraudAlertCount, 1);
     assert.equal(summary.activityDays.length, 84);
+    assert.equal(summary.pipelineStages.length, 5);
+    assert.equal(summary.pipelineStages.find(s => s.key === 'attention')?.count, 1);
+    assert.equal(summary.topVendors.length, 1);
+    assert.equal(summary.topVendors[0].vendorName, 'Vendor A');
+    assert.equal(summary.pendingTotalVnd, 11000000);
+    assert.equal(summary.approvedTotalVnd, 0);
 
     // Accountant edits totalVnd -> re-match becomes matched
     const edited = await h.service.editInvoiceFields(accountant, created.id, up1.invoice.id, { totalVnd: 11000000 });

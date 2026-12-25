@@ -3,10 +3,13 @@ import type { ReportsSummaryResponse } from '@verune/contracts';
 import {
   BarChart3,
   Building2,
+  CheckCircle2,
   Download,
   FileSpreadsheet,
   ReceiptText,
   RefreshCw,
+  ShieldAlert,
+  Wallet,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { AuthSession } from '../../shared/auth/auth';
@@ -19,6 +22,7 @@ import {
   EmptyState,
   ErrorMessage,
   Input,
+  KpiCard,
   Label,
   SlidingTabs,
   SlowLoadingNotice,
@@ -154,7 +158,7 @@ export function ReportsPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -198,36 +202,42 @@ export function ReportsPage({
 
         {/* 4 Financial KPI Cards */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              label: 'Tổng trước thuế',
-              value: formatCompactVnd(totals?.subtotalVnd ?? 0),
-              sub: formatVnd(totals?.subtotalVnd ?? 0),
-            },
-            {
-              label: 'Tổng thuế GTGT khấu trừ',
-              value: formatCompactVnd(totals?.vatVnd ?? 0),
-              sub: formatVnd(totals?.vatVnd ?? 0),
-            },
-            {
-              label: 'Tổng thanh toán',
-              value: formatCompactVnd(totals?.totalVnd ?? 0),
-              sub: `${totals?.approvedCount ?? 0}/${totals?.expenseCount ?? 0} khoản đã duyệt`,
-            },
-            {
-              label: 'Tỉ lệ khớp OCR chuẩn',
-              value: `${totals?.matchedRatePct ?? 0}%`,
-              sub: `${totals?.fraudCount ?? 0} hồ sơ có cảnh báo Fraud`,
-            },
-          ].map((tile, idx) => (
-            <Card key={tile.label} style={wsStagger(idx * 40)} className="ws-stagger p-4">
-              <div className="text-[13px] font-medium text-muted-foreground">{tile.label}</div>
-              <div className="mt-2 font-mono text-[26px] font-bold tracking-tight tabular-nums text-foreground">
-                {tile.value}
-              </div>
-              <div className="mt-1 text-[12.5px] text-muted-foreground tabular-nums">{tile.sub}</div>
-            </Card>
-          ))}
+          <KpiCard
+            tone="primary"
+            style={wsStagger(0)}
+            className="ws-stagger"
+            label="Tổng thanh toán"
+            value={formatCompactVnd(totals?.totalVnd ?? 0)}
+            subtext={`${totals?.approvedCount ?? 0}/${totals?.expenseCount ?? 0} khoản đã duyệt`}
+            icon={<Wallet className="size-4" />}
+          />
+          <KpiCard
+            tone="indigo"
+            style={wsStagger(40)}
+            className="ws-stagger"
+            label="Tổng trước thuế"
+            value={formatCompactVnd(totals?.subtotalVnd ?? 0)}
+            subtext={formatVnd(totals?.subtotalVnd ?? 0)}
+            icon={<ReceiptText className="size-4" />}
+          />
+          <KpiCard
+            tone="amber"
+            style={wsStagger(80)}
+            className="ws-stagger"
+            label="Tổng thuế GTGT khấu trừ"
+            value={formatCompactVnd(totals?.vatVnd ?? 0)}
+            subtext={formatVnd(totals?.vatVnd ?? 0)}
+            icon={<CheckCircle2 className="size-4" />}
+          />
+          <KpiCard
+            tone="rose"
+            style={wsStagger(120)}
+            className="ws-stagger"
+            label="Tỉ lệ khớp OCR chuẩn"
+            value={`${totals?.matchedRatePct ?? 0}%`}
+            subtext={`${totals?.fraudCount ?? 0} hồ sơ có cảnh báo Fraud`}
+            icon={<ShieldAlert className="size-4" />}
+          />
         </div>
 
         <SlidingTabs<ReportTab>

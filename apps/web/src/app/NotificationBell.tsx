@@ -41,6 +41,15 @@ export function NotificationBell({
   const [open, setOpen] = useState(false);
   const [popKey, setPopKey] = useState(0);
   const handleOpenItemRef = useRef<(item: NotificationRecord) => Promise<void>>(async () => undefined);
+  const onImportantCountChangeRef = useRef(onImportantCountChange);
+  const onUnreadChangeRef = useRef(onUnreadChange);
+  const onActivityRef = useRef(onActivity);
+
+  useEffect(() => {
+    onImportantCountChangeRef.current = onImportantCountChange;
+    onUnreadChangeRef.current = onUnreadChange;
+    onActivityRef.current = onActivity;
+  });
 
   const load = useCallback(async () => {
     try {
@@ -77,12 +86,12 @@ export function NotificationBell({
 
   useEffect(() => {
     const unreadImportant = items.filter(item => !item.readAt && isImportantNotification(item)).length;
-    onImportantCountChange?.(unreadImportant);
-  }, [items, onImportantCountChange]);
+    onImportantCountChangeRef.current?.(unreadImportant);
+  }, [items]);
 
   useEffect(() => {
-    onUnreadChange?.(unread);
-  }, [unread, onUnreadChange]);
+    onUnreadChangeRef.current?.(unread);
+  }, [unread]);
 
   useEffect(() => {
     void load();
@@ -98,7 +107,7 @@ export function NotificationBell({
 
           // Invalidate cached lists/dashboard so opening the notification shows fresh state immediately.
           invalidateViewCache();
-          onActivity?.();
+          onActivityRef.current?.();
 
           if (isImportantNotification(payload)) {
             const fraudCount =

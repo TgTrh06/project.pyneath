@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { VendorPortalResponse } from '@verune/contracts';
-import { Download, RefreshCw, Search } from 'lucide-react';
+import { CheckCircle2, Clock, Download, FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import type { AuthSession } from '../../shared/auth/auth';
 import { expensesApi } from '../../shared/api/expenses';
 import { readViewCache, writeViewCache } from '../../shared/api/viewCache';
@@ -11,6 +11,7 @@ import {
   EmptyState,
   ErrorMessage,
   Input,
+  KpiCard,
   SlidingTabs,
   SlowLoadingNotice,
   Table,
@@ -118,40 +119,40 @@ export function VendorStatementsPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card style={wsStagger(0)} className="ws-stagger p-4">
-            <div className="text-[13px] font-medium text-muted-foreground">Giá trị đã phê duyệt</div>
-            <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-emerald">
-              {formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
-            </div>
-            <div className="mt-1 font-mono text-[12.5px] text-muted-foreground">
-              {formatVnd(kpis?.approvedTotalVnd ?? 0)}
-            </div>
-          </Card>
+          <KpiCard
+            tone="primary"
+            style={wsStagger(0)}
+            className="ws-stagger"
+            label="Giá trị đã phê duyệt"
+            value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
+            subtext={formatVnd(kpis?.approvedTotalVnd ?? 0)}
+            icon={<CheckCircle2 className="size-4" />}
+          />
 
-          <Card style={wsStagger(40)} className="ws-stagger p-4">
-            <div className="text-[13px] font-medium text-muted-foreground">Giá trị đang chờ xử lý</div>
-            <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-              {formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}
-            </div>
-            <div className="mt-1 font-mono text-[12.5px] text-muted-foreground">
-              {formatVnd(kpis?.pendingTotalVnd ?? 0)}
-            </div>
-          </Card>
+          <KpiCard
+            tone="indigo"
+            style={wsStagger(40)}
+            className="ws-stagger"
+            label="Giá trị đang chờ xử lý"
+            value={formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}
+            subtext={formatVnd(kpis?.pendingTotalVnd ?? 0)}
+            icon={<Clock className="size-4" />}
+          />
 
-          <Card style={wsStagger(80)} className="ws-stagger p-4">
-            <div className="text-[13px] font-medium text-muted-foreground">Tổng số bản hóa đơn đã nộp</div>
-            <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-              {portal?.invoiceHistory.length ?? 0}
-            </div>
-            <div className="mt-1 text-[12.5px] text-muted-foreground">
-              Tỉ lệ khớp lần đầu: <strong className="text-foreground">{kpis?.firstPassRatePct ?? 100}%</strong>
-            </div>
-          </Card>
+          <KpiCard
+            tone="amber"
+            style={wsStagger(80)}
+            className="ws-stagger"
+            label="Tổng số bản hóa đơn đã nộp"
+            value={portal?.invoiceHistory.length ?? 0}
+            subtext={`Tỉ lệ khớp lần đầu: ${kpis?.firstPassRatePct ?? 100}%`}
+            icon={<FileSpreadsheet className="size-4" />}
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

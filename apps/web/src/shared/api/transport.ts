@@ -56,8 +56,14 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       }
     }
 
+    const timeoutSignal =
+      !options.signal && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(15000)
+        : options.signal;
+
     const response = await fetch(`${apiUrl}${path}`, {
       ...options,
+      signal: timeoutSignal,
       credentials: 'include',
       headers,
     });

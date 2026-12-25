@@ -129,7 +129,7 @@ export function VendorQuickSubmitPage({
         subtitle="Quét thử hóa đơn XML/PDF/Ảnh kiểm tra 8 trường & chữ ký số trước khi gửi chính thức tới Kế toán"
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 

@@ -230,7 +230,7 @@ export function ExpenseDetailPage({
             <Skeleton className="h-8 w-28 rounded-lg" />
           </div>
         </div>
-        <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+        <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
           <SlowLoadingNotice visible={slowLoad} onRetry={() => void load(true)} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -334,7 +334,7 @@ export function ExpenseDetailPage({
         }
       />
 
-      <div key={expense.id} className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div key={expense.id} className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         {/* Live 3-Step Extraction Progress Stepper */}
         {(uploading || processing) && (
           <Card

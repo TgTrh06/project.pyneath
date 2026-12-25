@@ -19,6 +19,7 @@ import {
   Card,
   EmptyState,
   ErrorMessage,
+  KpiCard,
   Skeleton,
   SlowLoadingNotice,
   useSlowLoading,
@@ -106,7 +107,7 @@ export function VendorPortalPage({
         }
       />
 
-      <div className="page-block-enter mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="page-block-enter mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6">
         <SlowLoadingNotice visible={slow} onRetry={() => void load()} />
         {error && <ErrorMessage message={error} retry={() => void load()} />}
 
@@ -122,69 +123,48 @@ export function VendorPortalPage({
             ))
           ) : (
             <>
-              <Card
+              <KpiCard
+                tone="primary"
                 style={wsStagger(0)}
-                onClick={() => onNavigate('vendor-submit')}
-                className="ws-stagger card-interactive cursor-pointer p-4"
-              >
-                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-                  <span>Cần nộp / nộp lại</span>
-                  <AlertTriangle className="size-4 text-amber" aria-hidden="true" />
-                </div>
-                <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-                  {kpis?.urgentActionCount ?? 0}
-                </div>
-                <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-                  Khoản chi đang chờ bạn tải hóa đơn
-                </p>
-              </Card>
-
-              <Card
-                style={wsStagger(40)}
-                onClick={() => onNavigate('expenses')}
-                className="ws-stagger card-interactive cursor-pointer p-4"
-              >
-                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-                  <span>Đang đối chiếu / duyệt</span>
-                  <Clock className="size-4 text-pending" aria-hidden="true" />
-                </div>
-                <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-                  {kpis?.processingCount ?? 0}
-                </div>
-                <p className="m-0 mt-1 text-[12.5px] text-muted-foreground tabular-nums">
-                  Giá trị chờ: {formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}
-                </p>
-              </Card>
-
-              <Card
-                style={wsStagger(80)}
+                className="ws-stagger"
+                label="Đã phê duyệt thanh toán"
+                value={formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
+                subtext={`${kpis?.approvedCount ?? 0} / ${kpis?.totalAssigned ?? 0} khoản đã duyệt`}
+                icon={<CheckCircle2 className="size-4" />}
                 onClick={() => onNavigate('vendor-statements')}
-                className="ws-stagger card-interactive cursor-pointer p-4"
-              >
-                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-                  <span>Đã phê duyệt thanh toán</span>
-                  <CheckCircle2 className="size-4 text-emerald" aria-hidden="true" />
-                </div>
-                <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-                  {formatCompactVnd(kpis?.approvedTotalVnd ?? 0)}
-                </div>
-                <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-                  {kpis?.approvedCount ?? 0} / {kpis?.totalAssigned ?? 0} khoản đã duyệt
-                </p>
-              </Card>
+              />
 
-              <Card style={wsStagger(120)} className="ws-stagger p-4">
-                <div className="flex items-center justify-between text-[13px] font-medium text-muted-foreground">
-                  <span>Đạt chuẩn ngay lần đầu</span>
-                  <ShieldCheck className="size-4 text-emerald" aria-hidden="true" />
-                </div>
-                <div className="mt-2 font-mono text-[26px] font-bold tabular-nums text-foreground">
-                  {kpis?.firstPassRatePct ?? 100}%
-                </div>
-                <p className="m-0 mt-1 text-[12.5px] text-muted-foreground">
-                  Tỉ lệ bản v1 khớp 8 trường &amp; không có lỗi
-                </p>
-              </Card>
+              <KpiCard
+                tone="indigo"
+                style={wsStagger(40)}
+                className="ws-stagger"
+                label="Đang đối chiếu / duyệt"
+                value={kpis?.processingCount ?? 0}
+                subtext={`Giá trị chờ: ${formatCompactVnd(kpis?.pendingTotalVnd ?? 0)}`}
+                icon={<Clock className="size-4" />}
+                onClick={() => onNavigate('expenses')}
+              />
+
+              <KpiCard
+                tone="amber"
+                style={wsStagger(80)}
+                className="ws-stagger"
+                label="Đạt chuẩn ngay lần đầu"
+                value={`${kpis?.firstPassRatePct ?? 100}%`}
+                subtext="Tỉ lệ bản v1 khớp 8 trường & không có lỗi"
+                icon={<ShieldCheck className="size-4" />}
+              />
+
+              <KpiCard
+                tone="rose"
+                style={wsStagger(120)}
+                className="ws-stagger"
+                label="Cần nộp / nộp lại"
+                value={kpis?.urgentActionCount ?? 0}
+                subtext="Khoản chi đang chờ bạn tải hóa đơn"
+                icon={<AlertTriangle className="size-4" />}
+                onClick={() => onNavigate('vendor-submit')}
+              />
             </>
           )}
         </div>
