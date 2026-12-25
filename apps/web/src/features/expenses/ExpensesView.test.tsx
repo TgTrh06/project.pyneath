@@ -56,17 +56,19 @@ describe('ExpensesListPage & OverviewPage', () => {
     expect(html).not.toContain('data-testid="create-expense-btn"');
   });
 
-  it('renders Mainline overview KPI strip, 5-stage pipeline and top vendors section', () => {
+  it('renders Buyer AP overview KPI strip, disbursement progress, vendor payables and dual-tab queue', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <OverviewPage session={adminSession} onNavigate={vi.fn()} onNotice={vi.fn()} />
       </TooltipProvider>,
     );
 
-    expect(html).toContain('Tổng quan vận hành');
+    expect(html).toContain('Tổng quan chi trả &amp; đối chiếu');
     expect(html).toContain('data-testid="overview-kpi-strip"');
-    expect(html).toContain('Đường ống tiến độ &amp; Giá trị theo chặng');
-    expect(html).toContain('Top Nhà cung cấp');
+    expect(html).toContain('Tiến độ giải ngân &amp; Chứng từ đầu vào');
+    expect(html).toContain('Công nợ phải trả theo NCC');
+    expect(html).toContain('Cần duyệt chi &amp; Rà soát');
+    expect(html).toContain('Chờ NCC gửi hóa đơn đầu vào');
     expect(html).not.toContain('Hoạt động đối chiếu 12 tuần gần nhất');
   });
 

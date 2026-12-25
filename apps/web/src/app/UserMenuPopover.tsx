@@ -28,10 +28,10 @@ export function UserMenuPopover({
           title="Tài khoản"
           aria-label={`Tài khoản của ${displayName}`}
           data-testid="user-menu-trigger"
-          className="inline-flex h-9 max-w-[200px] cursor-pointer items-center gap-2 rounded-lg px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-9 max-w-[216px] cursor-pointer items-center gap-2 rounded-lg border border-border/95 bg-secondary/85 pr-2.5 pl-1.5 text-left shadow-2xs transition-[background-color,border-color] duration-150 hover:border-foreground/25 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#2c423b] dark:bg-[#192823] dark:hover:border-[#3e5d52] dark:hover:bg-[#20332d]"
         >
           <span
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-[11px] font-semibold text-foreground"
+            className="inline-flex size-6.5 shrink-0 items-center justify-center rounded-full bg-[#102f28] text-[11px] font-semibold text-[#f8f7f2] ring-1 ring-[#89ddb4]/30 dark:bg-[#174035] dark:text-[#eef7f2]"
             aria-hidden="true"
           >
             {initial}
